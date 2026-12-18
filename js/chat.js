@@ -83,6 +83,9 @@ Fehlende Bewegungsmuster: ${a.missingPatterns.join(', ') || 'keine'}
 ${muscleLines}
 Hinweise: ${a.warnings.join(' ') || 'keine'}
 
+## Favoriten (Übungen, die der Nutzer mag)
+${s.favs.map(id => exById(id)?.name).filter(Boolean).join(', ') || 'keine'}
+
 ## Letzte Trainingseinträge
 ${recent}
 
@@ -151,41 +154,32 @@ async function sendGemini(text, { onText, onProposal }) {
   update(s => s.gchat.push({ role: 'user', parts: [{ text }] }));
 
   for (let round = 0; round < 4; round++) {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.geminiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt() }] },
-        contents: get().gchat,
-        tools: [{ functionDeclarations: [{ name: PLAN_TOOL.name, description: PLAN_TOOL.description, parameters: PLAN_TOOL.input_schema }] }],
-      }),
+    const body = JSON.stringify({
+      systemInstruction: { parts: [{ text: systemPrompt() }] },
+      contents: get().gchat,
+      tools: [{ functionDeclarations: [{ name: PLAN_TOOL.name, description: PLAN_TOOL.description, parameters: PLAN_TOOL.input_schema }] }],
     });
-    if (!res.ok) {
-      let msg = `${res.status}`;
-      try { msg += ': ' + (await res.json()).error.message; } catch { }
-      throw new Error('Gemini ' + msg);
+    const base = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}`;
+    const opts = { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.geminiKey }, body };
+    let parts = [];
+    let res = null;
+    try {
+      res = await fetch(`${base}:streamGenerateContent?alt=sse`, opts);
+    } catch (e) {
+      res = null; // Netzwerkfehler beim Streamen (z. B. Safari "Load failed"): unten ohne Streaming erneut versuchen
     }
-    // Server-Sent Events lesen
-    const parts = [];
-    const reader = res.body.getReader();
-    const dec = new TextDecoder();
-    let buf = '';
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let i;
-      while ((i = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, i).trim();
-        buf = buf.slice(i + 1);
-        if (!line.startsWith('data:')) continue;
-        let chunk;
-        try { chunk = JSON.parse(line.slice(5)); } catch { continue; }
-        for (const part of chunk.candidates?.[0]?.content?.parts || []) {
-          parts.push(part);
-          if (part.text && !part.thought) onText(part.text);
-        }
+    if (res && res.ok) {
+      parts = await readSse(res, onText);
+    } else {
+      if (!res) {
+        try { res = await fetch(`${base}:generateContent`, opts); }
+        catch (e) { throw new Error(`Keine Verbindung zu Google Gemini (${e?.message || e}). Prüfe Internet, VPN oder Inhaltsblocker.`); }
       }
+      if (!res.ok) throw new Error('Gemini ' + await errText(res));
+      const data = await res.json();
+      parts = data.candidates?.[0]?.content?.parts || [];
+      if (!parts.length && data.promptFeedback?.blockReason) throw new Error('Gemini hat die Anfrage blockiert: ' + data.promptFeedback.blockReason);
+      for (const p of parts) if (p.text && !p.thought) onText(p.text);
     }
     if (!parts.length) { onText('(Keine Antwort von Gemini erhalten.)'); return; }
     update(s => s.gchat.push({ role: 'model', parts }));
@@ -202,11 +196,62 @@ async function sendGemini(text, { onText, onProposal }) {
   }
 }
 
+async function errText(res) {
+  let msg = `${res.status}`;
+  try { const j = await res.json(); const e = Array.isArray(j) ? j[0].error : j.error; msg += ` ${e.status || ''}: ${e.message}`; } catch { }
+  return msg;
+}
+
+async function readSse(res, onText) {
+  const parts = [];
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  const handle = line => {
+    line = line.trim();
+    if (!line.startsWith('data:')) return;
+    let chunk;
+    try { chunk = JSON.parse(line.slice(5)); } catch { return; }
+    if (chunk.error) throw new Error('Gemini: ' + chunk.error.message);
+    for (const part of chunk.candidates?.[0]?.content?.parts || []) {
+      parts.push(part);
+      if (part.text && !part.thought) onText(part.text);
+    }
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) { handle(buf.slice(0, i)); buf = buf.slice(i + 1); }
+  }
+  if (buf) handle(buf);
+  return parts;
+}
+
+// Prüft den Gemini-Schlüssel und listet passende Modelle.
+export async function testGemini(key) {
+  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+  if (!res.ok) throw new Error(await errText(res));
+  const j = await res.json();
+  return (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', ''));
+}
+
 // ---------------------------------------------------------------- gemeinsam
 export const provider = () => (get().settings.provider === 'gemini' ? 'gemini' : 'claude');
 export const providerName = () => (provider() === 'gemini' ? 'Gemini' : 'Claude');
 export const hasKey = () => !!(provider() === 'gemini' ? get().settings.geminiKey : get().settings.apiKey);
-export function send(text, cb) { return provider() === 'gemini' ? sendGemini(text, cb) : sendClaude(text, cb); }
+export async function send(text, cb) {
+  const key = provider() === 'gemini' ? 'gchat' : 'chat';
+  const before = get()[key].length;
+  try {
+    return await (provider() === 'gemini' ? sendGemini(text, cb) : sendClaude(text, cb));
+  } catch (e) {
+    // unvollständige Runde entfernen, sonst scheitert auch die nächste Anfrage (Rollen müssen sich abwechseln)
+    update(s => { s[key] = s[key].slice(0, before); });
+    throw e;
+  }
+}
 
 // Einheitliche Anzeige: [{ role: 'u' | 'a', text, plan }]
 export function displayMessages() {

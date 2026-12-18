@@ -15,21 +15,13 @@ export const DAYS = [
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
-function item(exId, over = {}) {
-  const ex = EXERCISES.find(e => e.id === exId);
-  return { uid: uid(), exId, ...ex.defaults, note: '', ...over };
-}
-
 function defaultState() {
   const days = {};
   for (const d of DAYS) days[d.key] = { title: 'Ruhetag', items: [] };
-  // Beispielplan: 3x Ganzkörper. Kann komplett angepasst werden.
-  days.mo = { title: 'Ganzkörper A', items: [item('goblet_squat'), item('db_bench'), item('db_row'), item('rdl', { weight: 30 }), item('plank')] };
-  days.mi = { title: 'Ganzkörper B', items: [item('bulgarian'), item('db_ohp'), item('lat_pulldown'), item('hip_thrust', { weight: 40 }), item('pallof')] };
-  days.fr = { title: 'Ganzkörper C', items: [item('leg_press'), item('incline_db'), item('cable_row'), item('leg_curl'), item('face_pull'), item('dead_bug')] };
   return {
     days,
     custom: [],            // eigene Übungen
+    favs: [],              // Favoriten (Übungs-IDs)
     videos: {},            // exId -> eigener YouTube-Link
     log: [],               // { date, exId, set, reps, weight }
     spoken: {},            // 'YYYY-MM-DD' -> [exId] (Audio-Intro schon gehört)
@@ -49,6 +41,9 @@ function load() {
     if (!raw) return defaultState();
     const s = JSON.parse(raw);
     const d = defaultState();
+    // Alter Beispielplan (bis v1.2) wird entfernt, solange er unverändert ist.
+    const sample = { mo: 'goblet_squat,db_bench,db_row,rdl,plank', mi: 'bulgarian,db_ohp,lat_pulldown,hip_thrust,pallof', fr: 'leg_press,incline_db,cable_row,leg_curl,face_pull,dead_bug' };
+    if (s.days && Object.entries(s.days).every(([k, v]) => (v.items || []).map(i => i.exId).join(',') === (sample[k] || ''))) s.days = d.days;
     return { ...d, ...s, profile: { ...d.profile, ...s.profile }, settings: { ...d.settings, ...s.settings } };
   } catch {
     return defaultState();
@@ -65,6 +60,8 @@ export function subscribe(fn) { listeners.add(fn); return () => listeners.delete
 export function reset() { state = defaultState(); save(); }
 export function replace(s) { state = { ...defaultState(), ...s }; save(); }
 
+export const isFav = id => state.favs.includes(id);
+export function toggleFav(id) { update(s => { s.favs = s.favs.includes(id) ? s.favs.filter(x => x !== id) : [...s.favs, id]; }); }
 export function allExercises() { return [...EXERCISES, ...state.custom]; }
 export function exById(id) { return allExercises().find(e => e.id === id); }
 export function newItem(exId) {

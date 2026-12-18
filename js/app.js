@@ -1,6 +1,6 @@
 import { MUSCLES, PATTERNS, imgUrls, youtubeSearchUrl } from './exercises.js';
 import * as store from './store.js';
-import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, uid } from './store.js';
+import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, uid, isFav, toggleFav } from './store.js';
 import { analyze, fmt, planAsText } from './analysis.js';
 import * as audio from './audio.js';
 import * as chat from './chat.js';
@@ -12,6 +12,7 @@ const $title = document.getElementById('title');
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const thumb = ex => imgUrls(ex)[0] || 'icons/icon-192.png';
+const favFirst = list => [...list.filter(e => isFav(e.id)), ...list.filter(e => !isFav(e.id))];
 const weightTxt = w => (Number(w) ? `${fmt(Number(w))} kg` : 'Körpergewicht');
 
 let tab = location.hash.slice(1) || 'plan';
@@ -20,6 +21,7 @@ let session = null;      // laufendes Training
 let pendingProposal = null;
 let streamingText = '';
 let chatBusy = false;
+let chatError = '';
 
 function toast(msg) {
   const t = document.createElement('div');
@@ -48,7 +50,10 @@ function render() {
 function renderPlan() {
   const s = get();
   const tk = todayKey();
-  $view.innerHTML = DAYS.map(d => {
+  const favs = s.favs.map(exById).filter(Boolean);
+  const empty = !DAYS.some(d => s.days[d.key].items.length);
+  $view.innerHTML = (empty ? `<div class="card small muted">Dein Plan ist noch leer. Füge an einem Tag Übungen mit „＋ Übung" hinzu, sammle zuerst Favoriten unter „Übungen" oder lass dir vom Coach einen Plan vorschlagen.</div>` : '') + (favs.length ? `<div class="card"><b>⭐ Deine Favoriten</b>
+      <div class="fav-strip">${favs.map(e => `<div data-action="detail" data-id="${e.id}"><img src="${thumb(e)}" alt=""><span>${esc(e.name)}</span></div>`).join('')}</div></div>` : '') + DAYS.map(d => {
     const day = s.days[d.key];
     const items = day.items.map((it, i) => {
       const ex = exById(it.exId);
@@ -76,7 +81,8 @@ function renderPlan() {
         ${day.items.length ? `<button class="ghost small muted" data-action="copy-day" data-day="${d.key}">Kopieren</button>` : ''}
       </div>
     </div>`;
-  }).join('') + `<p class="muted small">Tipp: Tippe auf eine Übung, um Sätze, Wiederholungen und Gewicht zu ändern. Tippe aufs Bild für die Anleitung.</p>`;
+  }).join('') + `<p class="muted small">Tipp: Tippe auf eine Übung, um Sätze, Wiederholungen und Gewicht zu ändern. Tippe aufs Bild für die Anleitung.</p>
+    ${DAYS.some(d => s.days[d.key].items.length) ? '<button class="ghost small danger" data-action="clear-plan">Plan leeren</button>' : ''}`;
 }
 
 function editItemModal(dayKey, itemUid) {
@@ -109,10 +115,10 @@ function pickerModal(dayKey, swapUid) {
     <button style="margin-top:10px" data-action="new-custom" data-day="${dayKey}">＋ Eigene Übung anlegen</button>`);
   const list = () => {
     const q = document.getElementById('pick-q').value.toLowerCase();
-    document.getElementById('pick-list').innerHTML = allExercises()
+    document.getElementById('pick-list').innerHTML = favFirst(allExercises())
       .filter(e => !q || (e.name + ' ' + (e.primary || []).map(m => MUSCLES[m]).join(' ')).toLowerCase().includes(q))
       .map(e => `<div class="ex-row" data-action="pick" data-day="${dayKey}" data-id="${e.id}" data-swap="${swapUid || ''}">
-        <img src="${thumb(e)}" loading="lazy"><div class="grow"><div class="name">${esc(e.name)}</div>
+        <img src="${thumb(e)}" loading="lazy"><div class="grow"><div class="name">${isFav(e.id) ? '⭐ ' : ''}${esc(e.name)}</div>
         <div class="meta">${(e.primary || []).map(m => MUSCLES[m]).join(', ')}</div></div></div>`).join('');
   };
   document.getElementById('pick-q').addEventListener('input', list);
@@ -127,22 +133,24 @@ function addToDay(dayKey, exId) {
 // ---------------------------------------------------------------- Übungen
 function renderLibrary() {
   const q = libFilter.q.toLowerCase();
-  const list = allExercises().filter(e =>
-    (!libFilter.muscle || (e.primary || []).includes(libFilter.muscle)) &&
+  const list = favFirst(allExercises()).filter(e =>
+    (!libFilter.muscle || (libFilter.muscle === 'fav' ? isFav(e.id) : (e.primary || []).includes(libFilter.muscle))) &&
     (!q || (e.name + ' ' + (e.equipment || '')).toLowerCase().includes(q)));
   $view.innerHTML = `
     <input id="lib-q" placeholder="Übung suchen…" value="${esc(libFilter.q)}" style="margin-bottom:10px">
     <div class="chips">
       <button class="${!libFilter.muscle ? 'on' : ''}" data-action="lib-m" data-m="">Alle</button>
+      <button class="${libFilter.muscle === 'fav' ? 'on' : ''}" data-action="lib-m" data-m="fav">⭐ Favoriten (${get().favs.length})</button>
       ${Object.entries(MUSCLES).map(([k, v]) => `<button class="${libFilter.muscle === k ? 'on' : ''}" data-action="lib-m" data-m="${k}">${esc(v.split(' (')[0])}</button>`).join('')}
     </div>
     <div class="lib-grid">${list.map(e => `
       <div class="lib-item" data-action="detail" data-id="${e.id}">
-        <img src="${thumb(e)}" loading="lazy" alt="">
+        <div class="fav-wrap"><img src="${thumb(e)}" loading="lazy" alt="">
+        <button class="fav-btn ${isFav(e.id) ? 'on' : ''}" data-action="fav" data-id="${e.id}" aria-label="Favorit">${isFav(e.id) ? '★' : '☆'}</button></div>
         <div class="t">${esc(e.name)}</div>
         <div class="s">${(e.primary || []).map(m => MUSCLES[m]?.split(' (')[0]).join(', ')}</div>
       </div>`).join('')}</div>
-    ${list.length ? '' : '<p class="empty">Keine Übung gefunden.</p>'}
+    ${list.length ? '' : `<p class="empty">${libFilter.muscle === 'fav' ? 'Noch keine Favoriten. Tippe auf den ☆ bei einer Übung.' : 'Keine Übung gefunden.'}</p>`}
     <button style="margin-top:14px" data-action="new-custom">＋ Eigene Übung anlegen</button>`;
   const inp = document.getElementById('lib-q');
   inp.addEventListener('input', () => { libFilter.q = inp.value; const pos = inp.selectionStart; renderLibrary(); const n = document.getElementById('lib-q'); n.focus(); n.setSelectionRange(pos, pos); });
@@ -166,6 +174,7 @@ function detailModal(id) {
       <a class="btn yt" href="${esc(vid || youtubeSearchUrl(ex))}" target="_blank" rel="noopener">▶ YouTube${vid ? '' : ' (Suche)'}</a>
       <button data-action="speak" data-id="${ex.id}">🔊 Anleitung anhören</button>
       <button data-action="add-from-detail" data-id="${ex.id}">＋ Zum Plan</button>
+      <button data-action="fav" data-id="${ex.id}" data-detail="1">${isFav(ex.id) ? '★ Favorit' : '☆ Favorit'}</button>
     </div>
     ${vId ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${vId}?playsinline=1&rel=0" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : ''}
 
@@ -406,6 +415,7 @@ function renderChat() {
       <button data-action="quick" data-q="Ich habe nur 45 Minuten pro Training. Passt das so?">Nur 45 Minuten</button>
     </div>`}
     <div class="chat">${bubbles.join('')}</div>
+    ${chatError ? `<div class="card warn small" style="margin-top:10px"><b>Fehler</b><br>${esc(chatError)}<br><span class="muted">Deine Nachricht wurde nicht gespeichert, du kannst es einfach nochmal schicken.</span></div>` : ''}
     ${pendingProposal ? `<div class="card proposal" style="margin-top:12px"><b>📋 Planvorschlag</b><p class="small">${esc(pendingProposal.summary || '')}</p>
       <pre class="small muted" style="white-space:pre-wrap">${esc(planAsText(pendingProposal.days))}</pre>
       <div class="row"><button class="primary" data-action="apply-proposal">Übernehmen</button><button data-action="discard-proposal">Verwerfen</button></div></div>` : ''}
@@ -422,6 +432,7 @@ async function sendChat(text) {
   const ta = document.getElementById('chat-in');
   const msg = (text ?? ta?.value ?? '').trim();
   if (!msg || chatBusy) return;
+  chatError = '';
   chatBusy = true; streamingText = '';
   renderChat(); window.scrollTo(0, document.body.scrollHeight);
   try {
@@ -434,7 +445,7 @@ async function sendChat(text) {
       onProposal: p => { pendingProposal = p; },
     });
   } catch (e) {
-    toast('Fehler: ' + (e?.message || e));
+    chatError = `${e?.name && e.name !== 'Error' ? e.name + ': ' : ''}${e?.message || e}`;
     console.error(e);
   }
   chatBusy = false; streamingText = '';
@@ -467,7 +478,8 @@ function settingsModal() {
       <option value="claude" ${s.settings.provider === 'claude' ? 'selected' : ''}>Anthropic Claude</option></select></label>
     <label class="f"><span>Gemini API-Schlüssel</span><input id="s-gkey" type="password" autocomplete="off" value="${esc(s.settings.geminiKey)}" placeholder="AIza…"></label>
     <p class="muted small">Kostenlos unter aistudio.google.com → „Get API key" → „Create API key". Hinweis: Im kostenlosen Kontingent darf Google die Chats zur Verbesserung seiner Modelle verwenden.</p>
-    <label class="f"><span>Gemini-Modell</span><input id="s-gmodel" value="${esc(s.settings.geminiModel)}"></label>
+    <label class="f"><span>Gemini-Modell</span><input id="s-gmodel" list="gmodels" value="${esc(s.settings.geminiModel)}"><datalist id="gmodels"></datalist></label>
+    <button data-action="test-gemini">Gemini-Verbindung testen</button> <span id="gtest" class="small"></span>
     <label class="f"><span>Anthropic API-Schlüssel (für Claude)</span><input id="s-key" type="password" autocomplete="off" value="${esc(s.settings.apiKey)}" placeholder="sk-ant-…"></label>
     <p class="muted small">Schlüssel bleiben nur auf diesem Gerät und gehen direkt an den jeweiligen Anbieter.</p>
 
@@ -540,6 +552,14 @@ document.addEventListener('click', e => {
     case 'copy-day': openModal('Tag kopieren nach…', DAYS.filter(x => x.key !== d.day).map(x => `<button style="width:100%;justify-content:flex-start;margin:4px 0" data-action="copy-to" data-from="${d.day}" data-to="${x.key}"><b style="width:34px;display:inline-block">${x.short}</b> ${esc(get().days[x.key].title)}</button>`).join('') + '<p class="muted small">Der Zieltag wird ersetzt.</p>'); break;
     case 'copy-to': update(s => { const src = s.days[d.from]; s.days[d.to] = { title: src.title, items: src.items.map(it => ({ ...it, uid: uid() })) }; }); closeModal(); render(); break;
     case 'start': startWorkout(d.day); break;
+    case 'fav': {
+      toggleFav(d.id);
+      if (d.detail) detailModal(d.id);
+      else render();
+      toast(isFav(d.id) ? '⭐ Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
+      break;
+    }
+    case 'clear-plan': if (confirm('Alle Übungen aus dem Wochenplan entfernen? Favoriten und Verlauf bleiben.')) { update(s => { for (const k in s.days) s.days[k] = { title: 'Ruhetag', items: [] }; }); render(); } break;
     case 'lib-m': libFilter.muscle = d.m; renderLibrary(); break;
     case 'speak': audio.unlock(); { const ex = exById(d.id); audio.speak(introText(ex)); } break;
     case 'add-from-detail': addFromDetailModal(d.id); break;
@@ -590,8 +610,18 @@ document.addEventListener('click', e => {
       const a2 = document.createElement('a'); a2.href = URL.createObjectURL(blob); a2.download = `trainingsplan-${today()}.json`; a2.click();
       break;
     }
+    case 'test-gemini': {
+      const out = document.getElementById('gtest');
+      out.textContent = ' teste…';
+      chat.testGemini(document.getElementById('s-gkey').value.trim()).then(models => {
+        document.getElementById('gmodels').innerHTML = models.map(m => `<option value="${esc(m)}">`).join('');
+        const want = document.getElementById('s-gmodel').value.trim();
+        out.textContent = models.includes(want) ? ` ✅ Schlüssel ok, Modell „${want}" verfügbar.` : ` ⚠️ Schlüssel ok, aber „${want}" nicht gefunden. Verfügbar z. B.: ${models.filter(m => m.includes('flash')).slice(0, 4).join(', ')}`;
+      }).catch(err => { out.textContent = ' ❌ ' + (err?.message || err); });
+      break;
+    }
     case 'force-reload': forceReload(); break;
-    case 'reset': if (confirm('Wirklich alles löschen und den Beispielplan laden?')) { store.reset(); closeModal(); render(); } break;
+    case 'reset': if (confirm('Wirklich alles löschen (Plan, Favoriten, Verlauf, Chat)?')) { store.reset(); closeModal(); render(); } break;
   }
 });
 const v = id => document.getElementById(id).value;
