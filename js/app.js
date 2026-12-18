@@ -189,7 +189,7 @@ function detailModal(id) {
     <button data-action="save-video" data-id="${ex.id}">Speichern</button></div>
     <p class="muted small">Ein gespeicherter Link wird hier direkt eingebettet und ersetzt die Suche.</p>
     ${ex.custom ? `<div class="row" style="margin-top:14px"><button data-action="edit-custom" data-id="${ex.id}">Bearbeiten</button><button class="danger" data-action="del-custom" data-id="${ex.id}">Löschen</button></div>` : ''}
-    ${ex.custom ? '' : '<p class="muted small" style="margin-top:16px">Bilder: free-exercise-db (Public Domain).</p>'}`);
+    ${ex.custom ? (ex.byCoach ? '<p class="muted small" style="margin-top:16px">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : '') : '<p class="muted small" style="margin-top:16px">Bilder: free-exercise-db (Public Domain).</p>'}`);
 }
 
 function customModal(id, dayKey) {
@@ -400,6 +400,8 @@ function renderChat() {
   const msgs = chat.displayMessages();
   const bubbles = msgs.map(m => m.plan !== undefined
     ? `<div class="msg a small muted">📋 Planvorschlag erstellt${m.plan ? ': ' + esc(m.plan) : ''}</div>`
+    : m.info !== undefined
+    ? `<div class="msg a small muted" ${m.exName ? `data-action="detail-name" data-name="${esc(m.exName)}" style="cursor:pointer"` : ''}>${esc(m.info)}${m.exName ? ' ›' : ''}</div>`
     : `<div class="msg ${m.role}">${m.role === 'u' ? esc(m.text) : mdLite(m.text)}</div>`);
   if (chatBusy) bubbles.push(`<div class="msg a" id="stream">${streamingText ? mdLite(streamingText) : '…'}</div>`);
   const noKey = !chat.hasKey();
@@ -530,6 +532,7 @@ document.addEventListener('click', e => {
     case 'go': go(d.tab); break;
     case 'settings': settingsModal(); break;
     case 'detail': detailModal(d.id); break;
+    case 'detail-name': { const ex = allExercises().find(e => e.name === d.name); if (ex) detailModal(ex.id); else toast('Übung nicht mehr vorhanden'); break; }
     case 'edit-item': editItemModal(d.day, d.uid); break;
     case 'add-ex': pickerModal(d.day); break;
     case 'pick': {
@@ -568,17 +571,18 @@ document.addEventListener('click', e => {
     case 'edit-custom': customModal(d.id); break;
     case 'del-custom': if (confirm('Übung löschen?')) { update(s => { s.custom = s.custom.filter(x => x.id !== d.id); for (const k in s.days) s.days[k].items = s.days[k].items.filter(it => it.exId !== d.id); }); closeModal(); render(); } break;
     case 'save-custom': {
+      const old = d.id ? exById(d.id) : null;
       const name = document.getElementById('c-name').value.trim();
       if (!name) return toast('Name fehlt');
       const lines = id => document.getElementById(id).value.split('\n').map(x => x.trim()).filter(Boolean);
       const ex = {
-        id: d.id || 'c_' + uid(), custom: true, name,
-        equipment: document.getElementById('c-eq').value, level: '',
-        primary: [...document.getElementById('c-prim').selectedOptions].map(o => o.value), secondary: [],
+        ...(old || {}), id: d.id || 'c_' + uid(), custom: true, name,
+        equipment: document.getElementById('c-eq').value, level: old?.level || '',
+        primary: [...document.getElementById('c-prim').selectedOptions].map(o => o.value), secondary: old?.secondary || [],
         pattern: document.getElementById('c-pat').value || null,
-        setup: document.getElementById('c-setup').value, steps: lines('c-steps'), cues: lines('c-cues'), mistakes: [],
+        setup: document.getElementById('c-setup').value, steps: lines('c-steps'), cues: lines('c-cues'), mistakes: old?.mistakes || [],
         audio: document.getElementById('c-audio').value, imageUrl: document.getElementById('c-img').value.trim(), video: document.getElementById('c-vid').value.trim(),
-        defaults: { sets: 3, reps: '10', weight: 0, rest: 90 },
+        defaults: old?.defaults || { sets: 3, reps: '10', weight: 0, rest: 90 },
       };
       update(s => { const i = s.custom.findIndex(x => x.id === ex.id); if (i >= 0) s.custom[i] = ex; else s.custom.push(ex); });
       if (d.day && !d.id) addToDay(d.day, ex.id);

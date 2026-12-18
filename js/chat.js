@@ -1,6 +1,7 @@
 // Chat mit Claude über den Trainingsplan. Der API-Schlüssel bleibt nur auf diesem Gerät (localStorage)
 // und wird direkt an api.anthropic.com geschickt.
-import { get, update, DAYS, allExercises, exById, uid } from './store.js';
+import { get, update, DAYS, allExercises, exById, uid, isFav } from './store.js';
+import { MUSCLES, PATTERNS } from './exercises.js';
 import { analyze, planAsText, fmt } from './analysis.js';
 
 const MODEL = 'claude-opus-5-5';
@@ -56,6 +57,88 @@ const PLAN_TOOL = {
   },
 };
 
+const MUSCLE_KEYS = Object.keys(MUSCLES);
+const NEW_EX_TOOL = {
+  name: 'uebung_anlegen',
+  description: 'Legt eine neue Übung in der Übungsbibliothek des Nutzers an, mit vollständiger, detaillierter Anleitung. Nur für Übungen, die es in der Liste noch nicht gibt. Gibt die neue Übungs-ID zurück, die danach in plan_vorschlagen verwendet werden kann.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      name: { type: 'string', description: 'Deutscher Name der Übung' },
+      name_englisch: { type: 'string', description: 'Englischer Name, wird für die YouTube-Suche verwendet' },
+      ausruestung: { type: 'string' },
+      niveau: { type: 'string', enum: ['Einsteiger', 'Mittel', 'Fortgeschritten'] },
+      muster: { type: 'string', enum: [...Object.keys(PATTERNS), 'keins'], description: 'Bewegungsmuster für den Balance-Check' },
+      hauptmuskeln: { type: 'array', items: { type: 'string', enum: MUSCLE_KEYS } },
+      hilfsmuskeln: { type: 'array', items: { type: 'string', enum: MUSCLE_KEYS } },
+      ausgangsposition: { type: 'string', description: '2-3 Sätze: wie man sich hinstellt bzw. einrichtet' },
+      schritte: { type: 'array', items: { type: 'string' }, description: '3-5 Schritte der Ausführung' },
+      darauf_achten: { type: 'array', items: { type: 'string' }, description: '2-4 Technikhinweise' },
+      haeufige_fehler: { type: 'array', items: { type: 'string' }, description: '2-3 typische Fehler' },
+      audio: { type: 'string', description: 'Kurze gesprochene Anleitung (3-4 Sätze) für den ersten Satz: Hinstellen und worauf achten. Beginnt mit dem Namen.' },
+      saetze: { type: 'integer' }, wdh: { type: 'string' }, gewicht: { type: 'number' }, pause: { type: 'integer' },
+      youtube_link: { type: 'string', description: 'Nur angeben, wenn du dir bei einem konkreten Video-Link sicher bist, sonst weglassen.' },
+    },
+    required: ['name', 'name_englisch', 'ausruestung', 'niveau', 'muster', 'hauptmuskeln', 'hilfsmuskeln', 'ausgangsposition', 'schritte', 'darauf_achten', 'haeufige_fehler', 'audio', 'saetze', 'wdh', 'gewicht', 'pause'],
+  },
+};
+const FAV_TOOL = {
+  name: 'favorit_setzen',
+  description: 'Fügt eine Übung zu den Favoriten des Nutzers hinzu oder entfernt sie.',
+  input_schema: {
+    type: 'object',
+    properties: { id: { type: 'string', description: 'Übungs-ID' }, favorit: { type: 'boolean' } },
+    required: ['id', 'favorit'],
+  },
+};
+const TOOLS = [PLAN_TOOL, NEW_EX_TOOL, FAV_TOOL];
+const geminiTools = () => [{ functionDeclarations: TOOLS.map(t => ({ name: t.name, description: t.description, parameters: t.input_schema })) }];
+
+// Führt ein Werkzeug aus. Gibt { ok, text } für das Modell zurück.
+function runTool(name, a, onProposal) {
+  a = a || {};
+  if (name === PLAN_TOOL.name) {
+    if (!a.tage) return { ok: false, text: 'Ungültiger Plan, Feld tage fehlt.' };
+    const days = toPlan(a);
+    const unknown = DAYS.flatMap(d => (a.tage[d.key]?.uebungen || []).map(u => u.id)).filter(id => !exById(id));
+    onProposal({ summary: a.zusammenfassung, days });
+    return { ok: true, text: 'Vorschlag wurde dem Nutzer mit einem Übernehmen-Button angezeigt. Er entscheidet selbst.' + (unknown.length ? ` Unbekannte IDs wurden weggelassen: ${unknown.join(', ')}` : '') };
+  }
+  if (name === NEW_EX_TOOL.name) {
+    if (!a.name) return { ok: false, text: 'Name fehlt.' };
+    const existing = allExercises().find(e => e.name.toLowerCase() === a.name.toLowerCase());
+    if (existing) return { ok: true, text: `Gibt es schon, ID: ${existing.id}` };
+    const arr = (x, f) => (Array.isArray(x) ? x : []).filter(f || Boolean);
+    const ex = {
+      id: 'c_' + uid(), custom: true, byCoach: true, name: a.name, en: a.name_englisch || '',
+      equipment: a.ausruestung || '', level: a.niveau || '',
+      pattern: PATTERNS[a.muster] ? a.muster : null,
+      primary: arr(a.hauptmuskeln, m => MUSCLES[m]), secondary: arr(a.hilfsmuskeln, m => MUSCLES[m]),
+      setup: a.ausgangsposition || '', steps: arr(a.schritte), cues: arr(a.darauf_achten), mistakes: arr(a.haeufige_fehler),
+      audio: a.audio || '', imageUrl: '', video: /youtu/.test(a.youtube_link || '') ? a.youtube_link : '',
+      defaults: { sets: a.saetze || 3, reps: String(a.wdh || '10'), weight: Number(a.gewicht) || 0, rest: a.pause || 90 },
+    };
+    update(s => s.custom.push(ex));
+    return { ok: true, text: `Angelegt mit ID: ${ex.id}`, info: `➕ Neue Übung angelegt: ${ex.name}` };
+  }
+  if (name === FAV_TOOL.name) {
+    const ex = exById(a.id);
+    if (!ex) return { ok: false, text: `Unbekannte ID ${a.id}` };
+    update(s => { s.favs = s.favs.filter(x => x !== a.id); if (a.favorit) s.favs.push(a.id); });
+    return { ok: true, text: 'Erledigt.' };
+  }
+  return { ok: false, text: 'Unbekanntes Werkzeug' };
+}
+
+// Text für die Anzeige eines Werkzeugaufrufs im Chat
+function toolLabel(name, a) {
+  a = a || {};
+  if (name === PLAN_TOOL.name) return { plan: a.zusammenfassung || '' };
+  if (name === NEW_EX_TOOL.name) return { info: `➕ Neue Übung angelegt: ${a.name || ''}`, exName: a.name };
+  if (name === FAV_TOOL.name) return { info: `${a.favorit ? '⭐ Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt'}: ${exById(a.id)?.name || a.id}` };
+  return { info: name };
+}
+
 function systemPrompt() {
   const s = get();
   const a = analyze(s.days);
@@ -66,7 +149,7 @@ function systemPrompt() {
 
 Antworte kurz und konkret, im Chat-Stil. Begründe Empfehlungen in einem Satz. Bei Schmerzen oder Verletzungen: zur Abklärung bei Ärztin, Arzt oder Physio raten, keine Diagnosen.
 
-Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. Verwende nur Übungs-IDs aus der Liste unten. Gewichte: übernimm die bisherigen, wenn die Übung bleibt; bei neuen Übungen schätze vorsichtig für das Niveau.
+Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. Verwende nur Übungs-IDs aus der Liste unten.\nWenn eine passende Übung in der Liste fehlt oder der Nutzer eine neue möchte, lege sie mit uebung_anlegen an (vollständig und detailliert, auf Deutsch) und verwende danach die zurückgegebene ID. Favoriten setzt du mit favorit_setzen, wenn der Nutzer das möchte. Gewichte: übernimm die bisherigen, wenn die Übung bleibt; bei neuen Übungen schätze vorsichtig für das Niveau.
 
 ## Profil
 Ziel: ${s.profile.goal}
@@ -111,7 +194,7 @@ async function sendClaude(text, { onText, onProposal }) {
   const c = await client();
   update(s => s.chat.push({ role: 'user', content: [{ type: 'text', text }] }));
 
-  for (let round = 0; round < 4; round++) {
+  for (let round = 0; round < 6; round++) {
     const stream = c.beta.messages.stream({
       model: MODEL,
       max_tokens: 16000,
@@ -120,7 +203,7 @@ async function sendClaude(text, { onText, onProposal }) {
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       system: systemPrompt(),
-      tools: [PLAN_TOOL],
+      tools: TOOLS,
       messages: get().chat,
     });
     stream.on('text', t => onText(t));
@@ -132,13 +215,8 @@ async function sendClaude(text, { onText, onProposal }) {
 
     const results = [];
     for (const block of msg.content.filter(b => b.type === 'tool_use')) {
-      if (block.name === PLAN_TOOL.name) {
-        const ok = block.input && block.input.tage;
-        if (ok) onProposal({ summary: block.input.zusammenfassung, days: toPlan(block.input) });
-        results.push({ type: 'tool_result', tool_use_id: block.id, content: ok ? 'Vorschlag wurde dem Nutzer mit einem Übernehmen-Button angezeigt. Er entscheidet selbst.' : 'Ungültiger Plan, Feld tage fehlt.', is_error: !ok });
-      } else {
-        results.push({ type: 'tool_result', tool_use_id: block.id, content: 'Unbekanntes Werkzeug', is_error: true });
-      }
+      const r = runTool(block.name, block.input, onProposal);
+      results.push({ type: 'tool_result', tool_use_id: block.id, content: r.text, is_error: !r.ok });
     }
     update(s => s.chat.push({ role: 'user', content: results }));
     onText('\n\n');
@@ -154,11 +232,11 @@ async function sendGemini(text, { onText, onProposal }) {
   let chain = [...new Set([(st.geminiModel || 'gemini-flash-latest').trim(), ...GEMINI_FALLBACKS])];
   update(s => s.gchat.push({ role: 'user', parts: [{ text }] }));
 
-  for (let round = 0; round < 4; round++) {
+  for (let round = 0; round < 6; round++) {
     const body = JSON.stringify({
       systemInstruction: { parts: [{ text: systemPrompt() }] },
       contents: get().gchat,
-      tools: [{ functionDeclarations: [{ name: PLAN_TOOL.name, description: PLAN_TOOL.description, parameters: PLAN_TOOL.input_schema }] }],
+      tools: geminiTools(),
     });
     const parts = await geminiRequest(st.geminiKey, chain, body, onText, m => { chain = [m]; });
     if (!parts.length) { onText('(Keine Antwort von Gemini erhalten.)'); return; }
@@ -167,9 +245,8 @@ async function sendGemini(text, { onText, onProposal }) {
     const calls = parts.filter(p => p.functionCall);
     if (!calls.length) return;
     const responses = calls.map(({ functionCall: fc }) => {
-      const ok = fc.name === PLAN_TOOL.name && fc.args?.tage;
-      if (ok) onProposal({ summary: fc.args.zusammenfassung, days: toPlan(fc.args) });
-      return { functionResponse: { name: fc.name, response: { ergebnis: ok ? 'Vorschlag wurde dem Nutzer mit einem Übernehmen-Button angezeigt. Er entscheidet selbst.' : 'Fehler: ungültiger Plan.' } } };
+      const r = runTool(fc.name, fc.args, onProposal);
+      return { functionResponse: { name: fc.name, response: { ergebnis: r.text } } };
     });
     update(s => s.gchat.push({ role: 'user', parts: responses }));
     onText('\n\n');
@@ -276,16 +353,14 @@ export function displayMessages() {
   if (provider() === 'gemini') {
     for (const m of get().gchat) {
       const text = m.parts.filter(p => p.text && !p.thought).map(p => p.text).join('').trim();
-      const call = m.parts.find(p => p.functionCall);
       if (text) out.push({ role: m.role === 'user' ? 'u' : 'a', text });
-      if (call) out.push({ role: 'a', plan: call.functionCall.args?.zusammenfassung || '' });
+      for (const p of m.parts.filter(p => p.functionCall)) out.push({ role: 'a', ...toolLabel(p.functionCall.name, p.functionCall.args) });
     }
   } else {
     for (const m of get().chat) {
       const text = m.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
-      const tool = m.content.find(b => b.type === 'tool_use');
       if (text) out.push({ role: m.role === 'user' ? 'u' : 'a', text });
-      if (tool) out.push({ role: 'a', plan: tool.input?.zusammenfassung || '' });
+      for (const b of m.content.filter(b => b.type === 'tool_use')) out.push({ role: 'a', ...toolLabel(b.name, b.input) });
     }
   }
   return out;
