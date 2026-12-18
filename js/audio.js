@@ -1,0 +1,114 @@
+// Audio: Sprachanweisungen (Web Speech API), Pausen-Timer als Audiodatei (läuft auch bei gesperrtem iPhone),
+// Bildschirm-wach-halten (Wake Lock) und Lock-Screen-Anzeige (Media Session).
+import { get } from './store.js';
+
+let player = null;
+let wakeLock = null;
+
+export function voices() {
+  return (window.speechSynthesis?.getVoices() || []).filter(v => v.lang?.toLowerCase().startsWith('de'));
+}
+
+function pickVoice() {
+  const all = voices();
+  const want = get().settings.voice;
+  return all.find(v => v.name === want) || all.find(v => /premium|enhanced|anna|helena|markus/i.test(v.name)) || all[0] || null;
+}
+
+export function speak(text) {
+  return new Promise(resolve => {
+    if (!('speechSynthesis' in window) || !text) return resolve();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'de-DE';
+    const v = pickVoice();
+    if (v) u.voice = v;
+    u.rate = get().settings.rate || 1;
+    u.onend = u.onerror = () => resolve();
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  });
+}
+
+export function stopSpeaking() { if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+
+// Muss in einem Tap-Handler aufgerufen werden: iOS gibt Audio nur nach einer Nutzeraktion frei.
+export function unlock() {
+  if ('speechSynthesis' in window) {
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0;
+    speechSynthesis.speak(u);
+  }
+  if (!player) {
+    player = new Audio();
+    player.setAttribute('playsinline', '');
+    player.preload = 'auto';
+  }
+  // kurzes stilles Stück abspielen, damit das Element freigeschaltet ist
+  player.src = wavUrl(0.2, []);
+  player.play().catch(() => {});
+}
+
+// Erzeugt eine WAV-Datei: Stille für `seconds` und Pieptöne an den angegebenen Zeitpunkten.
+function wavUrl(seconds, beeps) {
+  const rate = 8000;
+  const n = Math.max(1, Math.round(seconds * rate));
+  const buf = new ArrayBuffer(44 + n);
+  const v = new DataView(buf);
+  const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  str(36, 'data'); v.setUint32(40, n, true);
+  const data = new Uint8Array(buf, 44);
+  data.fill(128);
+  for (const b of beeps) {
+    const start = Math.round(b.at * rate), len = Math.round(b.dur * rate);
+    for (let i = 0; i < len && start + i < n; i++) {
+      const env = Math.min(1, i / 80, (len - i) / 80);
+      data[start + i] = 128 + Math.round(90 * env * Math.sin(2 * Math.PI * b.freq * i / rate));
+    }
+  }
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+
+// Pausen-Timer als Audio: 3-2-1-Pieps am Ende. Läuft weiter, wenn das iPhone gesperrt ist.
+export function startRestAudio(seconds) {
+  if (!get().settings.bgTimer || !player) return;
+  const s = Math.max(1, seconds);
+  const beeps = [];
+  for (const t of [3, 2, 1]) if (s - t > 0) beeps.push({ at: s - t, dur: 0.15, freq: 660 });
+  beeps.push({ at: s, dur: 0.6, freq: 990 });
+  const old = player.src;
+  player.src = wavUrl(s + 0.8, beeps);
+  player.play().catch(() => {});
+  if (old.startsWith('blob:')) URL.revokeObjectURL(old);
+}
+export function stopRestAudio() { if (player) player.pause(); }
+
+export function beep() {
+  if (!player) return;
+  player.src = wavUrl(0.7, [{ at: 0, dur: 0.6, freq: 990 }]);
+  player.play().catch(() => {});
+}
+
+export function setNowPlaying(title, subtitle) {
+  if (!('mediaSession' in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title, artist: subtitle, album: 'Trainingsplan',
+    artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }],
+  });
+}
+
+export async function keepAwake(on) {
+  try {
+    if (on && get().settings.wakeLock && 'wakeLock' in navigator) {
+      if (!wakeLock) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      }
+    } else if (!on && wakeLock) {
+      await wakeLock.release();
+      wakeLock = null;
+    }
+  } catch { /* nicht unterstützt oder abgelehnt */ }
+}

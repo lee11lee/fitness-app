@@ -1,0 +1,25 @@
+# Trainingsplan – Fitness-Web-App
+
+Persönlicher Wochenplan als Web-App (PWA), läuft komplett im Browser und kostenlos auf GitHub Pages.
+
+## Funktionen
+- **Übungsbibliothek** mit 40 Übungen: Bilder, Ausgangsposition, Schritt-für-Schritt-Ausführung, „Darauf achten", häufige Fehler, YouTube-Link (Suche oder eigener eingebetteter Link). Eigene Übungen anlegbar.
+- **Wochenplan** Mo–So mit Sätzen, Wiederholungen, Gewicht, Pause und Notiz pro Übung.
+- **Balance-Check**: Sätze pro Muskelgruppe und Woche, Bewegungsmuster (Kniebeuge, Hinge, einbeinig, Drücken/Ziehen horizontal und vertikal, Core), Drücken-vs-Ziehen- und Vorder-vs-Rückseite-Verhältnis, Vorschläge mit einem Tipp zum Hinzufügen.
+- **Training-Modus**: Satz für Satz, Gewicht/Wdh. eintragen, Pausen-Timer. Beim ersten Satz einer Übung am Tag wird vorgelesen, wie man sich hinstellt und worauf man achten muss.
+- **Coach-Chat mit Claude** (Opus 5.5): bewertet den Plan mit Profil, Balance-Check und Trainingsverlauf und kann einen neuen Plan vorschlagen, den man mit einem Tipp übernimmt. Braucht einen eigenen Anthropic-API-Schlüssel, der nur im Browser gespeichert wird.
+
+## iPhone und Audio im Hintergrund
+- In Safari öffnen → Teilen → „Zum Home-Bildschirm".
+- Sprachansagen nutzen die eingebaute Sprachausgabe von iOS. Die läuft nur, solange die App im Vordergrund ist; deshalb hält die App den Bildschirm während des Trainings an.
+- Der Pausen-Timer wird als Audiodatei abgespielt und piept auch bei gesperrtem iPhone. Dabei kann laufende Musik kurz pausieren (abschaltbar in den Einstellungen).
+
+## Daten
+Alles liegt im `localStorage` des Browsers. Über Einstellungen → Sichern/Wiederherstellen als JSON exportieren.
+
+## Lokal starten
+```
+python3 -m http.server 8000
+```
+
+Bilder: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense / Public Domain).

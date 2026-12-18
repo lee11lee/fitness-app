@@ -1,0 +1,75 @@
+// Balance-Check: Wochensätze pro Muskelgruppe und abgedeckte Bewegungsmuster.
+import { MUSCLES, PATTERNS, EXERCISES } from './exercises.js';
+import { DAYS, exById } from './store.js';
+
+// Richtwerte für harte Sätze pro Woche (Einsteiger bis Mittel). Kleine Muskeln brauchen weniger direkte Arbeit.
+const TARGET = {
+  chest: 8, lats: 8, upperback: 8, frontdelt: 4, sidedelt: 6, reardelt: 6, biceps: 6, triceps: 6, forearms: 2,
+  quads: 8, hamstrings: 8, glutes: 8, adductors: 3, calves: 6, abs: 6, obliques: 4, lowerback: 3,
+};
+
+export function analyze(days) {
+  const sets = Object.fromEntries(Object.keys(MUSCLES).map(k => [k, 0]));
+  const patterns = Object.fromEntries(Object.keys(PATTERNS).map(k => [k, 0]));
+  let trainingDays = 0, totalSets = 0;
+  for (const d of DAYS) {
+    const items = days[d.key]?.items || [];
+    if (items.length) trainingDays++;
+    for (const it of items) {
+      const ex = exById(it.exId);
+      if (!ex) continue;
+      const n = Number(it.sets) || 0;
+      totalSets += n;
+      (ex.primary || []).forEach(m => { if (m in sets) sets[m] += n; });
+      (ex.secondary || []).forEach(m => { if (m in sets) sets[m] += n * 0.5; });
+      if (ex.pattern && ex.pattern in patterns) patterns[ex.pattern] += n;
+    }
+  }
+
+  const muscles = Object.keys(MUSCLES).map(k => {
+    const ratio = sets[k] / TARGET[k];
+    const status = ratio < 0.4 ? 'missing' : ratio < 0.8 ? 'low' : ratio > 2.5 ? 'high' : 'ok';
+    return { key: k, name: MUSCLES[k], sets: sets[k], target: TARGET[k], ratio, status };
+  });
+
+  const missingPatterns = Object.keys(PATTERNS).filter(p => patterns[p] === 0 && p !== 'carry');
+
+  const push = patterns.hpush + patterns.vpush;
+  const pull = patterns.hpull + patterns.vpull;
+  const warnings = [];
+  if (push > 0 && pull / push < 0.8) warnings.push(`Du drückst mehr als du ziehst (${push} Sätze Drücken vs. ${pull} Sätze Ziehen). Für gesunde Schultern und gute Haltung sollte Ziehen mindestens gleich viel sein.`);
+  if (sets.quads > 0 && sets.hamstrings / sets.quads < 0.6) warnings.push(`Die Oberschenkel-Rückseite bekommt deutlich weniger als die Vorderseite (${fmt(sets.hamstrings)} vs. ${fmt(sets.quads)} Sätze). Das ist ein typischer Grund für Knie- und Zerrungsprobleme.`);
+  if (sets.reardelt < 3 && push > 6) warnings.push('Die hintere Schulter wird kaum trainiert, obwohl du viel drückst. Face Pulls oder Band Pull-Aparts helfen gegen nach vorne gezogene Schultern.');
+  if (trainingDays > 0 && trainingDays < 2) warnings.push('Mit nur einem Trainingstag pro Woche ist jeder Muskel nur einmal dran. Zwei bis vier Tage bringen deutlich mehr.');
+
+  const suggestions = [];
+  for (const p of missingPatterns) {
+    suggestions.push({ type: 'pattern', key: p, title: PATTERNS[p].name, why: PATTERNS[p].why, options: EXERCISES.filter(e => e.pattern === p).slice(0, 4).map(e => e.id) });
+  }
+  for (const m of muscles.filter(m => m.ratio < 0.6)) {
+    if (suggestions.some(s => s.options.some(id => (exById(id)?.primary || []).includes(m.key)))) continue;
+    const opts = EXERCISES.filter(e => e.primary.includes(m.key)).slice(0, 4).map(e => e.id);
+    if (opts.length) suggestions.push({ type: 'muscle', key: m.key, title: m.name, why: `Nur ${fmt(m.sets)} von etwa ${m.target} empfohlenen Sätzen pro Woche.`, options: opts });
+  }
+
+  const okCount = muscles.filter(m => m.status === 'ok' || m.status === 'high').length;
+  const score = Math.round(100 * (okCount / muscles.length) * 0.6 + 100 * (1 - missingPatterns.length / (Object.keys(PATTERNS).length - 1)) * 0.4);
+
+  return { sets, patterns, muscles, missingPatterns, warnings, suggestions, score, trainingDays, totalSets, push, pull };
+}
+
+export function fmt(n) { return Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ','); }
+
+export function planAsText(days) {
+  const lines = [];
+  for (const d of DAYS) {
+    const day = days[d.key];
+    if (!day?.items?.length) { lines.push(`${d.name}: Ruhetag`); continue; }
+    lines.push(`${d.name}: ${day.title}`);
+    for (const it of day.items) {
+      const ex = exById(it.exId);
+      lines.push(`  - ${ex?.name || it.exId}: ${it.sets} x ${it.reps}, ${it.weight ? it.weight + ' kg' : 'Körpergewicht'}, Pause ${it.rest}s${it.note ? ' (' + it.note + ')' : ''}`);
+    }
+  }
+  return lines.join('\n');
+}

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Trainingsplan</title>
+  <meta name="theme-color" content="#0f1115">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Training">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1 id="title">Wochenplan</h1>
+    <button class="ghost" data-action="settings" aria-label="Einstellungen">⚙️</button>
+  </header>
+  <main id="view"></main>
+  <nav class="tabs">
+    <button data-tab="plan"><span class="i">📅</span>Plan</button>
+    <button data-tab="library"><span class="i">📖</span>Übungen</button>
+    <button data-tab="balance"><span class="i">⚖️</span>Balance</button>
+    <button data-tab="workout"><span class="i">▶️</span>Training</button>
+    <button data-tab="chat"><span class="i">💬</span>Coach</button>
+  </nav>
+  <div id="modal"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
