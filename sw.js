@@ -1,6 +1,6 @@
-// Offline-Cache: App-Dateien zuerst aus dem Cache, im Hintergrund aktualisieren.
-const CACHE = 'training-v2';
-const CORE = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/store.js', 'js/exercises.js', 'js/analysis.js', 'js/audio.js', 'js/chat.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
+// Offline-Cache: immer zuerst frisch aus dem Netz (damit Updates sofort ankommen), offline aus dem Cache.
+const CACHE = 'training-v3';
+const CORE = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/store.js', 'js/exercises.js', 'js/analysis.js', 'js/audio.js', 'js/chat.js', 'js/version.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -11,9 +11,19 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // API, YouTube, SDK: immer Netz
+  if (url.pathname.endsWith('version.json')) return; // nie cachen
+  const isImg = url.pathname.includes('/img/');
   e.respondWith(caches.open(CACHE).then(async cache => {
-    const hit = await cache.match(e.request);
-    const net = fetch(e.request).then(r => { if (r.ok) cache.put(e.request, r.clone()); return r; }).catch(() => hit);
-    return hit || net;
+    if (isImg) { // Bilder ändern sich nicht: Cache zuerst
+      const hit = await cache.match(e.request);
+      if (hit) return hit;
+    }
+    try {
+      const r = await fetch(e.request, { cache: 'no-cache' });
+      if (r.ok) cache.put(e.request, r.clone());
+      return r;
+    } catch {
+      return (await cache.match(e.request, { ignoreSearch: true })) || Response.error();
+    }
   }));
 });

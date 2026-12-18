@@ -4,6 +4,7 @@ import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, last
 import { analyze, fmt, planAsText } from './analysis.js';
 import * as audio from './audio.js';
 import * as chat from './chat.js';
+import { APP_VERSION } from './version.js';
 
 const $view = document.getElementById('view');
 const $modal = document.getElementById('modal');
@@ -478,7 +479,13 @@ function settingsModal() {
       <label class="btn">Wiederherstellen<input type="file" id="import" accept="application/json" hidden></label>
       <button class="danger" data-action="reset">Alles zurücksetzen</button>
     </div>
-    <p class="muted small">Plan und Trainingsverlauf liegen nur in diesem Browser. Sichere sie ab und zu.</p>`);
+    <p class="muted small">Plan und Trainingsverlauf liegen nur in diesem Browser. Sichere sie ab und zu.</p>
+
+    <h3>App-Version</h3>
+    <div class="row"><span class="grow">Version <b>${APP_VERSION}</b> <span id="ver-remote" class="muted small"></span></span>
+    <button data-action="force-reload">⟳ Neu von GitHub laden</button></div>
+    <p class="muted small">Lädt alle App-Dateien frisch von GitHub. Dein Plan, Verlauf und deine Schlüssel bleiben erhalten.</p>`);
+  remoteVersion().then(v => { const el = document.getElementById('ver-remote'); if (el && v) el.textContent = v === APP_VERSION ? '(aktuell)' : `(neu verfügbar: ${v})`; });
   document.getElementById('s-rate').addEventListener('input', e => { document.getElementById('rate-v').textContent = e.target.value; });
   document.getElementById('import').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -583,6 +590,7 @@ document.addEventListener('click', e => {
       const a2 = document.createElement('a'); a2.href = URL.createObjectURL(blob); a2.download = `trainingsplan-${today()}.json`; a2.click();
       break;
     }
+    case 'force-reload': forceReload(); break;
     case 'reset': if (confirm('Wirklich alles löschen und den Beispielplan laden?')) { store.reset(); closeModal(); render(); } break;
   }
 });
@@ -593,4 +601,26 @@ const c = id => document.getElementById(id).checked;
 try { const s = JSON.parse(sessionStorage.getItem('wo') || 'null'); if (s && get().days[s.day]?.items[s.idx]) session = s; } catch { }
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+
+// ---------------------------------------------------------------- Version / Update
+async function remoteVersion() {
+  try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); return (await r.json()).version; } catch { return null; }
+}
+async function forceReload() {
+  toast('Lade neu…');
+  try {
+    if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    if ('caches' in window) for (const k of await caches.keys()) await caches.delete(k);
+  } catch { }
+  location.replace(location.pathname + '?v=' + Date.now() + location.hash);
+}
+// Beim Start prüfen, ob auf GitHub eine neuere Version liegt, und dann einen Hinweis zeigen.
+remoteVersion().then(v => {
+  if (!v || v === APP_VERSION) return;
+  const bar = document.createElement('div');
+  bar.className = 'toast'; bar.style.cursor = 'pointer';
+  bar.textContent = `Neue Version ${v} verfügbar – tippen zum Aktualisieren`;
+  bar.onclick = forceReload;
+  document.body.appendChild(bar);
+});
 render();
