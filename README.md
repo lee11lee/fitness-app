@@ -7,7 +7,7 @@ Persönlicher Wochenplan als Web-App (PWA), läuft komplett im Browser und koste
 - **Wochenplan** Mo–So mit Sätzen, Wiederholungen, Gewicht, Pause und Notiz pro Übung.
 - **Balance-Check**: Sätze pro Muskelgruppe und Woche, Bewegungsmuster (Kniebeuge, Hinge, einbeinig, Drücken/Ziehen horizontal und vertikal, Core), Drücken-vs-Ziehen- und Vorder-vs-Rückseite-Verhältnis, Vorschläge mit einem Tipp zum Hinzufügen.
 - **Training-Modus**: Satz für Satz, Gewicht/Wdh. eintragen, Pausen-Timer. Beim ersten Satz einer Übung am Tag wird vorgelesen, wie man sich hinstellt und worauf man achten muss.
-- **Coach-Chat mit Claude** (Opus 5.5): bewertet den Plan mit Profil, Balance-Check und Trainingsverlauf und kann einen neuen Plan vorschlagen, den man mit einem Tipp übernimmt. Braucht einen eigenen Anthropic-API-Schlüssel, der nur im Browser gespeichert wird.
+- **Coach-Chat** mit Google Gemini (Standard, kostenloser Schlüssel von aistudio.google.com) oder Anthropic Claude (Opus 5.5, eigener API-Schlüssel): bewertet den Plan mit Profil, Balance-Check und Trainingsverlauf und kann einen neuen Plan vorschlagen, den man mit einem Tipp übernimmt. Schlüssel werden nur im Browser gespeichert.
 
 ## iPhone und Audio im Hintergrund
 - In Safari öffnen → Teilen → „Zum Home-Bildschirm".

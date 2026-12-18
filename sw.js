@@ -1,5 +1,5 @@
 // Offline-Cache: App-Dateien zuerst aus dem Cache, im Hintergrund aktualisieren.
-const CACHE = 'training-v1';
+const CACHE = 'training-v2';
 const CORE = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/store.js', 'js/exercises.js', 'js/analysis.js', 'js/audio.js', 'js/chat.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 
 self.addEventListener('install', e => {

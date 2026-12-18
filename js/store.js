@@ -34,8 +34,9 @@ function defaultState() {
     log: [],               // { date, exId, set, reps, weight }
     spoken: {},            // 'YYYY-MM-DD' -> [exId] (Audio-Intro schon gehört)
     profile: { goal: 'Muskelaufbau und allgemeine Fitness', level: 'Einsteiger bis Mittel', equipment: 'Fitnessstudio', limits: '' },
-    settings: { apiKey: '', voice: '', rate: 1.0, audioIntro: true, bgTimer: true, wakeLock: true },
+    settings: { provider: 'gemini', apiKey: '', geminiKey: '', geminiModel: 'gemini-flash-latest', voice: '', rate: 1.0, audioIntro: true, bgTimer: true, wakeLock: true },
     chat: [],
+    gchat: [],
   };
 }
 

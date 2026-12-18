@@ -104,7 +104,7 @@ export function toPlan(input) {
 }
 
 // Sendet eine Nachricht. onText bekommt gestreamte Textstücke, onProposal einen Planvorschlag.
-export async function send(text, { onText, onProposal }) {
+async function sendClaude(text, { onText, onProposal }) {
   const c = await client();
   update(s => s.chat.push({ role: 'user', content: [{ type: 'text', text }] }));
 
@@ -142,4 +142,91 @@ export async function send(text, { onText, onProposal }) {
   }
 }
 
-export function clearChat() { update(s => { s.chat = []; }); }
+// ---------------------------------------------------------------- Gemini (Google)
+// REST-Aufruf direkt aus dem Browser, Schlüssel aus Google AI Studio (kostenloses Kontingent).
+async function sendGemini(text, { onText, onProposal }) {
+  const st = get().settings;
+  if (!st.geminiKey) throw new Error('Kein Gemini-Schlüssel hinterlegt. Trage ihn unter Einstellungen ein.');
+  const model = (st.geminiModel || 'gemini-flash-latest').trim();
+  update(s => s.gchat.push({ role: 'user', parts: [{ text }] }));
+
+  for (let round = 0; round < 4; round++) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.geminiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt() }] },
+        contents: get().gchat,
+        tools: [{ functionDeclarations: [{ name: PLAN_TOOL.name, description: PLAN_TOOL.description, parameters: PLAN_TOOL.input_schema }] }],
+      }),
+    });
+    if (!res.ok) {
+      let msg = `${res.status}`;
+      try { msg += ': ' + (await res.json()).error.message; } catch { }
+      throw new Error('Gemini ' + msg);
+    }
+    // Server-Sent Events lesen
+    const parts = [];
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line.startsWith('data:')) continue;
+        let chunk;
+        try { chunk = JSON.parse(line.slice(5)); } catch { continue; }
+        for (const part of chunk.candidates?.[0]?.content?.parts || []) {
+          parts.push(part);
+          if (part.text && !part.thought) onText(part.text);
+        }
+      }
+    }
+    if (!parts.length) { onText('(Keine Antwort von Gemini erhalten.)'); return; }
+    update(s => s.gchat.push({ role: 'model', parts }));
+
+    const calls = parts.filter(p => p.functionCall);
+    if (!calls.length) return;
+    const responses = calls.map(({ functionCall: fc }) => {
+      const ok = fc.name === PLAN_TOOL.name && fc.args?.tage;
+      if (ok) onProposal({ summary: fc.args.zusammenfassung, days: toPlan(fc.args) });
+      return { functionResponse: { name: fc.name, response: { ergebnis: ok ? 'Vorschlag wurde dem Nutzer mit einem Übernehmen-Button angezeigt. Er entscheidet selbst.' : 'Fehler: ungültiger Plan.' } } };
+    });
+    update(s => s.gchat.push({ role: 'user', parts: responses }));
+    onText('\n\n');
+  }
+}
+
+// ---------------------------------------------------------------- gemeinsam
+export const provider = () => (get().settings.provider === 'gemini' ? 'gemini' : 'claude');
+export const providerName = () => (provider() === 'gemini' ? 'Gemini' : 'Claude');
+export const hasKey = () => !!(provider() === 'gemini' ? get().settings.geminiKey : get().settings.apiKey);
+export function send(text, cb) { return provider() === 'gemini' ? sendGemini(text, cb) : sendClaude(text, cb); }
+
+// Einheitliche Anzeige: [{ role: 'u' | 'a', text, plan }]
+export function displayMessages() {
+  const out = [];
+  if (provider() === 'gemini') {
+    for (const m of get().gchat) {
+      const text = m.parts.filter(p => p.text && !p.thought).map(p => p.text).join('').trim();
+      const call = m.parts.find(p => p.functionCall);
+      if (text) out.push({ role: m.role === 'user' ? 'u' : 'a', text });
+      if (call) out.push({ role: 'a', plan: call.functionCall.args?.zusammenfassung || '' });
+    }
+  } else {
+    for (const m of get().chat) {
+      const text = m.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+      const tool = m.content.find(b => b.type === 'tool_use');
+      if (text) out.push({ role: m.role === 'user' ? 'u' : 'a', text });
+      if (tool) out.push({ role: 'a', plan: tool.input?.zusammenfassung || '' });
+    }
+  }
+  return out;
+}
+
+export function clearChat() { update(s => { if (provider() === 'gemini') s.gchat = []; else s.chat = []; }); }

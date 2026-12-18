@@ -35,10 +35,10 @@ function ytId(url) {
 function videoLink(ex) { return get().videos[ex.id] || ex.video || ''; }
 
 // ---------------------------------------------------------------- Router
-const TITLES = { plan: 'Wochenplan', library: 'Übungen', balance: 'Ganzkörper-Balance', workout: 'Training', chat: 'Coach (Claude)' };
+const TITLES = { plan: 'Wochenplan', library: 'Übungen', balance: 'Ganzkörper-Balance', workout: 'Training', chat: 'Coach' };
 function go(t) { tab = t; history.replaceState(null, '', '#' + t); render(); window.scrollTo(0, 0); }
 function render() {
-  $title.textContent = TITLES[tab] || '';
+  $title.textContent = tab === 'chat' ? `Coach (${chat.providerName()})` : (TITLES[tab] || '');
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   ({ plan: renderPlan, library: renderLibrary, balance: renderBalance, workout: renderWorkout, chat: renderChat }[tab] || renderPlan)();
 }
@@ -387,18 +387,18 @@ function mdLite(t) {
 }
 function renderChat() {
   const s = get();
-  const bubbles = [];
-  for (const m of s.chat) {
-    const text = m.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
-    const tool = m.content.find(b => b.type === 'tool_use');
-    if (text) bubbles.push(`<div class="msg ${m.role === 'user' ? 'u' : 'a'}">${m.role === 'user' ? esc(text) : mdLite(text)}</div>`);
-    if (tool) bubbles.push(`<div class="msg a small muted">📋 Planvorschlag erstellt${tool.input?.zusammenfassung ? ': ' + esc(tool.input.zusammenfassung) : ''}</div>`);
-  }
+  const msgs = chat.displayMessages();
+  const bubbles = msgs.map(m => m.plan !== undefined
+    ? `<div class="msg a small muted">📋 Planvorschlag erstellt${m.plan ? ': ' + esc(m.plan) : ''}</div>`
+    : `<div class="msg ${m.role}">${m.role === 'u' ? esc(m.text) : mdLite(m.text)}</div>`);
   if (chatBusy) bubbles.push(`<div class="msg a" id="stream">${streamingText ? mdLite(streamingText) : '…'}</div>`);
-  const noKey = !s.settings.apiKey;
+  const noKey = !chat.hasKey();
+  const hasMsgs = msgs.length > 0;
   $view.innerHTML = `
-    ${noKey ? `<div class="card warn small">Für den Chat brauchst du einen eigenen Anthropic-API-Schlüssel (console.anthropic.com → API Keys). Er wird nur auf diesem Gerät gespeichert. <button style="margin-top:8px" data-action="settings">Schlüssel eintragen</button></div>` : ''}
-    ${s.chat.length ? '' : `<div class="quick">
+    ${noKey ? `<div class="card warn small">${chat.provider() === 'gemini'
+      ? 'Für den Chat brauchst du einen kostenlosen Gemini-Schlüssel: aistudio.google.com → „Get API key" → „Create API key".'
+      : 'Für den Chat mit Claude brauchst du einen Anthropic-API-Schlüssel (console.anthropic.com → API Keys).'} Er wird nur auf diesem Gerät gespeichert. <button style="margin-top:8px" data-action="settings">Schlüssel eintragen</button></div>` : ''}
+    ${hasMsgs ? '' : `<div class="quick">
       <button data-action="quick" data-q="Macht mein Plan Sinn? Was würdest du verbessern?">Macht mein Plan Sinn?</button>
       <button data-action="quick" data-q="Welche Übungen fehlen mir für einen guten Ganzkörperausgleich? Schlag mir einen verbesserten Plan vor.">Was fehlt mir?</button>
       <button data-action="quick" data-q="Wie sollte ich Gewicht und Wiederholungen in den nächsten Wochen steigern?">Wie steigern?</button>
@@ -412,7 +412,7 @@ function renderChat() {
       <textarea id="chat-in" rows="1" placeholder="Frag deinen Coach…" ${chatBusy ? 'disabled' : ''}></textarea>
       <button class="primary" data-action="chat-send" ${chatBusy || noKey ? 'disabled' : ''}>➤</button>
     </div>
-    ${s.chat.length ? '<button class="ghost small muted" data-action="chat-clear">Verlauf löschen</button>' : ''}`;
+    ${hasMsgs ? '<button class="ghost small muted" data-action="chat-clear">Verlauf löschen</button>' : ''}`;
   const ta = document.getElementById('chat-in');
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendChat(); } });
 }
@@ -460,9 +460,15 @@ function settingsModal() {
     <label class="f"><span>Sprechtempo: <b id="rate-v">${s.settings.rate}</b></span><input type="range" id="s-rate" min="0.7" max="1.3" step="0.05" value="${s.settings.rate}"></label>
     <button data-action="test-voice">🔊 Stimme testen</button>
 
-    <h3>Claude-Coach</h3>
-    <label class="f"><span>Anthropic API-Schlüssel</span><input id="s-key" type="password" autocomplete="off" value="${esc(s.settings.apiKey)}" placeholder="sk-ant-…"></label>
-    <p class="muted small">Schlüssel erstellen unter console.anthropic.com → API Keys. Er bleibt nur auf diesem Gerät und geht direkt an Anthropic. Kosten: wenige Cent pro Unterhaltung.</p>
+    <h3>Coach (KI)</h3>
+    <label class="f"><span>Anbieter</span><select id="s-prov">
+      <option value="gemini" ${s.settings.provider === 'gemini' ? 'selected' : ''}>Google Gemini (kostenloses Kontingent)</option>
+      <option value="claude" ${s.settings.provider === 'claude' ? 'selected' : ''}>Anthropic Claude</option></select></label>
+    <label class="f"><span>Gemini API-Schlüssel</span><input id="s-gkey" type="password" autocomplete="off" value="${esc(s.settings.geminiKey)}" placeholder="AIza…"></label>
+    <p class="muted small">Kostenlos unter aistudio.google.com → „Get API key" → „Create API key". Hinweis: Im kostenlosen Kontingent darf Google die Chats zur Verbesserung seiner Modelle verwenden.</p>
+    <label class="f"><span>Gemini-Modell</span><input id="s-gmodel" value="${esc(s.settings.geminiModel)}"></label>
+    <label class="f"><span>Anthropic API-Schlüssel (für Claude)</span><input id="s-key" type="password" autocomplete="off" value="${esc(s.settings.apiKey)}" placeholder="sk-ant-…"></label>
+    <p class="muted small">Schlüssel bleiben nur auf diesem Gerät und gehen direkt an den jeweiligen Anbieter.</p>
 
     <button class="primary big" data-action="save-settings" style="margin-top:10px">Speichern</button>
 
@@ -552,7 +558,7 @@ document.addEventListener('click', e => {
       closeModal(); render(); toast('Gespeichert');
       break;
     }
-    case 'ask-coach': go('chat'); if (get().settings.apiKey && !get().chat.length) sendChat('Macht mein Plan Sinn für einen guten Ganzkörperausgleich? Was fehlt oder ist zu viel?'); break;
+    case 'ask-coach': go('chat'); if (chat.hasKey() && !chat.displayMessages().length) sendChat('Macht mein Plan Sinn für einen guten Ganzkörperausgleich? Was fehlt oder ist zu viel?'); break;
     // Training
     case 'set-done': setDone(); break;
     case 'rest-skip': endRest(); break;
@@ -570,10 +576,10 @@ document.addEventListener('click', e => {
     case 'test-voice': audio.unlock(); update(s => { s.settings.voice = document.getElementById('s-voice').value; s.settings.rate = Number(document.getElementById('s-rate').value); }); audio.speak('Hallo! So klingt deine Trainingsstimme. Füße hüftbreit, Bauch fest.'); break;
     case 'save-settings': update(s => {
       s.profile = { goal: v('p-goal'), level: v('p-level'), equipment: v('p-eq'), limits: v('p-lim') };
-      Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: c('s-bg'), wakeLock: c('s-wake'), voice: v('s-voice'), rate: Number(v('s-rate')), apiKey: v('s-key').trim() });
+      Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: c('s-bg'), wakeLock: c('s-wake'), voice: v('s-voice'), rate: Number(v('s-rate')), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
     }); closeModal(); render(); toast('Gespeichert'); break;
     case 'export': {
-      const blob = new Blob([JSON.stringify({ ...get(), settings: { ...get().settings, apiKey: '' } }, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ ...get(), settings: { ...get().settings, apiKey: '', geminiKey: '' } }, null, 2)], { type: 'application/json' });
       const a2 = document.createElement('a'); a2.href = URL.createObjectURL(blob); a2.download = `trainingsplan-${today()}.json`; a2.click();
       break;
     }
