@@ -150,7 +150,8 @@ async function sendClaude(text, { onText, onProposal }) {
 async function sendGemini(text, { onText, onProposal }) {
   const st = get().settings;
   if (!st.geminiKey) throw new Error('Kein Gemini-Schlüssel hinterlegt. Trage ihn unter Einstellungen ein.');
-  const model = (st.geminiModel || 'gemini-flash-latest').trim();
+  // Bei Überlastung weichen wir auf andere Modelle aus. Innerhalb einer Antwort bleibt es beim selben Modell.
+  let chain = [...new Set([(st.geminiModel || 'gemini-flash-latest').trim(), ...GEMINI_FALLBACKS])];
   update(s => s.gchat.push({ role: 'user', parts: [{ text }] }));
 
   for (let round = 0; round < 4; round++) {
@@ -159,28 +160,7 @@ async function sendGemini(text, { onText, onProposal }) {
       contents: get().gchat,
       tools: [{ functionDeclarations: [{ name: PLAN_TOOL.name, description: PLAN_TOOL.description, parameters: PLAN_TOOL.input_schema }] }],
     });
-    const base = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}`;
-    const opts = { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.geminiKey }, body };
-    let parts = [];
-    let res = null;
-    try {
-      res = await fetch(`${base}:streamGenerateContent?alt=sse`, opts);
-    } catch (e) {
-      res = null; // Netzwerkfehler beim Streamen (z. B. Safari "Load failed"): unten ohne Streaming erneut versuchen
-    }
-    if (res && res.ok) {
-      parts = await readSse(res, onText);
-    } else {
-      if (!res) {
-        try { res = await fetch(`${base}:generateContent`, opts); }
-        catch (e) { throw new Error(`Keine Verbindung zu Google Gemini (${e?.message || e}). Prüfe Internet, VPN oder Inhaltsblocker.`); }
-      }
-      if (!res.ok) throw new Error('Gemini ' + await errText(res));
-      const data = await res.json();
-      parts = data.candidates?.[0]?.content?.parts || [];
-      if (!parts.length && data.promptFeedback?.blockReason) throw new Error('Gemini hat die Anfrage blockiert: ' + data.promptFeedback.blockReason);
-      for (const p of parts) if (p.text && !p.thought) onText(p.text);
-    }
+    const parts = await geminiRequest(st.geminiKey, chain, body, onText, m => { chain = [m]; });
     if (!parts.length) { onText('(Keine Antwort von Gemini erhalten.)'); return; }
     update(s => s.gchat.push({ role: 'model', parts }));
 
@@ -194,6 +174,43 @@ async function sendGemini(text, { onText, onProposal }) {
     update(s => s.gchat.push({ role: 'user', parts: responses }));
     onText('\n\n');
   }
+}
+
+const GEMINI_FALLBACKS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Schickt die Anfrage, wiederholt bei Überlastung (429/500/503) und probiert dann das nächste Modell.
+async function geminiRequest(key, models, body, onText, onModel) {
+  const opts = { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body };
+  let lastErr = null;
+  for (const model of models) {
+    const base = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}`;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (attempt) await sleep(2000);
+      let res = null;
+      try { res = await fetch(`${base}:streamGenerateContent?alt=sse`, opts); } catch { res = null; }
+      if (!res) { // Netzwerkfehler beim Streamen (z. B. Safari "Load failed"): ohne Streaming versuchen
+        try { res = await fetch(`${base}:generateContent`, opts); }
+        catch (e) { lastErr = new Error(`Keine Verbindung zu Google Gemini (${e?.message || e}). Prüfe Internet, VPN oder Inhaltsblocker.`); continue; }
+        if (res.ok) {
+          const data = await res.json();
+          const parts = data.candidates?.[0]?.content?.parts || [];
+          if (!parts.length && data.promptFeedback?.blockReason) throw new Error('Gemini hat die Anfrage blockiert: ' + data.promptFeedback.blockReason);
+          for (const p of parts) if (p.text && !p.thought) onText(p.text);
+          onModel(model);
+          return parts;
+        }
+      } else if (res.ok) {
+        const parts = await readSse(res, onText);
+        onModel(model);
+        return parts;
+      }
+      lastErr = new Error('Gemini ' + await errText(res));
+      if (res.status === 404) break;                          // Modell gibt es nicht: nächstes
+      if (![429, 500, 503].includes(res.status)) throw lastErr; // z. B. falscher Schlüssel: sofort melden
+    }
+  }
+  throw new Error((lastErr?.message || 'Gemini nicht erreichbar') + ' (alle Ausweichmodelle probiert, bitte in einer Minute nochmal versuchen)');
 }
 
 async function errText(res) {
