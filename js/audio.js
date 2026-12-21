@@ -1,4 +1,4 @@
-// Audio: Sprachanweisungen (Web Speech API), Pausen-Timer als Audiodatei (läuft auch bei gesperrtem iPhone),
+// Audio: Sprachansagen (Gemini-Stimme als Audiodatei), Pausen-Timer als Audiodatei (läuft auch bei gesperrtem iPhone),
 // Bildschirm-wach-halten (Wake Lock) und Lock-Screen-Anzeige (Media Session).
 import { get } from './store.js';
 import * as tts from './tts.js';
@@ -6,60 +6,11 @@ import * as tts from './tts.js';
 let player = null;
 let wakeLock = null;
 
-// Spaßstimmen von iOS/macOS, die für Ansagen ungeeignet sind
-const NOVELTY = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|grandma|grandpa|eddy|flo|reed|rocko|sandy|shelley/i;
-
-// Qualität einer Stimme: Premium > Enhanced/Erweitert > normal (Compact). Höher = besser.
-export function voiceQuality(v) {
-  const n = `${v.name} ${v.voiceURI || ''}`.toLowerCase();
-  if (/premium/.test(n)) return 3;
-  if (/enhanced|erweitert|neural|natural/.test(n)) return 2;
-  if (/compact|eloquence/.test(n) || NOVELTY.test(v.name)) return 0;
-  return 1;
-}
-
-function score(v) {
-  const lang = (v.lang || '').toLowerCase().replace('_', '-');
-  return voiceQuality(v) * 10
-    + (lang === 'de-de' ? 3 : 0)                       // Hochdeutsch vor AT/CH
-    + (/anna|helena|petra|markus|yannick|viktor/i.test(v.name) ? 1 : 0)
-    - (NOVELTY.test(v.name) ? 20 : 0)
-    + (v.localService === false ? -1 : 0);             // Online-Stimmen nur als Notlösung
-}
-
-// Alle deutschen Stimmen, beste zuerst. Wichtig, weil iOS sonst bei englischer Systemsprache
-// gern die englische Standardstimme nimmt.
-export function voices() {
-  return (window.speechSynthesis?.getVoices() || [])
-    .filter(v => (v.lang || '').toLowerCase().replace('_', '-').startsWith('de'))
-    .sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name));
-}
-
-export function voiceId(v) { return v.voiceURI || v.name; }
-
-export function voiceLabel(v) {
-  const q = ['Einfach', 'Standard', 'Erweitert', 'Premium'][voiceQuality(v)];
-  return `${v.name.replace(/\s*\((premium|enhanced|erweitert|compact)\)/i, '')} · ${q} (${v.lang})`;
-}
-
-export function pickVoice() {
-  const all = voices();
-  const want = get().settings.voice;
-  return (want && all.find(v => voiceId(v) === want || v.name === want)) || all[0] || null;
-}
-
-// iOS lädt die Stimmen verzögert; erst danach ist getVoices() gefüllt.
-export function onVoicesReady(cb) {
-  if (!('speechSynthesis' in window)) return;
-  if (speechSynthesis.getVoices().length) cb();
-  speechSynthesis.addEventListener?.('voiceschanged', cb);
-}
-
 let voicePlayer = null;
 let speakToken = 0;
 export let lastTtsError = '';
 
-// Spricht den Text: bevorzugt mit Gemini-Stimme (mischt mit Musik), sonst mit der iOS-Stimme.
+// Spricht den Text mit der Gemini-Stimme (Audiodatei, mischt sich mit Musik).
 export async function speak(text) {
   if (!text) return;
   const token = ++speakToken;
@@ -74,30 +25,13 @@ export async function speak(text) {
         voicePlayer.src = url;
         voicePlayer.play().catch(done);
       });
-    } catch (e) { lastTtsError = e.message || String(e); /* auf iOS-Stimme ausweichen */ }
-    if (token !== speakToken) return;
-  }
-  return speakSystem(text);
-}
-
-function speakSystem(text) {
-  return new Promise(resolve => {
-    if (!('speechSynthesis' in window) || !text) return resolve();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'de-DE';
-    const v = pickVoice();
-    if (v) { u.voice = v; u.lang = v.lang; }
-    u.rate = get().settings.rate || 1;
-    u.onend = u.onerror = () => resolve();
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
-  });
+    } catch (e) { lastTtsError = e.message || String(e); }
+  } else lastTtsError = get().settings.geminiKey ? '' : 'kein Gemini-Schlüssel eingetragen';
 }
 
 export function stopSpeaking() {
   speakToken++;
   if (voicePlayer) voicePlayer.pause();
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
 export const prefetchSpeech = tts.prefetch;
 export const GEMINI_VOICES = tts.GEMINI_VOICES;
@@ -117,11 +51,6 @@ export function unlock() {
     voicePlayer.setAttribute('playsinline', '');
     voicePlayer.src = wavUrl(0.1, []);
     voicePlayer.play().catch(() => {});
-  }
-  if (!tts.enabled() && 'speechSynthesis' in window) {
-    const u = new SpeechSynthesisUtterance(' ');
-    u.volume = 0;
-    speechSynthesis.speak(u);
   }
   if (mixMusic()) return; // kein Audio-Element starten, sonst pausiert iOS die Musik
   if (!player) {
