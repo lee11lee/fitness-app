@@ -1,4 +1,5 @@
 import { MUSCLES, PATTERNS, imgUrls, youtubeSearchUrl } from './exercises.js';
+import { anatomyHtml, initBodyMap, handleBodyMapAction } from './bodymap.js';
 import * as store from './store.js';
 import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, uid, isFav, toggleFav } from './store.js';
 import { analyze, fmt, planAsText } from './analysis.js';
@@ -180,10 +181,7 @@ function detailModal(id) {
       ${ex.level ? `<div><div class="pl">Niveau</div><div class="pv">${esc(ex.level)}</div></div>` : ''}
       ${ex.pattern ? `<div><div class="pl">Muster</div><div class="pv">${esc(PATTERNS[ex.pattern]?.name)}</div></div>` : ''}
     </div>` : ''}
-    <div style="margin:10px 0">
-      ${(ex.primary || []).map(m => `<span class="pill p">${esc(MUSCLES[m])}</span>`).join('')}
-      ${(ex.secondary || []).map(m => `<span class="pill">${esc(MUSCLES[m])}</span>`).join('')}
-    </div>
+    ${anatomyHtml(ex)}
 
     <div class="actions">
       <button class="primary" data-action="add-from-detail" data-id="${ex.id}">+ Zum Plan</button>
@@ -207,7 +205,9 @@ function detailModal(id) {
     <button style="align-self:stretch" data-action="save-video" data-id="${ex.id}">Speichern</button></div>
     <p class="muted small">Ein gespeicherter Link wird hier direkt eingebettet. Leer speichern stellt das Standardvideo wieder her.</p>
     ${ex.custom ? `<div class="btn-row" style="margin-top:14px"><button data-action="edit-custom" data-id="${ex.id}">Bearbeiten</button><button class="danger" data-action="del-custom" data-id="${ex.id}">Löschen</button></div>` : ''}
-    ${ex.custom ? (ex.byCoach ? '<p class="muted small" style="margin-top:16px">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : '') : '<p class="muted small" style="margin-top:16px">Bilder: free-exercise-db (Public Domain).</p>'}`);
+    ${ex.custom ? (ex.byCoach ? '<p class="muted small" style="margin-top:16px">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : '') : '<p class="muted small" style="margin-top:16px">Bilder: free-exercise-db (Public Domain).</p>'}
+    <p class="muted small">Körperkarte: js-rich-body-highlighter (MIT-Lizenz).</p>`);
+  initBodyMap($modal);
   if (!vid && videos.canSearch() && !autoVideoTried.has(ex.id)) { autoVideoTried.add(ex.id); searchVideo(ex); }
 }
 
@@ -228,6 +228,7 @@ function customModal(id, dayKey) {
     <label class="f"><span>Hauptmuskeln</span><select id="c-prim" multiple size="6">${Object.entries(MUSCLES).map(([k, v]) => `<option value="${k}" ${ex.primary.includes(k) ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
     <label class="f"><span>Bewegungsmuster</span><select id="c-pat"><option value="">– keins –</option>${Object.entries(PATTERNS).map(([k, v]) => `<option value="${k}" ${ex.pattern === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
     <label class="f"><span>Ausgangsposition</span><textarea id="c-setup" rows="2">${esc(ex.setup)}</textarea></label>
+    <label class="f"><span>Warum so? (welcher Muskel zieht wohin)</span><textarea id="c-why" rows="2" placeholder="z. B. Der Bizeps setzt an der Speiche an, darum Handfläche nach oben drehen.">${esc(ex.why || '')}</textarea></label>
     <label class="f"><span>Ausführung (ein Schritt pro Zeile)</span><textarea id="c-steps" rows="4">${esc(ex.steps.join('\n'))}</textarea></label>
     <label class="f"><span>Darauf achten (eine Zeile pro Punkt)</span><textarea id="c-cues" rows="3">${esc(ex.cues.join('\n'))}</textarea></label>
     <label class="f"><span>Audio-Ansage beim ersten Satz (leer = automatisch)</span><textarea id="c-audio" rows="2">${esc(ex.audio)}</textarea></label>
@@ -585,6 +586,7 @@ document.addEventListener('click', e => {
   if (!el) return;
   if (el.dataset.tab && !el.dataset.action) return go(el.dataset.tab);
   const a = el.dataset.action, d = el.dataset;
+  if (handleBodyMapAction(a, el, exById)) return;
   switch (a) {
     case 'modal-bg': if (e.target === el) closeModal(); break;
     case 'close': closeModal(); break;
@@ -640,7 +642,7 @@ document.addEventListener('click', e => {
         equipment: document.getElementById('c-eq').value, level: old?.level || '',
         primary: [...document.getElementById('c-prim').selectedOptions].map(o => o.value), secondary: old?.secondary || [],
         pattern: document.getElementById('c-pat').value || null,
-        setup: document.getElementById('c-setup').value, steps: lines('c-steps'), cues: lines('c-cues'), mistakes: old?.mistakes || [],
+        why: document.getElementById('c-why').value.trim(), setup: document.getElementById('c-setup').value, steps: lines('c-steps'), cues: lines('c-cues'), mistakes: old?.mistakes || [],
         audio: document.getElementById('c-audio').value, imageUrl: document.getElementById('c-img').value.trim(), video: document.getElementById('c-vid').value.trim(),
         defaults: old?.defaults || { sets: 3, reps: '10', weight: 0, rest: 90 },
       };

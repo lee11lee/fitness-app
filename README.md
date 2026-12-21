@@ -23,4 +23,5 @@ python3 -m http.server 8000
 ```
 
 Bilder: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense / Public Domain).
+Körperkarte: [js-rich-body-highlighter](https://github.com/crmapache/js-rich-body-highlighter) (MIT), Bilder in `img/anatomy/`, Umrisse in `js/bodypaths.js`.
 Schrift: [Barlow](https://github.com/jpt/barlow) (SIL Open Font License), liegt in `fonts/`.
