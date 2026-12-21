@@ -55,6 +55,13 @@ header.top .meta { display: block; margin-top: 5px; min-height: 11px; font: 600 
 header.top .gear { flex: none; margin-bottom: 2px; padding: 8px 10px; gap: 7px; border: 1px solid var(--accent); color: var(--accent); background: none; font: 600 11px/1 var(--semi); letter-spacing: .14em; }
 header.top .gear svg { width: 16px; height: 16px; }
 header.top .gear svg rect { fill: var(--bg); }
+header.top .gear { padding: 7px; }
+header.top .gear.refresh { padding: 7px; position: relative; color: var(--ink-dim); border-color: var(--hair-strong); }
+header.top .gear.refresh svg { width: 17px; height: 17px; }
+header.top .gear.refresh.has-update { color: var(--accent); border-color: var(--accent); }
+header.top .gear.refresh.has-update::after { content: ""; position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; background: var(--accent); }
+header.top .gear.refresh.spin svg { animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 main { width: 100%; padding: 12px var(--pad-x) 24px; }
 
 /* Tab-Leiste: nur Text, aktiver Tab mit Akzentstrich oben */
