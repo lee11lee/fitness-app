@@ -179,12 +179,11 @@ function detailModal(id) {
   const mo = MOTIONS[ex.id];
   openModal(ex.name, `<div data-detail="${esc(ex.id)}"></div>
     ${mo ? `<div class="m3d">
-      <div class="m3d-stage"><span class="m3d-hint">Ziehen zum Drehen</span></div>
+      <div class="m3d-stage"></div>
       <div class="m3d-phase"></div>
       <div class="m3d-ctrl">
         <button class="small" data-m3d-play>Pause</button>
         <div class="seg">${[[0.25, '¼×'], [0.5, '½×'], [1, '1×']].map(([v, t]) => `<button class="small${v === 0.5 ? ' on' : ''}" data-m3d-speed="${v}">${t}</button>`).join('')}</div>
-        <div class="seg">${mo.views.map((v, i) => `<button class="small${i ? '' : ' on'}" data-m3d-view="${i}">${v[0]}</button>`).join('')}</div>
       </div>
     </div>` : ''}
     ${imgs.length > 1 ? `<div class="ex-imgs anim loop" data-action="loop-toggle"><span class="badge">Bewegung</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
@@ -220,10 +219,10 @@ function detailModal(id) {
     <p class="muted small">Ein gespeicherter Link wird hier direkt eingebettet. Leer speichern stellt das Standardvideo wieder her. Videos starten mit doppelter Geschwindigkeit (im Player änderbar).</p>
     ${ex.custom ? `<div class="btn-row" style="margin-top:14px"><button data-action="edit-custom" data-id="${ex.id}">Bearbeiten</button><button class="danger" data-action="del-custom" data-id="${ex.id}">Löschen</button></div>` : ''}
     ${ex.custom ? (ex.byCoach ? '<p class="muted small" style="margin-top:16px">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : '') : '<p class="muted small" style="margin-top:16px">Bilder: free-exercise-db (Public Domain).</p>'}
-    <p class="muted small">Körperkarte: js-rich-body-highlighter (MIT-Lizenz).${mo ? ' 3D-Figur: eigene Animation mit three.js (MIT-Lizenz).' : ''}</p>`);
+    <p class="muted small">Körperkarte: js-rich-body-highlighter (MIT-Lizenz).${mo ? ' Bewegungsanimation: selbst gezeichnet.' : ''}</p>`);
   initBodyMap($modal);
   const m3d = $modal.querySelector('.m3d');
-  if (m3d) import('./motion3d.js').then(async m => { m3d.ctl = await m.mount(m3d, ex); })
+  if (m3d) import('./anatomy2d.js').then(m => { m3d.ctl = m.mount2d(m3d, ex, mo); })
     .catch(() => { m3d.innerHTML = '<p class="muted small">Die 3D-Ansicht läuft auf diesem Gerät nicht.</p>'; });
   videos.mountPlayers($modal);
   if (!vid && videos.canSearch() && !autoVideoTried.has(ex.id)) { autoVideoTried.add(ex.id); searchVideo(ex); }

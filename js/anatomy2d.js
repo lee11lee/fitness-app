@@ -61,9 +61,9 @@ const TORSO = [
 ];
 
 const COLORS = {
-  muscle: ['#b8433a', '#8a2a22'], other: ['#9c3a32', '#702219'], tendon: '#e6d9bf', bone: '#efe4cc',
-  line: 'rgba(40,8,6,.85)', fiberLight: 'rgba(255,214,190,.22)', fiberDark: 'rgba(60,10,8,.28)',
-  act: ['#ff9a45', '#c8561a'], sec: ['#d9663a', '#a33c22'],
+  muscle: ['#d65a4a', '#a8362c', '#661a14'], other: ['#bf4d45', '#8f3029', '#561611'], tendon: '#e6d9bf', bone: '#efe4cc',
+  line: 'rgba(30,6,4,.9)', fiberLight: 'rgba(255,220,200,.2)', fiberDark: 'rgba(50,8,6,.25)',
+  act: ['#ffc07a', '#f5832e', '#b24d16'], sec: ['#f2946a', '#cc5a3c', '#86301f'],
 };
 
 // ---------------------------------------------------------------- Geometrie
@@ -90,9 +90,9 @@ function frames(P, proj, k) {
 }
 // Einheit: s läuft in Segmentlänge, t und Breiten in Metern → mit scale in Pixel
 const WS = 1.4; // Muskeln kräftiger als die Messwerte (trainierter Körper)
-function pt(F, sc, [seg, s, t, wf, wb]) {
+function pt(F, sc, [seg, s, t, wf, wb], ws = WS) {
   const f = F[seg];
-  return { c: [f.o[0] + f.u[0] * s * f.L + f.n[0] * t * sc, f.o[1] + f.u[1] * s * f.L + f.n[1] * t * sc], n: f.n, wf: wf * sc * WS, wb: wb * sc * WS };
+  return { c: [f.o[0] + f.u[0] * s * f.L + f.n[0] * t * sc, f.o[1] + f.u[1] * s * f.L + f.n[1] * t * sc], n: f.n, wf: wf * sc * ws, wb: wb * sc * ws };
 }
 // Catmull-Rom-Unterteilung der Mittellinie samt Breiten
 function sample(ps, per = 8) {
@@ -138,59 +138,66 @@ function ribbonPath(ctx, S, a = 0, b = S.length - 1) {
   ctx.closePath();
 }
 
-function drawRibbon(ctx, spec, F, sc, lvl, effort, dim) {
-  const S = sample(spec.p.map(p => pt(F, sc, p)));
+const LIGHT = [-0.45, -0.89]; // Licht von oben links
+function drawRibbon(ctx, spec, F, sc, lvl, effort) {
+  const S = sample(spec.p.map(p => pt(F, sc, p, spec.m === 'base' ? 1.12 : WS)));
   const N = S.length - 1;
   const isT = spec.m === 'tendon';
   if (spec.m === 'base') {
-    ctx.save(); if (dim) ctx.globalAlpha = 0.55;
-    ribbonPath(ctx, S); ctx.fillStyle = '#3a120e'; ctx.fill(); ctx.restore();
+    ctx.save();
+    ribbonPath(ctx, S);
+    ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = '#120403'; ctx.stroke();
+    ctx.fillStyle = '#3a110d'; ctx.fill(); ctx.restore();
     return;
   }
   const [ta, tb] = spec.ten || [0, 1];
   const ia = Math.round(ta * N), ib = Math.round(tb * N);
   ctx.save();
-  if (dim) ctx.globalAlpha = 0.55;
+  ctx.lineJoin = 'round';
   // Sehnenanteil
   if (isT || ia > 0 || ib < N) {
     ribbonPath(ctx, S);
-    ctx.fillStyle = COLORS.tendon; ctx.fill();
-    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(90,70,50,.6)'; ctx.stroke();
+    const m = S[Math.round(N / 2)];
+    const tg = ctx.createLinearGradient(...edge(m, 1), ...edge(m, -1));
+    tg.addColorStop(0, '#f4ead6'); tg.addColorStop(1, '#bfae8e');
+    ctx.fillStyle = tg; ctx.fill();
+    ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(70,50,35,.7)'; ctx.stroke();
   }
   if (!isT && ib > ia) {
     const a = Math.max(0, ia), b = Math.min(N, ib);
-    const c0 = S[a].c, c1 = S[b].c;
     const mid = S[Math.round((a + b) / 2)];
-    const g = ctx.createLinearGradient(mid.c[0] + mid.n[0] * mid.wf, mid.c[1] + mid.n[1] * mid.wf, mid.c[0] - mid.n[0] * mid.wb, mid.c[1] - mid.n[1] * mid.wb);
+    const lit = mid.n[0] * LIGHT[0] + mid.n[1] * LIGHT[1] >= 0 ? 1 : -1;
+    const g = ctx.createLinearGradient(...edge(mid, lit), ...edge(mid, -lit));
     const pal = lvl === 2 ? COLORS.act : lvl === 1 ? COLORS.sec : spec.m === 'other' ? COLORS.other : COLORS.muscle;
-    g.addColorStop(0, pal[0]); g.addColorStop(0.55, pal[0]); g.addColorStop(1, pal[1]);
-    if (lvl && !dim) { ctx.shadowColor = lvl === 2 ? 'rgba(255,140,50,.9)' : 'rgba(230,100,50,.5)'; ctx.shadowBlur = (lvl === 2 ? 18 : 8) * (0.4 + 0.6 * effort); }
+    g.addColorStop(0, pal[0]); g.addColorStop(0.45, pal[1]); g.addColorStop(1, pal[2]);
+    if (lvl === 2) { ctx.shadowColor = 'rgba(255,150,60,.85)'; ctx.shadowBlur = 14 * (0.35 + 0.65 * effort); }
     ribbonPath(ctx, S, a, b);
     ctx.fillStyle = g; ctx.fill();
     ctx.shadowBlur = 0;
     // Fasern
     ctx.save(); ribbonPath(ctx, S, a, b); ctx.clip();
-    const nf = Math.max(4, Math.round((Math.max(...S.map(q => q.wf + q.wb))) / 2.2));
+    const wmax = Math.max(...S.slice(a, b + 1).map(q => q.wf + q.wb));
+    const nf = Math.max(3, Math.round(wmax / 3.2));
+    ctx.lineWidth = 0.7;
     for (let f = 1; f < nf; f++) {
       const k = -1 + 2 * f / nf;
       ctx.beginPath();
       for (let i = a; i <= b; i++) { const e = edge(S[i], k); i === a ? ctx.moveTo(e[0], e[1]) : ctx.lineTo(e[0], e[1]); }
-      ctx.strokeStyle = f % 2 ? COLORS.fiberLight : COLORS.fiberDark; ctx.lineWidth = 0.9; ctx.stroke();
+      ctx.strokeStyle = f % 2 ? COLORS.fiberLight : COLORS.fiberDark; ctx.stroke();
     }
-    // Glanzlicht (Rundung)
+    // Glanzlicht auf der beleuchteten Seite
     ctx.beginPath();
-    for (let i = a; i <= b; i++) { const e = edge(S[i], 0.45); i === a ? ctx.moveTo(e[0], e[1]) : ctx.lineTo(e[0], e[1]); }
-    ctx.strokeStyle = lvl ? 'rgba(255,235,200,.35)' : 'rgba(255,200,180,.16)'; ctx.lineWidth = Math.max(2, mid.wf * 0.5); ctx.lineCap = 'round'; ctx.stroke();
+    for (let i = a; i <= b; i++) { const e = edge(S[i], 0.5 * lit); i === a ? ctx.moveTo(e[0], e[1]) : ctx.lineTo(e[0], e[1]); }
+    ctx.strokeStyle = lvl ? 'rgba(255,240,215,.32)' : 'rgba(255,215,195,.14)'; ctx.lineWidth = Math.max(1.5, (lit > 0 ? mid.wf : mid.wb) * 0.45); ctx.lineCap = 'round'; ctx.stroke();
     // Sehnenquerstreifen (z. B. Sixpack)
     for (const q of spec.bands || []) {
       const s = S[Math.round(a + (b - a) * q)];
-      const e0 = edge(s, 1.2), e1 = edge(s, -1.2);
-      ctx.beginPath(); ctx.moveTo(e0[0], e0[1]); ctx.lineTo(e1[0], e1[1]); ctx.strokeStyle = COLORS.tendon; ctx.lineWidth = 2; ctx.stroke();
+      const e0 = edge(s, 1.3), e1 = edge(s, -1.3);
+      ctx.beginPath(); ctx.moveTo(e0[0], e0[1]); ctx.lineTo(e1[0], e1[1]); ctx.strokeStyle = '#e6d9bf'; ctx.lineWidth = 1.8; ctx.stroke();
     }
     ctx.restore();
     ribbonPath(ctx, S, a, b);
-    ctx.lineWidth = 1.2; ctx.strokeStyle = COLORS.line; ctx.stroke();
-    void c0; void c1;
+    ctx.lineWidth = 1; ctx.strokeStyle = COLORS.line; ctx.stroke();
   }
   ctx.restore();
 }
@@ -202,23 +209,24 @@ function bone(ctx, x, y, rx, ry, rot = 0) {
 
 function drawHead(ctx, F, sc) {
   const f = F.hd;
-  const c = [f.o[0] + f.u[0] * f.L * 1.0, f.o[1] + f.u[1] * f.L * 1.0];
-  const ang = Math.atan2(f.u[1], f.u[0]) + Math.PI / 2;
+  const c = [f.o[0] + f.u[0] * f.L, f.o[1] + f.u[1] * f.L];
   const at = (s, t) => [c[0] + f.u[0] * s * sc + f.n[0] * t * sc, c[1] + f.u[1] * s * sc + f.n[1] * t * sc];
-  // Schädel
+  const ang = Math.atan2(f.u[1], f.u[0]) + Math.PI / 2;
   ctx.save();
-  ctx.beginPath(); ctx.ellipse(c[0], c[1], 0.085 * sc, 0.1 * sc, ang, 0, Math.PI * 2);
-  const g = ctx.createRadialGradient(...at(0.04, 0.03), 0.01 * sc, ...c, 0.12 * sc);
-  g.addColorStop(0, '#f6eddb'); g.addColorStop(1, '#cdbd9f');
-  ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(80,60,40,.8)'; ctx.stroke();
-  // Kiefer und Gesicht
-  const j = [at(-0.03, 0.075), at(-0.09, 0.08), at(-0.11, 0.045), at(-0.1, -0.005), at(-0.055, -0.025)];
-  ctx.beginPath(); ctx.moveTo(...j[0]); j.slice(1).forEach(p => ctx.lineTo(...p)); ctx.closePath();
-  ctx.fillStyle = '#d9cbb0'; ctx.fill(); ctx.stroke();
-  // Augenhöhle, Jochbein, Ohr
-  ctx.beginPath(); ctx.ellipse(...at(0.0, 0.06), 0.022 * sc, 0.018 * sc, ang, 0, Math.PI * 2); ctx.fillStyle = '#4a3428'; ctx.fill();
-  ctx.beginPath(); ctx.moveTo(...at(-0.03, 0.07)); ctx.lineTo(...at(-0.035, -0.02)); ctx.strokeStyle = 'rgba(80,60,40,.6)'; ctx.stroke();
-  ctx.beginPath(); ctx.ellipse(...at(-0.015, -0.03), 0.012 * sc, 0.022 * sc, ang, 0, Math.PI * 2); ctx.fillStyle = '#e2d4b8'; ctx.fill(); ctx.stroke();
+  ctx.lineJoin = 'round';
+  // Schädelprofil: Hinterkopf, Stirn, Nasenbein, Oberkiefer, Kinn, Kieferwinkel
+  const prof = [[0.0, -0.085], [0.06, -0.06], [0.095, -0.005], [0.085, 0.05], [0.045, 0.082], [0.022, 0.088], [0.0, 0.098], [-0.03, 0.09], [-0.05, 0.092], [-0.075, 0.084], [-0.105, 0.078], [-0.122, 0.06], [-0.118, 0.03], [-0.09, -0.005], [-0.06, -0.02], [-0.045, -0.06]];
+  const pts = prof.map(([s, t]) => at(s, t));
+  ctx.beginPath(); ctx.moveTo(...pts[0]);
+  for (let i = 1; i <= pts.length; i++) { const p0 = pts[i - 1], p1 = pts[i % pts.length]; ctx.quadraticCurveTo(p0[0], p0[1], (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2); }
+  ctx.closePath();
+  const g = ctx.createLinearGradient(...at(0.08, 0.06), ...at(-0.08, -0.06));
+  g.addColorStop(0, '#f6eddb'); g.addColorStop(1, '#bba98a');
+  ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(60,44,30,.85)'; ctx.stroke();
+  // Kaumuskel und Schläfenmuskel (Muskelfarbe), Augenhöhle, Jochbogen, Zähne
+  ctx.beginPath(); ctx.ellipse(...at(0.02, 0.062), 0.02 * sc, 0.017 * sc, ang, 0, Math.PI * 2); ctx.fillStyle = '#3b2a20'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(...at(-0.005, 0.075)); ctx.lineTo(...at(-0.01, -0.02)); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(230,215,190,.9)'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(...at(-0.06, 0.088)); ctx.lineTo(...at(-0.075, 0.085)); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(60,44,30,.7)'; ctx.stroke();
   ctx.restore();
 }
 
@@ -269,10 +277,7 @@ function drawPlate(ctx, P, proj, sc, front) {
   ctx.save();
   if (front) {
     // Hantelscheibe vorne: halbtransparent, damit die Figur sichtbar bleibt
-    ctx.globalAlpha = 0.28;
-    ctx.beginPath(); ctx.arc(c[0], c[1], 0.225 * sc, 0, Math.PI * 2); ctx.fillStyle = '#111'; ctx.fill();
-    ctx.globalAlpha = 0.8; ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(227,204,174,.6)'; ctx.stroke();
-    ctx.beginPath(); ctx.arc(c[0], c[1], 0.16 * sc, 0, Math.PI * 2); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(227,204,174,.25)'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(c[0], c[1], 0.225 * sc, 0, Math.PI * 2); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(227,204,174,.4)'; ctx.stroke();
   }
   ctx.globalAlpha = 1;
   ctx.beginPath(); ctx.arc(c[0], c[1], 0.016 * sc, 0, Math.PI * 2); ctx.fillStyle = '#d6d0c6'; ctx.fill();
@@ -282,6 +287,7 @@ function drawPlate(ctx, P, proj, sc, front) {
 // ---------------------------------------------------------------- Zeichnen
 export function makeAnatomy2D(canvas, M, levels) {
   const ctx = canvas.getContext('2d');
+  const off = document.createElement('canvas'), oc = off.getContext('2d');
   // Bildausschnitt über den ganzen Ablauf bestimmen (Seitenansicht: z → rechts, y → oben)
   let box = [1e9, 1e9, -1e9, -1e9];
   for (let i = 0; i <= 24; i++) {
@@ -289,7 +295,8 @@ export function makeAnatomy2D(canvas, M, levels) {
     const pts = [P.P, P.S, P.N, P.head, ...P.sh, ...P.el, ...P.wr, ...P.hip, ...P.kn, ...P.an, ...P.feet.flatMap(f => [f.heel, f.toe])];
     if (P.bar) pts.push([0, P.bar.c[1] + 0.23, P.bar.c[2] - 0.23], [0, P.bar.c[1] - 0.23, P.bar.c[2] + 0.23]);
     if (M.props.pullbar) pts.push([0, M.props.pullbar.bar + 0.05, 0]);
-    pts.push([0, 0, 0]);
+    if (!M.props.pullbar) pts.push([0, 0, 0]);
+    pts.push(...[[0.13, 0.13], [-0.13, -0.13], [0.13, -0.13], [-0.13, 0.13]].map(([a, b]) => [0, P.head[1] + a, P.head[2] + b]));
     for (const p of pts) { box[0] = Math.min(box[0], p[2]); box[1] = Math.min(box[1], p[1]); box[2] = Math.max(box[2], p[2]); box[3] = Math.max(box[3], p[1] + (p === P.head ? 0.13 : 0)); }
   }
   return function draw(P, effort) {
@@ -303,24 +310,29 @@ export function makeAnatomy2D(canvas, M, levels) {
     const lv = m => levels[m] || 0;
     // Index 1 = hintere Körperseite (gedimmt), Index 0 = vordere
     const far = frames(P, proj, 1), near = frames(P, proj, 0);
-    ctx.save(); ctx.globalAlpha = 0.6;
-    const group = (list, F, dim) => list.forEach(r => drawRibbon(ctx, r, F, sc, lv(r.m), effort, dim));
-    drawHand(ctx, P, proj, 1, sc);
-    group(BASE_ARM, far, true); group(ARM, far, true);
-    drawLimbBones(ctx, P, proj, 1, sc);
-    group(BASE_LEG, far, true); group(LEG, far, true);
+    ctx.save();
     ctx.restore();
-    group(BASE_TORSO, near, false); group(TORSO, near, false);
+    // Hintere Körperseite auf eigener Ebene zeichnen und abdunkeln
+    if (off.width !== W || off.height !== H) { off.width = W; off.height = H; }
+    oc.clearRect(0, 0, W, H);
+    const groupOn = (c, list, F) => list.forEach(r => drawRibbon(c, r, F, sc, lv(r.m), effort));
+    drawHand(oc, P, proj, 1, sc);
+    groupOn(oc, BASE_ARM, far); groupOn(oc, ARM, far);
+    drawLimbBones(oc, P, proj, 1, sc);
+    groupOn(oc, BASE_LEG, far); groupOn(oc, LEG, far);
+    oc.globalCompositeOperation = 'source-atop'; oc.fillStyle = 'rgba(12,4,3,.5)'; oc.fillRect(0, 0, W, H); oc.globalCompositeOperation = 'source-over';
+    ctx.drawImage(off, 0, 0);
+    const group = (list, F) => groupOn(ctx, list, F);
+    group(BASE_TORSO, near); group(TORSO, near);
     drawHead(ctx, near, sc);
     drawLimbBones(ctx, P, proj, 0, sc);
-    group(BASE_LEG, near, false); group(LEG, near, false);
-    group(BASE_ARM, near, false); group(ARM, near, false);
+    group(BASE_LEG, near); group(LEG, near);
+    group(BASE_ARM, near); group(ARM, near);
     drawHand(ctx, P, proj, 0, sc);
     drawPlate(ctx, P, proj, sc, true);
     if (M.props.pullbar) {
       const c = proj([0, M.props.pullbar.bar, 0]);
       ctx.beginPath(); ctx.arc(c[0], c[1], 0.022 * sc, 0, Math.PI * 2); ctx.fillStyle = '#d6d0c6'; ctx.fill();
-      ctx.strokeStyle = 'rgba(227,204,174,.35)'; ctx.beginPath(); ctx.moveTo(c[0] - 0.5 * sc, c[1]); ctx.lineTo(c[0] - 0.05 * sc, c[1]); ctx.stroke();
     }
   };
 }
