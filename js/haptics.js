@@ -1,30 +1,31 @@
 // Spürbares Feedback beim Tippen. Android: Vibration-API. iPhone (iOS 18+): Safari hat keine Vibration-API,
-// löst aber beim Umschalten eines <input switch> ein kurzes Haptik-Signal aus – das nutzen wir unsichtbar.
-let label = null;
-
+// löst aber beim Umschalten eines <input switch> ein kurzes Haptik-Signal aus. Dafür wird bei jedem Tipp
+// ein unsichtbarer Schalter kurz in <head> gehängt, angeklickt und wieder entfernt (wie die Bibliothek ios-haptics).
 export function haptic() {
   try {
     if (navigator.vibrate) { navigator.vibrate(12); return; }
-    if (!label) {
-      label = document.createElement('label');
-      label.setAttribute('aria-hidden', 'true');
-      label.dataset.haptic = '';
-      label.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
-      const input = document.createElement('input');
-      input.type = 'checkbox';
-      input.setAttribute('switch', '');
-      input.tabIndex = -1;
-      label.appendChild(input);
-      document.body.appendChild(label);
-    }
+    const label = document.createElement('label');
+    label.ariaHidden = 'true';
+    label.style.display = 'none';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.setAttribute('switch', '');
+    label.appendChild(input);
+    document.head.appendChild(label);
     label.click();
+    label.remove();
   } catch { }
 }
 
-// Bei jedem Tipp auf eine Schaltfläche, einen Reiter oder einen Schalter.
+// Nur bei echten Schaltflächen und Reitern. NIE bei Eingabefeldern, Auswahllisten oder Flächen,
+// die nur Behälter sind (z. B. der Fensterhintergrund mit data-action="modal-bg"): Der Haptik-Klick
+// stiehlt auf iOS sonst den Fokus, und Felder und Listen lassen sich nicht mehr antippen.
 export function installHaptics() {
   document.addEventListener('click', e => {
-    if (e.target.closest?.('[data-haptic]')) return;
-    if (e.target.closest?.('button, .btn, [data-action], [data-tab], label.toggle, select, summary')) haptic();
+    const t = e.target;
+    if (!t.closest || t.closest('input, select, textarea, label.f, option')) return;
+    const el = t.closest('button, .btn, [data-tab], label.toggle, summary, [data-action]');
+    if (!el || el.dataset.action === 'modal-bg') return;
+    haptic();
   }, true);
 }
