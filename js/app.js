@@ -558,12 +558,12 @@ function siriTested(at) {
 }
 function siriModal() {
   openModal('Satz per Siri abschließen', `
-    <p>Du sagst „Hey Siri, Set done“ in die AirPods, und die App hakt den Satz ab und startet die Pause. Einmal einrichten:</p>
+    <p>Du sagst „Hey Siri, Satz fertig“ in die AirPods, und die App hakt den Satz ab und startet die Pause. Einmal einrichten:</p>
     <ol class="steps">
       <li>Kopiere deine persönliche Adresse.<br><button data-action="siri-copy" style="margin-top:8px">Adresse kopieren</button></li>
       <li>Öffne einen neuen Kurzbefehl in der App „Shortcuts“.<br><a class="btn" style="margin-top:8px" href="shortcuts://create-shortcut">Shortcuts öffnen</a></li>
       <li>Suche die Aktion <b>Get Contents of URL</b>, tippe sie an und füge die Adresse ins Feld <b>URL</b> ein.</li>
-      <li>Tippe oben auf den Namen, dann <b>Rename</b>, und nenne ihn <b>Set done</b>. Spricht dein Siri Deutsch, nimm „Satz fertig“.</li>
+      <li>Tippe oben auf den Namen, dann <b>Rename</b>, und nenne ihn <b>Satz fertig</b>. Der Name ist der Befehl, den du Siri sagst.</li>
       <li>Starte ihn einmal mit dem Play-Knopf und erlaube den Zugriff auf ntfy.sh (<b>Always Allow</b>, falls angeboten).</li>
       <li>Komm hierher zurück. Unten steht dann, ob es geklappt hat.</li>
     </ol>
@@ -571,7 +571,7 @@ function siriModal() {
     <h3>Im Training</h3>
     <p>Lass die App offen und das iPhone entsperrt liegen. Gezählt werden die Wiederholungen und das Gewicht, die gerade eingetragen sind. In der Pause passiert nichts, wenn du es nochmal sagst. Ohne Internet geht es nicht.</p>
     <h3>Wenn es laut ist</h3>
-    <p>Statt „Hey Siri“ zu rufen, kannst du den Stiel eines AirPods gedrückt halten und nur „Set done“ sagen (falls „Press and Hold“ in den AirPods-Einstellungen auf Siri steht).</p>
+    <p>Statt „Hey Siri“ zu rufen, kannst du den Stiel eines AirPods gedrückt halten und nur „Satz fertig“ sagen (falls „Press and Hold“ in den AirPods-Einstellungen auf Siri steht).</p>
     <p class="muted small">Das Signal läuft über den kostenlosen Dienst ntfy.sh. Übertragen wird nur „jetzt“, keine Trainingsdaten. Gib die Adresse nicht weiter, sonst können andere deine Sätze abhaken.</p>
     ${siri.isOn() ? '<button class="ghost small danger" data-action="siri-off">Siri ausschalten</button>' : ''}`);
   siri.stop(); siriSync();
@@ -721,7 +721,7 @@ function settingsModal() {
     <button style="width:100%" data-action="test-voice">Stimme testen</button>
 
     <h3>Satz per Siri abschließen</h3>
-    <p class="muted small">„Hey Siri, Set done“ hakt den Satz ab, ohne dass du das iPhone anfasst.</p>
+    <p class="muted small">„Hey Siri, Satz fertig“ hakt den Satz ab, ohne dass du das iPhone anfasst.</p>
     <button style="width:100%" data-action="siri">${s.settings.siriOn ? 'Eingerichtet · Anleitung und Test' : 'Einrichten'}</button>
 
     <h3>Coach (KI)</h3>
