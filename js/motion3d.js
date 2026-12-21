@@ -3,7 +3,12 @@
 // Die Figur ist aus einfachen Körpern gebaut; die Muskeln sind eigene Formen, die sich je nach
 // Beteiligung einfärben (Hauptmuskel kräftig, Hilfsmuskel schwächer) und beim Heben heller werden.
 import * as THREE from './vendor/three.min.js';
-import { MOTIONS, BODY, BAR } from './motions.js';
+import { MOTIONS, BAR } from './motions.js';
+import { loadMuscleman, buildMuscleman } from './muscleman.js';
+
+// Modell nur einmal laden und zwischen Übungen teilen
+let modelP = null;
+const getModel = () => (modelP ||= loadMuscleman('models/').catch(e => { modelP = null; throw e; }));
 
 const C = { skin: 0x6f665c, joint: 0x5b534b, accent: 0xB8621B, metal: 0xc9c2b8, plate: 0x1d1b19, pad: 0x26221f, ink: 0xE3CCAE };
 const V = a => new THREE.Vector3(a[0], a[1], a[2]);
@@ -176,7 +181,6 @@ function poseFigure(fig, props, P) {
     const isTrunk = mu.seg === 'thorax' || mu.seg === 'abdomen';
     placeIn(mu.m, o, isTrunk ? { ...b, sx: mu.s ? 1 : -1 } : b, mu.pos, mu.rad);
   }
-  if (props.barbell && P.bar) props.barbell.position.copy(V(P.bar.c));
 }
 
 function colorMuscles(fig, effort) {
@@ -192,7 +196,7 @@ function colorMuscles(fig, effort) {
 }
 
 // ---------------------------------------------------------------- Öffentliche API
-export function mount(el, ex) {
+export async function mount(el, ex, { style = 'muscle' } = {}) {
   const M = MOTIONS[ex.id];
   if (!M) return null;
   const levels = {};
@@ -213,8 +217,15 @@ export function mount(el, ex) {
   const rim = new THREE.DirectionalLight(0xE3CCAE, 1.1); rim.position.set(-3, 2, -3); scene.add(rim);
   const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 30);
 
-  const fig = buildFigure(scene, levels);
   const props = buildProps(scene, M.props);
+  let apply;
+  if (style === 'muscle') {
+    const mm = buildMuscleman(scene, await getModel());
+    apply = P => { mm.setPose(P); mm.setLevels(levels, P.effort ?? 0.5); };
+  } else {
+    const fig = buildFigure(scene, levels);
+    apply = P => { poseFigure(fig, props, P); colorMuscles(fig, P.effort ?? 0.5); };
+  }
 
   const st = { t: 0, speed: 0.5, playing: true, az: M.views[0][1], el: M.views[0][2], last: performance.now(), raf: 0, visible: true };
   const target = V(M.target);
@@ -222,7 +233,8 @@ export function mount(el, ex) {
 
   function setCam() {
     const az = st.az * Math.PI / 180, elv = st.el * Math.PI / 180;
-    camera.position.set(target.x + Math.sin(az) * Math.cos(elv) * M.dist, target.y + Math.sin(elv) * M.dist, target.z + Math.cos(az) * Math.cos(elv) * M.dist);
+    const d = M.dist * Math.max(1, 0.8 / camera.aspect); // Hochformat: weiter weg, damit die Geräte drauf bleiben
+    camera.position.set(target.x + Math.sin(az) * Math.cos(elv) * d, target.y + Math.sin(elv) * d, target.z + Math.cos(az) * Math.cos(elv) * d);
     camera.lookAt(target);
   }
   function resize() {
@@ -237,8 +249,8 @@ export function mount(el, ex) {
     const dt = Math.min(0.1, (now - st.last) / 1000); st.last = now;
     if (st.playing) st.t = (st.t + dt * st.speed / M.duration) % 1;
     const P = M.pose(st.t);
-    poseFigure(fig, props, P);
-    colorMuscles(fig, P.effort ?? 0.5);
+    apply(P);
+    if (props.barbell && P.bar) props.barbell.position.copy(V(P.bar.c));
     if (P.label !== lastLabel && label) { label.textContent = P.label || ''; lastLabel = P.label; }
     setCam();
     renderer.render(scene, camera);
@@ -283,7 +295,7 @@ export function mount(el, ex) {
     cancelAnimationFrame(st.raf); ro.disconnect(); io.disconnect();
     document.removeEventListener('visibilitychange', vis);
     renderer.dispose();
-    scene.traverse(o => { if (o.material) o.material.dispose?.(); if (o.geometry && ![sphere, cyl, box].includes(o.geometry)) o.geometry.dispose(); });
+    scene.traverse(o => { if (o.material) o.material.dispose?.(); if (o.geometry && ![sphere, cyl, box].includes(o.geometry) && !o.geometry.userData.shared) o.geometry.dispose(); });
   }
   // Für Tests: Zeitpunkt setzen und ein Bild rendern
   return { st, seek(t) { st.t = t; st.playing = false; frame(performance.now()); }, dispose };

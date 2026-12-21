@@ -17,11 +17,11 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const ease = k => k * k * (3 - 2 * k);
 const clamp01 = k => Math.max(0, Math.min(1, k));
 
-// Körpermaße (ca. 1,78 m)
+// Körpermaße (1,78 m), abgeglichen mit dem Muskelmann-Modell (MakeHuman), damit Hände und Füße genau sitzen
 export const BODY = {
-  thigh: 0.44, shin: 0.43, ankleH: 0.08, hipHalf: 0.09,
-  lowSpine: 0.24, upSpine: 0.27, shoulderHalf: 0.18, shoulderDrop: 0.04,
-  upperArm: 0.29, forearm: 0.26, hand: 0.07,
+  thigh: 0.43, shin: 0.449, ankleH: 0.074, hipHalf: 0.11,
+  lowSpine: 0.27, upSpine: 0.31, shoulderHalf: 0.19, shoulderDrop: 0.11,
+  upperArm: 0.26, forearm: 0.275, hand: 0.075,
 };
 const ARM2 = BODY.forearm + BODY.hand; // Ellbogen bis Griffmitte
 
@@ -55,7 +55,7 @@ function torso(P, S, N, R = [1, 0, 0], shoulderLift = 0) {
   const fwd = norm(cross(R, up2));
   const sh = [-1, 1].map(s => add(add(N, mul(up2, -BODY.shoulderDrop + shoulderLift)), mul(R, s * BODY.shoulderHalf)));
   const hip = [-1, 1].map(s => add(P, mul(R, s * BODY.hipHalf)));
-  return { P, S, N, R, up1, up2, fwd, sh, hip, head: add(add(N, mul(up2, 0.13)), mul(fwd, 0.02)) };
+  return { P, S, N, R, up1, up2, fwd, sh, hip, head: add(add(N, mul(up2, 0.15)), mul(fwd, 0.03)) };
 }
 
 function arms(T, grips, poles) {
@@ -97,14 +97,14 @@ function backSquat(t) {
   const hy = lerp(BODY.ankleH + BODY.thigh + BODY.shin - 0.015, 0.47, d);
   const hz = lerp(0.06, -0.21, d);
   // Oberkörperneigung so, dass die Stange (oben auf dem Trapez, 5 cm hinter der Wirbelsäule) über der Fußmitte bleibt
-  const L = BODY.lowSpine + BODY.upSpine - 0.04, back = 0.06, midfoot = 0.045;
+  const L = BODY.lowSpine + BODY.upSpine - 0.07, back = 0.07, midfoot = 0.045;
   const Rr = Math.hypot(L, back), phi = Math.atan2(back, L);
   const th = Math.asin(Math.max(-1, Math.min(1, (midfoot - hz) / Rr))) + phi;
   const up = [0, Math.cos(th), Math.sin(th)];
   const P = [0, hy, hz];
   const S = add(P, mul(up, BODY.lowSpine)), N = add(S, mul(up, BODY.upSpine));
   const T = torso(P, S, N);
-  const bar = add(add(N, mul(up, -0.04)), mul(T.fwd, -back));
+  const bar = add(add(N, mul(up, -0.07)), mul(T.fwd, -back));
   const out = 22 * Math.PI / 180;
   const an = [-1, 1].map(s => [s * 0.17, BODY.ankleH, 0]);
   const L2 = legs(T, an, [-1, 1].map(s => [s * Math.sin(out), 0.05, Math.cos(out)]));
@@ -126,9 +126,9 @@ function benchPress(t) {
     [0.78, 1, 0, 'Hochdrücken: leicht Richtung Gesicht zurück'],
     [1.00, 0, 0, 'Oben: Stange über den Schultern'],
   ]);
-  const P = [0, BENCH.top + 0.09, 0.2];
-  const S = [0, BENCH.top + 0.13, -0.035];     // leichter Bogen im oberen Rücken
-  const N = [0, BENCH.top + 0.08, -0.30];
+  const P = [0, BENCH.top + 0.09, 0.22];
+  const S = [0, BENCH.top + 0.13, -0.045];     // leichter Bogen im oberen Rücken
+  const N = [0, BENCH.top + 0.09, -0.35];
   const T = torso(P, S, N);
   const shy = T.sh[0][1], shz = T.sh[0][2];
   const reach = BODY.upperArm + ARM2, gx = 0.33, dx = gx - BODY.shoulderHalf;
@@ -146,7 +146,7 @@ function benchPress(t) {
 }
 
 // ---------------------------------------------------------------- Klimmzug
-const PULL = { bar: 2.25, grip: 0.36, postX: 0.85 };
+const PULL = { bar: 2.4, grip: 0.36, postX: 0.85 };
 function pullUp(t) {
   const [e] = track(t, [[0.08, 1, 1], [0.18, 1, 0], [0.88, 0, 0], [0.96, 0, 1], [1, 1, 1]]); // Schultern oben (1) / runter (0)
   const [p, k] = track(t, [
@@ -161,7 +161,7 @@ function pullUp(t) {
   const up = [0, Math.cos(lean), -Math.sin(lean)];
   const reach = BODY.upperArm + ARM2, dx = PULL.grip - BODY.shoulderHalf;
   const hang = PULL.bar - Math.sqrt(reach * reach - dx * dx) + 0.005;    // Schulterhöhe im toten Hang
-  const ny = hang + BODY.shoulderDrop - 0.05 + 0.05 * (1 - e) + 0.53 * p;
+  const ny = hang + BODY.shoulderDrop - 0.05 + 0.05 * (1 - e) + 0.47 * p;
   const N = [0, ny, lerp(0, -0.13, p)];
   const S = sub(N, mul(up, BODY.upSpine));
   const P = sub(S, mul(up, BODY.lowSpine));
@@ -186,17 +186,17 @@ function pullUp(t) {
 // duration = Sekunden pro Wiederholung bei 1×; target = Blickpunkt; views = Kamerawinkel (Azimut/Elevation in Grad)
 export const MOTIONS = {
   back_squat: {
-    duration: 5, pose: backSquat, target: [0, 0.95, 0.02], dist: 3.6,
+    duration: 5, pose: backSquat, target: [0, 0.9, 0.02], dist: 3.5,
     views: [['Schräg', 50, 8], ['Seite', 72, 10], ['Vorne', 0, 6]],
     props: { barbell: true, floor: true },
   },
   bench_press: {
-    duration: 5, pose: benchPress, target: [0, 0.6, -0.05], dist: 3.0,
+    duration: 5, pose: benchPress, target: [0, 0.62, -0.05], dist: 2.6,
     views: [['Schräg', 55, 22], ['Seite', 75, 8], ['Oben', 150, 55]],
     props: { barbell: true, bench: BENCH, floor: true },
   },
   pullup: {
-    duration: 5, pose: pullUp, target: [0, 1.5, 0], dist: 4.4,
+    duration: 5, pose: pullUp, target: [0, 1.5, 0], dist: 4.3,
     views: [['Schräg', 40, 6], ['Seite', 70, 6], ['Hinten', 180, 8]],
     props: { pullbar: PULL, floor: true },
   },

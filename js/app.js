@@ -222,7 +222,7 @@ function detailModal(id) {
     <p class="muted small">Körperkarte: js-rich-body-highlighter (MIT-Lizenz).${mo ? ' 3D-Figur: eigene Animation mit three.js (MIT-Lizenz).' : ''}</p>`);
   initBodyMap($modal);
   const m3d = $modal.querySelector('.m3d');
-  if (m3d) import('./motion3d.js').then(m => { m3d.ctl = m.mount(m3d, ex); })
+  if (m3d) import('./motion3d.js').then(async m => { m3d.ctl = await m.mount(m3d, ex); })
     .catch(() => { m3d.innerHTML = '<p class="muted small">Die 3D-Ansicht läuft auf diesem Gerät nicht.</p>'; });
   videos.mountPlayers($modal);
   if (!vid && videos.canSearch() && !autoVideoTried.has(ex.id)) { autoVideoTried.add(ex.id); searchVideo(ex); }
