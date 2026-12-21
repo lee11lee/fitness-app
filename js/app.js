@@ -527,13 +527,15 @@ function settingsModal() {
 
     <button class="primary big" data-action="save-settings" style="margin-top:10px">Speichern</button>
 
-    <h3>Daten</h3>
+    <h3>Sicherung</h3>
+    <p class="muted small">Plan, Favoriten, eigene Übungen, Videos, Verlauf und Chat liegen nur in diesem Browser. ${s.settings.lastBackup ? `Letzte Sicherung: <b>${new Date(s.settings.lastBackup).toLocaleDateString('de-DE')}</b>.` : '<b>Noch keine Sicherung.</b>'}</p>
+    <label class="toggle"><input type="checkbox" id="b-keys"> API-Schlüssel mitsichern (Datei dann nicht weitergeben)</label>
     <div class="btn-row">
-      <button data-action="export">Sichern (JSON)</button>
-      <label class="btn">Wiederherstellen<input type="file" id="import" accept="application/json" hidden></label>
+      <button data-action="export">Sichern</button>
+      <label class="btn">Wiederherstellen<input type="file" id="import" accept=".json,application/json,text/plain" hidden></label>
     </div>
+    <p class="muted small">„Sichern“ öffnet am iPhone das Teilen-Menü: dort „In Dateien sichern“ (Save to Files) wählen, z. B. in iCloud Drive. Zum Wiederherstellen die Datei dort auswählen.</p>
     <button class="danger" style="width:100%;margin-top:6px" data-action="reset">Alles zurücksetzen</button>
-    <p class="muted small">Plan und Trainingsverlauf liegen nur in diesem Browser. Sichere sie ab und zu.</p>
 
     <h3>App-Version</h3>
     <div class="row"><span class="grow">Version <b>${APP_VERSION}</b> <span id="ver-remote" class="muted small"></span></span>
@@ -542,8 +544,13 @@ function settingsModal() {
   remoteVersion().then(v => { const el = document.getElementById('ver-remote'); if (el && v) el.textContent = v === APP_VERSION ? '(aktuell)' : `(neu verfügbar: ${v})`; });
   for (const id of ['s-gvoice']) document.getElementById(id).addEventListener('change', () => document.querySelector('[data-action="test-voice"]').click());
   document.getElementById('import').addEventListener('change', async e => {
-    const f = e.target.files[0]; if (!f) return;
-    try { store.replace(JSON.parse(await f.text())); closeModal(); render(); toast('Wiederhergestellt'); } catch { toast('Datei ungültig'); }
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    let b;
+    try { b = store.parseBackup(await f.text()); } catch { return toast('Datei ist keine gültige Sicherung'); }
+    const m = b.summary;
+    const when = b.createdAt ? ` vom ${new Date(b.createdAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}` : '';
+    if (!confirm(`Sicherung${when} einspielen?\n\n${m.items} Übungen im Plan, ${m.favs} Favoriten, ${m.custom} eigene Übungen, ${m.log} Sätze im Verlauf.\n\nDeine aktuellen Daten auf diesem Gerät werden dabei ersetzt.${m.keys ? '' : ' Deine API-Schlüssel bleiben erhalten.'}`)) return;
+    store.restoreBackup(b.data); closeModal(); render(); toast('Wiederhergestellt');
   });
 }
 
@@ -650,11 +657,7 @@ document.addEventListener('click', e => {
       s.profile = { goal: v('p-goal'), level: v('p-level'), equipment: v('p-eq'), limits: v('p-lim') };
       Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), geminiVoice: v('s-gvoice'), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
     }); audio.applyAudioSession(); closeModal(); render(); toast('Gespeichert'); break;
-    case 'export': {
-      const blob = new Blob([JSON.stringify({ ...get(), settings: { ...get().settings, apiKey: '', geminiKey: '' } }, null, 2)], { type: 'application/json' });
-      const a2 = document.createElement('a'); a2.href = URL.createObjectURL(blob); a2.download = `trainingsplan-${today()}.json`; a2.click();
-      break;
-    }
+    case 'export': exportBackup(); break;
     case 'test-gemini': {
       const out = document.getElementById('gtest');
       out.textContent = ' teste…';
@@ -669,6 +672,20 @@ document.addEventListener('click', e => {
     case 'reset': if (confirm('Wirklich alles löschen (Plan, Favoriten, Verlauf, Chat)?')) { store.reset(); closeModal(); render(); } break;
   }
 });
+// Sicherung als Datei: am iPhone über das Teilen-Menü (In Dateien sichern), sonst als Download.
+async function exportBackup() {
+  const json = JSON.stringify(store.makeBackup(APP_VERSION, c('b-keys')), null, 2);
+  const name = `fitness-sicherung-${today()}.json`;
+  const file = new File([json], name, { type: 'application/json' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); store.markBackup(); toast('Gesichert'); return; }
+    catch (err) { if (err?.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  store.markBackup(); toast('Sicherung heruntergeladen');
+}
+
 const v = id => document.getElementById(id).value;
 const c = id => document.getElementById(id).checked;
 
