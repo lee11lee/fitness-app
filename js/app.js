@@ -8,6 +8,7 @@ import { installHaptics } from './haptics.js';
 import * as chat from './chat.js';
 import { APP_VERSION } from './version.js';
 import * as videos from './videos.js';
+import * as voice from './voice.js';
 import { fillPhotos } from './photos.js';
 
 const $view = document.getElementById('view');
@@ -35,6 +36,9 @@ let streamingText = '';
 let chatBusy = false;
 let chatError = '';
 let chatAbort = null;
+let chatDraft = '';       // angefangene Nachricht, übersteht Tabwechsel und Neuzeichnen
+let voiceState = '';      // '' | 'start' | 'rec' | 'busy'
+let voiceStart = 0;
 let chatStart = 0;
 
 function toast(msg) {
@@ -60,9 +64,14 @@ function headerMeta() {
   if (tab === 'chat') return chat.providerName();
   return '';
 }
-function go(t) { tab = t; history.replaceState(null, '', '#' + t); render(); window.scrollTo(0, 0); }
+function go(t) {
+  if (t !== 'chat') voice.cancel();
+  tab = t; history.replaceState(null, '', '#' + t); render();
+  if (t === 'chat') chatDown(); else window.scrollTo(0, 0);
+}
 function render() {
   applyTheme();
+  document.body.classList.toggle('tab-chat', tab === 'chat');
   $title.textContent = TITLES[tab] || '';
   $meta.textContent = headerMeta();
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -510,6 +519,7 @@ function renderChat() {
     ${noKey ? `<div class="card warn small">${chat.provider() === 'gemini'
       ? 'Für den Chat brauchst du einen kostenlosen Gemini-Schlüssel: aistudio.google.com → „Get API key" → „Create API key".'
       : 'Für den Chat mit Claude brauchst du einen Anthropic-API-Schlüssel (console.anthropic.com → API Keys).'} Er wird nur auf diesem Gerät gespeichert.<br><button class="primary" style="margin-top:10px" data-action="settings">Schlüssel eintragen</button></div>` : ''}
+    ${hasMsgs && !chatBusy ? '<button class="ghost small muted chat-clear" data-action="chat-clear">Verlauf löschen</button>' : ''}
     ${hasMsgs ? '' : `<span class="section-label">Frag zum Beispiel</span><div class="quick">
       <button data-action="quick" data-q="Macht mein Plan Sinn? Was würdest du verbessern?">Macht mein Plan Sinn?</button>
       <button data-action="quick" data-q="Welche Übungen fehlen mir für einen guten Ganzkörperausgleich? Schlag mir einen verbesserten Plan vor.">Was fehlt mir?</button>
@@ -524,20 +534,51 @@ function renderChat() {
       <pre class="small muted" style="white-space:pre-wrap">${esc(planAsText(pendingProposal.days))}</pre>
       <div class="btn-row"><button data-action="discard-proposal">Verwerfen</button><button class="primary" data-action="apply-proposal">Übernehmen</button></div></div>` : ''}
     <div class="chat-input">
-      <textarea id="chat-in" rows="1" placeholder="Frag deinen Coach…" ${chatBusy ? 'disabled' : ''}></textarea>
-      ${chatBusy ? '<button data-action="chat-stop">Stopp</button>' : `<button class="primary" data-action="chat-send" ${noKey ? 'disabled' : ''}>Senden</button>`}
-    </div>
-    ${hasMsgs && !chatBusy ? '<button class="ghost small muted" data-action="chat-clear">Verlauf löschen</button>' : ''}`;
+      <textarea id="chat-in" rows="1" placeholder="${{ start: 'Mikrofon startet …', rec: 'Ich höre zu …', busy: 'Schreibe mit …' }[voiceState] || 'Frag deinen Coach…'}" ${chatBusy || voiceState ? 'disabled' : ''}></textarea>
+      ${chatBusy || !voice.canRecord() ? '' : voiceState === 'rec' ? `<button class="mic rec" data-action="voice" aria-label="Aufnahme beenden">Fertig <span id="rec-t">${recTime()}</span></button>`
+        : `<button class="mic" data-action="voice" aria-label="Spracheingabe" ${voiceState ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg></button>`}
+      ${chatBusy ? '<button data-action="chat-stop">Stopp</button>' : voiceState === 'rec' ? '' : `<button class="primary" data-action="chat-send" ${noKey || voiceState ? 'disabled' : ''}>Senden</button>`}
+    </div>`;
   const ta = document.getElementById('chat-in');
+  const grow = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; };
+  ta.value = chatDraft; grow();
+  ta.addEventListener('input', () => { chatDraft = ta.value; grow(); });
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendChat(); } });
 }
+
+// Ans Ende des Chats springen (nochmal nach dem Layout, falls Schrift oder Höhen erst dann feststehen).
+function chatDown() {
+  const end = () => { if (tab === 'chat' && !document.body.classList.contains('modal-open')) window.scrollTo(0, document.documentElement.scrollHeight); };
+  end(); requestAnimationFrame(end);
+}
+const chatAtEnd = () => window.innerHeight + window.scrollY > document.documentElement.scrollHeight - 120;
+
+const recTime = () => { const s = Math.round((Date.now() - voiceStart) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+// Mikrofon-Knopf: erster Tipp startet, zweiter beendet. Der Text landet zum Prüfen im Eingabefeld.
+async function toggleVoice() {
+  if (voiceState === 'rec') { voiceState = 'busy'; renderChat(); voice.stop(); return; }
+  if (voiceState || chatBusy) return;
+  const show = () => { if (tab === 'chat') { const end = chatAtEnd(); renderChat(); if (end) chatDown(); } };
+  chatError = ''; voiceState = 'start'; show();
+  const tick = setInterval(() => { const el = document.getElementById('rec-t'); if (el) el.textContent = recTime(); }, 500);
+  try {
+    const text = await voice.record(() => { voiceState = 'rec'; voiceStart = Date.now(); show(); });
+    if (text) chatDraft = (chatDraft.trim() ? chatDraft.trim() + ' ' : '') + text;
+  } catch (e) { chatError = e?.message || String(e); console.error(e); }
+  clearInterval(tick);
+  voiceState = '';
+  show();
+}
+// App im Hintergrund: iOS schaltet das Mikrofon ab, also mit dem bisher Gesagten weitermachen.
+document.addEventListener('visibilitychange', () => { if (document.hidden && voiceState === 'rec') toggleVoice(); });
 
 // text: Nachricht, sonst Inhalt des Eingabefelds. retry: letzte unbeantwortete Anfrage erneut schicken.
 async function sendChat(text, retry = false) {
   const ta = document.getElementById('chat-in');
   const msg = retry ? null : (text ?? ta?.value ?? '').trim();
-  if ((!msg && !retry) || chatBusy) return;
-  const down = () => window.scrollTo(0, document.body.scrollHeight);
+  if ((!msg && !retry) || chatBusy || voiceState) return;
+  const down = chatDown;
+  if (!retry && text == null) chatDraft = '';
   chatError = '';
   chatBusy = true; streamingText = ''; chatStart = Date.now();
   chatAbort = new AbortController();
@@ -545,7 +586,7 @@ async function sendChat(text, retry = false) {
   try {
     const done = chat.send(msg, {
       signal: chatAbort.signal,
-      onText: t => { streamingText += t; updateStream(); if (tab === 'chat') down(); },
+      onText: t => { const end = chatAtEnd(); streamingText += t; updateStream(); if (end) down(); },
       onRestart: () => { streamingText = ''; updateStream(); },
       // Werkzeug ausgeführt: Ergebnis sofort im Verlauf zeigen, dann kommt die nächste Runde.
       onStep: () => { streamingText = ''; if (tab === 'chat') { renderChat(); down(); } },
@@ -693,7 +734,9 @@ function applyTheme() {
 applyTheme();
 
 // Höhe der fixierten Kopfzeile messen, damit der Inhalt direkt darunter beginnt.
-{ const hdr = document.querySelector('header.top'); const setH = () => document.body.style.setProperty('--hdr-h', hdr.offsetHeight + 'px'); setH(); new ResizeObserver(setH).observe(hdr); }
+{ const hdr = document.querySelector('header.top'); const nav = document.querySelector('nav.tabs'); // Höhe 0 = gerade ausgeblendet (Fenster offen), alten Wert behalten
+  const setH = () => { for (const [k, el] of [['--hdr-h', hdr], ['--nav-h', nav]]) if (el.offsetHeight) document.body.style.setProperty(k, el.offsetHeight + 'px'); };
+  setH(); const ro = new ResizeObserver(setH); ro.observe(hdr); ro.observe(nav); }
 
 // Sichtbares Drück-Feedback: Element kurz einfärben, auch nach dem Loslassen noch einen Moment.
 document.addEventListener('pointerdown', e => {
@@ -818,6 +861,7 @@ document.addEventListener('click', e => {
     // Chat
     case 'chat-send': sendChat(); break;
     case 'quick': sendChat(d.q); break;
+    case 'voice': toggleVoice(); break;
     case 'chat-stop': chatAbort?.abort(); break;
     case 'chat-retry': sendChat(null, true); break;
     case 'chat-discard': chat.discardUnanswered(); chatError = ''; renderChat(); break;
@@ -906,4 +950,5 @@ remoteVersion().then(v => {
   document.body.appendChild(bar);
 });
 render();
+if (tab === 'chat') { chatDown(); document.fonts?.ready.then(chatDown); }
 setTimeout(autoPhotos, 3000);
