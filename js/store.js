@@ -23,7 +23,7 @@ function defaultState() {
     custom: [],            // eigene Übungen
     favs: [],              // Favoriten (Übungs-IDs)
     videos: {},            // exId -> eigener YouTube-Link
-    log: [],               // { date, exId, set, reps, weight }
+    log: [],               // { date, day, uid, exId, set, reps, weight } (day/uid erst ab v1.22.0)
     spoken: {},            // 'YYYY-MM-DD' -> [exId] (Audio-Intro schon gehört)
     profile: { goal: 'Muskelaufbau und allgemeine Fitness', level: 'Einsteiger bis Mittel', equipment: 'Fitnessstudio', limits: '' },
     settings: { provider: 'gemini', apiKey: '', geminiKey: '', geminiModel: 'gemini-flash-latest', geminiVoice: 'Kore', audioIntro: true, bgTimer: true, wakeLock: true },
@@ -105,12 +105,35 @@ export function newItem(exId) {
   return { uid: uid(), exId, sets: 3, reps: '10', weight: 0, rest: 90, ...(ex?.defaults || {}), note: '' };
 }
 
-export function today() {
-  const d = new Date();
+export const today = () => isoDate(new Date());
+function isoDate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 export function todayKey() {
   return DAYS[(new Date().getDay() + 6) % 7].key; // JS: 0 = Sonntag
+}
+// Sätze seit Beginn des Trainingstags. Der endet erst um 4 Uhr früh, damit ein Training über Mitternacht zusammenbleibt.
+export function setsToday() {
+  const from = isoDate(new Date(Date.now() - 4 * 3600e3));
+  return state.log.filter(l => l.date >= from);
+}
+// Heute erledigte Sätze je Übung eines Plantags: { done: [Anzahl je Übung], sets, total }
+export function dayProgress(dayKey) {
+  const items = state.days[dayKey].items;
+  const done = items.map(() => 0);
+  const max = i => Number(items[i].sets) || 0;
+  const rest = [];
+  for (const l of setsToday()) {
+    if (l.day && l.day !== dayKey) continue;
+    const i = items.findIndex(it => it.uid === l.uid && it.exId === l.exId);
+    if (i >= 0) { if (done[i] < max(i)) done[i]++; } else rest.push(l);
+  }
+  // Einträge ohne passende uid (ältere Version, Plan inzwischen geändert) über die Übung zuordnen.
+  for (const l of rest) {
+    const i = items.findIndex((it, j) => it.exId === l.exId && done[j] < max(j));
+    if (i >= 0) done[i]++;
+  }
+  return { done, sets: done.reduce((a, b) => a + b, 0), total: items.reduce((n, _, i) => n + max(i), 0) };
 }
 export function lastLog(exId) {
   for (let i = state.log.length - 1; i >= 0; i--) if (state.log[i].exId === exId) return state.log[i];
