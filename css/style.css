@@ -305,3 +305,15 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .anat-part dt { font: 600 9.5px/1.9 var(--semi); letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
 .anat-part dd { margin: 0; font-size: 14px; line-height: 1.4; }
 @media (prefers-reduced-motion: reduce) { .bm-view { transition: opacity .2s; transform: none !important; filter: none !important; } }
+
+/* 3D-Bewegung in der Übungsansicht */
+.m3d { border: 1px solid var(--hair); margin-bottom: 14px; }
+.m3d-stage { position: relative; height: min(62vw, 360px); min-height: 260px; touch-action: pan-y; cursor: grab; }
+.m3d-stage canvas { display: block; width: 100%; height: 100%; }
+.m3d-hint { position: absolute; right: 8px; top: 8px; font: 600 9.5px/1 var(--semi); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-faint); pointer-events: none; }
+.m3d-phase { min-height: 2.6em; padding: 8px 10px; border-top: 1px solid var(--hair); font: 500 14px/1.3 'Barlow', sans-serif; color: var(--ink); }
+.m3d-ctrl { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; }
+.m3d-ctrl .seg { display: flex; }
+.m3d-ctrl .seg button + button { border-left: 0; }
+.m3d-ctrl button { padding: 7px 10px; }
+.m3d-ctrl button.on { color: var(--accent); border-color: var(--accent-dim); background: var(--ink-xfaint); }
