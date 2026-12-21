@@ -30,7 +30,8 @@ function prompt(ex, exclude) {
   return `Suche mit der Google-Suche auf YouTube ein gutes Anleitungsvideo zur Kraftübung "${name}"` +
     (ex.equipment ? `, Ausrüstung: ${ex.equipment}` : '') + '.\n' +
     'Anforderungen: zeigt genau diese Übung mit sauberer Technik und erklärt die Ausführung, ' +
-    'bevorzugt von bekannten Trainern oder Physiotherapeuten, Deutsch oder Englisch, eher kurz (unter 10 Minuten), ' +
+    'am liebsten von einem dieser Kanäle: Squat University (@squatuniversity), MTMT (@mtmtgym), gravitycoach (@gravitycoachTV); ' +
+    'wenn dort nichts Passendes ist, von anderen bekannten Trainern oder Physiotherapeuten. Deutsch oder Englisch, eher kurz (unter 10 Minuten), ' +
     'kein Short, kein komplettes Workout.\n' +
     (exclude.length ? `Nicht diese Videos: ${exclude.map(id => 'https://www.youtube.com/watch?v=' + id).join(', ')}\n` : '') +
     'Antworte nur mit bis zu drei vollständigen YouTube-Links (https://www.youtube.com/watch?v=...), der beste zuerst, ein Link pro Zeile.';
@@ -73,3 +74,50 @@ export function findVideo(ex, { replace = false } = {}) {
 }
 
 export const isSearching = id => running.has(id);
+
+// ---------------------------------------------------------------- Player mit 2x Geschwindigkeit
+// Über die YouTube-IFrame-API, damit das Video standardmäßig doppelt so schnell läuft.
+// Klappt die API nicht (offline, Blocker), gibt es den normalen Player ohne Tempo-Vorgabe.
+export const DEFAULT_RATE = 2;
+let apiPromise = null;
+function loadApi() {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (apiPromise) return apiPromise;
+  apiPromise = new Promise((resolve, reject) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { prev?.(); resolve(window.YT); };
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { apiPromise = null; reject(new Error('YouTube-API nicht erreichbar')); };
+    document.head.appendChild(s);
+    setTimeout(() => reject(new Error('YouTube-API Zeitüberschreitung')), 10000);
+  });
+  return apiPromise;
+}
+
+function plainIframe(el, id) {
+  el.outerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+}
+
+// Ersetzt alle <div data-yt="ID"> im Container durch einen Player.
+export function mountPlayers(root) {
+  for (const el of root.querySelectorAll('[data-yt]')) {
+    const id = el.dataset.yt;
+    el.removeAttribute('data-yt');
+    loadApi().then(YT => {
+      if (!el.isConnected) return;
+      let rateSet = false;
+      const setRate = p => { try { p.setPlaybackRate(DEFAULT_RATE); } catch { } };
+      new YT.Player(el, {
+        videoId: id,
+        host: 'https://www.youtube-nocookie.com',
+        playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
+        events: {
+          onReady: e => setRate(e.target),
+          // Beim ersten Abspielen nochmal setzen (manche Player setzen es beim Start zurück). Danach entscheidet der Nutzer.
+          onStateChange: e => { if (e.data === YT.PlayerState.PLAYING && !rateSet) { rateSet = true; setRate(e.target); } },
+        },
+      });
+    }).catch(() => { if (el.isConnected) plainIframe(el, id); });
+  }
+}

@@ -787,16 +787,16 @@ export function youtubeSearchUrl(ex) {
 // Passende Anleitungsvideos (YouTube) für die eingebauten Übungen, kuratiert.
 // Eigene Übungen und Coach-Übungen bekommen ihr Video automatisch über js/videos.js.
 const VIDEOS = {
-  goblet_squat: '6mf0oa2GGUc', back_squat: 'VCYWKVzbZZk', leg_press: 'tg-jOYwhI5w', rdl: 'yjqRj72AuaE',
-  deadlift: 'l5Ckg1lwVgE', hip_thrust: 'NDlzVV-UCHE', kb_swing: 'v3wnrSluDcw', back_ext: 'gLT-WLH84B4',
-  bulgarian: 'VPhhE6bBzZE', reverse_lunge: 'MyqQRJ2lW7Q', step_up: '9ZknEYboBOQ', leg_curl: 'SbSNUXPRkc8',
-  leg_ext: 'xAUvXdHu1sI', calf_raise: '4HQ8Am9IuME', achilles_iso: 'x1LhV2nj01Q', achilles_slow_straight: 'iwkeoXrKXdk',
-  achilles_slow_bent: 'QAMHnR4zw_0', achilles_eccentric: '1E79pymJngo', bench_press: 'rT7DgCr-3pg', db_bench: 'vzvOvZJ-D2I',
-  incline_db: 'sh5ZsRpEZCw', pushup: 'mECzqUIDWfU', dips: 'nyymAfre3s0', ohp: 'a81SaIpjGlA',
-  db_ohp: 'WKEl69bIGus', lateral_raise: 'XPPfnSEATJA', pullup: '9yVGh3XbJ34', lat_pulldown: 'AKl1em_pH_c',
-  bb_row: 'vT2GjY_Umpw', db_row: 'fURsHPHgssI', cable_row: 'OeLb503NZHk', inverted_row: 'sHeLHRd_nCs',
+  goblet_squat: '6mf0oa2GGUc', back_squat: '7v_V6xiA_AA', leg_press: 'tg-jOYwhI5w', rdl: '5bJEigM5iVg',
+  deadlift: 'Q2oZnfmwpUU', hip_thrust: 'OYDmnI9NOzg', kb_swing: 'LBhaLLc153A', back_ext: 'H8Swl1N-uis',
+  bulgarian: '-4LVK1crLSw', reverse_lunge: 'MyqQRJ2lW7Q', step_up: '9ZknEYboBOQ', leg_curl: 'SbSNUXPRkc8',
+  leg_ext: 'xAUvXdHu1sI', calf_raise: '5Erf7-OQGAQ', achilles_iso: 'zw43enZOyc8', achilles_slow_straight: 'iwkeoXrKXdk',
+  achilles_slow_bent: 'QAMHnR4zw_0', achilles_eccentric: '1E79pymJngo', bench_press: 'HnQGKxU3eds', db_bench: 'owc-JZa0oVM',
+  incline_db: '5o9czDnYAHw', pushup: 'Yd1grZkAark', dips: 'nyymAfre3s0', ohp: 'd2uus7QUt4c',
+  db_ohp: 'WKEl69bIGus', lateral_raise: 'lDfNbXS2E0Y', pullup: 'p40iUjf02j0', lat_pulldown: '8PNbAeLl68w',
+  bb_row: 'c2Q17FVxYbE', db_row: 'fURsHPHgssI', cable_row: 'wR1xbyd8VI8', inverted_row: 'sHeLHRd_nCs',
   face_pull: 'eQaSpG7aMYQ', band_pull_apart: '54d4TFnM2Z8', db_curl: 'cldwA5ljehI', hammer_curl: 'zC3nLlEvin4',
-  triceps_pushdown: 'IBGvZUzoQiQ', oh_triceps: 'hzALkeq748Y', plank: 'mwlp75MS6Rg', side_plank: '3VGCNAqvdUQ',
-  dead_bug: 'bxn9FBrt4-A', pallof: 'iBDXkpKDRy8', hanging_leg_raise: 'JXztA3fLp50', farmers_walk: 'VBobkldqqvk',
+  triceps_pushdown: 'IBGvZUzoQiQ', oh_triceps: 'hzALkeq748Y', plank: 'JEpN7tk0T8c', side_plank: '3VGCNAqvdUQ',
+  dead_bug: '0XVbn86Btj0', pallof: 'iBDXkpKDRy8', hanging_leg_raise: 'JXztA3fLp50', farmers_walk: 'VBobkldqqvk',
 };
 for (const ex of EXERCISES) if (VIDEOS[ex.id]) ex.video = 'https://www.youtube.com/watch?v=' + VIDEOS[ex.id];
