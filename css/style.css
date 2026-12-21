@@ -201,6 +201,14 @@ details[open] summary::after { content: " –"; }
 /* Auf dem Handy deckt das Fenster den ganzen Bildschirm ab: kein abgedunkelter Streifen oben. */
 .modal-bg { position: fixed; inset: 0; bottom: calc(0px - var(--gap-b)); background: var(--bg); z-index: 50; display: flex; align-items: stretch; justify-content: center; }
 .modal { background: var(--bg); width: 100%; max-width: 760px; height: 100%; overflow-y: auto; padding: 0 16px calc(24px + var(--safe-b)); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+/* Auf dem Handy ist das Fenster eine normale Seite im Dokument (kein fixiertes Scroll-Fenster):
+   iOS 27 trifft in fixierten Scroll-Fenstern Eingabefelder und Auswahllisten oft nicht. */
+@media (max-width: 799px) {
+  body.modal-open { padding-top: 0; padding-bottom: 0; }
+  body.modal-open > header.top, body.modal-open > main, body.modal-open > nav.tabs, body.modal-open > #speak-stop { display: none; }
+  body.modal-open .modal-bg { position: static; display: block; min-height: 100lvh; }
+  body.modal-open .modal { height: auto; overflow: visible; margin: 0 auto; }
+}
 @media (min-width: 800px) { .modal-bg { align-items: center; background: color-mix(in srgb, var(--bg) 80%, transparent); } .modal { height: auto; max-height: 92vh; border: 1px solid var(--ink); } }
 .modal .mh { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; background: var(--bg); padding: 12px 0 7px; margin-bottom: 10px; z-index: 2; border-bottom: 1px solid var(--ink); padding-top: calc(12px + var(--safe-t)); }
 .modal .mh h2 { flex: 1; margin: 0; font-size: 22px; }

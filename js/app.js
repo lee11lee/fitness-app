@@ -218,7 +218,7 @@ function detailModal(id) {
 // Sucht im Hintergrund ein Video und zeigt es an, sobald es da ist (falls die Übung noch offen ist).
 function searchVideo(ex, replace = false) {
   const p = videos.findVideo(ex, { replace });
-  const refresh = () => { if ($modal.querySelector(`[data-detail="${CSS.escape(ex.id)}"]`)) { const sc = $modal.querySelector('.modal')?.scrollTop; detailModal(ex.id); if (sc != null) { const sh = $modal.querySelector('.modal'); if (sh) sh.scrollTop = sc; } } };
+  const refresh = () => { if ($modal.querySelector(`[data-detail="${CSS.escape(ex.id)}"]`)) { const sc = modalScroll(); detailModal(ex.id); modalScroll(sc); } };
   refresh();
   p.then(url => { if (!url && replace) toast('Kein anderes Video gefunden'); refresh(); })
     .catch(e => { toast('Videosuche: ' + (e?.message || e).slice(0, 120)); refresh(); });
@@ -604,9 +604,24 @@ function screenDiag() {
 function openModal(title, html) {
   $modal.innerHTML = `<div class="modal-bg" data-action="modal-bg"><div class="modal" role="dialog" aria-label="${esc(title)}">
     <div class="mh"><h2>${esc(title)}</h2><button data-action="close" aria-label="Schließen">✕</button></div>${html}</div></div>`;
-  document.body.style.overflow = 'hidden';
+  if (mobileModal()) {
+    if (!document.body.classList.contains('modal-open')) { modalReturnY = window.scrollY; document.body.classList.add('modal-open'); }
+    window.scrollTo(0, 0);
+  } else document.body.style.overflow = 'hidden';
 }
-function closeModal() { $modal.innerHTML = ''; document.body.style.overflow = ''; }
+function closeModal() {
+  const was = document.body.classList.contains('modal-open');
+  $modal.innerHTML = ''; document.body.style.overflow = ''; document.body.classList.remove('modal-open');
+  if (was && mobileModal()) window.scrollTo(0, modalReturnY);
+}
+let modalReturnY = 0;
+// Scrollposition im offenen Fenster lesen (ohne Argument) oder setzen.
+function modalScroll(y) {
+  const m = $modal.querySelector('.modal');
+  if (y == null) return mobileModal() ? window.scrollY : (m?.scrollTop || 0);
+  if (mobileModal()) window.scrollTo(0, y); else if (m) m.scrollTop = y;
+}
+const mobileModal = () => !matchMedia('(min-width: 800px)').matches;
 
 // ---------------------------------------------------------------- Events
 document.addEventListener('change', e => {
@@ -691,9 +706,9 @@ document.addEventListener('click', e => {
       toggleFav(d.id);
       const on = isFav(d.id);
       if (d.detail) { // Detailfenster neu aufbauen, Scrollposition behalten
-        const sc = $modal.querySelector('.modal')?.scrollTop || 0;
+        const sc = modalScroll();
         detailModal(d.id);
-        const m = $modal.querySelector('.modal'); if (m) m.scrollTop = sc;
+        modalScroll(sc);
       } else if (tab === 'library' && libFilter.muscle !== 'fav') { // nur Stern umschalten, Liste nicht neu sortieren (sonst springt die Seite)
         el.classList.toggle('on', on); el.textContent = on ? '★' : '☆';
         const chip = $view.querySelector('[data-m="fav"]'); if (chip) chip.textContent = `★ Favoriten · ${get().favs.length}`;
