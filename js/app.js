@@ -517,7 +517,7 @@ function settingsModal() {
   const s = get();
   openModal('Einstellungen', `
     <h3>Darstellung</h3>
-    <div class="swatches">${THEMES.map(([k, name, ink, acc]) => `<button class="swatch ${(s.settings.theme || 'kupfer') === k ? 'on' : ''}" data-action="theme" data-t="${k}" style="--sw-ink:${ink};--sw-acc:${acc}"><i></i>${name}</button>`).join('')}</div>
+    <div class="swatches">${THEMES.map(([k, name, bg, ink, acc]) => `<button class="swatch ${themeKey() === k ? 'on' : ''}" data-action="theme" data-t="${k}" style="--sw-bg:${bg};--sw-ink:${ink};--sw-acc:${acc}"><i></i>${esc(name)}</button>`).join('')}</div>
     <p class="note">Wird sofort übernommen.</p>
 
     <h3>Profil (für den Coach)</h3>
@@ -593,11 +593,12 @@ document.addEventListener('change', e => {
 installHaptics();
 
 // Farbvariante
-const THEMES = [['kupfer', 'Kupfer', '#E3CCAE', '#B8621B'], ['limette', 'Limette', '#E4E7DF', '#B4DC3C'], ['eis', 'Eisblau', '#DDE5EC', '#4FA8E0'], ['signal', 'Signalrot', '#ECE5E0', '#E2473A'],
-  ['salbei', 'Salbei', '#E2E5DA', '#8DB58A'], ['gold', 'Gold', '#EEE4D0', '#D6A52C'], ['violett', 'Violett', '#E6E1EF', '#9C7DEB'], ['weiss', 'Schwarz-Weiß', '#EDEDED', '#FFFFFF']];
+const THEMES = [['messing', 'Graphit & Messing', '#1C1C1E', '#E9E3D7', '#C8A468'], ['salbei', 'Schiefer & Salbei', '#1D2021', '#DEE4DF', '#9CB9A0'], ['terrakotta', 'Anthrazit & Terrakotta', '#211F1E', '#EEE4DA', '#D27E59'], ['eis', 'Tinte & Eisblau', '#1A1D22', '#DCE3EC', '#8FB5DC'], ['champagner', 'Basalt & Champagner', '#202020', '#F1EEE7', '#E2D1AC'], ['petrol', 'Kohle & Petrol', '#1B1F1F', '#DFE7E5', '#56A8A4'], ['rose', 'Rauch & Rosé', '#211E20', '#EFE6E8', '#D99CA3'], ['limette', 'Grafit & Limette', '#1C1D1B', '#E6E8E1', '#C3DE62']];
+function themeKey() { const t = get().settings.theme; return THEMES.some(x => x[0] === t) ? t : THEMES[0][0]; }
 function applyTheme() {
-  const t = get().settings.theme || 'kupfer';
-  if (t === 'kupfer') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  const t = themeKey();
+  if (t === THEMES[0][0]) delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', THEMES.find(x => x[0] === t)[2]);
 }
 applyTheme();
 
@@ -664,9 +665,16 @@ document.addEventListener('click', e => {
     case 'start': startWorkout(d.day); break;
     case 'fav': {
       toggleFav(d.id);
-      if (d.detail) detailModal(d.id);
-      else render();
-      toast(isFav(d.id) ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
+      const on = isFav(d.id);
+      if (d.detail) { // Detailfenster neu aufbauen, Scrollposition behalten
+        const sc = $modal.querySelector('.modal')?.scrollTop || 0;
+        detailModal(d.id);
+        const m = $modal.querySelector('.modal'); if (m) m.scrollTop = sc;
+      } else if (tab === 'library' && libFilter.muscle !== 'fav') { // nur Stern umschalten, Liste nicht neu sortieren (sonst springt die Seite)
+        el.classList.toggle('on', on); el.textContent = on ? '★' : '☆';
+        const chip = $view.querySelector('[data-m="fav"]'); if (chip) chip.textContent = `★ Favoriten · ${get().favs.length}`;
+      } else { const y = window.scrollY; render(); window.scrollTo(0, y); }
+      toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
       break;
     }
     case 'clear-plan': if (confirm('Alle Übungen aus dem Wochenplan entfernen? Favoriten und Verlauf bleiben.')) { update(s => { for (const k in s.days) s.days[k] = { title: 'Ruhetag', items: [] }; }); render(); } break;
