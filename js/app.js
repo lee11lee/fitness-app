@@ -10,6 +10,7 @@ import { APP_VERSION } from './version.js';
 import * as videos from './videos.js';
 import * as voice from './voice.js';
 import { fillPhotos } from './photos.js';
+import * as siri from './siri.js';
 
 const $view = document.getElementById('view');
 const $modal = document.getElementById('modal');
@@ -395,6 +396,7 @@ function renderWorkout() {
           <label class="f"><span>Gewicht (kg)</span><input id="wo-weight" type="number" inputmode="decimal" step="0.5" value="${esc(prevWeight)}"></label>
         </div>
         <button class="big primary" data-action="set-done">Satz fertig</button>
+        <button class="ghost small" id="siri-state" data-action="siri">${siriStatus()}</button>
         <div class="btn-row">
           <button data-action="speak" data-id="${ex.id}">Anleitung</button>
           <a class="btn yt" href="${esc(videoLink(ex) || youtubeSearchUrl(ex))}" target="_blank" rel="noopener">Video</a>
@@ -409,7 +411,7 @@ async function startWorkout(dayKey, restart = false) {
   if (restart || session?.day !== dayKey) {
     const p = dayProgress(dayKey);
     const items = get().days[dayKey].items;
-    session = { day: dayKey, idx: 0, set: 1, restEnd: 0, restTotal: 0, weights: {}, repeat: restart || p.sets >= p.total };
+    session = { day: dayKey, idx: 0, set: 1, restEnd: 0, restTotal: 0, weights: {}, readyAt: Date.now(), repeat: restart || p.sets >= p.total };
     if (!session.repeat) {
       for (const l of setsToday()) for (const it of items) if (it.exId === l.exId && (!l.uid || l.uid === it.uid)) session.weights[it.uid] = l.weight;
       openExercise(nextOpen(-1));
@@ -445,11 +447,12 @@ function nextOpen(idx) {
 function openExercise(idx) {
   const n = session.repeat ? 0 : dayProgress(session.day).done[idx];
   session.idx = idx;
+  session.readyAt = Date.now();
   session.set = n < Number(get().days[session.day].items[idx].sets) ? n + 1 : 1;
 }
 
 // localStorage, weil iOS sessionStorage beim Schließen der App löscht.
-function persistSession() { if (session) localStorage.setItem('wo', JSON.stringify({ ...session, at: Date.now() })); else localStorage.removeItem('wo'); }
+function persistSession() { if (session) localStorage.setItem('wo', JSON.stringify({ ...session, at: Date.now() })); else localStorage.removeItem('wo'); siriSync(); }
 
 // Gesprochen wird nur bei einer neuen Übung: erst was jetzt kommt, dann (einmal am Tag) die Anleitung.
 // Ein neuer Satz derselben Übung: kurzer Piepton (siehe endRest), dann nur „Satz 3, 15 Wiederholungen.“
@@ -482,7 +485,8 @@ function guideText(ex) {
 }
 function introText(ex) { return ex.audio || `${ex.name}. ${guideText(ex)}`; }
 
-function setDone() {
+// at: wann der Satz fertig war (per Siri evtl. etwas früher als jetzt)
+function setDone(at = Date.now()) {
   const day = get().days[session.day];
   const it = day.items[session.idx];
   const reps = document.getElementById('wo-reps')?.value || '';
@@ -493,9 +497,9 @@ function setDone() {
   const lastEx = nextOpen(session.idx) < 0;
   if (lastSet && lastEx) return finishWorkout();
   session.restTotal = Number(it.rest) || 60;
-  session.restEnd = Date.now() + session.restTotal * 1000;
+  session.restEnd = at + session.restTotal * 1000;
   session.afterRest = lastSet ? 'next-ex' : 'next-set';
-  audio.startRestAudio(session.restTotal);
+  if (session.restEnd > Date.now()) audio.startRestAudio(Math.ceil((session.restEnd - Date.now()) / 1000));
   persistSession();
   renderWorkout();
 }
@@ -504,12 +508,13 @@ function endRest(skipped = false) {
   // Läuft der Pausen-Timer als Audio, hat er am Ende schon selbst gepiept; sonst (oder beim Überspringen) hier piepen.
   if (skipped || audio.mixMusic()) { audio.stopRestAudio(); audio.beep(); }
   else setTimeout(audio.stopRestAudio, 500);
+  const readyAt = skipped ? Date.now() : session.restEnd;
   session.restEnd = 0;
   if (session.afterRest === 'next-ex') {
     const i = nextOpen(session.idx);
     if (i < 0) return finishWorkout();
-    openExercise(i); persistSession(); renderWorkout(); announce(true);
-  } else { session.set++; persistSession(); renderWorkout(); announce(false); }
+    openExercise(i); session.readyAt = readyAt; persistSession(); renderWorkout(); announce(true);
+  } else { session.set++; session.readyAt = readyAt; persistSession(); renderWorkout(); announce(false); }
 }
 
 function tickRest() {
@@ -525,6 +530,52 @@ setInterval(() => { if (tab === 'workout') tickRest(); }, 250);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && session) { audio.keepAwake(true); if (tab === 'workout') tickRest(); }
 });
+
+// ---------------------------------------------------------------- Satz per Siri
+const siriStatus = () => !siri.isOn() ? 'Freihändig per Siri abschließen' : siri.isConnected() ? 'Siri bereit' : 'Siri nicht verbunden';
+// Mithören, solange ein Training läuft oder das Einrichten-Fenster offen ist.
+function siriSync() {
+  if ($modal.querySelector('#siri-test')) siri.listen(() => Date.now() - 10 * 60e3, siriTested);
+  else if (session && siri.isOn()) siri.listen(() => (session?.readyAt || Date.now()) - 2000, siriSetDone);
+  else siri.stop();
+}
+siri.onStatus(() => { const b = document.getElementById('siri-state'); if (b) b.textContent = siriStatus(); });
+
+function siriSetDone(at) {
+  if (!session) return;
+  if (tab !== 'workout') go('workout'); else tickRest(); // tickRest beendet eine inzwischen abgelaufene Pause
+  if (!session) return;
+  // In der Pause gesagt, doppelt gesagt oder schon von Hand abgehakt: nicht nochmal zählen.
+  if (session.restEnd || at + 2000 < session.readyAt) return;
+  setDone(Date.now() - at < 5000 ? Date.now() : at);
+  toast('Satz per Siri abgehakt');
+  if (session?.restEnd) setTimeout(audio.confirmTone, 700); // Siri kurz ausreden lassen
+}
+function siriTested(at) {
+  update(s => { s.settings.siriOn = true; });
+  const el = document.getElementById('siri-test');
+  if (el) el.innerHTML = `<b>Signal um ${new Date(at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} angekommen. Siri ist eingerichtet.</b>`;
+}
+function siriModal() {
+  openModal('Satz per Siri abschließen', `
+    <p>Du sagst „Hey Siri, Set done“ in die AirPods, und die App hakt den Satz ab und startet die Pause. Einmal einrichten:</p>
+    <ol class="steps">
+      <li>Kopiere deine persönliche Adresse.<br><button data-action="siri-copy" style="margin-top:8px">Adresse kopieren</button></li>
+      <li>Öffne einen neuen Kurzbefehl in der App „Shortcuts“.<br><a class="btn" style="margin-top:8px" href="shortcuts://create-shortcut">Shortcuts öffnen</a></li>
+      <li>Suche die Aktion <b>Get Contents of URL</b>, tippe sie an und füge die Adresse ins Feld <b>URL</b> ein.</li>
+      <li>Tippe oben auf den Namen, dann <b>Rename</b>, und nenne ihn <b>Set done</b>. Spricht dein Siri Deutsch, nimm „Satz fertig“.</li>
+      <li>Starte ihn einmal mit dem Play-Knopf und erlaube den Zugriff auf ntfy.sh (<b>Always Allow</b>, falls angeboten).</li>
+      <li>Komm hierher zurück. Unten steht dann, ob es geklappt hat.</li>
+    </ol>
+    <div class="card" id="siri-test">${siri.isOn() ? 'Siri ist eingerichtet. Zum Testen den Kurzbefehl nochmal starten.' : 'Warte auf das Signal vom Kurzbefehl …'}</div>
+    <h3>Im Training</h3>
+    <p>Lass die App offen und das iPhone entsperrt liegen. Gezählt werden die Wiederholungen und das Gewicht, die gerade eingetragen sind. In der Pause passiert nichts, wenn du es nochmal sagst. Ohne Internet geht es nicht.</p>
+    <h3>Wenn es laut ist</h3>
+    <p>Statt „Hey Siri“ zu rufen, kannst du den Stiel eines AirPods gedrückt halten und nur „Set done“ sagen (falls „Press and Hold“ in den AirPods-Einstellungen auf Siri steht).</p>
+    <p class="muted small">Das Signal läuft über den kostenlosen Dienst ntfy.sh. Übertragen wird nur „jetzt“, keine Trainingsdaten. Gib die Adresse nicht weiter, sonst können andere deine Sätze abhaken.</p>
+    ${siri.isOn() ? '<button class="ghost small danger" data-action="siri-off">Siri ausschalten</button>' : ''}`);
+  siri.stop(); siriSync();
+}
 
 function finishWorkout() {
   const day = get().days[session.day];
@@ -669,6 +720,10 @@ function settingsModal() {
     <p class="muted small">Die Ansagen kommen von Gemini und nutzen deinen Gemini-Schlüssel (unten). Jede Ansage wird einmal erzeugt und dann auf dem iPhone gespeichert; beim ersten Training brauchst du Internet. Ist das kostenlose Kontingent aufgebraucht, bleiben neue Ansagen stumm. <span id="tts-err"></span></p>
     <button style="width:100%" data-action="test-voice">Stimme testen</button>
 
+    <h3>Satz per Siri abschließen</h3>
+    <p class="muted small">„Hey Siri, Set done“ hakt den Satz ab, ohne dass du das iPhone anfasst.</p>
+    <button style="width:100%" data-action="siri">${s.settings.siriOn ? 'Eingerichtet · Anleitung und Test' : 'Einrichten'}</button>
+
     <h3>Coach (KI)</h3>
     <label class="f"><span>Anbieter</span><select id="s-prov">
       <option value="gemini" ${s.settings.provider === 'gemini' ? 'selected' : ''}>Google Gemini (kostenloses Kontingent)</option>
@@ -746,6 +801,7 @@ function openModal(title, html) {
 function closeModal() {
   const was = document.body.classList.contains('modal-open');
   $modal.innerHTML = ''; document.body.style.overflow = ''; document.body.classList.remove('modal-open');
+  siri.stop(); siriSync();
   if (was && mobileModal()) window.scrollTo(0, modalReturnY);
 }
 let modalReturnY = 0;
@@ -824,6 +880,9 @@ document.addEventListener('click', e => {
     case 'loop-toggle': { el.classList.toggle('paused'); const b = el.querySelector('.badge'); if (b) b.textContent = el.classList.contains('paused') ? 'Angehalten' : 'Bewegung'; break; }
     case 'go': go(d.tab); break;
     case 'settings': settingsModal(); break;
+    case 'siri': siriModal(); break;
+    case 'siri-copy': navigator.clipboard.writeText(siri.triggerUrl()).then(() => toast('Adresse kopiert'), () => prompt('Adresse kopieren:', siri.triggerUrl())); break;
+    case 'siri-off': update(s => { s.settings.siriOn = false; }); closeModal(); if (tab === 'workout' && session) renderWorkout(); toast('Siri ausgeschaltet'); break;
     case 'detail': detailModal(d.id); break;
     case 'detail-name': { const ex = allExercises().find(e => e.name === d.name); if (ex) detailModal(ex.id); else toast('Übung nicht mehr vorhanden'); break; }
     case 'edit-item': editItemModal(d.day, d.uid); break;
@@ -955,10 +1014,11 @@ const c = id => document.getElementById(id).checked;
 try {
   const s = JSON.parse(localStorage.getItem('wo') || 'null');
   const it = get().days[s?.day]?.items[s.idx];
-  if (it && exById(it.exId) && Date.now() - s.at < 3 * 3600e3) session = s; // älter: Einstieg über die gespeicherten Sätze
+  if (it && exById(it.exId) && Date.now() - s.at < 3 * 3600e3) session = { readyAt: Date.now(), ...s }; // älter: Einstieg über die gespeicherten Sätze
 } catch { }
 // Nach einem App-Neustart ist der Ton gesperrt, bis man einmal tippt.
 if (session) document.addEventListener('click', () => { audio.unlock(); audio.keepAwake(true); }, { once: true, capture: true });
+siriSync();
 audio.applyAudioSession();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 

@@ -118,6 +118,12 @@ export function beep() {
   p.play().catch(() => {});
 }
 let beepUntil = 0;
+// Zwei kurze, tiefere Töne: Satz per Siri angekommen (klingt anders als das Pausenende).
+export function confirmTone() {
+  if (!voicePlayer?.paused) return;
+  voicePlayer.src = wavUrl(0.35, [{ at: 0.02, dur: 0.09, freq: 520 }, { at: 0.16, dur: 0.12, freq: 780 }]);
+  voicePlayer.play().catch(() => {});
+}
 
 export function setNowPlaying(title, subtitle) {
   if (!('mediaSession' in navigator)) return;
