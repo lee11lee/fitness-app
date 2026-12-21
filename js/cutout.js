@@ -64,9 +64,12 @@ export const SCENES = {
   pullup: { view: 'back', motion: 'pullup', bar: true },
 };
 
-// ---------------------------------------------------------------- Weiches Verformen (2D-Skinning)
-// Ein Gitter liegt über dem Bild. Jeder Gitterpunkt hängt an Rumpf, Oberarm oder Unterarm, an Schulter und
-// Ellbogen fließend gemischt. So biegt sich das Bild wie Haut, statt dass Teile übereinanderliegen.
+// ---------------------------------------------------------------- Anatomisches Verformen (2D-Skinning)
+// Ein Gitter liegt über dem Bild. Jeder Gitterpunkt hängt anteilig an vier Knochen: Rumpf, Schulterblatt,
+// Oberarm, Unterarm. Die Anteile folgen den Muskelansätzen: Trapezius zieht vom Rumpf zum Schulterblatt,
+// Deltamuskel vom Schulterblatt zum Oberarm, Latissimus vom Rumpf bis zum Oberarm (Achsel). Dadurch dehnen
+// und stauchen sich die Muskeln zwischen Ursprung und Ansatz, und das Schulterblatt dreht beim Armheben mit
+// (skapulohumeraler Rhythmus: ein Drittel der Armhebung kommt aus dem Schulterblatt).
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function inPoly(p, pts) {
   let c = false;
@@ -76,47 +79,79 @@ function inPoly(p, pts) {
   }
   return c;
 }
-function buildMesh(step = 22) {
-  const nx = Math.ceil(IMG_W / step) + 1, ny = Math.ceil(IMG_H / step) + 1;
-  const rest = new Float32Array(nx * ny * 2), uv = new Float32Array(nx * ny * 2);
-  const W = new Float32Array(nx * ny * 3); const side = new Int8Array(nx * ny); // Gewichte: Rumpf, Oberarm, Unterarm
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const k = j * nx + i, x = Math.min(IMG_W, i * step), y = Math.min(IMG_H, j * step);
-    rest[k * 2] = x; rest[k * 2 + 1] = y; uv[k * 2] = x / IMG_W; uv[k * 2 + 1] = y / IMG_H;
-    W[k * 3] = 1; side[k] = -1;
-    for (const sd of [0, 1]) {
-      const S = SIDES[sd];
-      const arm = [...S.POLY.ua, ...[]];
-      if (!near(x, y, S)) continue;
-      const ax = S.J.el[0] - S.J.sh[0], ay = S.J.el[1] - S.J.sh[1], L2 = ax * ax + ay * ay;
-      const sPar = ((x - S.J.sh[0]) * ax + (y - S.J.sh[1]) * ay) / L2;
-      const wT = 1 - smooth(-0.42, 0.12, sPar), wF = smooth(0.8, 1.12, sPar);
-      W[k * 3] = wT; W[k * 3 + 1] = Math.max(0, 1 - wT - wF); W[k * 3 + 2] = wF; side[k] = sd;
-      void arm;
-    }
+const segDist = (x, y, P) => {
+  let m = 1e9;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dy = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    m = Math.min(m, Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy));
   }
+  return m;
+};
+// Ruhelage der linken Bildseite (rechte wird gespiegelt; alle Übungen hier sind symmetrisch)
+const R = {
+  sh: J.sh, el: J.el, kn: [282, 1095],          // Schultergelenk, Ellbogen, Fingerknöchel
+  scap: [585, 445],                              // Drehpunkt Schulterblatt (Wurzel der Spina)
+  pit: [478, 548],                               // Achsel: Ansatz des Latissimus am Oberarm
+};
+R.grip = (() => { const d = dist(R.el, R.kn), u = [(R.kn[0] - R.el[0]) / d, (R.kn[1] - R.el[1]) / d]; return [R.kn[0] + u[0] * 30, R.kn[1] + u[1] * 30]; })();
+const STEP = 18;
+
+// Arm-Ebene: Oberarm/Unterarm, oberer Deltarand am Schulterblatt. Rückgabe [Rumpf, Schulterblatt, Oberarm, Unterarm]
+function rawArm(x, y) {
+  {
+    const ax = R.el[0] - R.sh[0], ay = R.el[1] - R.sh[1], L2 = ax * ax + ay * ay;
+    const s = ((x - R.sh[0]) * ax + (y - R.sh[1]) * ay) / L2;
+    const wF = smooth(0.82, 1.1, s);
+    // t: 0 am oberen Deltarand (dort genau wie die Körper-Ebene, damit keine Naht entsteht), 1 = reiner Arm
+    return [0, 0, 1 - wF, wF, smooth(-0.6, -0.05, s)];
+  }
+}
+// Körper-Ebene ohne Arme
+function rawBody(x, y) {
+  // Schulterblatt mit Infraspinatus/Teres und dem seitlichen Trapezius (Ansatz an Spina und Akromion)
+  const e = Math.hypot((x - 540) / 95, (y - 485) / 100);
+  let wS = 1 - smooth(0.75, 1.35, e);
+  wS = Math.max(wS, smooth(655, 545, x) * smooth(300, 410, y) * (1 - smooth(560, 640, y)));
+  // Latissimus: Achsel-Ende geht mit dem Oberarm, Ursprung an Wirbelsäule/Becken bleibt am Rumpf
+  let wH = 0;
+  if (y > 470) wH = 0.95 * (1 - smooth(30, 260, dist([x, y], R.pit))) * smooth(470, 520, y) * smooth(650, 560, x);
+  // Schulterhöhe (Akromion) wird vom Deltamuskel überdeckt und rollt mit dem Oberarm ein Stück mit
+  wH = Math.max(wH, 0.7 * smooth(505, 445, x) * smooth(480, 410, y));
+  wS *= 1 - wH;
+  return [Math.max(0, 1 - wS - wH), wS, wH, 0];
+}
+
+function buildMesh() {
+  const nx = Math.ceil(IMG_W / STEP) + 1, ny = Math.ceil(IMG_H / STEP) + 1, n = nx * ny;
+  const rest = new Float32Array(n * 2), uv = new Float32Array(n * 2), right = new Uint8Array(n);
+  const W = { body: new Float32Array(n * 4), arm: new Float32Array(n * 4) }, armT = new Float32Array(n);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const k = j * nx + i, x = Math.min(IMG_W, i * STEP), y = Math.min(IMG_H, j * STEP);
+    rest[k * 2] = x; rest[k * 2 + 1] = y; uv[k * 2] = x / IMG_W; uv[k * 2 + 1] = y / IMG_H;
+    right[k] = x > MID ? 1 : 0;
+    const lx = x > MID ? 2 * MID - x : x;
+    W.body.set(y > 1000 ? [1, 0, 0, 0] : rawBody(lx, y), k * 4);
+    const a = rawArm(lx, y); W.arm.set(a.slice(0, 4), k * 4); armT[k] = a[4];
+  }
+  // Körpergewichte glätten, damit die Haut stetig mitgeht
+  const Wb = W.body;
+  for (let it = 0; it < 6; it++) {
+    const Wn = Wb.slice();
+    for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+      const k = j * nx + i, lx = rest[k * 2] > MID ? 2 * MID - rest[k * 2] : rest[k * 2];
+      if (MID - lx < STEP) continue;
+      for (let c = 0; c < 4; c++) Wn[k * 4 + c] = (Wb[k * 4 + c] * 4 + Wb[(k - 1) * 4 + c] + Wb[(k + 1) * 4 + c] + Wb[(k - nx) * 4 + c] + Wb[(k + nx) * 4 + c]) / 8;
+    }
+    Wb.set(Wn);
+  }
+  for (let k = 0; k < n; k++) for (let c = 0; c < 4; c++) W.arm[k * 4 + c] = Wb[k * 4 + c] * (1 - armT[k]) + W.arm[k * 4 + c] * armT[k];
   const idx = [];
   for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
     const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
     idx.push(a, b, c, b, d, c);
   }
-  return { rest, uv, W, side, idx, n: nx * ny };
-}
-// Gitterpunkt nahe am Arm (bis 45 px außerhalb des Umrisses)? Dann bewegt er sich mit dem Arm.
-function near(x, y, S) {
-  if (inPoly([x, y], S.POLY.ua) || inPoly([x, y], S.POLY.fa)) return true;
-  const segs = [S.POLY.ua, S.POLY.fa].flatMap(P => P.map((p, i) => [p, P[(i + 1) % P.length]]));
-  return segs.some(([a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy) < 45; });
-}
-// Etwas Rand um die Arm-Umrisse, damit die Konturlinie mitwandert
-function grow(S, sd) {
-  if (!S._grow) {
-    const c = S.POLY.ua.concat(S.POLY.fa);
-    const cx = c.reduce((a, p) => a + p[0], 0) / c.length;
-    S._grow = [...S.POLY.ua, ...S.POLY.fa].map(([x, y]) => [x + Math.sign(x - cx) * 45, y]);
-  }
-  void sd;
-  return S._grow;
+  return { rest, uv, W, right, idx, n };
 }
 
 const VS = `attribute vec2 aPos; attribute vec2 aUv; uniform vec4 uView; varying vec2 vUv;
@@ -148,22 +183,46 @@ export async function mountCutout(el, ex, M, scene) {
   stage.prepend(cv);
   const G = glSetup(cv), gl = G.gl;
   const hotIm = tinted(im, scene.view, level, '#F07A22');
-  // Arm-Ebene und Körper-Ebene teilen sich exakt dieselbe (etwas erweiterte) Grenze, damit kein Loch entsteht
+  // Arm-Ebene und Körper-Ebene teilen sich exakt dieselbe (etwas erweiterte) Grenze, damit kein Loch entsteht.
+  // Die Finger enden hinter der Stange: Beim Obergriff greifen sie von hinten gesehen über die Stange.
   const mask = canvas(), mk = mask.getContext('2d');
   mk.beginPath(); for (const S of SIDES) for (const P of [S.POLY.ua, S.POLY.fa]) { P.forEach(([px, py], i) => i ? mk.lineTo(px, py) : mk.moveTo(px, py)); mk.closePath(); }
   mk.fill('nonzero'); mk.lineWidth = 22; mk.lineJoin = 'round'; mk.stroke();
+  const fingerCut = c => {
+    if (!scene.bar) return c;
+    const x = c.getContext('2d');
+    for (const f of [p => p, p => [2 * MID - p[0], p[1]]]) {
+      const e = f(R.el), g = f(R.grip), a = ang(e, g);
+      x.save(); x.translate(g[0], g[1]); x.rotate(a); x.globalCompositeOperation = 'destination-out';
+      // runde Kante wie gekrümmte Finger
+      x.beginPath(); x.moveTo(26, -200); x.lineTo(400, -200); x.lineTo(400, 200); x.lineTo(26, 200); x.lineTo(26, 70);
+      x.quadraticCurveTo(8, 0, 26, -70); x.closePath(); x.fill();
+      // gekrümmte Fingerkuppen andeuten: dunkle Kante an der Schnittlinie
+      x.globalCompositeOperation = 'source-atop'; x.strokeStyle = '#2b2b2d'; x.lineWidth = 9;
+      x.beginPath(); x.moveTo(26, 70); x.quadraticCurveTo(8, 0, 26, -70); x.stroke();
+      x.restore();
+    }
+    return c;
+  };
   const split = (src, armOnly) => {
     const c = canvas(), x = c.getContext('2d');
     x.drawImage(src, 0, 0);
     x.globalCompositeOperation = armOnly ? 'destination-in' : 'destination-out';
     x.drawImage(mask, 0, 0);
+    if (armOnly) return fingerCut(c);
+    // Schnittkante am Körper wie die übrigen Umrisse dunkel nachziehen (sichtbar, sobald sich der Arm wegbewegt)
+    x.globalCompositeOperation = 'source-atop'; x.strokeStyle = '#2b2b2d'; x.lineWidth = 32; x.lineJoin = 'round';
+    x.filter = 'blur(1.5px)';
+    // nur an der Innenseite des Oberarms (Achsel, Latissimus), nicht oben an der Schulter
+    for (const S of SIDES) { x.beginPath(); S.POLY.ua.slice(4, 8).forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.stroke(); }
+    x.filter = 'none';
     return c;
   };
   const TX = { body: [texture(gl, 0, split(im, false)), texture(gl, 1, split(hotIm, false))], arm: [texture(gl, 0, split(im, true)), texture(gl, 1, split(hotIm, true))] };
   const bindTex = k => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, TX[k][0]); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, TX[k][1]); };
   gl.uniform1i(G.u('uBase'), 0); gl.uniform1i(G.u('uHot'), 1);
   const mesh = buildMesh();
-  const pos = new Float32Array(mesh.n * 2), bodyPos = new Float32Array(mesh.n * 2);
+  const POS = { body: new Float32Array(mesh.n * 2), arm: new Float32Array(mesh.n * 2) };
   const idx = new Uint16Array(mesh.idx);
   const bPos = gl.createBuffer(), bUv = gl.createBuffer(), bIdx = gl.createBuffer(), bBar = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, bUv); gl.bufferData(gl.ARRAY_BUFFER, mesh.uv, gl.STATIC_DRAW);
@@ -172,42 +231,52 @@ export async function mountCutout(el, ex, M, scene) {
   const label = el.querySelector('.m3d-phase');
   const st = { t: 0, speed: 0.5, playing: true, last: performance.now(), raf: 0 };
 
-  const L = SIDES.map(S => ({ ua: dist(S.J.sh, S.J.el), fa: dist(S.J.el, S.J.palm) }));
+  const Lua = dist(R.sh, R.el), Lfa = dist(R.el, R.grip);
+  const restUa = ang(R.sh, R.el);
   const P0 = M.pose(0.0);
-  const barY = 120, gripX = [290, 2 * MID - 290];
+  const barY = 120, gripX = 300;
   let riseM = 1e-6; for (let i = 0; i <= 40; i++) riseM = Math.max(riseM, M.pose(i / 40).N[1] - P0.N[1]);
+  const rot = (p, c, r) => { const cs = Math.cos(r), sn = Math.sin(r), dx = p[0] - c[0], dy = p[1] - c[1]; return [c[0] + cs * dx - sn * dy, c[1] + sn * dx + cs * dy]; };
+  const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+  // Linke Körperseite lösen: Rumpfhöhe, Schulterblatt (Drehung, Heben/Senken, Zurückziehen), Arm per IK
+  let HANG = null;
   function layout(P) {
-    const shLift = (P.sh[0][1] - P.N[1]) - (P0.sh[0][1] - P0.N[1]); // Schulterblätter heben/senken
-    const hang = L[0].ua + L[0].fa - 25;
-    const off = barY + hang - SIDES[0].J.sh[1] - (P.N[1] - P0.N[1]) / riseM * (hang - 110);
-    const sh = SIDES.map(S => [S.J.sh[0], S.J.sh[1] + off - shLift * 1100]);
-    const hand = [0, 1].map(i => [gripX[i], barY]);
-    const elb = [0, 1].map(i => ik2(sh[i], hand[i], L[i].ua, L[i].fa, i ? 1 : -1));
-    return { off, sh, el: elb, hand };
+    const f = HANG ? (P.N[1] - P0.N[1]) / riseM : 0;           // 0 = Hang, 1 = oben (Schultern knapp unter der Stange)
+    const hand = [gripX, barY];
+    let off = HANG ? HANG.off - f * (HANG.sh[1] - barY - 120) : barY + 500 - R.sh[1], rS = 0.9, sc = { r: 0, t: [0, 0] }, sh, elb;
+    for (let it = 0; it < 12; it++) {
+      const u = Math.max(0, Math.min(1, rS / 1.0));
+      // Hang: Schulterblatt gehoben und nach oben gedreht; oben: gesenkt und zur Wirbelsäule gezogen
+      sc = { r: rS, t: [(1 - u) * 34, -u * 46 + (1 - u) * 22] };
+      sh = rot(R.sh, R.scap, sc.r); sh = [sh[0] + sc.t[0], sh[1] + sc.t[1] + off];
+      const d = dist(sh, hand), maxD = Lua + Lfa - 4;
+      if (!HANG) off -= (d - maxD) * 0.95;                       // im Hang Arme gestreckt
+      elb = ik2(sh, hand, Lua, Lfa, -1);
+      const elev = wrapA(ang(sh, elb) - restUa);                  // Armhebung gegenüber Ruhelage
+      rS = Math.max(0, Math.min(0.85, elev / 3));                   // ein Drittel aus dem Schulterblatt
+    }
+    return { off, sc, sh, el: elb, hand };
   }
   let topOff = 0, hangOff = 0;
-  hangOff = layout(P0).off; topOff = Math.min(...Array.from({ length: 21 }, (_, i) => layout(M.pose(i / 20)).off));
+  HANG = layout(P0); hangOff = HANG.off; topOff = Math.min(...Array.from({ length: 21 }, (_, i) => layout(M.pose(i / 20)).off));
 
-  // Affine Abbildung eines Knochens: Ruhe-Strecke (p0→p1) auf neue Strecke (q0→q1), ohne Längenänderung
+  // Starre Abbildung: Ruhe-Strecke (p0→p1) auf neue Strecke (q0→q1)
   const xf = (p0, p1, q0, q1) => { const r = ang(q0, q1) - ang(p0, p1), c = Math.cos(r), s = Math.sin(r); return [c, s, q0[0] - (c * p0[0] - s * p0[1]), q0[1] - (s * p0[0] + c * p0[1])]; };
   function deform(lay) {
-    const T = [[1, 0, 0, lay.off]];
-    const B = SIDES.map((S, i) => [xf(S.J.sh, S.J.el, lay.sh[i], lay.el[i]), xf(S.J.el, S.J.palm, lay.el[i], lay.hand[i])]);
-    for (let k = 0; k < mesh.n; k++) {
-      const x = mesh.rest[k * 2], y = mesh.rest[k * 2 + 1];
-      const sd = mesh.side[k];
-      let ox = x, oy = y + lay.off;
-      if (sd >= 0) {
-        const w0 = mesh.W[k * 3], w1 = mesh.W[k * 3 + 1], w2 = mesh.W[k * 3 + 2];
-        const [a, b] = B[sd];
-        const ux = a[0] * x - a[1] * y + a[2], uy = a[1] * x + a[0] * y + a[3];
-        const fx = b[0] * x - b[1] * y + b[2], fy = b[1] * x + b[0] * y + b[3];
-        ox = w0 * x + w1 * ux + w2 * fx; oy = w0 * (y + lay.off) + w1 * uy + w2 * fy;
+    const c = Math.cos(lay.sc.r), s = Math.sin(lay.sc.r);
+    const Bs = [c, s, R.scap[0] - (c * R.scap[0] - s * R.scap[1]) + lay.sc.t[0], R.scap[1] - (s * R.scap[0] + c * R.scap[1]) + lay.sc.t[1] + lay.off];
+    const B = [[1, 0, 0, lay.off], Bs, xf(R.sh, R.el, lay.sh, lay.el), xf(R.el, R.grip, lay.el, lay.hand)];
+    for (const layer of ['body', 'arm']) for (let k = 0, Wl = mesh.W[layer], pos = POS[layer]; k < mesh.n; k++) {
+      const rgt = mesh.right[k];
+      const x = rgt ? 2 * MID - mesh.rest[k * 2] : mesh.rest[k * 2], y = mesh.rest[k * 2 + 1];
+      let ox = 0, oy = 0;
+      for (let b = 0; b < 4; b++) {
+        const w = Wl[k * 4 + b]; if (!w) continue;
+        const m = B[b];
+        ox += w * (m[0] * x - m[1] * y + m[2]); oy += w * (m[1] * x + m[0] * y + m[3]);
       }
-      pos[k * 2] = ox; pos[k * 2 + 1] = oy;
-      bodyPos[k * 2] = x; bodyPos[k * 2 + 1] = y + lay.off;
+      pos[k * 2] = rgt ? 2 * MID - ox : ox; pos[k * 2 + 1] = oy;
     }
-    void T;
   }
 
   function draw(P, effort) {
@@ -222,7 +291,7 @@ export async function mountCutout(el, ex, M, scene) {
     const ox = -MID * sx, oy = 1 - (-top) * sy * -1;
     gl.uniform4f(G.u('uView'), sx, sy, ox, 1 + top * 2 * sc / Hd);
     void oy;
-    // Stange
+    // Stange hinter Kopf und Händen (Blick von hinten); die Finger greifen darüber auf die Vorderseite
     if (scene.bar) {
       const r = [40, barY - 14, IMG_W - 40, barY + 14];
       gl.bindBuffer(gl.ARRAY_BUFFER, bBar);
@@ -234,8 +303,8 @@ export async function mountCutout(el, ex, M, scene) {
     }
     gl.uniform4f(G.u('uSolid'), 0, 0, 0, 0);
     gl.uniform1f(G.u('uMix'), 0.45 + 0.55 * effort);
-    // Erst der Körper ohne Arme (starr), dann die Arme (weich verformt) darüber
-    for (const [k, data] of [['body', bodyPos], ['arm', pos]]) {
+    // Erst der Körper ohne Arme, dann die Arme darüber (gleiches Gitter, daher nahtlos)
+    for (const [k, data] of [['body', POS.body], ['arm', POS.arm]]) {
       bindTex(k);
       gl.bindBuffer(gl.ARRAY_BUFFER, bPos); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
       gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
