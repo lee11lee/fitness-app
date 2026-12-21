@@ -7,7 +7,8 @@
   <meta name="theme-color" content="#1C1C1E">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <!-- Kein "black-translucent": damit legt iOS 26/27 eine Unschärfe über den oberen Rand. Ohne den Tag ist die Statusleiste deckend. -->
+  <!-- black-translucent behalten: ohne den Tag ist der sichtbare Bereich in iOS-26-Web-Apps zu kurz (Lücke unten, WebKit-Bug 316008). -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Training">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
