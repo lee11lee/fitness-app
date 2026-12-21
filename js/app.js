@@ -408,46 +408,48 @@ async function startWorkout(dayKey) {
 // Alle Ansagen eines Trainingstags (für das Vorab-Erzeugen der Gemini-Stimme).
 function workoutTexts(dayKey) {
   const out = [];
-  let maxSets = 1;
   for (const it of get().days[dayKey].items) {
     const ex = exById(it.exId);
     if (!ex) continue;
-    const w = Number(it.weight);
-    const load = w ? `mit ${fmt(w).replace(',', ' Komma ')} Kilo` : '';
-    out.push(`${introText(ex)} ${it.sets} Sätze à ${spokenReps(it.reps)} ${load}.`, `${ex.name}. ${it.sets} Sätze à ${spokenReps(it.reps)} ${load}.`);
-    maxSets = Math.max(maxSets, Number(it.sets) || 1);
+    out.push(exerciseText(ex, it, Number(it.weight), true), exerciseText(ex, it, Number(it.weight), false));
+    for (let n = 2; n <= Number(it.sets); n++) out.push(setText(n, it));
   }
-  for (let n = 2; n <= maxSets; n++) out.push(`Satz ${n}.`);
   out.push('Training geschafft. Stark!');
   return out;
 }
 
 function persistSession() { if (session) sessionStorage.setItem('wo', JSON.stringify(session)); else sessionStorage.removeItem('wo'); }
 
+// Gesprochen wird nur bei einer neuen Übung: erst was jetzt kommt, dann (einmal am Tag) die Anleitung.
+// Ein neuer Satz derselben Übung: kurzer Piepton (siehe endRest), dann nur „Satz 3, 15 Wiederholungen.“
 async function announce(newExercise) {
   const day = get().days[session.day];
   const it = day.items[session.idx];
   const ex = exById(it.exId);
   audio.setNowPlaying(ex.name, `Satz ${session.set}/${it.sets} · ${it.reps} Wdh.`);
+  if (!newExercise) return audio.speak(setText(session.set, it));
   const s = get();
   const d = today();
-  const heard = (s.spoken[d] || []).includes(ex.id);
-  const w = Number(session.weights[it.uid] ?? it.weight);
-  const load = w ? `mit ${fmt(w).replace(',', ' Komma ')} Kilo` : '';
-  if (newExercise && s.settings.audioIntro && !heard) {
-    update(st => { st.spoken = { [d]: [...(st.spoken[d] || []), ex.id] }; });
-    await audio.speak(`${introText(ex)} ${it.sets} Sätze à ${spokenReps(it.reps)} ${load}.`);
-  } else if (newExercise) {
-    await audio.speak(`${ex.name}. ${it.sets} Sätze à ${spokenReps(it.reps)} ${load}.`);
-  } else {
-    await audio.speak(`Satz ${session.set}.`);
-  }
+  const withGuide = s.settings.audioIntro && !(s.spoken[d] || []).includes(ex.id);
+  if (withGuide) update(st => { st.spoken = { [d]: [...(st.spoken[d] || []), ex.id] }; });
+  await audio.speak(exerciseText(ex, it, Number(session.weights[it.uid] ?? it.weight), withGuide));
+}
+const setText = (n, it) => `Satz ${n}, ${spokenReps(it.reps)}.`;
+function exerciseText(ex, it, w, withGuide) {
+  const load = w ? ` mit ${fmt(w).replace(',', ' Komma ')} Kilo` : '';
+  const head = `Jetzt: ${ex.name}. ${it.sets} ${Number(it.sets) === 1 ? 'Satz' : 'Sätze'} à ${spokenReps(it.reps)}${load}.`;
+  return withGuide ? `${head} ${guideText(ex)}`.trim() : head;
 }
 const spokenReps = r => String(r).replace(/(\d+)\s*-\s*(\d+)/, '$1 bis $2').replace(/Sek/, 'Sekunden').replace(/Wdh\.?/, '') + (/\d$/.test(String(r)) ? ' Wiederholungen' : '');
-function introText(ex) {
-  if (ex.audio) return ex.audio;
-  return `${ex.name}. ${ex.setup || ''} ${ex.cues?.length ? 'Achte darauf: ' + ex.cues.slice(0, 2).join(' ') : ''}`;
+// Anleitung ohne Übungsnamen (der kommt in der Ansage schon vorher).
+function guideText(ex) {
+  if (ex.audio) { // eigene Ansagetexte beginnen oft mit dem Namen: den nicht doppelt sagen
+    const m = /^([^.!?]{1,40})[.!?]\s+/.exec(ex.audio);
+    return m && ex.name.toLowerCase().includes(m[1].trim().toLowerCase()) ? ex.audio.slice(m[0].length) : ex.audio;
+  }
+  return `${ex.setup || ''} ${ex.cues?.length ? 'Achte darauf: ' + ex.cues.slice(0, 2).join(' ') : ''}`.trim();
 }
+function introText(ex) { return ex.audio || `${ex.name}. ${guideText(ex)}`; }
 
 function setDone() {
   const day = get().days[session.day];
@@ -467,8 +469,10 @@ function setDone() {
   renderWorkout();
 }
 
-function endRest() {
-  audio.stopRestAudio();
+function endRest(skipped = false) {
+  // Läuft der Pausen-Timer als Audio, hat er am Ende schon selbst gepiept; sonst (oder beim Überspringen) hier piepen.
+  if (skipped || audio.mixMusic()) { audio.stopRestAudio(); audio.beep(); }
+  else setTimeout(audio.stopRestAudio, 500);
   session.restEnd = 0;
   if (session.afterRest === 'next-ex') { session.idx++; session.set = 1; persistSession(); renderWorkout(); announce(true); }
   else { session.set++; persistSession(); renderWorkout(); announce(false); }
@@ -857,7 +861,7 @@ document.addEventListener('click', e => {
     case 'ask-coach': go('chat'); if (chat.hasKey() && !chat.displayMessages().length) sendChat('Macht mein Plan Sinn für einen guten Ganzkörperausgleich? Was fehlt oder ist zu viel?'); break;
     // Training
     case 'set-done': setDone(); break;
-    case 'rest-skip': endRest(); break;
+    case 'rest-skip': endRest(true); break;
     case 'rest-add': session.restEnd += 30000; session.restTotal += 30; audio.startRestAudio(Math.ceil((session.restEnd - Date.now()) / 1000)); persistSession(); tickRest(); break;
     case 'wo-next': audio.stopRestAudio(); session.restEnd = 0; if (session.idx < get().days[session.day].items.length - 1) { session.idx++; session.set = 1; persistSession(); renderWorkout(); announce(true); } else finishWorkout(); break;
     case 'wo-prev': audio.stopRestAudio(); session.restEnd = 0; session.idx = Math.max(0, session.idx - 1); session.set = 1; persistSession(); renderWorkout(); announce(true); break;
