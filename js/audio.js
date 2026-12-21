@@ -47,6 +47,12 @@ export function applyAudioSession() {
   try { if (navigator.audioSession) navigator.audioSession.type = mixMusic() ? 'ambient' : 'auto'; } catch { }
 }
 
+// Solange das Mikrofon läuft, braucht iOS einen anderen Audio-Modus ("ambient" lässt keine Aufnahme zu).
+export function setMicSession(on) {
+  if (!on) return applyAudioSession();
+  try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch { }
+}
+
 // Muss in einem Tap-Handler aufgerufen werden: iOS gibt Audio nur nach einer Nutzeraktion frei.
 export function unlock() {
   applyAudioSession();

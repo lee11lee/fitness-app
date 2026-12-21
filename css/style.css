@@ -312,9 +312,19 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .msg.a.small { border-style: dashed; font-size: 13.5px; }
 .msg.a p { margin: 0 0 8px; } .msg.a p:last-child { margin: 0; }
 .msg.a ul { margin: 4px 0 8px; padding-left: 20px; }
-.chat-input { position: sticky; bottom: calc(64px + var(--safe-b) - var(--gap-b)); display: flex; gap: 0; padding: 12px 0; margin-top: 8px; background: var(--bg); }
-.chat-input textarea { min-height: 46px; max-height: 140px; border-right: 0; }
+/* Coach: Eingabefeld klebt immer direkt auf der Tab-Leiste, auch bei kurzem Chat; darunter scheint nichts durch. */
+body.tab-chat { padding-bottom: var(--nav-h, calc(42px + var(--safe-b))); }
+body.tab-chat.modal-open { padding-bottom: 0; }
+body.tab-chat main { display: flex; flex-direction: column; min-height: calc(100lvh + 1px - var(--hdr-h, 64px) - var(--nav-h, 42px)); padding-bottom: 0; }
+.chat-clear { align-self: center; }
+.chat-input { position: sticky; bottom: calc(var(--nav-h, calc(42px + var(--safe-b))) - 1px); z-index: 10; display: flex; gap: 0; padding: 10px 0; margin-top: auto; background: var(--bg); }
+.chat-input::before { content: ""; position: absolute; left: 0; right: 0; top: -14px; height: 14px; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
+.chat { padding-bottom: 10px; }
+.chat-input textarea { min-height: 46px; max-height: 140px; border-right: 0; resize: none; }
 .chat-input button { padding: 0 18px; font-size: 16px; }
+.chat-input .mic { flex: none; padding: 0 13px; border-right: 0; }
+.chat-input .mic svg { width: 22px; height: 22px; }
+.chat-input .mic.rec { border-right: 1px solid var(--accent); padding: 0 16px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-variant-numeric: tabular-nums; }
 .proposal { border: 1px solid var(--ink); }
 .proposal pre { font: 13px/1.5 'Barlow', sans-serif; border-top: 1px solid var(--hair); padding-top: 10px; }
 .quick { display: flex; flex-direction: column; border: 1px solid var(--hair); background: var(--surface); margin-bottom: 14px; }
