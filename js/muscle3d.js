@@ -13,7 +13,9 @@ let modelP = null;
 export function loadModel() {
   if (!modelP) modelP = (async () => {
     const get = async (f, type) => { const r = await fetch(new URL(f, BASE)); if (!r.ok) throw new Error(f + ': ' + r.status); return type === 'json' ? r.json() : r.arrayBuffer(); };
-    const [meta, buf, sb] = await Promise.all([get('muscles.json', 'json'), get('muscles.bin'), get('muscles-skin.bin')]);
+    // Testseiten können die Daten direkt mitgeben (globalThis.MUSCLE_DATA = { meta, buf, sb })
+    const pre = globalThis.MUSCLE_DATA;
+    const [meta, buf, sb] = pre ? [pre.meta, pre.buf, pre.sb] : await Promise.all([get('muscles.json', 'json'), get('muscles.bin'), get('muscles-skin.bin')]);
     const nv = meta.parts.reduce((a, p) => a + p.nv, 0);
     const Q = new Int16Array(buf, 0, nv * 3), IDX = new Uint16Array(buf, nv * 6);
     const SI = new Uint8Array(sb, 0, nv * 4), SW = new Uint8Array(sb, nv * 4, nv * 4);
