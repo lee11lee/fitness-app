@@ -1,7 +1,7 @@
 import { MUSCLES, PATTERNS, imgUrls as ownImgUrls, youtubeSearchUrl } from './exercises.js';
 import { anatomyHtml, initBodyMap, handleBodyMapAction } from './bodymap.js';
 import * as store from './store.js';
-import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, uid, isFav, toggleFav } from './store.js';
+import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, setsToday, dayProgress, uid, isFav, toggleFav } from './store.js';
 import { analyze, fmt, planAsText } from './analysis.js';
 import * as audio from './audio.js';
 import { installHaptics } from './haptics.js';
@@ -112,7 +112,7 @@ function renderPlan() {
         <button data-action="add-ex" data-day="${d.key}">+ Übung</button>
         <button data-action="copy-day" data-day="${d.key}">Kopieren</button>
         <span class="grow"></span>
-        <button class="primary" data-action="start" data-day="${d.key}">Starten</button>
+        <button class="primary" data-action="start" data-day="${d.key}">${isPartial(d.key) ? 'Weitermachen' : 'Starten'}</button>
       </div>` : ''}
     </div>`;
   }).join('') + `<p class="note">Tippe auf eine Übung, um Sätze, Wiederholungen und Gewicht zu ändern. Tippe aufs Bild für die Anleitung.</p>
@@ -335,14 +335,21 @@ function addFromDetailModal(id) {
 }
 
 // ---------------------------------------------------------------- Training
+const isPartial = dayKey => { const p = dayProgress(dayKey); return p.sets > 0 && p.sets < p.total; };
+function dayStatus(dayKey) {
+  const p = dayProgress(dayKey);
+  if (!p.sets) return `${get().days[dayKey].items.length} Übungen${dayKey === todayKey() ? ' · heute' : ''}`;
+  return p.sets < p.total ? `Weitermachen · ${p.sets}/${p.total} Sätze` : 'Heute geschafft';
+}
 function renderWorkout() {
   if (!session) {
     const tk = todayKey();
     const s = get();
+    const partial = DAYS.filter(d => isPartial(d.key));
     $view.innerHTML = `
       <span class="section-label">Welcher Tag?</span>
       ${DAYS.some(d => s.days[d.key].items.length) ? `<div class="btn-list">${DAYS.filter(d => s.days[d.key].items.length).map(d => `<button class="${d.key === tk ? 'on' : ''}" data-action="start" data-day="${d.key}">
-          <span class="d">${d.short}</span> ${esc(s.days[d.key].title)} <span class="x">${s.days[d.key].items.length} Übungen${d.key === tk ? ' · heute' : ''}</span><span class="chev">›</span></button>`).join('')}</div>` : '<div class="intro"><div class="lead">Noch kein Trainingstag</div>Leg im Plan zuerst Übungen an einem Tag an.</div>'}
+          <span class="d">${d.short}</span> ${esc(s.days[d.key].title)} <span class="x">${dayStatus(d.key)}</span><span class="chev">›</span></button>`).join('')}</div>${partial.map(d => `<button class="ghost small" data-action="restart" data-day="${d.key}">${d.name} von vorne beginnen</button>`).join('')}` : '<div class="intro"><div class="lead">Noch kein Trainingstag</div>Leg im Plan zuerst Übungen an einem Tag an.</div>'}
       <details class="small" style="margin-top:22px"><summary>So funktioniert das Audio auf dem iPhone</summary><div class="muted" style="margin-top:8px">
         Beim ersten Satz einer Übung am Tag liest dir die App vor, wie du dich hinstellst und worauf du achten musst. Der Bildschirm bleibt dafür während des Trainings an.<br><br>
         Der Pausen-Timer läuft als Audio und piept auch, wenn du das iPhone sperrst oder in eine andere App wechselst. Dafür pausiert iOS aber deine Musik. Willst du Spotify nebenher hören, schalte in den Einstellungen „Musik weiterlaufen lassen“ ein.<br><br>
@@ -356,7 +363,8 @@ function renderWorkout() {
   const resting = session.restEnd && Date.now() < session.restEnd;
   const doneN = resting ? session.set : session.set - 1;
   const dots = Array.from({ length: it.sets }, (_, i) => `<i class="${i < doneN ? 'done' : i === doneN ? 'cur' : ''}"></i>`).join('');
-  const nextInfo = session.set < it.sets ? `Gleich: Satz ${session.set + 1} von ${it.sets}` : (day.items[session.idx + 1] ? `Gleich: ${esc(exById(day.items[session.idx + 1].exId).name)}` : 'Letzter Satz geschafft!');
+  const next = nextOpen(session.idx);
+  const nextInfo = session.set < it.sets ? `Gleich: Satz ${session.set + 1} von ${it.sets}` : (next >= 0 ? `Gleich: ${esc(exById(day.items[next].exId).name)}` : 'Letzter Satz geschafft!');
   const prevWeight = session.weights[it.uid] ?? it.weight;
 
   $view.innerHTML = `
@@ -395,13 +403,22 @@ function renderWorkout() {
   tickRest();
 }
 
-async function startWorkout(dayKey) {
+// Setzt beim nächsten offenen Satz von heute fort. restart = bewusst von vorne.
+async function startWorkout(dayKey, restart = false) {
   audio.unlock(); // im Tap-Handler, damit iOS Audio erlaubt
-  session = { day: dayKey, idx: 0, set: 1, restEnd: 0, restTotal: 0, weights: {} };
+  if (restart || session?.day !== dayKey) {
+    const p = dayProgress(dayKey);
+    const items = get().days[dayKey].items;
+    session = { day: dayKey, idx: 0, set: 1, restEnd: 0, restTotal: 0, weights: {}, repeat: restart || p.sets >= p.total };
+    if (!session.repeat) {
+      for (const l of setsToday()) for (const it of items) if (it.exId === l.exId && (!l.uid || l.uid === it.uid)) session.weights[it.uid] = l.weight;
+      openExercise(nextOpen(-1));
+    }
+  }
   persistSession();
   audio.keepAwake(true);
   go('workout');
-  await announce(true);
+  if (!session.restEnd) await announce(true);
   audio.prefetchSpeech(workoutTexts(dayKey)); // restliche Ansagen im Hintergrund vorbereiten
 }
 
@@ -418,7 +435,21 @@ function workoutTexts(dayKey) {
   return out;
 }
 
-function persistSession() { if (session) sessionStorage.setItem('wo', JSON.stringify(session)); else sessionStorage.removeItem('wo'); }
+// Nächste Übung nach idx, die heute noch offene Sätze hat (-1 = keine mehr).
+function nextOpen(idx) {
+  const items = get().days[session.day].items;
+  const { done } = dayProgress(session.day);
+  return items.findIndex((it, i) => i > idx && (session.repeat || done[i] < Number(it.sets)));
+}
+// Zur Übung wechseln, beim ersten offenen Satz (ist sie schon fertig: Satz 1).
+function openExercise(idx) {
+  const n = session.repeat ? 0 : dayProgress(session.day).done[idx];
+  session.idx = idx;
+  session.set = n < Number(get().days[session.day].items[idx].sets) ? n + 1 : 1;
+}
+
+// localStorage, weil iOS sessionStorage beim Schließen der App löscht.
+function persistSession() { if (session) localStorage.setItem('wo', JSON.stringify({ ...session, at: Date.now() })); else localStorage.removeItem('wo'); }
 
 // Gesprochen wird nur bei einer neuen Übung: erst was jetzt kommt, dann (einmal am Tag) die Anleitung.
 // Ein neuer Satz derselben Übung: kurzer Piepton (siehe endRest), dann nur „Satz 3, 15 Wiederholungen.“
@@ -457,9 +488,9 @@ function setDone() {
   const reps = document.getElementById('wo-reps')?.value || '';
   const weight = Number(document.getElementById('wo-weight')?.value) || 0;
   session.weights[it.uid] = weight;
-  update(s => s.log.push({ date: today(), exId: it.exId, set: session.set, reps, weight }));
+  update(s => s.log.push({ date: today(), day: session.day, uid: it.uid, exId: it.exId, set: session.set, reps, weight }));
   const lastSet = session.set >= it.sets;
-  const lastEx = session.idx >= day.items.length - 1;
+  const lastEx = nextOpen(session.idx) < 0;
   if (lastSet && lastEx) return finishWorkout();
   session.restTotal = Number(it.rest) || 60;
   session.restEnd = Date.now() + session.restTotal * 1000;
@@ -474,8 +505,11 @@ function endRest(skipped = false) {
   if (skipped || audio.mixMusic()) { audio.stopRestAudio(); audio.beep(); }
   else setTimeout(audio.stopRestAudio, 500);
   session.restEnd = 0;
-  if (session.afterRest === 'next-ex') { session.idx++; session.set = 1; persistSession(); renderWorkout(); announce(true); }
-  else { session.set++; persistSession(); renderWorkout(); announce(false); }
+  if (session.afterRest === 'next-ex') {
+    const i = nextOpen(session.idx);
+    if (i < 0) return finishWorkout();
+    openExercise(i); persistSession(); renderWorkout(); announce(true);
+  } else { session.set++; persistSession(); renderWorkout(); announce(false); }
 }
 
 function tickRest() {
@@ -494,7 +528,7 @@ document.addEventListener('visibilitychange', () => {
 
 function finishWorkout() {
   const day = get().days[session.day];
-  const n = get().log.filter(l => l.date === today()).length;
+  const n = setsToday().length;
   session = null; persistSession();
   audio.stopRestAudio(); audio.keepAwake(false);
   audio.speak('Training geschafft. Stark!');
@@ -814,6 +848,7 @@ document.addEventListener('click', e => {
     case 'copy-day': openModal('Tag kopieren nach…', '<div class="btn-list">' + DAYS.filter(x => x.key !== d.day).map(x => `<button data-action="copy-to" data-from="${d.day}" data-to="${x.key}"><span class="d">${x.short}</span> ${esc(get().days[x.key].title)}</button>`).join('') + '</div><p class="note">Der Zieltag wird ersetzt.</p>'); break;
     case 'copy-to': update(s => { const src = s.days[d.from]; s.days[d.to] = { title: src.title, items: src.items.map(it => ({ ...it, uid: uid() })) }; }); closeModal(); render(); break;
     case 'start': startWorkout(d.day); break;
+    case 'restart': if (confirm('Von vorne beginnen? Bisherige Sätze bleiben gespeichert.')) startWorkout(d.day, true); break;
     case 'fav': {
       toggleFav(d.id);
       const on = isFav(d.id);
@@ -863,9 +898,9 @@ document.addEventListener('click', e => {
     case 'set-done': setDone(); break;
     case 'rest-skip': endRest(true); break;
     case 'rest-add': session.restEnd += 30000; session.restTotal += 30; audio.startRestAudio(Math.ceil((session.restEnd - Date.now()) / 1000)); persistSession(); tickRest(); break;
-    case 'wo-next': audio.stopRestAudio(); session.restEnd = 0; if (session.idx < get().days[session.day].items.length - 1) { session.idx++; session.set = 1; persistSession(); renderWorkout(); announce(true); } else finishWorkout(); break;
-    case 'wo-prev': audio.stopRestAudio(); session.restEnd = 0; session.idx = Math.max(0, session.idx - 1); session.set = 1; persistSession(); renderWorkout(); announce(true); break;
-    case 'wo-stop': if (confirm('Training beenden? Bisherige Sätze bleiben gespeichert.')) { session = null; persistSession(); audio.stopRestAudio(); audio.stopSpeaking(); audio.keepAwake(false); renderWorkout(); } break;
+    case 'wo-next': audio.stopRestAudio(); session.restEnd = 0; if (session.idx < get().days[session.day].items.length - 1) { openExercise(session.idx + 1); persistSession(); renderWorkout(); announce(true); } else finishWorkout(); break;
+    case 'wo-prev': audio.stopRestAudio(); session.restEnd = 0; openExercise(Math.max(0, session.idx - 1)); persistSession(); renderWorkout(); announce(true); break;
+    case 'wo-stop': if (confirm('Training beenden? Bisherige Sätze bleiben gespeichert, du kannst heute dort weitermachen.')) { session = null; persistSession(); audio.stopRestAudio(); audio.stopSpeaking(); audio.keepAwake(false); renderWorkout(); } break;
     // Chat
     case 'chat-send': sendChat(); break;
     case 'quick': sendChat(d.q); break;
@@ -917,7 +952,13 @@ const v = id => document.getElementById(id).value;
 const c = id => document.getElementById(id).checked;
 
 // Laufendes Training nach Neuladen wiederherstellen
-try { const s = JSON.parse(sessionStorage.getItem('wo') || 'null'); if (s && get().days[s.day]?.items[s.idx]) session = s; } catch { }
+try {
+  const s = JSON.parse(localStorage.getItem('wo') || 'null');
+  const it = get().days[s?.day]?.items[s.idx];
+  if (it && exById(it.exId) && Date.now() - s.at < 3 * 3600e3) session = s; // älter: Einstieg über die gespeicherten Sätze
+} catch { }
+// Nach einem App-Neustart ist der Ton gesperrt, bis man einmal tippt.
+if (session) document.addEventListener('click', () => { audio.unlock(); audio.keepAwake(true); }, { once: true, capture: true });
 audio.applyAudioSession();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 
