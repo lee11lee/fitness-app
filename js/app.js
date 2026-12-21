@@ -586,7 +586,7 @@ function screenDiag() {
     `innerHeight ${innerHeight} · outerHeight ${outerHeight} · screen ${screen.width}×${screen.height}`,
     `visualViewport ${Math.round(visualViewport?.height || 0)} (offsetTop ${Math.round(visualViewport?.offsetTop || 0)}) · clientHeight ${document.documentElement.clientHeight}`,
     `100vh ${probe('height:100vh')} · 100svh ${probe('height:100svh')} · 100dvh ${probe('height:100dvh')} · 100lvh ${probe('height:100lvh')}`,
-    `safe oben ${probe('height:env(safe-area-inset-top)')} · unten ${probe('height:env(safe-area-inset-bottom)')}`,
+    `safe oben ${probe('height:env(safe-area-inset-top)')} · unten ${probe('height:env(safe-area-inset-bottom)')} · Ausgleich unten ${probe('height:var(--gap-b)')}`,
     `Kopf ${Math.round(hdr?.top)}–${Math.round(hdr?.bottom)} · Tabs ${Math.round(nav?.top)}–${Math.round(nav?.bottom)}`,
     `standalone ${navigator.standalone} · display-mode standalone ${matchMedia('(display-mode: standalone)').matches} · dpr ${devicePixelRatio}`,
     `statusbar ${document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]')?.content || '-'} · theme ${document.querySelector('meta[name=theme-color]')?.content}`,
