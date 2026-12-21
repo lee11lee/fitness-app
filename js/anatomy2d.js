@@ -30,8 +30,8 @@ const LEG = [
   { m: 'tendon', p: [['lo', 0.05, 0.005, 0.005, 0.005], ['th', 0.35, -0.014, 0.004, 0.004], ['th', 0.95, -0.006, 0.006, 0.006], ['sh', 0.07, 0.008, 0.005, 0.005]] },
   // Unterschenkel
   { m: 'calves', p: [['sh', 0.25, -0.025, 0.015, 0.02], ['sh', 0.55, -0.03, 0.022, 0.024], ['sh', 0.82, -0.03, 0.01, 0.012]], ten: [0, 0.9] },
-  { m: 'other', p: [['sh', 0.08, 0.0, 0.014, 0.014], ['sh', 0.5, -0.003, 0.016, 0.014], ['sh', 0.9, -0.008, 0.006, 0.006]], ten: [0, 0.65] },
-  { m: 'other', p: [['sh', 0.05, 0.035, 0.014, 0.014], ['sh', 0.35, 0.032, 0.02, 0.018], ['sh', 0.7, 0.03, 0.012, 0.012], ['sh', 0.97, 0.04, 0.005, 0.005]], ten: [0, 0.72] },
+  { m: 'other', p: [['sh', 0.08, 0.0, 0.014, 0.014], ['sh', 0.5, -0.003, 0.016, 0.014], ['sh', 0.9, -0.008, 0.004, 0.004]], ten: [0, 0.75] },
+  { m: 'other', p: [['sh', 0.05, 0.035, 0.014, 0.014], ['sh', 0.35, 0.032, 0.02, 0.018], ['sh', 0.7, 0.03, 0.01, 0.01], ['sh', 0.97, 0.04, 0.003, 0.003]], ten: [0, 0.8] },
   { m: 'calves', p: [['th', 0.9, -0.03, 0.016, 0.012], ['sh', 0.08, -0.042, 0.03, 0.022], ['sh', 0.25, -0.048, 0.034, 0.032], ['sh', 0.48, -0.042, 0.02, 0.024], ['sh', 0.66, -0.038, 0.006, 0.008]], ten: [0.04, 1] },
   { m: 'tendon', p: [['sh', 0.62, -0.04, 0.006, 0.008], ['sh', 0.85, -0.04, 0.006, 0.006], ['sh', 1.02, -0.045, 0.007, 0.007]] },
 ];
@@ -89,7 +89,7 @@ function frames(P, proj, k) {
   };
 }
 // Einheit: s läuft in Segmentlänge, t und Breiten in Metern → mit scale in Pixel
-const WS = 1.2; // Muskeln etwas kräftiger als die Messwerte
+const WS = 1.4; // Muskeln kräftiger als die Messwerte (trainierter Körper)
 function pt(F, sc, [seg, s, t, wf, wb]) {
   const f = F[seg];
   return { c: [f.o[0] + f.u[0] * s * f.L + f.n[0] * t * sc, f.o[1] + f.u[1] * s * f.L + f.n[1] * t * sc], n: f.n, wf: wf * sc * WS, wb: wb * sc * WS };
@@ -207,12 +207,12 @@ function drawHead(ctx, F, sc) {
   const at = (s, t) => [c[0] + f.u[0] * s * sc + f.n[0] * t * sc, c[1] + f.u[1] * s * sc + f.n[1] * t * sc];
   // Schädel
   ctx.save();
-  ctx.beginPath(); ctx.ellipse(c[0], c[1], 0.098 * sc, 0.112 * sc, ang, 0, Math.PI * 2);
+  ctx.beginPath(); ctx.ellipse(c[0], c[1], 0.085 * sc, 0.1 * sc, ang, 0, Math.PI * 2);
   const g = ctx.createRadialGradient(...at(0.04, 0.03), 0.01 * sc, ...c, 0.12 * sc);
   g.addColorStop(0, '#f6eddb'); g.addColorStop(1, '#cdbd9f');
   ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(80,60,40,.8)'; ctx.stroke();
   // Kiefer und Gesicht
-  const j = [at(-0.02, 0.07), at(-0.1, 0.085), at(-0.125, 0.05), at(-0.115, -0.01), at(-0.06, -0.03)];
+  const j = [at(-0.03, 0.075), at(-0.09, 0.08), at(-0.11, 0.045), at(-0.1, -0.005), at(-0.055, -0.025)];
   ctx.beginPath(); ctx.moveTo(...j[0]); j.slice(1).forEach(p => ctx.lineTo(...p)); ctx.closePath();
   ctx.fillStyle = '#d9cbb0'; ctx.fill(); ctx.stroke();
   // Augenhöhle, Jochbein, Ohr
