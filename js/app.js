@@ -257,7 +257,7 @@ function renderWorkout() {
       <div class="card small muted">
         <b style="color:var(--text)">So funktioniert das Audio auf dem iPhone</b><br>
         Beim ersten Satz einer Übung am Tag liest dir die App vor, wie du dich hinstellst und worauf du achten musst. Der Bildschirm bleibt dafür während des Trainings an.<br><br>
-        Der Pausen-Timer läuft als Audio und piept auch, wenn du das iPhone sperrst oder in eine andere App wechselst. Er kann dabei deine Musik kurz pausieren; das lässt sich in den Einstellungen abschalten.<br><br>
+        Der Pausen-Timer läuft als Audio und piept auch, wenn du das iPhone sperrst oder in eine andere App wechselst. Dafür pausiert iOS aber deine Musik. Willst du Spotify nebenher hören, schalte in den Einstellungen „Musik weiterlaufen lassen“ ein.<br><br>
         Am besten über Safari „Teilen → Zum Home-Bildschirm" installieren.
       </div>`;
     return;
@@ -486,7 +486,8 @@ function settingsModal() {
 
     <h3>Audio</h3>
     <label class="toggle"><input type="checkbox" id="s-intro" ${s.settings.audioIntro ? 'checked' : ''}> Anleitung beim ersten Satz einer Übung am Tag vorlesen</label>
-    <label class="toggle"><input type="checkbox" id="s-bg" ${s.settings.bgTimer ? 'checked' : ''}> Pausen-Timer piept auch bei gesperrtem Bildschirm (kann Musik kurz pausieren)</label>
+    <label class="toggle"><input type="checkbox" id="s-mix" ${s.settings.bgTimer ? '' : 'checked'}> 🎵 Musik (z. B. Spotify) weiterlaufen lassen</label>
+    <p class="muted small">An: Deine Musik läuft weiter, die Ansagen kommen darüber (Musik wird dabei kurz leiser). Der Pausen-Timer piept dann nur bei offenem Bildschirm – der bleibt im Training ohnehin an.<br>Aus: Der Pausen-Timer piept auch bei gesperrtem iPhone, pausiert dafür aber deine Musik.</p>
     <label class="toggle"><input type="checkbox" id="s-wake" ${s.settings.wakeLock ? 'checked' : ''}> Bildschirm während des Trainings anlassen</label>
     <label class="f"><span>Stimme</span><select id="s-voice">${voiceOptions(s.settings.voice)}</select></label>
     <p class="muted small" id="voice-info">${voiceInfo()}</p>
@@ -634,8 +635,8 @@ document.addEventListener('click', e => {
     case 'test-voice': audio.unlock(); update(s => { s.settings.voice = document.getElementById('s-voice').value; s.settings.rate = Number(document.getElementById('s-rate').value); }); audio.speak('Hallo! So klingt deine Trainingsstimme. Füße hüftbreit, Bauch fest.'); break;
     case 'save-settings': update(s => {
       s.profile = { goal: v('p-goal'), level: v('p-level'), equipment: v('p-eq'), limits: v('p-lim') };
-      Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: c('s-bg'), wakeLock: c('s-wake'), voice: v('s-voice'), rate: Number(v('s-rate')), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
-    }); closeModal(); render(); toast('Gespeichert'); break;
+      Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), voice: v('s-voice'), rate: Number(v('s-rate')), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
+    }); audio.applyAudioSession(); closeModal(); render(); toast('Gespeichert'); break;
     case 'export': {
       const blob = new Blob([JSON.stringify({ ...get(), settings: { ...get().settings, apiKey: '', geminiKey: '' } }, null, 2)], { type: 'application/json' });
       const a2 = document.createElement('a'); a2.href = URL.createObjectURL(blob); a2.download = `trainingsplan-${today()}.json`; a2.click();
@@ -661,6 +662,7 @@ const c = id => document.getElementById(id).checked;
 // Laufendes Training nach Neuladen wiederherstellen
 try { const s = JSON.parse(sessionStorage.getItem('wo') || 'null'); if (s && get().days[s.day]?.items[s.idx]) session = s; } catch { }
 audio.onVoicesReady(refreshVoiceSelect);
+audio.applyAudioSession();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 
 // ---------------------------------------------------------------- Version / Update

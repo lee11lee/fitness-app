@@ -70,13 +70,22 @@ export function speak(text) {
 
 export function stopSpeaking() { if ('speechSynthesis' in window) speechSynthesis.cancel(); }
 
+// Musik mischen: Mit "ambient" läuft Spotify & Co. weiter (Ansagen werden nur leiser darübergelegt).
+// Mit "auto" darf der Pausen-Timer auch bei gesperrtem Bildschirm piepen, pausiert aber andere Musik.
+export function mixMusic() { return !get().settings.bgTimer; }
+export function applyAudioSession() {
+  try { if (navigator.audioSession) navigator.audioSession.type = mixMusic() ? 'ambient' : 'auto'; } catch { }
+}
+
 // Muss in einem Tap-Handler aufgerufen werden: iOS gibt Audio nur nach einer Nutzeraktion frei.
 export function unlock() {
+  applyAudioSession();
   if ('speechSynthesis' in window) {
     const u = new SpeechSynthesisUtterance(' ');
     u.volume = 0;
     speechSynthesis.speak(u);
   }
+  if (mixMusic()) return; // kein Audio-Element starten, sonst pausiert iOS die Musik
   if (!player) {
     player = new Audio();
     player.setAttribute('playsinline', '');
