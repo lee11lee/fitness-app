@@ -1,4 +1,4 @@
-import { MUSCLES, PATTERNS, imgUrls, youtubeSearchUrl } from './exercises.js';
+import { MUSCLES, PATTERNS, imgUrls as ownImgUrls, youtubeSearchUrl } from './exercises.js';
 import { anatomyHtml, initBodyMap, handleBodyMapAction } from './bodymap.js';
 import { MOTIONS } from './motions.js';
 import * as store from './store.js';
@@ -9,6 +9,8 @@ import { installHaptics } from './haptics.js';
 import * as chat from './chat.js';
 import { APP_VERSION } from './version.js';
 import * as videos from './videos.js';
+import * as voice from './voice.js';
+import { fillPhotos } from './photos.js';
 
 const $view = document.getElementById('view');
 const $modal = document.getElementById('modal');
@@ -16,6 +18,13 @@ const $title = document.getElementById('title');
 const $meta = document.getElementById('meta');
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Bilder einer Übung; ohne eigenes Foto das Vorschaubild ihres Videos.
+function imgUrls(ex) {
+  const own = ownImgUrls(ex);
+  if (own.length) return own;
+  const v = ytId(videoLink(ex));
+  return v ? [`https://i.ytimg.com/vi/${v}/mqdefault.jpg`] : [];
+}
 const thumb = ex => imgUrls(ex)[0] || 'icons/icon-192.png';
 const favFirst = list => [...list.filter(e => isFav(e.id)), ...list.filter(e => !isFav(e.id))];
 const weightTxt = w => (Number(w) ? `${fmt(Number(w))} kg` : 'Körpergewicht');
@@ -27,6 +36,11 @@ let pendingProposal = null;
 let streamingText = '';
 let chatBusy = false;
 let chatError = '';
+let chatAbort = null;
+let chatDraft = '';       // angefangene Nachricht, übersteht Tabwechsel und Neuzeichnen
+let voiceState = '';      // '' | 'start' | 'rec' | 'busy'
+let voiceStart = 0;
+let chatStart = 0;
 
 function toast(msg) {
   const t = document.createElement('div');
@@ -51,9 +65,14 @@ function headerMeta() {
   if (tab === 'chat') return chat.providerName();
   return '';
 }
-function go(t) { tab = t; history.replaceState(null, '', '#' + t); render(); window.scrollTo(0, 0); }
+function go(t) {
+  if (t !== 'chat') voice.cancel();
+  tab = t; history.replaceState(null, '', '#' + t); render();
+  if (t === 'chat') chatDown(); else window.scrollTo(0, 0);
+}
 function render() {
   applyTheme();
+  document.body.classList.toggle('tab-chat', tab === 'chat');
   $title.textContent = TITLES[tab] || '';
   $meta.textContent = headerMeta();
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -176,6 +195,8 @@ function detailModal(id) {
   const imgs = imgUrls(ex);
   const vid = videoLink(ex);
   const vId = ytId(vid);
+  const clip = vId && navigator.onLine !== false ? videos.clipFor(ex.id, vId) : null;
+  const clipFail = vId && !clip ? videos.clipFailure(ex.id, vId) : null;
   const mo = MOTIONS[ex.id];
   openModal(ex.name, `<div data-detail="${esc(ex.id)}"></div>
     ${mo ? `<div class="m3d">
@@ -186,9 +207,15 @@ function detailModal(id) {
         <div class="seg">${[[0.25, '¼×'], [0.5, '½×'], [1, '1×']].map(([v, t]) => `<button class="small${v === 0.5 ? ' on' : ''}" data-m3d-speed="${v}">${t}</button>`).join('')}</div>
       </div>
     </div>` : ''}
-    ${imgs.length > 1 ? `<div class="ex-imgs anim loop" data-action="loop-toggle"><span class="badge">Bewegung</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
-    <p class="note" style="margin:6px 0 0">Start- und Endposition im Wechsel. Antippen zum Anhalten.</p>`
-    : imgs.length ? `<div class="ex-imgs anim"><img src="${imgs[0]}" alt=""></div>` : ''}
+    ${clip ? `<div class="ex-imgs anim loop ex-clip" data-clip="${clip.v}" data-s="${clip.s}" data-e="${clip.e}"><span class="badge">Video</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}<div class="clip-slot"></div></div>
+    <p class="note" style="margin:6px 0 0">Ausschnitt aus dem Video unten (${clip.s}–${clip.e} s), stumm in Schleife. Antippen zum Anhalten. <a href="#" data-action="redo-clip" data-id="${ex.id}">Passt nicht? Anderen Ausschnitt suchen</a></p>`
+    : imgs.length > 1 ? `<div class="ex-imgs anim loop" data-action="loop-toggle"><span class="badge">Bewegung</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
+    <p class="note" style="margin:6px 0 0">${videos.isFindingClip(ex.id) ? 'Gemini sucht den passenden Ausschnitt im Video, das kann bis zu einer Minute dauern …'
+      : clipFail ? `Kein Videoausschnitt: ${esc(clipFail)} <a href="#" data-action="redo-clip" data-id="${ex.id}">Nochmal versuchen</a>`
+      : vId && get().settings.geminiKey && videos.quotaPaused() ? 'Start- und Endposition im Wechsel. Das Gemini-Kontingent ist gerade aufgebraucht, der Videoausschnitt kommt später.'
+      : vId && !get().settings.geminiKey ? 'Start- und Endposition im Wechsel. Mit Gemini-Schlüssel läuft hier ein Ausschnitt aus dem Video.'
+      : 'Start- und Endposition im Wechsel. Antippen zum Anhalten.'}</p>`
+    : ownImgUrls(ex).length ? `<div class="ex-imgs anim"><img src="${imgs[0]}" alt=""></div>` : ''}
     ${ex.equipment || ex.level || ex.pattern ? `<div class="facts">
       ${ex.equipment ? `<div><div class="pl">Gerät</div><div class="pv">${esc(ex.equipment)}</div></div>` : ''}
       ${ex.level ? `<div><div class="pl">Niveau</div><div class="pv">${esc(ex.level)}</div></div>` : ''}
@@ -218,6 +245,7 @@ function detailModal(id) {
     <button style="align-self:stretch" data-action="save-video" data-id="${ex.id}">Speichern</button></div>
     <p class="muted small">Ein gespeicherter Link wird hier direkt eingebettet. Leer speichern stellt das Standardvideo wieder her. Videos starten mit doppelter Geschwindigkeit (im Player änderbar).</p>
     ${ex.custom ? `<div class="btn-row" style="margin-top:14px"><button data-action="edit-custom" data-id="${ex.id}">Bearbeiten</button><button class="danger" data-action="del-custom" data-id="${ex.id}">Löschen</button></div>` : ''}
+    ${ex.custom && ex.photo && !ex.imageUrl ? `<p class="muted small" style="margin-top:16px">Foto automatisch zugeordnet, aus free-exercise-db (Public Domain). <a href="#" data-action="drop-photo" data-id="${ex.id}">Foto passt nicht</a></p>` : ''}
     ${ex.custom ? (ex.byCoach ? '<p class="muted small" style="margin-top:16px">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : '') : '<p class="muted small" style="margin-top:16px">Bilder: free-exercise-db (Public Domain).</p>'}
     <p class="muted small">Körperkarte: js-rich-body-highlighter (MIT-Lizenz).${mo ? ' Bewegungsanimation: selbst gezeichnet.' : ''}</p>`);
   initBodyMap($modal);
@@ -225,17 +253,41 @@ function detailModal(id) {
   if (m3d) import('./anatomy2d.js').then(m => { m3d.ctl = m.mount2d(m3d, ex, mo); })
     .catch(() => { m3d.innerHTML = '<p class="muted small">Die 3D-Ansicht läuft auf diesem Gerät nicht.</p>'; });
   videos.mountPlayers($modal);
-  if (!vid && videos.canSearch() && !autoVideoTried.has(ex.id)) { autoVideoTried.add(ex.id); searchVideo(ex); }
+  videos.mountClips($modal);
+  if (vId && !clip && videos.canFindClip(ex.id, vId)) {
+    const refresh = () => { if ($modal.querySelector(`[data-detail="${CSS.escape(ex.id)}"]`)) { const sc = modalScroll(); detailModal(ex.id); modalScroll(sc); } };
+    videos.findClip(ex, vId).then(refresh, err => { toast(err?.quota ? err.message : 'Videoausschnitt: ' + String(err?.message || err).slice(0, 140)); refresh(); });
+    refresh();
+    return;
+  }
+  if (!vid && videos.autoAllowed() && !autoVideoTried.has(ex.id)) { autoVideoTried.add(ex.id); searchVideo(ex); }
 }
 
 // Sucht im Hintergrund ein Video und zeigt es an, sobald es da ist (falls die Übung noch offen ist).
 function searchVideo(ex, replace = false) {
   const p = videos.findVideo(ex, { replace });
-  const refresh = () => { if ($modal.querySelector(`[data-detail="${CSS.escape(ex.id)}"]`)) { const sc = $modal.querySelector('.modal')?.scrollTop; detailModal(ex.id); if (sc != null) { const sh = $modal.querySelector('.modal'); if (sh) sh.scrollTop = sc; } } };
+  const refresh = () => { if ($modal.querySelector(`[data-detail="${CSS.escape(ex.id)}"]`)) { const sc = modalScroll(); detailModal(ex.id); modalScroll(sc); } };
   refresh();
   p.then(url => { if (!url && replace) toast('Kein anderes Video gefunden'); refresh(); })
-    .catch(e => { toast('Videosuche: ' + (e?.message || e).slice(0, 120)); refresh(); });
+    .catch(e => {
+      if (e?.quota) autoVideoTried.delete(ex.id); // nach der Pause automatisch erneut versuchen
+      toast(e?.quota ? e.message : 'Videosuche: ' + (e?.message || e).slice(0, 120)); refresh();
+    });
 }
+
+// Eigene Übungen ohne Bild bekommen im Hintergrund ein Foto, sonst ein Video (dessen Vorschaubild dann als Bild dient).
+function autoPhotos() {
+  if (chatBusy) return;
+  fillPhotos(id => {
+    if ($modal.querySelector(`[data-detail="${CSS.escape(id)}"]`)) { const sc = modalScroll(); detailModal(id); modalScroll(sc); }
+    if ((tab === 'plan' || tab === 'library') && !document.activeElement?.matches('input, textarea, select')) render();
+  });
+}
+// Bild nicht ladbar (offline, gelöscht): Platzhalter statt kaputtem Symbol.
+document.addEventListener('error', e => {
+  const t = e.target;
+  if (t.tagName === 'IMG' && /^https?:/.test(t.getAttribute('src') || '')) t.src = 'icons/icon-192.png';
+}, true);
 
 function customModal(id, dayKey) {
   const ex = id ? exById(id) : { name: '', setup: '', steps: [], cues: [], primary: [], secondary: [], equipment: '', pattern: '', audio: '', imageUrl: '', video: '' };
@@ -466,6 +518,8 @@ function mdLite(t) {
     .replace(/^#{1,4} (.+)$/gm, '<b>$1</b>')
     .replace(/^[-*] (.+)$/gm, '• $1');
 }
+const streamHtml = () => streamingText.trim() ? mdLite(streamingText) : `<span class="muted">Denkt nach … ${Math.round((Date.now() - chatStart) / 1000)} s</span>`;
+function updateStream() { const el = document.getElementById('stream'); if (el) el.innerHTML = streamHtml(); }
 function renderChat() {
   const s = get();
   const msgs = chat.displayMessages();
@@ -474,13 +528,15 @@ function renderChat() {
     : m.info !== undefined
     ? `<div class="msg a small muted" ${m.exName ? `data-action="detail-name" data-name="${esc(m.exName)}" style="cursor:pointer"` : ''}>${esc(m.info)}${m.exName ? ' ›' : ''}</div>`
     : `<div class="msg ${m.role}">${m.role === 'u' ? esc(m.text) : mdLite(m.text)}</div>`);
-  if (chatBusy) bubbles.push(`<div class="msg a" id="stream">${streamingText ? mdLite(streamingText) : '…'}</div>`);
+  if (chatBusy) bubbles.push(`<div class="msg a" id="stream">${streamHtml()}</div>`);
+  const open = !chatBusy && chat.unanswered();
   const noKey = !chat.hasKey();
   const hasMsgs = msgs.length > 0;
   $view.innerHTML = `
     ${noKey ? `<div class="card warn small">${chat.provider() === 'gemini'
       ? 'Für den Chat brauchst du einen kostenlosen Gemini-Schlüssel: aistudio.google.com → „Get API key" → „Create API key".'
       : 'Für den Chat mit Claude brauchst du einen Anthropic-API-Schlüssel (console.anthropic.com → API Keys).'} Er wird nur auf diesem Gerät gespeichert.<br><button class="primary" style="margin-top:10px" data-action="settings">Schlüssel eintragen</button></div>` : ''}
+    ${hasMsgs && !chatBusy ? '<button class="ghost small muted chat-clear" data-action="chat-clear">Verlauf löschen</button>' : ''}
     ${hasMsgs ? '' : `<span class="section-label">Frag zum Beispiel</span><div class="quick">
       <button data-action="quick" data-q="Macht mein Plan Sinn? Was würdest du verbessern?">Macht mein Plan Sinn?</button>
       <button data-action="quick" data-q="Welche Übungen fehlen mir für einen guten Ganzkörperausgleich? Schlag mir einen verbesserten Plan vor.">Was fehlt mir?</button>
@@ -488,41 +544,81 @@ function renderChat() {
       <button data-action="quick" data-q="Ich habe nur 45 Minuten pro Training. Passt das so?">Nur 45 Minuten</button>
     </div>`}
     <div class="chat">${bubbles.join('')}</div>
-    ${chatError ? `<div class="card warn small" style="margin-top:10px"><b>Fehler</b><br>${esc(chatError)}<br><span class="muted">Deine Nachricht wurde nicht gespeichert, du kannst es einfach nochmal schicken.</span></div>` : ''}
+    ${chatError || open ? `<div class="card warn small" id="chat-err" style="margin-top:10px"><b>${chatError ? 'Fehler' : 'Keine Antwort erhalten'}</b><br>${esc(chatError || 'Die letzte Anfrage wurde unterbrochen.')}
+      ${open === 'tools' ? '<br><span class="muted">Was oben als erledigt steht, ist gespeichert.</span>' : ''}
+      ${open ? '<div class="btn-row" style="margin-top:10px"><button data-action="chat-discard">Verwerfen</button><button class="primary" data-action="chat-retry">Nochmal versuchen</button></div>' : ''}</div>` : ''}
     ${pendingProposal ? `<div class="card proposal" style="margin-top:12px"><span class="section-label">Planvorschlag</span><p class="small">${esc(pendingProposal.summary || '')}</p>
       <pre class="small muted" style="white-space:pre-wrap">${esc(planAsText(pendingProposal.days))}</pre>
       <div class="btn-row"><button data-action="discard-proposal">Verwerfen</button><button class="primary" data-action="apply-proposal">Übernehmen</button></div></div>` : ''}
     <div class="chat-input">
-      <textarea id="chat-in" rows="1" placeholder="Frag deinen Coach…" ${chatBusy ? 'disabled' : ''}></textarea>
-      <button class="primary" data-action="chat-send" ${chatBusy || noKey ? 'disabled' : ''}>Senden</button>
-    </div>
-    ${hasMsgs ? '<button class="ghost small muted" data-action="chat-clear">Verlauf löschen</button>' : ''}`;
+      <textarea id="chat-in" rows="1" placeholder="${{ start: 'Mikrofon startet …', rec: 'Ich höre zu …', busy: 'Schreibe mit …' }[voiceState] || 'Frag deinen Coach…'}" ${chatBusy || voiceState ? 'disabled' : ''}></textarea>
+      ${chatBusy || !voice.canRecord() ? '' : voiceState === 'rec' ? `<button class="mic rec" data-action="voice" aria-label="Aufnahme beenden">Fertig <span id="rec-t">${recTime()}</span></button>`
+        : `<button class="mic" data-action="voice" aria-label="Spracheingabe" ${voiceState ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg></button>`}
+      ${chatBusy ? '<button data-action="chat-stop">Stopp</button>' : voiceState === 'rec' ? '' : `<button class="primary" data-action="chat-send" ${noKey || voiceState ? 'disabled' : ''}>Senden</button>`}
+    </div>`;
   const ta = document.getElementById('chat-in');
+  const grow = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; };
+  ta.value = chatDraft; grow();
+  ta.addEventListener('input', () => { chatDraft = ta.value; grow(); });
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendChat(); } });
 }
 
-async function sendChat(text) {
-  const ta = document.getElementById('chat-in');
-  const msg = (text ?? ta?.value ?? '').trim();
-  if (!msg || chatBusy) return;
-  chatError = '';
-  chatBusy = true; streamingText = '';
-  renderChat(); window.scrollTo(0, document.body.scrollHeight);
+// Ans Ende des Chats springen (nochmal nach dem Layout, falls Schrift oder Höhen erst dann feststehen).
+function chatDown() {
+  const end = () => { if (tab === 'chat' && !document.body.classList.contains('modal-open')) window.scrollTo(0, document.documentElement.scrollHeight); };
+  end(); requestAnimationFrame(end);
+}
+const chatAtEnd = () => window.innerHeight + window.scrollY > document.documentElement.scrollHeight - 120;
+
+const recTime = () => { const s = Math.round((Date.now() - voiceStart) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+// Mikrofon-Knopf: erster Tipp startet, zweiter beendet. Der Text landet zum Prüfen im Eingabefeld.
+async function toggleVoice() {
+  if (voiceState === 'rec') { voiceState = 'busy'; renderChat(); voice.stop(); return; }
+  if (voiceState || chatBusy) return;
+  const show = () => { if (tab === 'chat') { const end = chatAtEnd(); renderChat(); if (end) chatDown(); } };
+  chatError = ''; voiceState = 'start'; show();
+  const tick = setInterval(() => { const el = document.getElementById('rec-t'); if (el) el.textContent = recTime(); }, 500);
   try {
-    await chat.send(msg, {
-      onText: t => {
-        streamingText += t;
-        const el = document.getElementById('stream');
-        if (el) { el.innerHTML = mdLite(streamingText); window.scrollTo(0, document.body.scrollHeight); }
-      },
+    const text = await voice.record(() => { voiceState = 'rec'; voiceStart = Date.now(); show(); });
+    if (text) chatDraft = (chatDraft.trim() ? chatDraft.trim() + ' ' : '') + text;
+  } catch (e) { chatError = e?.message || String(e); console.error(e); }
+  clearInterval(tick);
+  voiceState = '';
+  show();
+}
+// App im Hintergrund: iOS schaltet das Mikrofon ab, also mit dem bisher Gesagten weitermachen.
+document.addEventListener('visibilitychange', () => { if (document.hidden && voiceState === 'rec') toggleVoice(); });
+
+// text: Nachricht, sonst Inhalt des Eingabefelds. retry: letzte unbeantwortete Anfrage erneut schicken.
+async function sendChat(text, retry = false) {
+  const ta = document.getElementById('chat-in');
+  const msg = retry ? null : (text ?? ta?.value ?? '').trim();
+  if ((!msg && !retry) || chatBusy || voiceState) return;
+  const down = chatDown;
+  if (!retry && text == null) chatDraft = '';
+  chatError = '';
+  chatBusy = true; streamingText = ''; chatStart = Date.now();
+  chatAbort = new AbortController();
+  const tick = setInterval(() => { if (!streamingText.trim()) updateStream(); }, 1000);
+  try {
+    const done = chat.send(msg, {
+      signal: chatAbort.signal,
+      onText: t => { const end = chatAtEnd(); streamingText += t; updateStream(); if (end) down(); },
+      onRestart: () => { streamingText = ''; updateStream(); },
+      // Werkzeug ausgeführt: Ergebnis sofort im Verlauf zeigen, dann kommt die nächste Runde.
+      onStep: () => { streamingText = ''; if (tab === 'chat') { renderChat(); down(); } },
       onProposal: p => { pendingProposal = p; },
     });
+    renderChat(); down();
+    await done;
   } catch (e) {
     chatError = `${e?.name && e.name !== 'Error' ? e.name + ': ' : ''}${e?.message || e}`;
     console.error(e);
   }
-  chatBusy = false; streamingText = '';
-  if (tab === 'chat') { renderChat(); window.scrollTo(0, document.body.scrollHeight); }
+  clearInterval(tick);
+  chatBusy = false; streamingText = ''; chatAbort = null;
+  if (tab === 'chat') { renderChat(); down(); }
+  autoPhotos();
 }
 
 // ---------------------------------------------------------------- Einstellungen
@@ -552,11 +648,11 @@ function settingsModal() {
     <label class="f"><span>Anbieter</span><select id="s-prov">
       <option value="gemini" ${s.settings.provider === 'gemini' ? 'selected' : ''}>Google Gemini (kostenloses Kontingent)</option>
       <option value="claude" ${s.settings.provider === 'claude' ? 'selected' : ''}>Anthropic Claude</option></select></label>
-    <label class="f"><span>Gemini API-Schlüssel</span><input id="s-gkey" type="password" autocomplete="off" value="${esc(s.settings.geminiKey)}" placeholder="AIza…"></label>
+    <label class="f"><span>Gemini API-Schlüssel</span><input id="s-gkey" class="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" value="${esc(s.settings.geminiKey)}" placeholder="AIza…"></label>
     <p class="muted small">Kostenlos unter aistudio.google.com → „Get API key" → „Create API key". Hinweis: Im kostenlosen Kontingent darf Google die Chats zur Verbesserung seiner Modelle verwenden.</p>
     <label class="f"><span>Gemini-Modell</span><input id="s-gmodel" list="gmodels" value="${esc(s.settings.geminiModel)}"><datalist id="gmodels"></datalist></label>
     <button style="width:100%" data-action="test-gemini">Gemini-Verbindung testen</button> <p id="gtest" class="small"></p>
-    <label class="f"><span>Anthropic API-Schlüssel (für Claude)</span><input id="s-key" type="password" autocomplete="off" value="${esc(s.settings.apiKey)}" placeholder="sk-ant-…"></label>
+    <label class="f"><span>Anthropic API-Schlüssel (für Claude)</span><input id="s-key" class="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" value="${esc(s.settings.apiKey)}" placeholder="sk-ant-…"></label>
     <p class="muted small">Schlüssel bleiben nur auf diesem Gerät und gehen direkt an den jeweiligen Anbieter.</p>
 
     <button class="primary big" data-action="save-settings" style="margin-top:10px">Speichern</button>
@@ -578,6 +674,12 @@ function settingsModal() {
     <details class="small"><summary>Diagnose (Bildschirm)</summary><pre id="diag" class="note" style="white-space:pre-wrap;margin:8px 0 0"></pre></details>`);
   document.getElementById('diag').textContent = screenDiag();
   remoteVersion().then(v => { const el = document.getElementById('ver-remote'); if (el && v) el.textContent = v === APP_VERSION ? '(aktuell)' : `(neu verfügbar: ${v})`; });
+  // Schlüssel und Coach-Einstellungen sofort speichern, nicht erst über „Speichern“ ganz unten.
+  for (const id of ['s-gkey', 's-key', 's-gmodel', 's-prov']) document.getElementById(id).addEventListener('change', () => {
+    const v = x => document.getElementById(x).value;
+    update(st => { Object.assign(st.settings, { geminiKey: v('s-gkey').trim(), apiKey: v('s-key').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest', provider: v('s-prov') }); });
+    toast('Gespeichert');
+  });
   for (const id of ['s-gvoice']) document.getElementById(id).addEventListener('change', () => document.querySelector('[data-action="test-voice"]').click());
   document.getElementById('import').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -611,9 +713,24 @@ function screenDiag() {
 function openModal(title, html) {
   $modal.innerHTML = `<div class="modal-bg" data-action="modal-bg"><div class="modal" role="dialog" aria-label="${esc(title)}">
     <div class="mh"><h2>${esc(title)}</h2><button data-action="close" aria-label="Schließen">✕</button></div>${html}</div></div>`;
-  document.body.style.overflow = 'hidden';
+  if (mobileModal()) {
+    if (!document.body.classList.contains('modal-open')) { modalReturnY = window.scrollY; document.body.classList.add('modal-open'); }
+    window.scrollTo(0, 0);
+  } else document.body.style.overflow = 'hidden';
 }
-function closeModal() { $modal.innerHTML = ''; document.body.style.overflow = ''; }
+function closeModal() {
+  const was = document.body.classList.contains('modal-open');
+  $modal.innerHTML = ''; document.body.style.overflow = ''; document.body.classList.remove('modal-open');
+  if (was && mobileModal()) window.scrollTo(0, modalReturnY);
+}
+let modalReturnY = 0;
+// Scrollposition im offenen Fenster lesen (ohne Argument) oder setzen.
+function modalScroll(y) {
+  const m = $modal.querySelector('.modal');
+  if (y == null) return mobileModal() ? window.scrollY : (m?.scrollTop || 0);
+  if (mobileModal()) window.scrollTo(0, y); else if (m) m.scrollTop = y;
+}
+const mobileModal = () => !matchMedia('(min-width: 800px)').matches;
 
 // ---------------------------------------------------------------- Events
 document.addEventListener('change', e => {
@@ -634,7 +751,9 @@ function applyTheme() {
 applyTheme();
 
 // Höhe der fixierten Kopfzeile messen, damit der Inhalt direkt darunter beginnt.
-{ const hdr = document.querySelector('header.top'); const setH = () => document.body.style.setProperty('--hdr-h', hdr.offsetHeight + 'px'); setH(); new ResizeObserver(setH).observe(hdr); }
+{ const hdr = document.querySelector('header.top'); const nav = document.querySelector('nav.tabs'); // Höhe 0 = gerade ausgeblendet (Fenster offen), alten Wert behalten
+  const setH = () => { for (const [k, el] of [['--hdr-h', hdr], ['--nav-h', nav]]) if (el.offsetHeight) document.body.style.setProperty(k, el.offsetHeight + 'px'); };
+  setH(); const ro = new ResizeObserver(setH); ro.observe(hdr); ro.observe(nav); }
 
 // Sichtbares Drück-Feedback: Element kurz einfärben, auch nach dem Loslassen noch einen Moment.
 document.addEventListener('pointerdown', e => {
@@ -667,6 +786,16 @@ document.addEventListener('click', e => {
     case 'modal-bg': if (e.target === el) closeModal(); break;
     case 'stop-speaking': audio.stopSpeaking(); break;
     case 'close': closeModal(); break;
+    case 'redo-clip': {
+      e.preventDefault();
+      const ex = exById(d.id), vId = ytId(videoLink(ex)), old = videos.clipFor(d.id, vId);
+      if (!ex || !vId || !get().settings.geminiKey) break;
+      update(s => { delete s.clips?.[d.id]; });
+      const refresh = () => { if ($modal.querySelector(`[data-detail="${CSS.escape(d.id)}"]`)) { const sc = modalScroll(); detailModal(d.id); modalScroll(sc); } };
+      videos.findClip(ex, vId, old).then(c => { if (!c) toast('Keinen anderen Ausschnitt gefunden'); refresh(); }, err => { toast('Ausschnitt: ' + (err?.message || err).slice(0, 120)); refresh(); });
+      refresh();
+      break;
+    }
     case 'loop-toggle': { el.classList.toggle('paused'); const b = el.querySelector('.badge'); if (b) b.textContent = el.classList.contains('paused') ? 'Angehalten' : 'Bewegung'; break; }
     case 'go': go(d.tab); break;
     case 'settings': settingsModal(); break;
@@ -698,9 +827,9 @@ document.addEventListener('click', e => {
       toggleFav(d.id);
       const on = isFav(d.id);
       if (d.detail) { // Detailfenster neu aufbauen, Scrollposition behalten
-        const sc = $modal.querySelector('.modal')?.scrollTop || 0;
+        const sc = modalScroll();
         detailModal(d.id);
-        const m = $modal.querySelector('.modal'); if (m) m.scrollTop = sc;
+        modalScroll(sc);
       } else if (tab === 'library' && libFilter.muscle !== 'fav') { // nur Stern umschalten, Liste nicht neu sortieren (sonst springt die Seite)
         el.classList.toggle('on', on); el.textContent = on ? '★' : '☆';
         const chip = $view.querySelector('[data-m="fav"]'); if (chip) chip.textContent = `★ Favoriten · ${get().favs.length}`;
@@ -712,6 +841,7 @@ document.addEventListener('click', e => {
     case 'lib-m': libFilter.muscle = d.m; renderLibrary(); break;
     case 'speak': audio.unlock(); { const ex = exById(d.id); audio.speak(introText(ex)); } break;
     case 'add-from-detail': addFromDetailModal(d.id); break;
+    case 'drop-photo': e.preventDefault(); update(s => { const x = s.custom.find(x => x.id === d.id); if (x) x.photo = null; }); detailModal(d.id); toast('Foto entfernt'); autoPhotos(); break;
     case 'other-video': searchVideo(exById(d.id), true); break;
     case 'save-video': update(s => { const v = document.getElementById('vid-url').value.trim(); if (v) s.videos[d.id] = v; else delete s.videos[d.id]; }); detailModal(d.id); toast('Video gespeichert'); break;
     case 'new-custom': customModal(null, d.day); break;
@@ -729,11 +859,12 @@ document.addEventListener('click', e => {
         pattern: document.getElementById('c-pat').value || null,
         why: document.getElementById('c-why').value.trim(), setup: document.getElementById('c-setup').value, steps: lines('c-steps'), cues: lines('c-cues'), mistakes: old?.mistakes || [],
         audio: document.getElementById('c-audio').value, imageUrl: document.getElementById('c-img').value.trim(), video: document.getElementById('c-vid').value.trim(),
+        photo: old?.name === name ? old.photo : null, // neuer Name: neu zuordnen
         defaults: old?.defaults || { sets: 3, reps: '10', weight: 0, rest: 90 },
       };
       update(s => { const i = s.custom.findIndex(x => x.id === ex.id); if (i >= 0) s.custom[i] = ex; else s.custom.push(ex); });
       if (d.day && !d.id) addToDay(d.day, ex.id);
-      closeModal(); render(); toast('Gespeichert');
+      closeModal(); render(); toast('Gespeichert'); autoPhotos();
       break;
     }
     case 'ask-coach': go('chat'); if (chat.hasKey() && !chat.displayMessages().length) sendChat('Macht mein Plan Sinn für einen guten Ganzkörperausgleich? Was fehlt oder ist zu viel?'); break;
@@ -747,7 +878,11 @@ document.addEventListener('click', e => {
     // Chat
     case 'chat-send': sendChat(); break;
     case 'quick': sendChat(d.q); break;
-    case 'chat-clear': if (confirm('Chatverlauf löschen?')) { chat.clearChat(); pendingProposal = null; renderChat(); } break;
+    case 'voice': toggleVoice(); break;
+    case 'chat-stop': chatAbort?.abort(); break;
+    case 'chat-retry': sendChat(null, true); break;
+    case 'chat-discard': chat.discardUnanswered(); chatError = ''; renderChat(); break;
+    case 'chat-clear': if (confirm('Chatverlauf löschen?')) { chat.clearChat(); pendingProposal = null; chatError = ''; renderChat(); } break;
     case 'apply-proposal': update(s => { s.days = pendingProposal.days; }); pendingProposal = null; toast('Neuer Plan übernommen'); renderChat(); break;
     case 'discard-proposal': pendingProposal = null; renderChat(); break;
     // Einstellungen
@@ -832,3 +967,5 @@ remoteVersion().then(v => {
   document.body.appendChild(bar);
 });
 render();
+if (tab === 'chat') { chatDown(); document.fonts?.ready.then(chatDown); }
+setTimeout(autoPhotos, 3000);

@@ -5,6 +5,8 @@ import { MUSCLES, PATTERNS } from './exercises.js';
 import { analyze, planAsText, fmt } from './analysis.js';
 
 const MODEL = 'claude-opus-5-5';
+const MAX_ROUNDS = 12; // Werkzeug-Runden pro Nachricht (mehrere neue Übungen brauchen mehrere)
+const TOO_MANY = 'Der Coach hat sehr viele Schritte gebraucht und wurde angehalten.';
 let clientPromise = null;
 
 async function client() {
@@ -78,6 +80,7 @@ const NEW_EX_TOOL = {
       haeufige_fehler: { type: 'array', items: { type: 'string' }, description: '2-3 typische Fehler' },
       audio: { type: 'string', description: 'Kurze gesprochene Anleitung (3-4 Sätze) für den ersten Satz: Hinstellen und worauf achten. Beginnt mit dem Namen.' },
       saetze: { type: 'integer' }, wdh: { type: 'string' }, gewicht: { type: 'number' }, pause: { type: 'integer' },
+      favorit: { type: 'boolean', description: 'true, wenn der Nutzer die Übung in seinen Favoriten haben möchte. favorit_setzen ist dann nicht mehr nötig.' },
       youtube_link: { type: 'string', description: 'Nur angeben, wenn du dir bei einem konkreten Video-Link sicher bist, sonst weglassen.' },
     },
     required: ['name', 'name_englisch', 'ausruestung', 'niveau', 'muster', 'hauptmuskeln', 'hilfsmuskeln', 'warum', 'ausgangsposition', 'schritte', 'darauf_achten', 'haeufige_fehler', 'audio', 'saetze', 'wdh', 'gewicht', 'pause'],
@@ -95,8 +98,14 @@ const FAV_TOOL = {
 const TOOLS = [PLAN_TOOL, NEW_EX_TOOL, FAV_TOOL];
 const geminiTools = () => [{ functionDeclarations: TOOLS.map(t => ({ name: t.name, description: t.description, parameters: t.input_schema })) }];
 
-// Führt ein Werkzeug aus. Gibt { ok, text } für das Modell zurück.
+// Unerwartete Argumente vom Modell dürfen den Chat nicht abbrechen: Fehler geht als Ergebnis zurück.
 function runTool(name, a, onProposal) {
+  try { return execTool(name, a, onProposal); }
+  catch (e) { console.error(e); return { ok: false, text: `Fehler im Werkzeug: ${e?.message || e}` }; }
+}
+
+// Führt ein Werkzeug aus. Gibt { ok, text } für das Modell zurück.
+function execTool(name, a, onProposal) {
   a = a || {};
   if (name === PLAN_TOOL.name) {
     if (!a.tage) return { ok: false, text: 'Ungültiger Plan, Feld tage fehlt.' };
@@ -108,7 +117,10 @@ function runTool(name, a, onProposal) {
   if (name === NEW_EX_TOOL.name) {
     if (!a.name) return { ok: false, text: 'Name fehlt.' };
     const existing = allExercises().find(e => e.name.toLowerCase() === a.name.toLowerCase());
-    if (existing) return { ok: true, text: `Gibt es schon, ID: ${existing.id}` };
+    if (existing) {
+      if (a.favorit && !isFav(existing.id)) update(s => s.favs.push(existing.id));
+      return { ok: true, text: `Gibt es schon, ID: ${existing.id}${a.favorit ? ', ist jetzt Favorit' : ''}` };
+    }
     const arr = (x, f) => (Array.isArray(x) ? x : []).filter(f || Boolean);
     const ex = {
       id: 'c_' + uid(), custom: true, byCoach: true, name: a.name, en: a.name_englisch || '',
@@ -119,8 +131,8 @@ function runTool(name, a, onProposal) {
       audio: a.audio || '', imageUrl: '', video: /youtu/.test(a.youtube_link || '') ? a.youtube_link : '',
       defaults: { sets: a.saetze || 3, reps: String(a.wdh || '10'), weight: Number(a.gewicht) || 0, rest: a.pause || 90 },
     };
-    update(s => s.custom.push(ex));
-    return { ok: true, text: `Angelegt mit ID: ${ex.id}`, info: `Neue Übung angelegt: ${ex.name}` };
+    update(s => { s.custom.push(ex); if (a.favorit) s.favs.push(ex.id); });
+    return { ok: true, text: `Angelegt mit ID: ${ex.id}${a.favorit ? ', ist jetzt Favorit' : ''}`, info: `Neue Übung angelegt: ${ex.name}` };
   }
   if (name === FAV_TOOL.name) {
     const ex = exById(a.id);
@@ -135,7 +147,7 @@ function runTool(name, a, onProposal) {
 function toolLabel(name, a) {
   a = a || {};
   if (name === PLAN_TOOL.name) return { plan: a.zusammenfassung || '' };
-  if (name === NEW_EX_TOOL.name) return { info: `Neue Übung angelegt: ${a.name || ''}`, exName: a.name };
+  if (name === NEW_EX_TOOL.name) return { info: `Neue Übung angelegt${a.favorit ? ' und favorisiert' : ''}: ${a.name || ''}`, exName: a.name };
   if (name === FAV_TOOL.name) return { info: `${a.favorit ? '⭐ Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt'}: ${exById(a.id)?.name || a.id}` };
   return { info: name };
 }
@@ -150,7 +162,7 @@ function systemPrompt() {
 
 Antworte kurz und konkret, im Chat-Stil. Begründe Empfehlungen in einem Satz. Bei Schmerzen oder Verletzungen: zur Abklärung bei Ärztin, Arzt oder Physio raten, keine Diagnosen.
 
-Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. Verwende nur Übungs-IDs aus der Liste unten.\nWenn eine passende Übung in der Liste fehlt oder der Nutzer eine neue möchte, lege sie mit uebung_anlegen an (vollständig und detailliert, auf Deutsch) und verwende danach die zurückgegebene ID. Favoriten setzt du mit favorit_setzen, wenn der Nutzer das möchte. Gewichte: übernimm die bisherigen, wenn die Übung bleibt; bei neuen Übungen schätze vorsichtig für das Niveau.
+Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. Verwende nur Übungs-IDs aus der Liste unten.\nWenn eine passende Übung in der Liste fehlt oder der Nutzer eine neue möchte, lege sie mit uebung_anlegen an (vollständig und detailliert, auf Deutsch) und verwende danach die zurückgegebene ID. Favoriten setzt du mit favorit_setzen, wenn der Nutzer das möchte; bei neu angelegten Übungen direkt mit favorit: true in uebung_anlegen. Soll etwas favorisiert werden, das es nicht gibt, nimm die passende vorhandene Übung oder lege sie an. Gewichte: übernimm die bisherigen, wenn die Übung bleibt; bei neuen Übungen schätze vorsichtig für das Niveau.
 
 ## Profil
 Ziel: ${s.profile.goal}
@@ -191,11 +203,11 @@ export function toPlan(input) {
 }
 
 // Sendet eine Nachricht. onText bekommt gestreamte Textstücke, onProposal einen Planvorschlag.
-async function sendClaude(text, { onText, onProposal }) {
+async function sendClaude(text, { onText, onProposal, onStep, signal }) {
   const c = await client();
-  update(s => s.chat.push({ role: 'user', content: [{ type: 'text', text }] }));
+  if (text) update(s => s.chat.push({ role: 'user', content: [{ type: 'text', text }] }));
 
-  for (let round = 0; round < 6; round++) {
+  for (let round = 0; round < MAX_ROUNDS; round++) {
     const stream = c.beta.messages.stream({
       model: MODEL,
       max_tokens: 16000,
@@ -206,7 +218,7 @@ async function sendClaude(text, { onText, onProposal }) {
       system: systemPrompt(),
       tools: TOOLS,
       messages: get().chat,
-    });
+    }, { signal });
     stream.on('text', t => onText(t));
     const msg = await stream.finalMessage();
     update(s => s.chat.push({ role: 'assistant', content: msg.content }));
@@ -220,75 +232,149 @@ async function sendClaude(text, { onText, onProposal }) {
       results.push({ type: 'tool_result', tool_use_id: block.id, content: r.text, is_error: !r.ok });
     }
     update(s => s.chat.push({ role: 'user', content: results }));
-    onText('\n\n');
+    onStep?.();
   }
+  throw new Error(TOO_MANY);
 }
 
 // ---------------------------------------------------------------- Gemini (Google)
 // REST-Aufruf direkt aus dem Browser, Schlüssel aus Google AI Studio (kostenloses Kontingent).
-async function sendGemini(text, { onText, onProposal }) {
+async function sendGemini(text, { onText, onProposal, onStep, onRestart, signal }) {
   const st = get().settings;
   if (!st.geminiKey) throw new Error('Kein Gemini-Schlüssel hinterlegt. Trage ihn unter Einstellungen ein.');
   // Bei Überlastung weichen wir auf andere Modelle aus. Innerhalb einer Antwort bleibt es beim selben Modell.
   let chain = [...new Set([(st.geminiModel || 'gemini-flash-latest').trim(), ...GEMINI_FALLBACKS])];
-  update(s => s.gchat.push({ role: 'user', parts: [{ text }] }));
+  if (text) update(s => s.gchat.push({ role: 'user', parts: [{ text }] }));
 
-  for (let round = 0; round < 6; round++) {
+  for (let round = 0; round < MAX_ROUNDS; round++) {
     const body = JSON.stringify({
       systemInstruction: { parts: [{ text: systemPrompt() }] },
-      contents: get().gchat,
+      contents: geminiContents(get().gchat),
       tools: geminiTools(),
     });
-    const parts = await geminiRequest(st.geminiKey, chain, body, onText, m => { chain = [m]; });
-    if (!parts.length) { onText('(Keine Antwort von Gemini erhalten.)'); return; }
+    const parts = await geminiRequest(st.geminiKey, chain, body, onText, m => { chain = [m]; }, { onRestart, signal });
     update(s => s.gchat.push({ role: 'model', parts }));
 
     const calls = parts.filter(p => p.functionCall);
     if (!calls.length) return;
     const responses = calls.map(({ functionCall: fc }) => {
       const r = runTool(fc.name, fc.args, onProposal);
-      return { functionResponse: { name: fc.name, response: { ergebnis: r.text } } };
+      return { functionResponse: { ...(fc.id ? { id: fc.id } : {}), name: fc.name, response: { ergebnis: r.text } } };
     });
     update(s => s.gchat.push({ role: 'user', parts: responses }));
-    onText('\n\n');
+    onStep?.();
   }
+  throw new Error(TOO_MANY);
+}
+
+// Verlauf für die API. Blieb eine Nachricht unbeantwortet (App geschlossen, Fehler), stehen mehrere
+// Nutzer-Nachrichten hintereinander. Die Rollen müssen sich aber abwechseln.
+function geminiContents(chat) {
+  const out = [];
+  for (const m of chat) {
+    const last = out.at(-1);
+    if (m.role === 'user' && last?.role === 'user') {
+      if (last.parts.some(p => p.functionResponse)) out.push({ role: 'model', parts: [{ text: '(unterbrochen)' }] });
+      else { out[out.length - 1] = { role: 'user', parts: [...last.parts, ...m.parts] }; continue; }
+    }
+    out.push(m);
+  }
+  return out;
 }
 
 const GEMINI_FALLBACKS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+const IDLE_MS = 75000;   // so lange darf Gemini schweigen, dann brechen wir ab
+const MAX_TIMEOUTS = 2;  // danach Fehler zeigen statt alle Modelle durchzuwarten
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// Schickt die Anfrage, wiederholt bei Überlastung (429/500/503) und probiert dann das nächste Modell.
-export async function geminiRequest(key, models, body, onText, onModel) {
-  const opts = { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body };
-  let lastErr = null;
+// Abbruchgründe von Gemini, bei denen ein neuer Versuch meist hilft (kaputter Werkzeugaufruf).
+const RETRY_FINISH = ['MALFORMED_FUNCTION_CALL', 'MALFORMED_RESPONSE', 'UNEXPECTED_TOOL_CALL', 'TOO_MANY_TOOL_CALLS', 'MISSING_THOUGHT_SIGNATURE'];
+const BLOCK_FINISH = ['SAFETY', 'RECITATION', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII', 'LANGUAGE'];
+const fatal = msg => Object.assign(new Error(msg), { fatal: true });
+
+// Schickt die Anfrage und liefert die Antwortteile. Bei Überlastung (429/500/503), Verbindungsabbruch,
+// Funkstille oder unbrauchbarer Antwort wird wiederholt und dann das nächste Modell probiert.
+// Liefert nie eine leere Antwort, sondern wirft einen Fehler. onRestart: schon gezeigten Text verwerfen.
+export async function geminiRequest(key, models, body, onText, onModel, { onRestart, signal } = {}) {
+  let lastErr = null, timeouts = 0, stream = true;
+  const attempts = models.length === 1 ? 3 : 2;
   for (const model of models) {
-    const base = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}`;
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < attempts; attempt++) {
       if (attempt) await sleep(2000);
-      let res = null;
-      try { res = await fetch(`${base}:streamGenerateContent?alt=sse`, opts); } catch { res = null; }
-      if (!res) { // Netzwerkfehler beim Streamen (z. B. Safari "Load failed"): ohne Streaming versuchen
-        try { res = await fetch(`${base}:generateContent`, opts); }
-        catch (e) { lastErr = new Error(`Keine Verbindung zu Google Gemini (${e?.message || e}). Prüfe Internet, VPN oder Inhaltsblocker.`); continue; }
-        if (res.ok) {
-          const data = await res.json();
-          const parts = data.candidates?.[0]?.content?.parts || [];
-          if (!parts.length && data.promptFeedback?.blockReason) throw new Error('Gemini hat die Anfrage blockiert: ' + data.promptFeedback.blockReason);
-          for (const p of parts) if (p.text && !p.thought) onText(p.text);
-          onModel(model);
-          return parts;
-        }
-      } else if (res.ok) {
-        const parts = await readSse(res, onText);
+      if (signal?.aborted) throw fatal('Abgebrochen.');
+      if (lastErr) onRestart?.();
+      try {
+        const parts = await geminiOnce(key, model, body, onText, stream, signal);
         onModel(model);
         return parts;
+      } catch (e) {
+        if (signal?.aborted) throw fatal('Abgebrochen.');
+        if (e.fatal) throw e;
+        lastErr = e;
+        if (e.timeout && ++timeouts >= MAX_TIMEOUTS) throw e;
+        if (e.noStream) stream = false; // z. B. Safari "Load failed" oder kaputter Werkzeugaufruf im Stream
+        if (e.quota) { noteQuota(); break; } // Kontingent leer: gleich das nächste Modell, nicht dasselbe nochmal
+        if (e.status === 404 || (e.timeout && models.length > 1)) break; // nächstes Modell
       }
-      lastErr = new Error('Gemini ' + await errText(res));
-      if (res.status === 404) break;                          // Modell gibt es nicht: nächstes
-      if (![429, 500, 503].includes(res.status)) throw lastErr; // z. B. falscher Schlüssel: sofort melden
     }
   }
-  throw new Error((lastErr?.message || 'Gemini nicht erreichbar') + ' (alle Ausweichmodelle probiert, bitte in einer Minute nochmal versuchen)');
+  if (lastErr?.quota) throw lastErr;
+  throw new Error(`${lastErr?.message || 'Gemini nicht erreichbar'} (mehrfach probiert, bitte in einer Minute nochmal versuchen)`);
+}
+
+// Kostenloses Kontingent aufgebraucht (HTTP 429). Hintergrund-Aufgaben (Video-, Ausschnitt-, Fotosuche)
+// pausieren dann 15 Minuten, damit nicht jeder Klick das Kontingent weiter belastet.
+const QUOTA_MSG = 'Das kostenlose Gemini-Kontingent ist gerade aufgebraucht. Die App versucht es später automatisch nochmal.';
+const QUOTA_KEY = 'fitnessapp.geminiQuota';
+function noteQuota() { try { localStorage.setItem(QUOTA_KEY, String(Date.now())); } catch { } }
+export function quotaPaused() {
+  try { return Date.now() - (+localStorage.getItem(QUOTA_KEY) || 0) < 15 * 60e3; } catch { return false; }
+}
+
+// Ein einzelner Versuch. Fehler tragen: fatal (nicht wiederholen), timeout, status, noStream.
+async function geminiOnce(key, model, body, onText, stream, signal) {
+  const ctrl = new AbortController();
+  const cancel = () => ctrl.abort();
+  signal?.addEventListener('abort', cancel);
+  let last = Date.now(), timedOut = false;
+  // Uhrzeit statt setTimeout: War das iPhone gesperrt, wird die tote Verbindung nach dem Entsperren sofort erkannt.
+  const watch = setInterval(() => { if (Date.now() - last > IDLE_MS) { timedOut = true; ctrl.abort(); } }, 1000);
+  const parts = [];
+  let finish = '', blocked = '';
+  const take = chunk => {
+    if (chunk.error) throw Object.assign(new Error('Gemini: ' + chunk.error.message), { status: chunk.error.code });
+    const c = chunk.candidates?.[0];
+    if (c?.finishReason) finish = c.finishReason;
+    if (chunk.promptFeedback?.blockReason) blocked = chunk.promptFeedback.blockReason;
+    for (const p of c?.content?.parts || []) {
+      parts.push(p);
+      if (p.text && !p.thought) onText(p.text);
+    }
+  };
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:${stream ? 'streamGenerateContent?alt=sse' : 'generateContent'}`;
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body, signal: ctrl.signal });
+    last = Date.now();
+    if (!res.ok) {
+      const retry = [404, 429, 500, 502, 503, 504].includes(res.status); // sonst z. B. falscher Schlüssel: sofort melden
+      const detail = await errText(res);
+      if (res.status === 429) throw Object.assign(new Error(QUOTA_MSG), { status: 429, quota: true, detail });
+      throw Object.assign(new Error('Gemini ' + detail), { status: res.status, fatal: !retry });
+    }
+    if (stream) await readSse(res, take, () => { last = Date.now(); });
+    else take(await res.json());
+  } catch (e) {
+    if (timedOut) throw Object.assign(new Error('Gemini antwortet nicht (Zeitüberschreitung).'), { timeout: true });
+    if (e.fatal || e.status) throw e;
+    throw Object.assign(new Error(`Keine Verbindung zu Google Gemini (${e?.message || e}). Prüfe Internet, VPN oder Inhaltsblocker.`), { noStream: true });
+  } finally {
+    clearInterval(watch);
+    signal?.removeEventListener('abort', cancel);
+  }
+  if (blocked || BLOCK_FINISH.includes(finish)) throw fatal(`Gemini hat die Anfrage blockiert (${blocked || finish}). Formuliere sie etwas anders.`);
+  const usable = parts.some(p => p.functionCall || (p.text?.trim() && !p.thought));
+  if (!usable || RETRY_FINISH.includes(finish)) throw Object.assign(new Error(`Gemini hat keine brauchbare Antwort geliefert (${finish || 'leer'}).`), { noStream: true });
+  return parts;
 }
 
 async function errText(res) {
@@ -297,8 +383,7 @@ async function errText(res) {
   return msg;
 }
 
-async function readSse(res, onText) {
-  const parts = [];
+async function readSse(res, onChunk, onData) {
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = '';
@@ -307,21 +392,17 @@ async function readSse(res, onText) {
     if (!line.startsWith('data:')) return;
     let chunk;
     try { chunk = JSON.parse(line.slice(5)); } catch { return; }
-    if (chunk.error) throw new Error('Gemini: ' + chunk.error.message);
-    for (const part of chunk.candidates?.[0]?.content?.parts || []) {
-      parts.push(part);
-      if (part.text && !part.thought) onText(part.text);
-    }
+    onChunk(chunk);
   };
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
+    onData();
     buf += dec.decode(value, { stream: true });
     let i;
     while ((i = buf.indexOf('\n')) >= 0) { handle(buf.slice(0, i)); buf = buf.slice(i + 1); }
   }
   if (buf) handle(buf);
-  return parts;
 }
 
 // Prüft den Gemini-Schlüssel und listet passende Modelle.
@@ -336,16 +417,25 @@ export async function testGemini(key) {
 export const provider = () => (get().settings.provider === 'gemini' ? 'gemini' : 'claude');
 export const providerName = () => (provider() === 'gemini' ? 'Gemini' : 'Claude');
 export const hasKey = () => !!(provider() === 'gemini' ? get().settings.geminiKey : get().settings.apiKey);
+const history = () => get()[provider() === 'gemini' ? 'gchat' : 'chat'];
+// Bei einem Fehler bleibt die Nachricht im Verlauf stehen und kann mit send(null) erneut versucht werden.
 export async function send(text, cb) {
-  const key = provider() === 'gemini' ? 'gchat' : 'chat';
-  const before = get()[key].length;
-  try {
-    return await (provider() === 'gemini' ? sendGemini(text, cb) : sendClaude(text, cb));
-  } catch (e) {
-    // unvollständige Runde entfernen, sonst scheitert auch die nächste Anfrage (Rollen müssen sich abwechseln)
-    update(s => { s[key] = s[key].slice(0, before); });
-    throw e;
-  }
+  return provider() === 'gemini' ? sendGemini(text, cb) : sendClaude(text, cb);
+}
+
+// Steht am Ende des Verlaufs etwas, worauf noch keine Antwort kam?
+// 'message' = Nachricht des Nutzers, 'tools' = Werkzeuge sind ausgeführt, nur die Antwort fehlt.
+export function unanswered() {
+  const m = history().at(-1);
+  if (m?.role !== 'user') return null;
+  return (m.parts || m.content).some(p => p.functionResponse || p.type === 'tool_result') ? 'tools' : 'message';
+}
+export function discardUnanswered() {
+  const kind = unanswered(), g = provider() === 'gemini';
+  update(() => {
+    if (kind === 'message') history().pop();
+    else if (kind === 'tools') history().push(g ? { role: 'model', parts: [{ text: '(unterbrochen)' }] } : { role: 'assistant', content: [{ type: 'text', text: '(unterbrochen)' }] });
+  });
 }
 
 // Einheitliche Anzeige: [{ role: 'u' | 'a', text, plan }]

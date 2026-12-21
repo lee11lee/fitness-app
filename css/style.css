@@ -25,6 +25,8 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; border-radius: 0 !important; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 'Barlow', -apple-system, sans-serif; overscroll-behavior: none; }
+/* iOS 27 (WebKit-Bug 336512): Web-App ist manchmal 59pt zu kurz. Jede Seite mindestens bildschirmhoch, damit die Reiter überall gleich sitzen. */
+html { min-height: calc(100lvh + 1px); }
 /* iOS 26/27 legt in Home-Screen-Apps eine Unschärfe unter die Statusleiste, außer ganz oben liegt ein
    festes (position: fixed), deckendes, volle Breite einnehmendes Element ohne backdrop-filter. Deshalb ist
    die Kopfzeile fixiert und der Inhalt mit --hdr-h (per JS gemessen) nach unten versetzt. Das Dokument
@@ -42,7 +44,6 @@ body { padding-top: var(--hdr-h, calc(64px + var(--safe-t))); padding-bottom: ca
 /* iOS 27 (Home-Bildschirm-App, black-translucent): Der Layout-Bereich ist um die Statusleisten-Höhe
    zu kurz (innerHeight 793 statt 852), gezeichnet wird aber ab Bildschirmoberkante. Fixierte Elemente
    unten (bottom: 0) enden deshalb 59 pt zu früh. 100lvh ist die echte Höhe, 100dvh die gemeldete. */
-@media (display-mode: standalone) { :root { --gap-b: max(0px, calc(100lvh - 100dvh)); } }
 ::selection { background: var(--accent); color: var(--on-accent); }
 a { color: var(--accent); }
 b, strong { font-weight: 600; color: var(--ink); }
@@ -121,6 +122,8 @@ select { background-image: linear-gradient(45deg, transparent 50%, var(--ink-dim
 select[multiple] { background-image: none; padding: 4px; }
 select option { background: var(--bg); color: var(--ink); }
 textarea { resize: vertical; }
+input.secret { -webkit-text-security: disc; }
+input.secret:focus { -webkit-text-security: none; }
 input[type=range] { border: 0; padding: 0; height: 28px; background: none; }
 input[type=range]::-webkit-slider-runnable-track { height: 1px; background: var(--hair-strong); }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -10px; background: var(--accent); border: 1px solid var(--ink); }
@@ -198,6 +201,14 @@ details[open] summary::after { content: " –"; }
 /* Auf dem Handy deckt das Fenster den ganzen Bildschirm ab: kein abgedunkelter Streifen oben. */
 .modal-bg { position: fixed; inset: 0; bottom: calc(0px - var(--gap-b)); background: var(--bg); z-index: 50; display: flex; align-items: stretch; justify-content: center; }
 .modal { background: var(--bg); width: 100%; max-width: 760px; height: 100%; overflow-y: auto; padding: 0 16px calc(24px + var(--safe-b)); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+/* Auf dem Handy ist das Fenster eine normale Seite im Dokument (kein fixiertes Scroll-Fenster):
+   iOS 27 trifft in fixierten Scroll-Fenstern Eingabefelder und Auswahllisten oft nicht. */
+@media (max-width: 799px) {
+  body.modal-open { padding-top: 0; padding-bottom: 0; }
+  body.modal-open > header.top, body.modal-open > main, body.modal-open > nav.tabs, body.modal-open > #speak-stop { display: none; }
+  body.modal-open .modal-bg { position: static; display: block; min-height: 100lvh; }
+  body.modal-open .modal { height: auto; overflow: visible; margin: 0 auto; }
+}
 @media (min-width: 800px) { .modal-bg { align-items: center; background: color-mix(in srgb, var(--bg) 80%, transparent); } .modal { height: auto; max-height: 92vh; border: 1px solid var(--ink); } }
 .modal .mh { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; background: var(--bg); padding: 12px 0 7px; margin-bottom: 10px; z-index: 2; border-bottom: 1px solid var(--ink); padding-top: calc(12px + var(--safe-t)); }
 .modal .mh h2 { flex: 1; margin: 0; font-size: 22px; }
@@ -212,6 +223,10 @@ details[open] summary::after { content: " –"; }
 .ex-imgs.loop img:nth-child(2) { animation: loop 1.8s steps(1) infinite; transition: none; }
 .ex-imgs.loop.paused img:nth-child(2) { animation-play-state: paused; }
 @keyframes loop { 0% { opacity: 0 } 50% { opacity: 1 } }
+.ex-clip { aspect-ratio: 16 / 9; overflow: hidden; }
+.ex-clip img { height: 100%; object-fit: cover; }
+.ex-clip iframe, .ex-clip .clip-slot { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; z-index: 0; }
+.ex-clip.tap-to-start iframe { pointer-events: auto; }
 .ex-imgs .badge { position: absolute; left: 0; top: 0; z-index: 1; background: color-mix(in srgb, var(--bg) 75%, transparent); color: var(--ink); padding: 5px 8px; font: 600 10px/1 var(--semi); letter-spacing: .16em; text-transform: uppercase; }
 .ex-imgs.paused .badge { background: var(--accent); color: var(--on-accent); }
 @keyframes flip { 0%, 45% { opacity: 0 } 50%, 95% { opacity: 1 } 100% { opacity: 0 } }
@@ -297,9 +312,19 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .msg.a.small { border-style: dashed; font-size: 13.5px; }
 .msg.a p { margin: 0 0 8px; } .msg.a p:last-child { margin: 0; }
 .msg.a ul { margin: 4px 0 8px; padding-left: 20px; }
-.chat-input { position: sticky; bottom: calc(64px + var(--safe-b) - var(--gap-b)); display: flex; gap: 0; padding: 12px 0; margin-top: 8px; background: var(--bg); }
-.chat-input textarea { min-height: 46px; max-height: 140px; border-right: 0; }
+/* Coach: Eingabefeld klebt immer direkt auf der Tab-Leiste, auch bei kurzem Chat; darunter scheint nichts durch. */
+body.tab-chat { padding-bottom: var(--nav-h, calc(42px + var(--safe-b))); }
+body.tab-chat.modal-open { padding-bottom: 0; }
+body.tab-chat main { display: flex; flex-direction: column; min-height: calc(100lvh + 1px - var(--hdr-h, 64px) - var(--nav-h, 42px)); padding-bottom: 0; }
+.chat-clear { align-self: center; }
+.chat-input { position: sticky; bottom: calc(var(--nav-h, calc(42px + var(--safe-b))) - 1px); z-index: 10; display: flex; gap: 0; padding: 10px 0; margin-top: auto; background: var(--bg); }
+.chat-input::before { content: ""; position: absolute; left: 0; right: 0; top: -14px; height: 14px; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
+.chat { padding-bottom: 10px; }
+.chat-input textarea { min-height: 46px; max-height: 140px; border-right: 0; resize: none; }
 .chat-input button { padding: 0 18px; font-size: 16px; }
+.chat-input .mic { flex: none; padding: 0 13px; border-right: 0; }
+.chat-input .mic svg { width: 22px; height: 22px; }
+.chat-input .mic.rec { border-right: 1px solid var(--accent); padding: 0 16px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-variant-numeric: tabular-nums; }
 .proposal { border: 1px solid var(--ink); }
 .proposal pre { font: 13px/1.5 'Barlow', sans-serif; border-top: 1px solid var(--hair); padding-top: 10px; }
 .quick { display: flex; flex-direction: column; border: 1px solid var(--hair); background: var(--surface); margin-bottom: 14px; }
