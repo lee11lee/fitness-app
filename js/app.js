@@ -43,7 +43,7 @@ function videoLink(ex) { return get().videos[ex.id] || ex.video || ''; }
 const TITLES = { plan: 'Wochenplan', library: 'Übungen', balance: 'Balance', workout: 'Training', chat: 'Coach' };
 function headerMeta() {
   const s = get();
-  if (tab === 'plan') { const d = new Date(); return `${DAYS.find(x => x.key === todayKey())?.short || ''} · ${d.getDate()}.${d.getMonth() + 1}.`; }
+  if (tab === 'plan') { const d = new Date(); return `${DAYS.find(x => x.key === todayKey())?.short || ''} · ${d.getDate()}.${d.getMonth() + 1}. · v${APP_VERSION}`; }
   if (tab === 'library') return `${allExercises().length} Übungen`;
   if (tab === 'balance') return `${DAYS.filter(d => s.days[d.key].items.length).length} Trainingstage`;
   if (tab === 'workout') return session ? 'läuft' : '';
@@ -728,21 +728,34 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 async function remoteVersion() {
   try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); return (await r.json()).version; } catch { return null; }
 }
+// GitHub Pages schickt max-age=600: ohne cache:'reload' kämen JS-Dateien bis zu 10 Minuten
+// aus dem Browser-Cache, die alte Version bliebe aktiv und der Hinweis käme endlos wieder.
 async function forceReload() {
   toast('Lade neu…');
   try {
     if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
-    if ('caches' in window) for (const k of await caches.keys()) await caches.delete(k);
+    if ('caches' in window) for (const k of await caches.keys()) if (!k.startsWith('tts-')) await caches.delete(k);
+    const files = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest',
+      ...[...document.querySelectorAll('script[type=module][src]')].map(s => s.getAttribute('src')),
+      ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(location.origin) && /\.(js|css)(\?|$)/.test(u))];
+    await Promise.all([...new Set(files)].map(u => fetch(u, { cache: 'reload' }).catch(() => { })));
   } catch { }
   location.replace(location.pathname + '?v=' + Date.now() + location.hash);
 }
 // Beim Start prüfen, ob auf GitHub eine neuere Version liegt, und dann einen Hinweis zeigen.
+// Schutz gegen Schleifen: hat ein Neuladen für dieselbe Version schon nichts gebracht,
+// wird der Hinweis höchstens alle 10 Minuten wieder gezeigt (dann ist GitHub sicher fertig).
 remoteVersion().then(v => {
-  if (!v || v === APP_VERSION) return;
+  if (!v || v === APP_VERSION) { localStorage.removeItem('updTry'); return; }
+  let last = null; try { last = JSON.parse(localStorage.getItem('updTry') || 'null'); } catch { }
+  if (last && last.v === v && Date.now() - last.t < 10 * 60 * 1000) {
+    if (!last.told) { toast('Update wird noch bereitgestellt – in ein paar Minuten nochmal öffnen'); localStorage.setItem('updTry', JSON.stringify({ ...last, told: true })); }
+    return;
+  }
   const bar = document.createElement('div');
   bar.className = 'toast'; bar.style.cursor = 'pointer';
   bar.textContent = `Neue Version ${v} verfügbar – tippen zum Aktualisieren`;
-  bar.onclick = forceReload;
+  bar.onclick = () => { localStorage.setItem('updTry', JSON.stringify({ v, t: Date.now() })); forceReload(); };
   document.body.appendChild(bar);
 });
 render();
