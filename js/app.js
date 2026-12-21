@@ -665,9 +665,16 @@ document.addEventListener('click', e => {
     case 'start': startWorkout(d.day); break;
     case 'fav': {
       toggleFav(d.id);
-      if (d.detail) detailModal(d.id);
-      else render();
-      toast(isFav(d.id) ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
+      const on = isFav(d.id);
+      if (d.detail) { // Detailfenster neu aufbauen, Scrollposition behalten
+        const sc = $modal.querySelector('.modal')?.scrollTop || 0;
+        detailModal(d.id);
+        const m = $modal.querySelector('.modal'); if (m) m.scrollTop = sc;
+      } else if (tab === 'library' && libFilter.muscle !== 'fav') { // nur Stern umschalten, Liste nicht neu sortieren (sonst springt die Seite)
+        el.classList.toggle('on', on); el.textContent = on ? '★' : '☆';
+        const chip = $view.querySelector('[data-m="fav"]'); if (chip) chip.textContent = `★ Favoriten · ${get().favs.length}`;
+      } else { const y = window.scrollY; render(); window.scrollTo(0, y); }
+      toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
       break;
     }
     case 'clear-plan': if (confirm('Alle Übungen aus dem Wochenplan entfernen? Favoriten und Verlauf bleiben.')) { update(s => { for (const k in s.days) s.days[k] = { title: 'Ruhetag', items: [] }; }); render(); } break;
