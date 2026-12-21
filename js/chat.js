@@ -257,7 +257,7 @@ const GEMINI_FALLBACKS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'ge
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // Schickt die Anfrage, wiederholt bei Überlastung (429/500/503) und probiert dann das nächste Modell.
-async function geminiRequest(key, models, body, onText, onModel) {
+export async function geminiRequest(key, models, body, onText, onModel) {
   const opts = { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body };
   let lastErr = null;
   for (const model of models) {

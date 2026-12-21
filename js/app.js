@@ -5,6 +5,7 @@ import { analyze, fmt, planAsText } from './analysis.js';
 import * as audio from './audio.js';
 import * as chat from './chat.js';
 import { APP_VERSION } from './version.js';
+import * as videos from './videos.js';
 
 const $view = document.getElementById('view');
 const $modal = document.getElementById('modal');
@@ -32,10 +33,8 @@ function toast(msg) {
 }
 
 // ---------------------------------------------------------------- YouTube
-function ytId(url) {
-  const m = String(url || '').match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);
-  return m ? m[1] : null;
-}
+const ytId = videos.ytId;
+const autoVideoTried = new Set(); // pro Sitzung nur einmal automatisch suchen
 function videoLink(ex) { return get().videos[ex.id] || ex.video || ''; }
 
 // ---------------------------------------------------------------- Router
@@ -173,7 +172,7 @@ function detailModal(id) {
   const imgs = imgUrls(ex);
   const vid = videoLink(ex);
   const vId = ytId(vid);
-  openModal(ex.name, `
+  openModal(ex.name, `<div data-detail="${esc(ex.id)}"></div>
     ${imgs.length ? `<div class="ex-imgs">${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
     <p class="note" style="margin:6px 0 0">Die zwei Phasen der Bewegung.</p>` : ''}
     ${ex.equipment || ex.level || ex.pattern ? `<div class="facts">
@@ -192,7 +191,10 @@ function detailModal(id) {
       <a class="btn yt" href="${esc(vid || youtubeSearchUrl(ex))}" target="_blank" rel="noopener">YouTube${vid ? '' : ' (Suche)'}</a>
       <button data-action="speak" data-id="${ex.id}">Anhören</button>
     </div>
-    ${vId ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${vId}?playsinline=1&rel=0" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : ''}
+    ${!vId && videos.isSearching(ex.id) ? '<p class="note" data-video-wait>Suche passendes Video …</p>' : ''}
+    ${vId ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${vId}?playsinline=1&rel=0" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
+    ${videos.canSearch() ? `<button class="small" data-action="other-video" data-id="${ex.id}" ${videos.isSearching(ex.id) ? 'disabled' : ''}>${videos.isSearching(ex.id) ? 'Suche läuft …' : 'Anderes Video suchen'}</button>` : ''}` : ''}
+    ${!vId && !videos.canSearch() ? '<p class="muted small">Mit Gemini-Schlüssel in den Einstellungen sucht die App automatisch ein passendes Video.</p>' : ''}
 
     ${ex.setup ? `<h3>Ausgangsposition</h3><p>${esc(ex.setup)}</p>` : ''}
     ${ex.steps?.length ? `<h3>Ausführung</h3><ol class="steps">${ex.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
@@ -203,9 +205,19 @@ function detailModal(id) {
     <h3>Eigenes Video</h3>
     <div class="row" style="gap:0"><input id="vid-url" class="grow" style="border-right:0" placeholder="YouTube-Link einfügen" value="${esc(get().videos[ex.id] || '')}">
     <button style="align-self:stretch" data-action="save-video" data-id="${ex.id}">Speichern</button></div>
-    <p class="muted small">Ein gespeicherter Link wird hier direkt eingebettet und ersetzt die Suche.</p>
+    <p class="muted small">Ein gespeicherter Link wird hier direkt eingebettet. Leer speichern stellt das Standardvideo wieder her.</p>
     ${ex.custom ? `<div class="btn-row" style="margin-top:14px"><button data-action="edit-custom" data-id="${ex.id}">Bearbeiten</button><button class="danger" data-action="del-custom" data-id="${ex.id}">Löschen</button></div>` : ''}
     ${ex.custom ? (ex.byCoach ? '<p class="muted small" style="margin-top:16px">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : '') : '<p class="muted small" style="margin-top:16px">Bilder: free-exercise-db (Public Domain).</p>'}`);
+  if (!vid && videos.canSearch() && !autoVideoTried.has(ex.id)) { autoVideoTried.add(ex.id); searchVideo(ex); }
+}
+
+// Sucht im Hintergrund ein Video und zeigt es an, sobald es da ist (falls die Übung noch offen ist).
+function searchVideo(ex, replace = false) {
+  const p = videos.findVideo(ex, { replace });
+  const refresh = () => { if ($modal.querySelector(`[data-detail="${CSS.escape(ex.id)}"]`)) { const sc = $modal.querySelector('.modal')?.scrollTop; detailModal(ex.id); if (sc != null) { const sh = $modal.querySelector('.modal'); if (sh) sh.scrollTop = sc; } } };
+  refresh();
+  p.then(url => { if (!url && replace) toast('Kein anderes Video gefunden'); refresh(); })
+    .catch(e => { toast('Videosuche: ' + (e?.message || e).slice(0, 120)); refresh(); });
 }
 
 function customModal(id, dayKey) {
@@ -613,6 +625,7 @@ document.addEventListener('click', e => {
     case 'lib-m': libFilter.muscle = d.m; renderLibrary(); break;
     case 'speak': audio.unlock(); { const ex = exById(d.id); audio.speak(introText(ex)); } break;
     case 'add-from-detail': addFromDetailModal(d.id); break;
+    case 'other-video': searchVideo(exById(d.id), true); break;
     case 'save-video': update(s => { const v = document.getElementById('vid-url').value.trim(); if (v) s.videos[d.id] = v; else delete s.videos[d.id]; }); detailModal(d.id); toast('Video gespeichert'); break;
     case 'new-custom': customModal(null, d.day); break;
     case 'edit-custom': customModal(d.id); break;
