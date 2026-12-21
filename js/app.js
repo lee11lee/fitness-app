@@ -50,8 +50,9 @@ function headerMeta() {
   if (tab === 'chat') return chat.providerName();
   return '';
 }
-function go(t) { tab = t; history.replaceState(null, '', '#' + t); render(); $view.scrollTo(0, 0); }
+function go(t) { tab = t; history.replaceState(null, '', '#' + t); render(); window.scrollTo(0, 0); }
 function render() {
+  applyTheme();
   $title.textContent = TITLES[tab] || '';
   $meta.textContent = headerMeta();
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -493,13 +494,13 @@ async function sendChat(text) {
   if (!msg || chatBusy) return;
   chatError = '';
   chatBusy = true; streamingText = '';
-  renderChat(); $view.scrollTo(0, $view.scrollHeight);
+  renderChat(); window.scrollTo(0, document.body.scrollHeight);
   try {
     await chat.send(msg, {
       onText: t => {
         streamingText += t;
         const el = document.getElementById('stream');
-        if (el) { el.innerHTML = mdLite(streamingText); $view.scrollTo(0, $view.scrollHeight); }
+        if (el) { el.innerHTML = mdLite(streamingText); window.scrollTo(0, document.body.scrollHeight); }
       },
       onProposal: p => { pendingProposal = p; },
     });
@@ -508,13 +509,17 @@ async function sendChat(text) {
     console.error(e);
   }
   chatBusy = false; streamingText = '';
-  if (tab === 'chat') { renderChat(); $view.scrollTo(0, $view.scrollHeight); }
+  if (tab === 'chat') { renderChat(); window.scrollTo(0, document.body.scrollHeight); }
 }
 
 // ---------------------------------------------------------------- Einstellungen
 function settingsModal() {
   const s = get();
   openModal('Einstellungen', `
+    <h3>Darstellung</h3>
+    <div class="swatches">${THEMES.map(([k, name, ink, acc]) => `<button class="swatch ${(s.settings.theme || 'kupfer') === k ? 'on' : ''}" data-action="theme" data-t="${k}" style="--sw-ink:${ink};--sw-acc:${acc}"><i></i>${name}</button>`).join('')}</div>
+    <p class="note">Wird sofort übernommen.</p>
+
     <h3>Profil (für den Coach)</h3>
     <label class="f"><span>Ziel</span><input id="p-goal" value="${esc(s.profile.goal)}"></label>
     <label class="f"><span>Niveau</span><input id="p-level" value="${esc(s.profile.level)}"></label>
@@ -586,6 +591,30 @@ document.addEventListener('change', e => {
 
 // Haptik bei jedem Tipp, und eine schwebende Taste, um eine laufende Ansage abzubrechen.
 installHaptics();
+
+// Farbvariante
+const THEMES = [['kupfer', 'Kupfer', '#E3CCAE', '#B8621B'], ['limette', 'Limette', '#E4E7DF', '#B4DC3C'], ['eis', 'Eisblau', '#DDE5EC', '#4FA8E0'], ['signal', 'Signalrot', '#ECE5E0', '#E2473A'],
+  ['salbei', 'Salbei', '#E2E5DA', '#8DB58A'], ['gold', 'Gold', '#EEE4D0', '#D6A52C'], ['violett', 'Violett', '#E6E1EF', '#9C7DEB'], ['weiss', 'Schwarz-Weiß', '#EDEDED', '#FFFFFF']];
+function applyTheme() {
+  const t = get().settings.theme || 'kupfer';
+  if (t === 'kupfer') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+}
+applyTheme();
+
+// Höhe der fixierten Kopfzeile messen, damit der Inhalt direkt darunter beginnt.
+{ const hdr = document.querySelector('header.top'); const setH = () => document.body.style.setProperty('--hdr-h', hdr.offsetHeight + 'px'); setH(); new ResizeObserver(setH).observe(hdr); }
+
+// Sichtbares Drück-Feedback: Element kurz einfärben, auch nach dem Loslassen noch einen Moment.
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest?.('button, .btn, .lib-item, .ex-row, .fav-strip > div');
+  if (!el) return;
+  el.classList.add('pressed');
+  const off = () => setTimeout(() => el.classList.remove('pressed'), 160);
+  el.addEventListener('pointerup', off, { once: true });
+  el.addEventListener('pointercancel', () => el.classList.remove('pressed'), { once: true });
+  el.addEventListener('pointerleave', () => el.classList.remove('pressed'), { once: true });
+}, { passive: true });
+document.addEventListener('touchstart', () => { }, { passive: true }); // aktiviert :active in iOS Safari
 {
   const b = document.createElement('button');
   b.id = 'speak-stop';
@@ -685,6 +714,7 @@ document.addEventListener('click', e => {
     // Einstellungen
     case 'test-voice': audio.unlock(); update(s => { Object.assign(s.settings, { geminiVoice: v('s-gvoice'), geminiKey: v('s-gkey').trim() }); });
       audio.speak('Hallo! So klingt deine Trainingsstimme. Füße hüftbreit, Bauch fest.').then(() => { const e = document.getElementById('tts-err'); if (e) e.textContent = audio.lastTtsError ? `Achtung: Gemini-Stimme ging nicht (${audio.lastTtsError}).` : ''; }); break;
+    case 'theme': update(s => { s.settings.theme = d.t; }); applyTheme(); document.querySelectorAll('.swatch').forEach(b => b.classList.toggle('on', b.dataset.t === d.t)); break;
     case 'save-settings': update(s => {
       s.profile = { goal: v('p-goal'), level: v('p-level'), equipment: v('p-eq'), limits: v('p-lim') };
       Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), geminiVoice: v('s-gvoice'), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
