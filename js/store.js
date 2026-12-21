@@ -39,15 +39,19 @@ function load() {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return defaultState();
-    const s = JSON.parse(raw);
-    const d = defaultState();
-    // Alter Beispielplan (bis v1.2) wird entfernt, solange er unverändert ist.
-    const sample = { mo: 'goblet_squat,db_bench,db_row,rdl,plank', mi: 'bulgarian,db_ohp,lat_pulldown,hip_thrust,pallof', fr: 'leg_press,incline_db,cable_row,leg_curl,face_pull,dead_bug' };
-    if (s.days && Object.entries(s.days).every(([k, v]) => (v.items || []).map(i => i.exId).join(',') === (sample[k] || ''))) s.days = d.days;
-    return { ...d, ...s, profile: { ...d.profile, ...s.profile }, settings: { ...d.settings, ...s.settings } };
+    return merge(JSON.parse(raw));
   } catch {
     return defaultState();
   }
+}
+
+// Fehlende Felder mit Standardwerten auffüllen (auch für ältere Sicherungen).
+function merge(s) {
+  const d = defaultState();
+  // Alter Beispielplan (bis v1.2) wird entfernt, solange er unverändert ist.
+  const sample = { mo: 'goblet_squat,db_bench,db_row,rdl,plank', mi: 'bulgarian,db_ohp,lat_pulldown,hip_thrust,pallof', fr: 'leg_press,incline_db,cable_row,leg_curl,face_pull,dead_bug' };
+  if (s.days && Object.entries(s.days).every(([k, v]) => (v.items || []).map(i => i.exId).join(',') === (sample[k] || ''))) s.days = d.days;
+  return { ...d, ...s, days: { ...d.days, ...s.days }, profile: { ...d.profile, ...s.profile }, settings: { ...d.settings, ...s.settings } };
 }
 
 export function get() { return state; }
@@ -58,7 +62,39 @@ export function save() {
 export function update(fn) { fn(state); save(); }
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 export function reset() { state = defaultState(); save(); }
-export function replace(s) { state = { ...defaultState(), ...s }; save(); }
+export function replace(s) { state = merge(s); save(); }
+
+// ---------------------------------------------------------------- Sicherung
+const BACKUP_TAG = 'fitnessapp-backup';
+const KEYS = ['apiKey', 'geminiKey'];
+
+// Alle Daten als Sicherungsobjekt. Schlüssel nur auf Wunsch.
+export function makeBackup(appVersion, withKeys) {
+  const data = JSON.parse(JSON.stringify(state));
+  if (!withKeys) for (const k of KEYS) data.settings[k] = '';
+  return { type: BACKUP_TAG, appVersion, createdAt: new Date().toISOString(), data };
+}
+
+// Liest eine Sicherung (neues Format oder alter direkter Export). Wirft bei ungültiger Datei.
+export function parseBackup(text) {
+  const raw = JSON.parse(text);
+  const data = raw?.type === BACKUP_TAG ? raw.data : raw;
+  if (!data || typeof data !== 'object' || !data.days || typeof data.days !== 'object') throw new Error('Keine Sicherung dieser App');
+  const items = Object.values(data.days).reduce((n, d) => n + (d?.items?.length || 0), 0);
+  return {
+    data, createdAt: raw?.createdAt || null, appVersion: raw?.appVersion || null,
+    summary: { items, favs: (data.favs || []).length, custom: (data.custom || []).length, log: (data.log || []).length, keys: KEYS.some(k => data.settings?.[k]) },
+  };
+}
+
+// Sicherung einspielen. Schlüssel, die in der Datei fehlen, bleiben vom Gerät erhalten.
+export function restoreBackup(data) {
+  const keep = {};
+  for (const k of KEYS) keep[k] = data.settings?.[k] || state.settings[k] || '';
+  replace({ ...data, settings: { ...data.settings, ...keep, lastBackup: state.settings.lastBackup } });
+}
+
+export function markBackup() { update(s => { s.settings.lastBackup = new Date().toISOString(); }); }
 
 export const isFav = id => state.favs.includes(id);
 export function toggleFav(id) { update(s => { s.favs = s.favs.includes(id) ? s.favs.filter(x => x !== id) : [...s.favs, id]; }); }
