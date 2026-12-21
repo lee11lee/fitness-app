@@ -2,6 +2,7 @@
 // Felder:
 //  pattern: Bewegungsmuster für den Balance-Check
 //  primary/secondary: Muskelgruppen (Schlüssel siehe MUSCLES)
+//  why: warum die Bewegung so ist, erklärt aus Ursprung, Ansatz und Funktion der Muskeln (siehe anatomy.js)
 //  audio: kurze gesprochene Anleitung für den ersten Satz des Tages
 
 export const MUSCLES = {
@@ -42,6 +43,7 @@ export const EXERCISES = [
   {
     id: 'goblet_squat', name: 'Goblet Squat', en: 'goblet squat', img: 'Goblet_Squat',
     pattern: 'squat', primary: ['quads', 'glutes'], secondary: ['adductors', 'abs', 'upperback'],
+    why: 'Knie und Hüfte beugen gleichzeitig: Der Quadrizeps (Becken/Oberschenkel zum Schienbein) streckt das Knie, der große Gesäßmuskel (Becken zum Oberschenkel hinten) streckt die Hüfte. Das Gewicht vorne hält den Oberkörper aufrecht, deshalb verschiebt sich die Arbeit Richtung Quadrizeps.',
     equipment: 'Kurzhantel oder Kettlebell', level: 'Einsteiger',
     defaults: { sets: 3, reps: '10-12', weight: 16, rest: 90 },
     setup: 'Halte eine Kurzhantel oder Kettlebell senkrecht vor der Brust, die Hände umfassen das obere Ende wie einen Kelch. Füße etwas weiter als hüftbreit, Fußspitzen 15 bis 30 Grad nach außen. Brust aufrecht, Ellbogen zeigen nach unten.',
@@ -58,6 +60,7 @@ export const EXERCISES = [
   {
     id: 'back_squat', name: 'Kniebeuge mit Langhantel', en: 'barbell back squat', img: 'Barbell_Squat',
     pattern: 'squat', primary: ['quads', 'glutes'], secondary: ['adductors', 'lowerback', 'abs', 'hamstrings'],
+    why: 'Wie jede Kniebeuge: Quadrizeps streckt das Knie, Gesäß und großer Adduktor strecken die Hüfte. Die Stange auf dem Rücken lässt dich etwas weiter vorlehnen, deshalb muss der Rückenstrecker die Wirbelsäule gerade halten.',
     equipment: 'Langhantel, Rack', level: 'Fortgeschritten',
     defaults: { sets: 4, reps: '5-8', weight: 60, rest: 150 },
     setup: 'Stange im Rack etwa auf Höhe des Brustbeins. Unter die Stange gehen, sie liegt auf dem oberen Trapez (nicht auf dem Nacken). Hände etwas weiter als schulterbreit, Schulterblätter zusammenziehen. Stange mit beiden Beinen ausheben, zwei bis drei Schritte zurück, Füße schulterbreit, Fußspitzen leicht nach außen.',
@@ -75,6 +78,7 @@ export const EXERCISES = [
   {
     id: 'leg_press', name: 'Beinpresse', en: 'leg press', img: 'Leg_Press',
     pattern: 'squat', primary: ['quads', 'glutes'], secondary: ['adductors', 'hamstrings'],
+    why: 'Gleiche Gelenkarbeit wie die Kniebeuge (Knie und Hüfte strecken), aber der Rücken ist abgestützt. Darum fällt die Rumpfarbeit weg und Quadrizeps und Gesäß arbeiten isoliert. Füße weiter oben auf der Platte bedeuten mehr Hüftbeugung und damit mehr Gesäß und Beinbeuger.',
     equipment: 'Beinpresse', level: 'Einsteiger',
     defaults: { sets: 3, reps: '10-12', weight: 100, rest: 120 },
     setup: 'Setz dich mit Rücken und Gesäß fest ins Polster. Füße hüftbreit mittig auf der Plattform, Fußspitzen leicht nach außen. Griffe seitlich festhalten.',
@@ -92,6 +96,7 @@ export const EXERCISES = [
   {
     id: 'rdl', name: 'Rumänisches Kreuzheben', en: 'romanian deadlift', img: 'Romanian_Deadlift',
     pattern: 'hinge', primary: ['hamstrings', 'glutes'], secondary: ['lowerback', 'forearms', 'upperback'],
+    why: 'Nur die Hüfte beugt, das Knie bleibt fast gestreckt. Weil die Beinbeuger am Sitzbeinhöcker entspringen und unter dem Knie ansetzen, werden sie so maximal lang gedehnt. Der Gesäßmuskel streckt die Hüfte wieder, der Rückenstrecker hält den Rücken nur gerade.',
     equipment: 'Langhantel oder Kurzhanteln', level: 'Mittel',
     defaults: { sets: 3, reps: '8-10', weight: 50, rest: 120 },
     setup: 'Stehe hüftbreit, Hantel in den Händen vor den Oberschenkeln, Griff schulterbreit. Knie ganz leicht gebeugt und in diesem Winkel fixiert. Schultern zurück, Brust offen.',
@@ -108,6 +113,7 @@ export const EXERCISES = [
   {
     id: 'deadlift', name: 'Kreuzheben', en: 'conventional deadlift', img: 'Barbell_Deadlift',
     pattern: 'hinge', primary: ['glutes', 'hamstrings', 'lowerback'], secondary: ['quads', 'upperback', 'forearms', 'lats'],
+    why: 'Hüfte und Knie strecken gleichzeitig aus tieferer Position als beim Rumänischen Kreuzheben. Gesäß und Beinbeuger strecken die Hüfte, der Quadrizeps hilft vom Boden weg, der Rückenstrecker hält die Wirbelsäule gegen die Last neutral.',
     equipment: 'Langhantel', level: 'Fortgeschritten',
     defaults: { sets: 3, reps: '5', weight: 80, rest: 180 },
     setup: 'Füße hüftbreit, die Stange liegt über der Fußmitte (etwa 2 bis 3 cm vor dem Schienbein). Beuge dich runter und greife die Stange knapp außerhalb der Beine. Schienbeine an die Stange, Hüfte zwischen Knie und Schulter, Rücken neutral.',
@@ -125,6 +131,7 @@ export const EXERCISES = [
   {
     id: 'hip_thrust', name: 'Hip Thrust', en: 'barbell hip thrust', img: 'Barbell_Hip_Thrust',
     pattern: 'hinge', primary: ['glutes'], secondary: ['hamstrings', 'quads', 'abs'],
+    why: 'Der große Gesäßmuskel zieht vom Becken zur Rückseite des Oberschenkels und ist am stärksten, wenn die Hüfte ganz gestreckt ist. Genau dort ist beim Hip Thrust der Widerstand am größten. Die Knie bleiben gebeugt, dadurch helfen die Beinbeuger weniger mit.',
     equipment: 'Bank, Langhantel mit Polster', level: 'Mittel',
     defaults: { sets: 3, reps: '8-12', weight: 60, rest: 120 },
     setup: 'Setz dich auf den Boden mit dem unteren Rand der Schulterblätter an einer Bank. Langhantel mit Polster über die Hüftknochen rollen. Füße hüftbreit flach auf dem Boden, so weit vorne, dass die Schienbeine oben senkrecht stehen.',
@@ -141,6 +148,7 @@ export const EXERCISES = [
   {
     id: 'kb_swing', name: 'Kettlebell Swing', en: 'kettlebell swing', img: 'One-Arm_Kettlebell_Swings',
     pattern: 'hinge', primary: ['glutes', 'hamstrings'], secondary: ['lowerback', 'abs', 'forearms', 'upperback'],
+    why: 'Ein explosiver Hüftschwung: Gesäß und Beinbeuger strecken die Hüfte schlagartig, die Arme lenken nur. Weil das Knie kaum beugt, ist es eine Hüftbeuge und keine Kniebeuge.',
     equipment: 'Kettlebell', level: 'Mittel',
     defaults: { sets: 4, reps: '15', weight: 16, rest: 60 },
     setup: 'Füße etwas weiter als hüftbreit, Kettlebell etwa 30 cm vor dir am Boden. Hüfte nach hinten, Rücken gerade, Kettlebell mit beiden Händen greifen und leicht zu dir kippen.',
@@ -157,6 +165,7 @@ export const EXERCISES = [
   {
     id: 'back_ext', name: 'Rückenstrecker (Hyperextension)', en: 'back extension', img: 'Hyperextensions_Back_Extensions',
     pattern: 'hinge', primary: ['lowerback', 'glutes'], secondary: ['hamstrings'],
+    why: 'Der Rückenstrecker zieht vom Becken entlang der Wirbelsäule nach oben und richtet den Oberkörper auf. Wenn du dabei aus der Hüfte kommst statt den Rücken einzurollen, übernehmen Gesäß und Beinbeuger einen großen Teil.',
     equipment: 'Hyperextension-Bank', level: 'Einsteiger',
     defaults: { sets: 3, reps: '12-15', weight: 0, rest: 60 },
     setup: 'Polster so einstellen, dass die Oberkante knapp unter den Hüftknochen liegt und du dich frei aus der Hüfte beugen kannst. Fersen unter die Fußpolster, Arme vor der Brust verschränkt.',
@@ -173,6 +182,7 @@ export const EXERCISES = [
   {
     id: 'bulgarian', name: 'Bulgarian Split Squat', en: 'bulgarian split squat', img: 'Split_Squat_with_Dumbbells',
     pattern: 'lunge', primary: ['quads', 'glutes'], secondary: ['adductors', 'hamstrings', 'abs'],
+    why: 'Fast das ganze Gewicht liegt auf dem vorderen Bein. Quadrizeps streckt das Knie, Gesäß streckt die Hüfte, und der mittlere Gesäßmuskel hält das Becken waagerecht, weil das andere Bein nicht stützt. Mehr Oberkörpervorlage gibt mehr Gesäß.',
     equipment: 'Bank, Kurzhanteln', level: 'Mittel',
     defaults: { sets: 3, reps: '8-10 pro Bein', weight: 12, rest: 90 },
     setup: 'Stelle dich mit dem Rücken zu einer Bank, etwa einen großen Schritt davor. Lege den Fußrücken des hinteren Beins auf die Bank. Kurzhanteln seitlich in den Händen, Oberkörper aufrecht.',
@@ -189,6 +199,7 @@ export const EXERCISES = [
   {
     id: 'reverse_lunge', name: 'Ausfallschritt rückwärts', en: 'dumbbell reverse lunge', img: 'Dumbbell_Rear_Lunge',
     pattern: 'lunge', primary: ['quads', 'glutes'], secondary: ['hamstrings', 'adductors', 'abs'],
+    why: 'Beim Schritt nach hinten bleibt das Schienbein vorne steiler, die Hüfte beugt mehr als das Knie. Darum ist das Gesäß stärker beteiligt und das Knie wird weniger belastet als beim Ausfallschritt nach vorne.',
     equipment: 'Kurzhanteln oder Körpergewicht', level: 'Einsteiger',
     defaults: { sets: 3, reps: '10 pro Bein', weight: 10, rest: 75 },
     setup: 'Stehe aufrecht, Füße hüftbreit, Kurzhanteln seitlich am Körper. Bauch leicht angespannt.',
@@ -205,6 +216,7 @@ export const EXERCISES = [
   {
     id: 'step_up', name: 'Step-ups', en: 'dumbbell step up', img: 'Dumbbell_Step_Ups',
     pattern: 'lunge', primary: ['quads', 'glutes'], secondary: ['hamstrings', 'calves'],
+    why: 'Das vordere Bein streckt Knie (Quadrizeps) und Hüfte (Gesäß) gegen das ganze Körpergewicht, das andere Bein soll nicht abdrücken. Der mittlere Gesäßmuskel hält das Becken im Einbeinstand gerade.',
     equipment: 'Box oder Bank, Kurzhanteln', level: 'Einsteiger',
     defaults: { sets: 3, reps: '10 pro Bein', weight: 10, rest: 75 },
     setup: 'Stelle dich vor eine stabile Box oder Bank in Kniehöhe. Kurzhanteln seitlich. Stelle einen Fuß komplett auf die Box.',
@@ -221,6 +233,7 @@ export const EXERCISES = [
   {
     id: 'leg_curl', name: 'Beinbeuger liegend', en: 'lying leg curl', img: 'Lying_Leg_Curls',
     pattern: null, primary: ['hamstrings'], secondary: ['calves'],
+    why: 'Die Beinbeuger setzen unter dem Knie an und beugen es. Liegend ist die Hüfte gestreckt, deshalb arbeiten sie hier vor allem über das Kniegelenk, genau die andere Funktion als beim Rumänischen Kreuzheben.',
     equipment: 'Beinbeuger-Maschine', level: 'Einsteiger',
     defaults: { sets: 3, reps: '10-12', weight: 30, rest: 75 },
     setup: 'Lege dich bäuchlings auf die Maschine. Knie knapp über der Polsterkante, Drehpunkt der Maschine auf Höhe der Knie. Fußpolster liegt knapp über den Fersen. Griffe festhalten.',
@@ -236,6 +249,7 @@ export const EXERCISES = [
   {
     id: 'leg_ext', name: 'Beinstrecker', en: 'leg extension', img: 'Leg_Extensions',
     pattern: null, primary: ['quads'], secondary: [],
+    why: 'Isolierte Kniestreckung: Der Quadrizeps zieht über die Kniescheibe am Schienbein. Im Sitzen ist die Hüfte gebeugt, dadurch ist der gerade Kopf (Rectus femoris), der auch die Hüfte beugt, verkürzt und arbeitet anders als in der Kniebeuge.',
     equipment: 'Beinstrecker-Maschine', level: 'Einsteiger',
     defaults: { sets: 3, reps: '12-15', weight: 30, rest: 60 },
     setup: 'Rückenlehne so einstellen, dass die Kniegelenke auf Höhe des Drehpunkts der Maschine sind. Fußpolster liegt vorne auf dem unteren Schienbein. Griffe festhalten.',
@@ -251,6 +265,7 @@ export const EXERCISES = [
   {
     id: 'calf_raise', name: 'Wadenheben stehend', en: 'standing calf raise', img: 'Standing_Calf_Raises',
     pattern: null, primary: ['calves'], secondary: [],
+    why: 'Die Waden ziehen über die Achillessehne an der Ferse und heben sie an. Mit gestrecktem Knie ist der Zwillingswadenmuskel, der über dem Knie entspringt, voll gespannt und macht den Großteil.',
     equipment: 'Stufe, Maschine oder Kurzhantel', level: 'Einsteiger',
     defaults: { sets: 3, reps: '12-15', weight: 20, rest: 60 },
     setup: 'Stelle dich mit den Fußballen auf eine Stufe oder die Plattform der Maschine, Fersen hängen frei. Knie gestreckt aber nicht durchgedrückt. Mit einer Hand festhalten, falls ohne Maschine.',
@@ -267,6 +282,7 @@ export const EXERCISES = [
   {
     id: 'achilles_iso', name: 'Achilles: Zehenstand halten', en: 'isometric calf raise hold achilles', img: 'Standing_Calf_Raises',
     pattern: null, primary: ['calves'], secondary: [],
+    why: 'Halten ohne Bewegung belastet die Achillessehne gleichmäßig und dosierbar. Waden und Sehne bekommen einen Reiz, ohne dass sie über den ganzen Bewegungsweg arbeiten müssen.',
     equipment: 'Körpergewicht, Wand zum Festhalten', level: 'Einsteiger',
     defaults: { sets: 4, reps: '45 s', weight: 0, rest: 60 },
     setup: 'Stelle dich auf flachen Boden, Füße hüftbreit, eine Hand leicht an der Wand. Gewicht gleichmäßig auf beiden Füßen.',
@@ -282,6 +298,7 @@ export const EXERCISES = [
   {
     id: 'achilles_slow_straight', name: 'Achilles: Langsames Fersenheben (Knie gestreckt)', en: 'slow heavy calf raise achilles', img: 'Standing_Calf_Raises',
     pattern: null, primary: ['calves'], secondary: [],
+    why: 'Mit gestrecktem Knie ist der Zwillingswadenmuskel gespannt. Langsames Heben und Senken belastet Muskel und Achillessehne gleichmäßig und baut ihre Belastbarkeit auf.',
     equipment: 'Flacher Boden, später Rucksack mit Gewicht', level: 'Einsteiger',
     defaults: { sets: 3, reps: '15', weight: 0, rest: 90 },
     setup: 'Flacher Boden, keine Stufe. Füße hüftbreit, Knie gestreckt aber nicht durchgedrückt, eine Hand an der Wand.',
@@ -297,6 +314,7 @@ export const EXERCISES = [
   {
     id: 'achilles_slow_bent', name: 'Achilles: Langsames Fersenheben (Knie gebeugt)', en: 'bent knee calf raise soleus', img: 'Standing_Calf_Raises',
     pattern: null, primary: ['calves'], secondary: [],
+    why: 'Mit gebeugtem Knie ist der Zwillingswadenmuskel erschlafft, weil er über dem Knie entspringt. Dann arbeitet vor allem der Schollenmuskel, der unter dem Knie entspringt und die Achillessehne stark mitträgt.',
     equipment: 'Flacher Boden, später Rucksack mit Gewicht', level: 'Einsteiger',
     defaults: { sets: 3, reps: '15', weight: 0, rest: 90 },
     setup: 'Wie beim Fersenheben, aber die Knie etwa 30 bis 45 Grad gebeugt und während der ganzen Übung so halten. Hand an der Wand.',
@@ -312,6 +330,7 @@ export const EXERCISES = [
   {
     id: 'achilles_eccentric', name: 'Achilles: Absenken an der Stufe (exzentrisch)', en: 'eccentric heel drop alfredson', img: 'Standing_Calf_Raises',
     pattern: null, primary: ['calves'], secondary: [],
+    why: 'Beim langsamen Absenken über die Stufenkante werden Waden und Achillessehne unter Last gedehnt (exzentrisch). Das ist ein bewährter Reiz, damit sich die Sehne anpasst.',
     equipment: 'Treppenstufe, Geländer', level: 'Einsteiger',
     defaults: { sets: 2, reps: '10', weight: 0, rest: 90 },
     setup: 'Mit den Fußballen auf die Kante einer Stufe, Fersen frei, am Geländer festhalten.',
@@ -328,6 +347,7 @@ export const EXERCISES = [
   {
     id: 'bench_press', name: 'Bankdrücken (Langhantel)', en: 'barbell bench press', img: 'Barbell_Bench_Press_-_Medium_Grip',
     pattern: 'hpush', primary: ['chest'], secondary: ['frontdelt', 'triceps'],
+    why: 'Der Brustmuskel zieht den Oberarm vor den Körper zur Brustmitte, der vordere Deltamuskel hebt ihn nach vorne, der Trizeps streckt den Ellbogen. Deshalb drückst du die Stange nach oben und leicht Richtung Gesicht.',
     equipment: 'Langhantel, Flachbank', level: 'Mittel',
     defaults: { sets: 4, reps: '6-8', weight: 50, rest: 150 },
     setup: 'Lege dich auf die Bank, Augen unter der Stange. Füße fest am Boden. Schulterblätter zusammen und nach unten ziehen, leichter Bogen im oberen Rücken. Griff etwas weiter als schulterbreit, Handgelenke gerade über den Unterarmen.',
@@ -344,6 +364,7 @@ export const EXERCISES = [
   {
     id: 'db_bench', name: 'Kurzhantel-Bankdrücken', en: 'dumbbell bench press', img: 'Dumbbell_Bench_Press',
     pattern: 'hpush', primary: ['chest'], secondary: ['frontdelt', 'triceps'],
+    why: 'Wie Bankdrücken, aber jede Hand ist frei. Die Hanteln dürfen tiefer und oben näher zusammen, das nutzt die Hauptfunktion der Brust (Arm zur Körpermitte führen) noch vollständiger.',
     equipment: 'Kurzhanteln, Flachbank', level: 'Einsteiger',
     defaults: { sets: 3, reps: '8-12', weight: 20, rest: 120 },
     setup: 'Setz dich auf die Bankkante, Kurzhanteln senkrecht auf den Oberschenkeln. Leg dich zurück und bring die Hanteln mit Hilfe der Knie auf Brusthöhe. Schulterblätter zusammen, Füße fest am Boden.',
@@ -359,6 +380,7 @@ export const EXERCISES = [
   {
     id: 'incline_db', name: 'Schrägbankdrücken Kurzhantel', en: 'incline dumbbell press', img: 'Incline_Dumbbell_Press',
     pattern: 'hpush', primary: ['chest', 'frontdelt'], secondary: ['triceps'],
+    why: 'Durch die Schräge zeigt der Arm mehr nach oben. Damit arbeitet der obere Brustanteil vom Schlüsselbein stärker, und der vordere Deltamuskel hilft mehr mit.',
     equipment: 'Kurzhanteln, Schrägbank', level: 'Einsteiger',
     defaults: { sets: 3, reps: '8-12', weight: 18, rest: 120 },
     setup: 'Bank auf 30 bis 45 Grad einstellen. Rücken und Kopf an der Lehne, Schulterblätter zusammen, Füße fest am Boden. Hanteln auf Höhe der oberen Brust.',
@@ -374,6 +396,7 @@ export const EXERCISES = [
   {
     id: 'pushup', name: 'Liegestütze', en: 'push up', img: 'Pushups',
     pattern: 'hpush', primary: ['chest'], secondary: ['frontdelt', 'triceps', 'abs'],
+    why: 'Die gleiche Bewegung wie Bankdrücken, nur bewegt sich der Körper statt der Hantel. Brust, vordere Schulter und Trizeps drücken, der gerade Bauchmuskel hält den Körper wie ein Brett.',
     equipment: 'Körpergewicht', level: 'Einsteiger',
     defaults: { sets: 3, reps: '10-15', weight: 0, rest: 75 },
     setup: 'Hände etwas weiter als schulterbreit auf dem Boden, Finger zeigen nach vorne. Beine gestreckt, auf den Zehenspitzen. Körper bildet eine gerade Linie von Kopf bis Ferse, Bauch und Po angespannt.',
@@ -389,6 +412,7 @@ export const EXERCISES = [
   {
     id: 'dips', name: 'Dips am Barren', en: 'parallel bar dips', img: 'Parallel_Bar_Dip',
     pattern: 'hpush', primary: ['chest', 'triceps'], secondary: ['frontdelt'],
+    why: 'Der Arm wird von hinten nach unten an den Körper gedrückt und der Ellbogen gestreckt. Aufrecht arbeitet vor allem der Trizeps, mit Vorlage mehr der untere Brustanteil.',
     equipment: 'Barren / Dip-Station', level: 'Mittel',
     defaults: { sets: 3, reps: '6-10', weight: 0, rest: 120 },
     setup: 'Stütze dich mit gestreckten Armen auf den Barren, Schultern weg von den Ohren (nach unten gedrückt). Beine gekreuzt oder gerade nach unten, leichte Vorneigung.',
@@ -405,6 +429,7 @@ export const EXERCISES = [
   {
     id: 'ohp', name: 'Schulterdrücken stehend (Langhantel)', en: 'overhead press', img: 'Standing_Military_Press',
     pattern: 'vpush', primary: ['frontdelt', 'sidedelt'], secondary: ['triceps', 'upperback', 'abs'],
+    why: 'Der Arm wird nach vorne oben gehoben (vorderer Deltamuskel) und der Ellbogen gestreckt (Trizeps). Damit der Arm über Kopf kommt, muss der Trapezmuskel das Schulterblatt nach oben drehen. Bauch und Gesäß halten dich dabei aufrecht.',
     equipment: 'Langhantel', level: 'Mittel',
     defaults: { sets: 3, reps: '6-8', weight: 30, rest: 150 },
     setup: 'Stange im Rack auf Schulterhöhe. Griff knapp schulterbreit, Unterarme senkrecht. Stange auf der vorderen Schulter ablegen, Ellbogen leicht vor der Stange. Füße hüftbreit, Gesäß und Bauch fest.',
@@ -421,6 +446,7 @@ export const EXERCISES = [
   {
     id: 'db_ohp', name: 'Kurzhantel-Schulterdrücken sitzend', en: 'seated dumbbell shoulder press', img: 'Dumbbell_Shoulder_Press',
     pattern: 'vpush', primary: ['frontdelt', 'sidedelt'], secondary: ['triceps'],
+    why: 'Gleiche Funktion wie Schulterdrücken stehend. Im Sitzen mit Lehne fällt die Rumpfarbeit weg, und jede Schulter muss die Hantel für sich stabilisieren.',
     equipment: 'Kurzhanteln, Bank mit Lehne', level: 'Einsteiger',
     defaults: { sets: 3, reps: '8-12', weight: 14, rest: 90 },
     setup: 'Lehne fast senkrecht (75 bis 85 Grad). Setz dich mit Rücken an die Lehne, Füße fest am Boden. Hanteln auf Schulterhöhe, Handflächen nach vorne, Ellbogen leicht vor dem Körper.',
@@ -435,6 +461,7 @@ export const EXERCISES = [
   {
     id: 'lateral_raise', name: 'Seitheben', en: 'dumbbell lateral raise', img: 'Side_Lateral_Raise',
     pattern: null, primary: ['sidedelt'], secondary: ['upperback'],
+    why: 'Der mittlere Deltamuskel entspringt an der Schulterspitze und setzt außen am Oberarm an, er hebt den Arm seitlich. Darum hebst du seitlich und nicht nach vorne, und nur bis etwa Schulterhöhe, weil darüber der Trapezmuskel übernimmt.',
     equipment: 'Kurzhanteln', level: 'Einsteiger',
     defaults: { sets: 3, reps: '12-15', weight: 6, rest: 60 },
     setup: 'Stehe hüftbreit, leichte Vorneigung, Kurzhanteln seitlich neben den Oberschenkeln. Ellbogen ganz leicht gebeugt.',
@@ -451,6 +478,7 @@ export const EXERCISES = [
   {
     id: 'pullup', name: 'Klimmzüge', en: 'pull up', img: 'Pullups',
     pattern: 'vpull', primary: ['lats'], secondary: ['biceps', 'upperback', 'reardelt', 'forearms', 'abs'],
+    why: 'Der breite Rückenmuskel zieht den Arm von oben nach unten an den Körper, der Bizeps beugt den Ellbogen. Weil die Hand fest an der Stange hängt, bewegt sich stattdessen der Körper nach oben.',
     equipment: 'Klimmzugstange', level: 'Mittel',
     defaults: { sets: 3, reps: '5-8', weight: 0, rest: 150 },
     setup: 'Greife die Stange im Obergriff etwas weiter als schulterbreit. Hänge mit gestreckten Armen, Beine gestreckt oder gekreuzt, Bauch leicht angespannt.',
@@ -467,6 +495,7 @@ export const EXERCISES = [
   {
     id: 'lat_pulldown', name: 'Latzug', en: 'lat pulldown', img: 'Wide-Grip_Lat_Pulldown',
     pattern: 'vpull', primary: ['lats'], secondary: ['biceps', 'upperback', 'reardelt'],
+    why: 'Gleiche Bewegung wie der Klimmzug: Ellbogen von oben nach unten an den Körper ziehen. Der Latissimus macht das, der Bizeps beugt mit. Das Gewicht ist hier einstellbar.',
     equipment: 'Latzug-Maschine', level: 'Einsteiger',
     defaults: { sets: 3, reps: '10-12', weight: 45, rest: 90 },
     setup: 'Knie-Polster so einstellen, dass die Oberschenkel fest fixiert sind. Stange im Obergriff etwas weiter als schulterbreit. Leicht nach hinten lehnen (etwa 10 bis 20 Grad), Brust raus.',
@@ -484,6 +513,7 @@ export const EXERCISES = [
   {
     id: 'bb_row', name: 'Langhantel-Rudern vorgebeugt', en: 'barbell bent over row', img: 'Bent_Over_Barbell_Row',
     pattern: 'hpull', primary: ['upperback', 'lats'], secondary: ['reardelt', 'biceps', 'lowerback', 'forearms'],
+    why: 'Der Arm wird von vorne nach hinten gezogen und das Schulterblatt zur Wirbelsäule. Das machen breiter Rückenmuskel, Trapez- und Rautenmuskeln. In der Vorlage muss der Rückenstrecker den Oberkörper halten.',
     equipment: 'Langhantel', level: 'Mittel',
     defaults: { sets: 3, reps: '8-10', weight: 40, rest: 120 },
     setup: 'Stehe hüftbreit, Stange im Obergriff etwas weiter als schulterbreit. Knie leicht gebeugt, Hüfte nach hinten, Oberkörper etwa 45 Grad nach vorne geneigt. Rücken gerade, Stange hängt unter den Schultern.',
@@ -500,6 +530,7 @@ export const EXERCISES = [
   {
     id: 'db_row', name: 'Einarmiges Kurzhantel-Rudern', en: 'one arm dumbbell row', img: 'One-Arm_Dumbbell_Row',
     pattern: 'hpull', primary: ['lats', 'upperback'], secondary: ['reardelt', 'biceps'],
+    why: 'Wie Langhantel-Rudern, aber abgestützt und einarmig. Der Ellbogen kann weit nach hinten an der Hüfte vorbei, das nutzt die Funktion des Latissimus (Arm nach hinten-unten ziehen) voll aus.',
     equipment: 'Kurzhantel, Bank', level: 'Einsteiger',
     defaults: { sets: 3, reps: '10 pro Seite', weight: 20, rest: 75 },
     setup: 'Linkes Knie und linke Hand auf die Bank, rechter Fuß fest am Boden. Rücken gerade und etwa parallel zum Boden. Kurzhantel in der rechten Hand, Arm hängt gestreckt.',
@@ -516,6 +547,7 @@ export const EXERCISES = [
   {
     id: 'cable_row', name: 'Rudern am Kabel sitzend', en: 'seated cable row', img: 'Seated_Cable_Rows',
     pattern: 'hpull', primary: ['upperback', 'lats'], secondary: ['reardelt', 'biceps'],
+    why: 'Horizontales Ziehen: Ellbogen nach hinten, Schulterblätter zusammen. Trapez und Rautenmuskeln ziehen das Schulterblatt zur Wirbelsäule, der Latissimus zieht den Arm nach hinten.',
     equipment: 'Kabelzug', level: 'Einsteiger',
     defaults: { sets: 3, reps: '10-12', weight: 40, rest: 90 },
     setup: 'Setz dich an den Kabelzug, Füße auf die Plattform, Knie leicht gebeugt. Griff (V-Griff) mit gestreckten Armen, Oberkörper aufrecht.',
@@ -531,6 +563,7 @@ export const EXERCISES = [
   {
     id: 'inverted_row', name: 'Australian Pull-ups (Inverted Row)', en: 'inverted row', img: 'Inverted_Row',
     pattern: 'hpull', primary: ['upperback', 'lats'], secondary: ['reardelt', 'biceps', 'abs'],
+    why: 'Rudern mit dem eigenen Körpergewicht. Oberer Rücken und Latissimus ziehen die Brust zur Stange, der Bauch hält den Körper gerade wie beim Liegestütz.',
     equipment: 'Stange im Rack, Ringe oder TRX', level: 'Einsteiger',
     defaults: { sets: 3, reps: '8-12', weight: 0, rest: 90 },
     setup: 'Stange auf Hüfthöhe. Leg dich darunter und greife schulterbreit. Körper gestreckt wie eine Planke, Fersen am Boden.',
@@ -547,6 +580,7 @@ export const EXERCISES = [
   {
     id: 'face_pull', name: 'Face Pulls', en: 'face pull', img: 'Face_Pull',
     pattern: null, primary: ['reardelt', 'upperback'], secondary: ['sidedelt'],
+    why: 'Der hintere Deltamuskel zieht den Arm auf Schulterhöhe nach hinten und dreht ihn nach außen. Trapez und Rautenmuskeln ziehen die Schulterblätter zusammen. Das ist genau die Gegenbewegung zum Bankdrücken.',
     equipment: 'Kabelzug mit Seil oder Band', level: 'Einsteiger',
     defaults: { sets: 3, reps: '15', weight: 15, rest: 60 },
     setup: 'Seilgriff am Kabelzug auf Augenhöhe. Greife das Seil mit beiden Händen, Daumen zeigen zu dir. Einen Schritt zurück, Arme gestreckt, stabiler Stand.',
@@ -562,6 +596,7 @@ export const EXERCISES = [
   {
     id: 'band_pull_apart', name: 'Band Pull-Aparts', en: 'band pull apart', img: 'Band_Pull_Apart',
     pattern: null, primary: ['reardelt', 'upperback'], secondary: [],
+    why: 'Die gestreckten Arme werden auf Schulterhöhe nach außen geführt. Das ist die Kernfunktion des hinteren Deltamuskels, dazu ziehen Trapez und Rautenmuskeln die Schulterblätter zusammen.',
     equipment: 'Widerstandsband', level: 'Einsteiger',
     defaults: { sets: 3, reps: '15-20', weight: 0, rest: 45 },
     setup: 'Stehe aufrecht, halte ein Band mit gestreckten Armen auf Schulterhöhe vor dir, Hände etwa schulterbreit.',
@@ -578,6 +613,7 @@ export const EXERCISES = [
   {
     id: 'db_curl', name: 'Bizepscurls Kurzhantel', en: 'dumbbell bicep curl', img: 'Dumbbell_Bicep_Curl',
     pattern: null, primary: ['biceps'], secondary: ['forearms'],
+    why: 'Der Bizeps beugt den Ellbogen und dreht die Handfläche nach oben, weil er an der Speiche ansetzt. Darum drehst du beim Curl die Handfläche nach oben, das holt den Bizeps voll in die Arbeit.',
     equipment: 'Kurzhanteln', level: 'Einsteiger',
     defaults: { sets: 3, reps: '10-12', weight: 10, rest: 60 },
     setup: 'Stehe aufrecht, Kurzhanteln seitlich, Handflächen nach vorne. Ellbogen eng am Körper.',
@@ -593,6 +629,7 @@ export const EXERCISES = [
   {
     id: 'hammer_curl', name: 'Hammercurls', en: 'hammer curl', img: 'Hammer_Curls',
     pattern: null, primary: ['biceps', 'forearms'], secondary: [],
+    why: 'Mit Daumen nach oben ist der Bizeps nicht in seiner stärksten Stellung. Dann übernehmen Oberarmmuskel (Brachialis) und Oberarmspeichenmuskel, die im Neutralgriff am stärksten beugen.',
     equipment: 'Kurzhanteln', level: 'Einsteiger',
     defaults: { sets: 3, reps: '10-12', weight: 10, rest: 60 },
     setup: 'Stehe aufrecht, Kurzhanteln seitlich, Handflächen zeigen zueinander (neutraler Griff).',
@@ -608,6 +645,7 @@ export const EXERCISES = [
   {
     id: 'triceps_pushdown', name: 'Trizepsdrücken am Kabel', en: 'triceps pushdown', img: 'Triceps_Pushdown',
     pattern: null, primary: ['triceps'], secondary: [],
+    why: 'Der Trizeps setzt an der Spitze des Ellbogens an und streckt ihn. Der Oberarm bleibt am Körper, damit nur das Ellbogengelenk arbeitet.',
     equipment: 'Kabelzug', level: 'Einsteiger',
     defaults: { sets: 3, reps: '12-15', weight: 20, rest: 60 },
     setup: 'Stange oder Seil oben am Kabelzug. Stehe aufrecht nah am Kabel, leichte Vorneigung, Ellbogen eng am Körper, Unterarme etwa waagerecht.',
@@ -623,6 +661,7 @@ export const EXERCISES = [
   {
     id: 'oh_triceps', name: 'Trizeps über Kopf am Kabel', en: 'overhead cable triceps extension', img: 'Cable_Rope_Overhead_Triceps_Extension',
     pattern: null, primary: ['triceps'], secondary: [],
+    why: 'Der lange Trizepskopf entspringt am Schulterblatt. Mit dem Arm über dem Kopf ist er maximal gedehnt und arbeitet dadurch stärker als beim Trizepsdrücken nach unten.',
     equipment: 'Kabelzug mit Seil oder Kurzhantel', level: 'Einsteiger',
     defaults: { sets: 3, reps: '10-12', weight: 15, rest: 60 },
     setup: 'Seil unten am Kabelzug. Mit dem Rücken zum Kabel, Seil über den Kopf nehmen, Schrittstellung, leicht nach vorne geneigt. Ellbogen zeigen nach vorne, Hände hinter dem Kopf.',
@@ -639,6 +678,7 @@ export const EXERCISES = [
   {
     id: 'plank', name: 'Unterarmstütz (Plank)', en: 'plank', img: 'Plank',
     pattern: 'antiext', primary: ['abs'], secondary: ['obliques', 'frontdelt', 'glutes'],
+    why: 'Der gerade Bauchmuskel verbindet Rippen und Becken. Hier hält er sie gegen die Schwerkraft zusammen, damit kein Hohlkreuz entsteht (Anti-Extension). Der quere Bauchmuskel hält den Bauchdruck.',
     equipment: 'Körpergewicht', level: 'Einsteiger',
     defaults: { sets: 3, reps: '30-45 Sek', weight: 0, rest: 45 },
     setup: 'Unterarme auf den Boden, Ellbogen direkt unter den Schultern. Beine gestreckt, auf den Zehenspitzen. Körper bildet eine gerade Linie.',
@@ -654,6 +694,7 @@ export const EXERCISES = [
   {
     id: 'side_plank', name: 'Seitstütz', en: 'side plank', img: 'Side_Bridge',
     pattern: 'antirot', primary: ['obliques'], secondary: ['abs', 'glutes', 'adductors'],
+    why: 'Die schrägen Bauchmuskeln einer Seite neigen den Rumpf zur Seite. Im Seitstütz halten sie gegen die Schwerkraft dagegen, und der mittlere Gesäßmuskel hält das Becken oben.',
     equipment: 'Körpergewicht', level: 'Einsteiger',
     defaults: { sets: 3, reps: '20-40 Sek pro Seite', weight: 0, rest: 45 },
     setup: 'Lege dich auf die Seite, Ellbogen direkt unter der Schulter, Beine gestreckt übereinander.',
@@ -669,6 +710,7 @@ export const EXERCISES = [
   {
     id: 'dead_bug', name: 'Dead Bug', en: 'dead bug exercise', img: 'Dead_Bug',
     pattern: 'antiext', primary: ['abs'], secondary: ['obliques'],
+    why: 'Arme und Beine bewegen sich, der Rücken bleibt am Boden. Der Bauch muss verhindern, dass das Becken nach vorne kippt, wenn die Beine weggestreckt werden. Das ist Anti-Extension in Bewegung.',
     equipment: 'Körpergewicht', level: 'Einsteiger',
     defaults: { sets: 3, reps: '8 pro Seite', weight: 0, rest: 45 },
     setup: 'Lege dich auf den Rücken. Arme senkrecht zur Decke, Hüfte und Knie je 90 Grad gebeugt (Tischposition). Unteren Rücken sanft in den Boden drücken.',
@@ -684,6 +726,7 @@ export const EXERCISES = [
   {
     id: 'pallof', name: 'Pallof Press', en: 'pallof press', img: 'Pallof_Press',
     pattern: 'antirot', primary: ['obliques', 'abs'], secondary: ['glutes'],
+    why: 'Das Kabel will dich zur Seite drehen. Die schrägen Bauchmuskeln drehen normalerweise den Rumpf, hier arbeiten sie dagegen (Anti-Rotation) und halten ihn still.',
     equipment: 'Kabelzug oder Band', level: 'Einsteiger',
     defaults: { sets: 3, reps: '10 pro Seite', weight: 10, rest: 45 },
     setup: 'Kabel auf Brusthöhe. Stelle dich seitlich zum Kabel, etwa einen Meter entfernt. Griff mit beiden Händen vor der Brust. Füße schulterbreit, Knie leicht gebeugt.',
@@ -699,6 +742,7 @@ export const EXERCISES = [
   {
     id: 'hanging_leg_raise', name: 'Beinheben hängend', en: 'hanging leg raise', img: 'Hanging_Leg_Raise',
     pattern: 'antiext', primary: ['abs'], secondary: ['obliques', 'forearms'],
+    why: 'Der gerade Bauchmuskel setzt am Schambein an und kippt das Becken nach hinten. Darum muss die Bewegung mit dem Einrollen des Beckens beginnen. Nur die Beine anzuheben ist Arbeit der Hüftbeuger, nicht des Bauches.',
     equipment: 'Klimmzugstange', level: 'Mittel',
     defaults: { sets: 3, reps: '8-12', weight: 0, rest: 60 },
     setup: 'Hänge an der Klimmzugstange, Schultern aktiv nach unten gezogen. Beine gestreckt oder Knie leicht gebeugt.',
@@ -715,6 +759,7 @@ export const EXERCISES = [
   {
     id: 'farmers_walk', name: 'Farmer\'s Walk', en: 'farmers walk', img: 'Farmers_Walk',
     pattern: 'carry', primary: ['forearms', 'upperback'], secondary: ['abs', 'obliques', 'glutes', 'calves'],
+    why: 'Die Fingerbeuger am Unterarm halten das Gewicht. Der Trapezmuskel hält die Schultern oben, und die seitlichen Bauchmuskeln verhindern, dass du bei jedem Schritt zur Seite kippst.',
     equipment: 'Schwere Kurzhanteln oder Kettlebells', level: 'Einsteiger',
     defaults: { sets: 3, reps: '30-40 m', weight: 24, rest: 90 },
     setup: 'Zwei schwere Gewichte seitlich neben den Füßen. Mit geradem Rücken in die Hocke, greifen und wie beim Kreuzheben aufstehen.',

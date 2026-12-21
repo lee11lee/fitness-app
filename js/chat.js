@@ -71,6 +71,7 @@ const NEW_EX_TOOL = {
       muster: { type: 'string', enum: [...Object.keys(PATTERNS), 'keins'], description: 'Bewegungsmuster für den Balance-Check' },
       hauptmuskeln: { type: 'array', items: { type: 'string', enum: MUSCLE_KEYS } },
       hilfsmuskeln: { type: 'array', items: { type: 'string', enum: MUSCLE_KEYS } },
+      warum: { type: 'string', description: '2-3 Sätze: warum die Bewegung so ist, wie sie ist. Erkläre sie aus Ursprung, Ansatz und Funktion der Hauptmuskeln (welches Gelenk sie überqueren, in welche Richtung sie ziehen).' },
       ausgangsposition: { type: 'string', description: '2-3 Sätze: wie man sich hinstellt bzw. einrichtet' },
       schritte: { type: 'array', items: { type: 'string' }, description: '3-5 Schritte der Ausführung' },
       darauf_achten: { type: 'array', items: { type: 'string' }, description: '2-4 Technikhinweise' },
@@ -79,7 +80,7 @@ const NEW_EX_TOOL = {
       saetze: { type: 'integer' }, wdh: { type: 'string' }, gewicht: { type: 'number' }, pause: { type: 'integer' },
       youtube_link: { type: 'string', description: 'Nur angeben, wenn du dir bei einem konkreten Video-Link sicher bist, sonst weglassen.' },
     },
-    required: ['name', 'name_englisch', 'ausruestung', 'niveau', 'muster', 'hauptmuskeln', 'hilfsmuskeln', 'ausgangsposition', 'schritte', 'darauf_achten', 'haeufige_fehler', 'audio', 'saetze', 'wdh', 'gewicht', 'pause'],
+    required: ['name', 'name_englisch', 'ausruestung', 'niveau', 'muster', 'hauptmuskeln', 'hilfsmuskeln', 'warum', 'ausgangsposition', 'schritte', 'darauf_achten', 'haeufige_fehler', 'audio', 'saetze', 'wdh', 'gewicht', 'pause'],
   },
 };
 const FAV_TOOL = {
@@ -114,7 +115,7 @@ function runTool(name, a, onProposal) {
       equipment: a.ausruestung || '', level: a.niveau || '',
       pattern: PATTERNS[a.muster] ? a.muster : null,
       primary: arr(a.hauptmuskeln, m => MUSCLES[m]), secondary: arr(a.hilfsmuskeln, m => MUSCLES[m]),
-      setup: a.ausgangsposition || '', steps: arr(a.schritte), cues: arr(a.darauf_achten), mistakes: arr(a.haeufige_fehler),
+      why: a.warum || '', setup: a.ausgangsposition || '', steps: arr(a.schritte), cues: arr(a.darauf_achten), mistakes: arr(a.haeufige_fehler),
       audio: a.audio || '', imageUrl: '', video: /youtu/.test(a.youtube_link || '') ? a.youtube_link : '',
       defaults: { sets: a.saetze || 3, reps: String(a.wdh || '10'), weight: Number(a.gewicht) || 0, rest: a.pause || 90 },
     };
