@@ -561,7 +561,9 @@ function settingsModal() {
     <h3>App-Version</h3>
     <div class="row"><span class="grow">Version <b>${APP_VERSION}</b> <span id="ver-remote" class="muted small"></span></span>
     <button data-action="force-reload">Neu laden</button></div>
-    <p class="muted small">Lädt alle App-Dateien frisch von GitHub. Dein Plan, Verlauf und deine Schlüssel bleiben erhalten.</p>`);
+    <p class="muted small">Lädt alle App-Dateien frisch von GitHub. Dein Plan, Verlauf und deine Schlüssel bleiben erhalten.</p>
+    <details class="small"><summary>Diagnose (Bildschirm)</summary><pre id="diag" class="note" style="white-space:pre-wrap;margin:8px 0 0"></pre></details>`);
+  document.getElementById('diag').textContent = screenDiag();
   remoteVersion().then(v => { const el = document.getElementById('ver-remote'); if (el && v) el.textContent = v === APP_VERSION ? '(aktuell)' : `(neu verfügbar: ${v})`; });
   for (const id of ['s-gvoice']) document.getElementById(id).addEventListener('change', () => document.querySelector('[data-action="test-voice"]').click());
   document.getElementById('import').addEventListener('change', async e => {
@@ -573,6 +575,23 @@ function settingsModal() {
     if (!confirm(`Sicherung${when} einspielen?\n\n${m.items} Übungen im Plan, ${m.favs} Favoriten, ${m.custom} eigene Übungen, ${m.log} Sätze im Verlauf.\n\nDeine aktuellen Daten auf diesem Gerät werden dabei ersetzt.${m.keys ? '' : ' Deine API-Schlüssel bleiben erhalten.'}`)) return;
     store.restoreBackup(b.data); closeModal(); render(); toast('Wiederhergestellt');
   });
+}
+
+// Messwerte für Layout-Probleme auf dem iPhone (Höhe, Ränder). Wird nur in den Einstellungen angezeigt.
+function screenDiag() {
+  const probe = css => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;visibility:hidden;' + css; document.body.appendChild(d); const h = d.getBoundingClientRect().height; d.remove(); return Math.round(h); };
+  const nav = document.querySelector('nav.tabs')?.getBoundingClientRect();
+  const hdr = document.querySelector('header.top')?.getBoundingClientRect();
+  return [
+    `innerHeight ${innerHeight} · outerHeight ${outerHeight} · screen ${screen.width}×${screen.height}`,
+    `visualViewport ${Math.round(visualViewport?.height || 0)} (offsetTop ${Math.round(visualViewport?.offsetTop || 0)}) · clientHeight ${document.documentElement.clientHeight}`,
+    `100vh ${probe('height:100vh')} · 100svh ${probe('height:100svh')} · 100dvh ${probe('height:100dvh')} · 100lvh ${probe('height:100lvh')}`,
+    `safe oben ${probe('height:env(safe-area-inset-top)')} · unten ${probe('height:env(safe-area-inset-bottom)')}`,
+    `Kopf ${Math.round(hdr?.top)}–${Math.round(hdr?.bottom)} · Tabs ${Math.round(nav?.top)}–${Math.round(nav?.bottom)}`,
+    `standalone ${navigator.standalone} · display-mode standalone ${matchMedia('(display-mode: standalone)').matches} · dpr ${devicePixelRatio}`,
+    `statusbar ${document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]')?.content || '-'} · theme ${document.querySelector('meta[name=theme-color]')?.content}`,
+    navigator.userAgent,
+  ].join('\n');
 }
 
 // ---------------------------------------------------------------- Modal
@@ -598,7 +617,6 @@ function themeKey() { const t = get().settings.theme; return THEMES.some(x => x[
 function applyTheme() {
   const t = themeKey();
   if (t === THEMES[0][0]) delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', THEMES.find(x => x[0] === t)[2]);
 }
 applyTheme();
 
