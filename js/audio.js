@@ -1,6 +1,7 @@
 // Audio: Sprachanweisungen (Web Speech API), Pausen-Timer als Audiodatei (läuft auch bei gesperrtem iPhone),
 // Bildschirm-wach-halten (Wake Lock) und Lock-Screen-Anzeige (Media Session).
 import { get } from './store.js';
+import * as tts from './tts.js';
 
 let player = null;
 let wakeLock = null;
@@ -54,7 +55,32 @@ export function onVoicesReady(cb) {
   speechSynthesis.addEventListener?.('voiceschanged', cb);
 }
 
-export function speak(text) {
+let voicePlayer = null;
+let speakToken = 0;
+export let lastTtsError = '';
+
+// Spricht den Text: bevorzugt mit Gemini-Stimme (mischt mit Musik), sonst mit der iOS-Stimme.
+export async function speak(text) {
+  if (!text) return;
+  const token = ++speakToken;
+  if (tts.enabled() && voicePlayer) {
+    try {
+      const url = await tts.audioFor(text);
+      if (token !== speakToken) { URL.revokeObjectURL(url); return; }
+      lastTtsError = '';
+      return await new Promise(resolve => {
+        const done = () => { URL.revokeObjectURL(url); resolve(); };
+        voicePlayer.onended = voicePlayer.onerror = done;
+        voicePlayer.src = url;
+        voicePlayer.play().catch(done);
+      });
+    } catch (e) { lastTtsError = e.message || String(e); /* auf iOS-Stimme ausweichen */ }
+    if (token !== speakToken) return;
+  }
+  return speakSystem(text);
+}
+
+function speakSystem(text) {
   return new Promise(resolve => {
     if (!('speechSynthesis' in window) || !text) return resolve();
     const u = new SpeechSynthesisUtterance(text);
@@ -68,7 +94,13 @@ export function speak(text) {
   });
 }
 
-export function stopSpeaking() { if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+export function stopSpeaking() {
+  speakToken++;
+  if (voicePlayer) voicePlayer.pause();
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+export const prefetchSpeech = tts.prefetch;
+export const GEMINI_VOICES = tts.GEMINI_VOICES;
 
 // Musik mischen: Mit "ambient" läuft Spotify & Co. weiter (Ansagen werden nur leiser darübergelegt).
 // Mit "auto" darf der Pausen-Timer auch bei gesperrtem Bildschirm piepen, pausiert aber andere Musik.
@@ -80,7 +112,13 @@ export function applyAudioSession() {
 // Muss in einem Tap-Handler aufgerufen werden: iOS gibt Audio nur nach einer Nutzeraktion frei.
 export function unlock() {
   applyAudioSession();
-  if ('speechSynthesis' in window) {
+  if (!voicePlayer) {
+    voicePlayer = new Audio();
+    voicePlayer.setAttribute('playsinline', '');
+    voicePlayer.src = wavUrl(0.1, []);
+    voicePlayer.play().catch(() => {});
+  }
+  if (!tts.enabled() && 'speechSynthesis' in window) {
     const u = new SpeechSynthesisUtterance(' ');
     u.volume = 0;
     speechSynthesis.speak(u);

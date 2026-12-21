@@ -257,7 +257,7 @@ function renderWorkout() {
       <div class="card small muted">
         <b style="color:var(--text)">So funktioniert das Audio auf dem iPhone</b><br>
         Beim ersten Satz einer Übung am Tag liest dir die App vor, wie du dich hinstellst und worauf du achten musst. Der Bildschirm bleibt dafür während des Trainings an.<br><br>
-        Der Pausen-Timer läuft als Audio und piept auch, wenn du das iPhone sperrst oder in eine andere App wechselst. Dafür pausiert iOS aber deine Musik. Willst du Spotify nebenher hören, schalte in den Einstellungen „Musik weiterlaufen lassen“ ein.<br><br>
+        Der Pausen-Timer läuft als Audio und piept auch, wenn du das iPhone sperrst oder in eine andere App wechselst. Dafür pausiert iOS aber deine Musik. Willst du Spotify nebenher hören, schalte in den Einstellungen „Musik weiterlaufen lassen“ ein und nimm die Gemini-Stimme – die iPhone-Stimme unterbricht Musik leider immer.<br><br>
         Am besten über Safari „Teilen → Zum Home-Bildschirm" installieren.
       </div>`;
     return;
@@ -309,7 +309,25 @@ async function startWorkout(dayKey) {
   persistSession();
   audio.keepAwake(true);
   go('workout');
-  announce(true);
+  await announce(true);
+  audio.prefetchSpeech(workoutTexts(dayKey)); // restliche Ansagen im Hintergrund vorbereiten
+}
+
+// Alle Ansagen eines Trainingstags (für das Vorab-Erzeugen der Gemini-Stimme).
+function workoutTexts(dayKey) {
+  const out = [];
+  let maxSets = 1;
+  for (const it of get().days[dayKey].items) {
+    const ex = exById(it.exId);
+    if (!ex) continue;
+    const w = Number(it.weight);
+    const load = w ? `mit ${fmt(w).replace(',', ' Komma ')} Kilo` : '';
+    out.push(`${introText(ex)} ${it.sets} Sätze à ${spokenReps(it.reps)} ${load}.`, `${ex.name}. ${it.sets} Sätze à ${spokenReps(it.reps)} ${load}.`);
+    maxSets = Math.max(maxSets, Number(it.sets) || 1);
+  }
+  for (let n = 2; n <= maxSets; n++) out.push(`Satz ${n}.`);
+  out.push('Training geschafft. Stark!');
+  return out;
 }
 
 function persistSession() { if (session) sessionStorage.setItem('wo', JSON.stringify(session)); else sessionStorage.removeItem('wo'); }
@@ -489,7 +507,12 @@ function settingsModal() {
     <label class="toggle"><input type="checkbox" id="s-mix" ${s.settings.bgTimer ? '' : 'checked'}> 🎵 Musik (z. B. Spotify) weiterlaufen lassen</label>
     <p class="muted small">An: Deine Musik läuft weiter, die Ansagen kommen darüber (Musik wird dabei kurz leiser). Der Pausen-Timer piept dann nur bei offenem Bildschirm – der bleibt im Training ohnehin an.<br>Aus: Der Pausen-Timer piept auch bei gesperrtem iPhone, pausiert dafür aber deine Musik.</p>
     <label class="toggle"><input type="checkbox" id="s-wake" ${s.settings.wakeLock ? 'checked' : ''}> Bildschirm während des Trainings anlassen</label>
-    <label class="f"><span>Stimme</span><select id="s-voice">${voiceOptions(s.settings.voice)}</select></label>
+    <label class="f"><span>Sprachausgabe</span><select id="s-engine">
+      <option value="gemini" ${s.settings.ttsEngine === 'gemini' ? 'selected' : ''}>Gemini-Stimme (natürlich, Spotify läuft weiter)</option>
+      <option value="ios" ${s.settings.ttsEngine !== 'gemini' ? 'selected' : ''}>iPhone-Stimme (offline, unterbricht Musik)</option></select></label>
+    <label class="f"><span>Gemini-Stimme</span><select id="s-gvoice">${audio.GEMINI_VOICES.map(([k, l]) => `<option value="${k}" ${k === (s.settings.geminiVoice || 'Kore') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <p class="muted small">Die Gemini-Stimme nutzt deinen Gemini-Schlüssel (unten). Jede Ansage wird einmal erzeugt und dann auf dem iPhone gespeichert; beim ersten Training brauchst du Internet. Ist das kostenlose Kontingent aufgebraucht, springt die iPhone-Stimme ein. <span id="tts-err"></span></p>
+    <label class="f"><span>iPhone-Stimme</span><select id="s-voice">${voiceOptions(s.settings.voice)}</select></label>
     <p class="muted small" id="voice-info">${voiceInfo()}</p>
     <details class="small"><summary>Natürlichere Stimme aufs iPhone laden</summary>
       <p class="muted">Die App nutzt die Stimmen von iOS. Die vorinstallierten deutschen Stimmen sind klein und klingen blechern. Lade eine bessere herunter (ca. 100–400 MB, einmalig, WLAN):</p>
@@ -528,7 +551,7 @@ function settingsModal() {
     <p class="muted small">Lädt alle App-Dateien frisch von GitHub. Dein Plan, Verlauf und deine Schlüssel bleiben erhalten.</p>`);
   remoteVersion().then(v => { const el = document.getElementById('ver-remote'); if (el && v) el.textContent = v === APP_VERSION ? '(aktuell)' : `(neu verfügbar: ${v})`; });
   document.getElementById('s-rate').addEventListener('input', e => { document.getElementById('rate-v').textContent = e.target.value; });
-  document.getElementById('s-voice').addEventListener('change', () => document.querySelector('[data-action="test-voice"]').click());
+  for (const id of ['s-voice', 's-gvoice', 's-engine']) document.getElementById(id).addEventListener('change', () => document.querySelector('[data-action="test-voice"]').click());
   document.getElementById('import').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
     try { store.replace(JSON.parse(await f.text())); closeModal(); render(); toast('Wiederhergestellt'); } catch { toast('Datei ungültig'); }
@@ -632,10 +655,11 @@ document.addEventListener('click', e => {
     case 'apply-proposal': update(s => { s.days = pendingProposal.days; }); pendingProposal = null; toast('Neuer Plan übernommen'); renderChat(); break;
     case 'discard-proposal': pendingProposal = null; renderChat(); break;
     // Einstellungen
-    case 'test-voice': audio.unlock(); update(s => { s.settings.voice = document.getElementById('s-voice').value; s.settings.rate = Number(document.getElementById('s-rate').value); }); audio.speak('Hallo! So klingt deine Trainingsstimme. Füße hüftbreit, Bauch fest.'); break;
+    case 'test-voice': audio.unlock(); update(s => { Object.assign(s.settings, { voice: v('s-voice'), rate: Number(v('s-rate')), ttsEngine: v('s-engine'), geminiVoice: v('s-gvoice'), geminiKey: v('s-gkey').trim() }); });
+      audio.speak('Hallo! So klingt deine Trainingsstimme. Füße hüftbreit, Bauch fest.').then(() => { const e = document.getElementById('tts-err'); if (e) e.textContent = audio.lastTtsError ? `⚠️ Gemini-Stimme ging nicht (${audio.lastTtsError}), es lief die iPhone-Stimme.` : ''; }); break;
     case 'save-settings': update(s => {
       s.profile = { goal: v('p-goal'), level: v('p-level'), equipment: v('p-eq'), limits: v('p-lim') };
-      Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), voice: v('s-voice'), rate: Number(v('s-rate')), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
+      Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), voice: v('s-voice'), ttsEngine: v('s-engine'), geminiVoice: v('s-gvoice'), rate: Number(v('s-rate')), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
     }); audio.applyAudioSession(); closeModal(); render(); toast('Gespeichert'); break;
     case 'export': {
       const blob = new Blob([JSON.stringify({ ...get(), settings: { ...get().settings, apiKey: '', geminiKey: '' } }, null, 2)], { type: 'application/json' });
