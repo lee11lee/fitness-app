@@ -455,9 +455,28 @@ async function sendChat(text) {
 }
 
 // ---------------------------------------------------------------- Einstellungen
+function voiceOptions(sel) {
+  const vs = audio.voices();
+  if (!vs.length) return '<option value="">Keine deutsche Stimme gefunden</option>';
+  return `<option value="">Automatisch (beste: ${esc(vs[0].name)})</option>` +
+    vs.map(v => `<option value="${esc(audio.voiceId(v))}" ${audio.voiceId(v) === sel || v.name === sel ? 'selected' : ''}>${esc(audio.voiceLabel(v))}</option>`).join('');
+}
+function voiceInfo() {
+  const vs = audio.voices();
+  if (!vs.length) return 'Auf diesem Gerät ist keine deutsche Stimme verfügbar – siehe Anleitung unten.';
+  return vs.some(v => audio.voiceQuality(v) >= 2)
+    ? 'Tipp: „Premium" und „Erweitert" klingen am natürlichsten.'
+    : 'Nur einfache Stimmen installiert – für eine natürlichere Stimme siehe Anleitung unten.';
+}
+function refreshVoiceSelect() {
+  const sel = document.getElementById('s-voice');
+  if (!sel) return;
+  sel.innerHTML = voiceOptions(sel.options.length > 1 ? sel.value : get().settings.voice);
+  document.getElementById('voice-info').textContent = voiceInfo();
+}
+
 function settingsModal() {
   const s = get();
-  const vs = audio.voices();
   openModal('Einstellungen', `
     <h3>Profil (für den Coach)</h3>
     <label class="f"><span>Ziel</span><input id="p-goal" value="${esc(s.profile.goal)}"></label>
@@ -469,8 +488,14 @@ function settingsModal() {
     <label class="toggle"><input type="checkbox" id="s-intro" ${s.settings.audioIntro ? 'checked' : ''}> Anleitung beim ersten Satz einer Übung am Tag vorlesen</label>
     <label class="toggle"><input type="checkbox" id="s-bg" ${s.settings.bgTimer ? 'checked' : ''}> Pausen-Timer piept auch bei gesperrtem Bildschirm (kann Musik kurz pausieren)</label>
     <label class="toggle"><input type="checkbox" id="s-wake" ${s.settings.wakeLock ? 'checked' : ''}> Bildschirm während des Trainings anlassen</label>
-    <label class="f"><span>Stimme</span><select id="s-voice"><option value="">Automatisch</option>${vs.map(v => `<option ${v.name === s.settings.voice ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
-    <p class="muted small">Bessere Stimmen: iPhone-Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch → z. B. „Anna (Premium)" laden.</p>
+    <label class="f"><span>Stimme</span><select id="s-voice">${voiceOptions(s.settings.voice)}</select></label>
+    <p class="muted small" id="voice-info">${voiceInfo()}</p>
+    <details class="small"><summary>Natürlichere Stimme aufs iPhone laden</summary>
+      <p class="muted">Die App nutzt die Stimmen von iOS. Die vorinstallierten deutschen Stimmen sind klein und klingen blechern. Lade eine bessere herunter (ca. 100–400 MB, einmalig, WLAN):</p>
+      <p><b>iOS auf Englisch:</b> Settings → Accessibility → Spoken Content → Voices → German → z. B. <b>Anna</b> oder <b>Helena</b> antippen → <b>Premium</b> (oder Enhanced) laden.</p>
+      <p><b>iOS auf Deutsch:</b> Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch → z. B. <b>Anna</b> → <b>Premium</b> (oder Erweitert) laden.</p>
+      <p class="muted">Danach die App ganz schließen und neu öffnen, hier die neue Stimme wählen und mit „Stimme testen" anhören. Siri-Stimmen stehen Web-Apps leider nicht zur Verfügung.</p>
+    </details>
     <label class="f"><span>Sprechtempo: <b id="rate-v">${s.settings.rate}</b></span><input type="range" id="s-rate" min="0.7" max="1.3" step="0.05" value="${s.settings.rate}"></label>
     <button data-action="test-voice">🔊 Stimme testen</button>
 
@@ -501,6 +526,7 @@ function settingsModal() {
     <p class="muted small">Lädt alle App-Dateien frisch von GitHub. Dein Plan, Verlauf und deine Schlüssel bleiben erhalten.</p>`);
   remoteVersion().then(v => { const el = document.getElementById('ver-remote'); if (el && v) el.textContent = v === APP_VERSION ? '(aktuell)' : `(neu verfügbar: ${v})`; });
   document.getElementById('s-rate').addEventListener('input', e => { document.getElementById('rate-v').textContent = e.target.value; });
+  document.getElementById('s-voice').addEventListener('change', () => document.querySelector('[data-action="test-voice"]').click());
   document.getElementById('import').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
     try { store.replace(JSON.parse(await f.text())); closeModal(); render(); toast('Wiederhergestellt'); } catch { toast('Datei ungültig'); }
@@ -633,7 +659,7 @@ const c = id => document.getElementById(id).checked;
 
 // Laufendes Training nach Neuladen wiederherstellen
 try { const s = JSON.parse(sessionStorage.getItem('wo') || 'null'); if (s && get().days[s.day]?.items[s.idx]) session = s; } catch { }
-if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { };
+audio.onVoicesReady(refreshVoiceSelect);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 
 // ---------------------------------------------------------------- Version / Update

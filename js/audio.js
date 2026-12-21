@@ -5,14 +5,53 @@ import { get } from './store.js';
 let player = null;
 let wakeLock = null;
 
-export function voices() {
-  return (window.speechSynthesis?.getVoices() || []).filter(v => v.lang?.toLowerCase().startsWith('de'));
+// Spaßstimmen von iOS/macOS, die für Ansagen ungeeignet sind
+const NOVELTY = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|grandma|grandpa|eddy|flo|reed|rocko|sandy|shelley/i;
+
+// Qualität einer Stimme: Premium > Enhanced/Erweitert > normal (Compact). Höher = besser.
+export function voiceQuality(v) {
+  const n = `${v.name} ${v.voiceURI || ''}`.toLowerCase();
+  if (/premium/.test(n)) return 3;
+  if (/enhanced|erweitert|neural|natural/.test(n)) return 2;
+  if (/compact|eloquence/.test(n) || NOVELTY.test(v.name)) return 0;
+  return 1;
 }
 
-function pickVoice() {
+function score(v) {
+  const lang = (v.lang || '').toLowerCase().replace('_', '-');
+  return voiceQuality(v) * 10
+    + (lang === 'de-de' ? 3 : 0)                       // Hochdeutsch vor AT/CH
+    + (/anna|helena|petra|markus|yannick|viktor/i.test(v.name) ? 1 : 0)
+    - (NOVELTY.test(v.name) ? 20 : 0)
+    + (v.localService === false ? -1 : 0);             // Online-Stimmen nur als Notlösung
+}
+
+// Alle deutschen Stimmen, beste zuerst. Wichtig, weil iOS sonst bei englischer Systemsprache
+// gern die englische Standardstimme nimmt.
+export function voices() {
+  return (window.speechSynthesis?.getVoices() || [])
+    .filter(v => (v.lang || '').toLowerCase().replace('_', '-').startsWith('de'))
+    .sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name));
+}
+
+export function voiceId(v) { return v.voiceURI || v.name; }
+
+export function voiceLabel(v) {
+  const q = ['Einfach', 'Standard', 'Erweitert', 'Premium'][voiceQuality(v)];
+  return `${v.name.replace(/\s*\((premium|enhanced|erweitert|compact)\)/i, '')} · ${q} (${v.lang})`;
+}
+
+export function pickVoice() {
   const all = voices();
   const want = get().settings.voice;
-  return all.find(v => v.name === want) || all.find(v => /premium|enhanced|anna|helena|markus/i.test(v.name)) || all[0] || null;
+  return (want && all.find(v => voiceId(v) === want || v.name === want)) || all[0] || null;
+}
+
+// iOS lädt die Stimmen verzögert; erst danach ist getVoices() gefüllt.
+export function onVoicesReady(cb) {
+  if (!('speechSynthesis' in window)) return;
+  if (speechSynthesis.getVoices().length) cb();
+  speechSynthesis.addEventListener?.('voiceschanged', cb);
 }
 
 export function speak(text) {
@@ -21,7 +60,7 @@ export function speak(text) {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'de-DE';
     const v = pickVoice();
-    if (v) u.voice = v;
+    if (v) { u.voice = v; u.lang = v.lang; }
     u.rate = get().settings.rate || 1;
     u.onend = u.onerror = () => resolve();
     speechSynthesis.cancel();
