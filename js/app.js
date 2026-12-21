@@ -492,8 +492,9 @@ function settingsModal() {
     <p class="muted small" id="voice-info">${voiceInfo()}</p>
     <details class="small"><summary>Natürlichere Stimme aufs iPhone laden</summary>
       <p class="muted">Die App nutzt die Stimmen von iOS. Die vorinstallierten deutschen Stimmen sind klein und klingen blechern. Lade eine bessere herunter (ca. 100–400 MB, einmalig, WLAN):</p>
-      <p><b>iOS auf Englisch:</b> Settings → Accessibility → Spoken Content → Voices → German → z. B. <b>Anna</b> oder <b>Helena</b> antippen → <b>Premium</b> (oder Enhanced) laden.</p>
-      <p><b>iOS auf Deutsch:</b> Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch → z. B. <b>Anna</b> → <b>Premium</b> (oder Erweitert) laden.</p>
+      <p><b>Am schnellsten:</b> In der Einstellungen-App oben ins Suchfeld <b>Voices</b> (bzw. <b>Stimmen</b>) tippen und den Treffer unter Accessibility/Bedienungshilfen öffnen → German/Deutsch → z. B. <b>Anna</b> → <b>Premium</b> laden.</p>
+      <p><b>iOS auf Englisch:</b> Settings → Accessibility → <b>Read &amp; Speak</b> (in älteren Versionen „Spoken Content“) → Voices → German → z. B. <b>Anna</b> oder <b>Helena</b> antippen → <b>Premium</b> (oder Enhanced) laden.</p>
+      <p><b>iOS auf Deutsch:</b> Einstellungen → Bedienungshilfen → <b>Vorlesen &amp; Sprechen</b> (älter: „Gesprochene Inhalte“) → Stimmen → Deutsch → z. B. <b>Anna</b> → <b>Premium</b> (oder Erweitert) laden.</p>
       <p class="muted">Danach die App ganz schließen und neu öffnen, hier die neue Stimme wählen und mit „Stimme testen" anhören. Siri-Stimmen stehen Web-Apps leider nicht zur Verfügung.</p>
     </details>
     <label class="f"><span>Sprechtempo: <b id="rate-v">${s.settings.rate}</b></span><input type="range" id="s-rate" min="0.7" max="1.3" step="0.05" value="${s.settings.rate}"></label>
