@@ -790,6 +790,7 @@ async function remoteVersion() {
 // aus dem Browser-Cache, die alte Version bliebe aktiv und der Hinweis käme endlos wieder.
 async function forceReload() {
   toast('Lade neu…');
+  document.querySelector('.gear.refresh')?.classList.add('spin');
   try {
     if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
     if ('caches' in window) for (const k of await caches.keys()) if (!k.startsWith('tts-')) await caches.delete(k);
@@ -805,6 +806,7 @@ async function forceReload() {
 // wird der Hinweis höchstens alle 10 Minuten wieder gezeigt (dann ist GitHub sicher fertig).
 remoteVersion().then(v => {
   if (!v || v === APP_VERSION) { localStorage.removeItem('updTry'); return; }
+  document.querySelector('.gear.refresh')?.classList.add('has-update');
   let last = null; try { last = JSON.parse(localStorage.getItem('updTry') || 'null'); } catch { }
   if (last && last.v === v && Date.now() - last.t < 10 * 60 * 1000) {
     if (!last.told) { toast('Update wird noch bereitgestellt – in ein paar Minuten nochmal öffnen'); localStorage.setItem('updTry', JSON.stringify({ ...last, told: true })); }
