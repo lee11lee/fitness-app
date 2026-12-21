@@ -10,7 +10,8 @@ const METHODS = [
   { api: 'generate', model: 'gemini-3.1-flash-tts-preview' },
   { api: 'generate', model: 'gemini-2.5-flash-preview-tts' },
 ];
-const CACHE = 'tts-v1';
+const CACHE = 'tts-v2'; // bei Änderung an Klang/Text hochzählen, alte Caches werden gelöscht
+if ('caches' in window) caches.keys().then(ks => ks.filter(k => k.startsWith('tts-') && k !== CACHE).forEach(k => caches.delete(k))).catch(() => { });
 export const GEMINI_VOICES = [
   ['Kore', 'Kore – weiblich, klar'], ['Aoede', 'Aoede – weiblich, locker'], ['Leda', 'Leda – weiblich, jung'],
   ['Zephyr', 'Zephyr – weiblich, hell'], ['Puck', 'Puck – männlich, munter'], ['Charon', 'Charon – männlich, ruhig'],
@@ -34,8 +35,22 @@ async function cacheKey(text) {
   return new URL(`tts/${voice}/${await hash(text)}.wav`, location.href).href;
 }
 
+// Macht die Stimme lauter: auf Maximalpegel normalisieren und mit sanftem Limiter zusätzlich verdichten.
+function louder(pcm) {
+  const n = pcm.length >> 1;
+  const v = new DataView(pcm.buffer, pcm.byteOffset, n * 2);
+  let peak = 1;
+  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(v.getInt16(i * 2, true)));
+  const drive = 2.2 * 32767 / peak, norm = 1 / Math.tanh(drive * peak / 32767);
+  for (let i = 0; i < n; i++) {
+    const x = v.getInt16(i * 2, true) / 32767;
+    v.setInt16(i * 2, Math.round(Math.tanh(x * drive) * norm * 32000), true);
+  }
+  return pcm;
+}
+
 function pcmToWav(b64, rate) {
-  const pcm = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const pcm = louder(Uint8Array.from(atob(b64), c => c.charCodeAt(0)));
   const buf = new ArrayBuffer(44 + pcm.length);
   const v = new DataView(buf);
   const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
@@ -47,17 +62,15 @@ function pcmToWav(b64, rate) {
   return new Blob([buf], { type: 'audio/wav' });
 }
 
-const STYLE = 'Sprich auf Deutsch, natürlich, freundlich und motivierend wie ein Personal Trainer, in normalem Tempo:';
-
 function request(m, text, voice) {
   if (m.api === 'interactions') return {
     url: 'https://generativelanguage.googleapis.com/v1beta/interactions',
-    body: { model: m.model, input: [{ type: 'user_input', content: [{ type: 'text', text: `${STYLE}\n${text}` }] }],
+    body: { model: m.model, input: [{ type: 'user_input', content: [{ type: 'text', text }] }],
       response_format: { type: 'audio' }, generation_config: { speech_config: [{ voice }] } },
   };
   return {
     url: `https://generativelanguage.googleapis.com/v1beta/models/${m.model}:generateContent`,
-    body: { contents: [{ parts: [{ text: `${STYLE}\n${text}` }] }],
+    body: { contents: [{ parts: [{ text }] }],
       generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } },
   };
 }
@@ -71,6 +84,19 @@ function findAudio(data) {
     for (const v of Object.values(o)) walk(v);
   })(data);
   return found;
+}
+
+// WAV mit Header: "data"-Abschnitt suchen und dort lauter machen (16-Bit-PCM vorausgesetzt).
+function wavLouder(bytes) {
+  const v = new DataView(bytes.buffer);
+  let o = 12;
+  while (o + 8 <= bytes.length) {
+    const id = String.fromCharCode(...bytes.subarray(o, o + 4)), len = v.getUint32(o + 4, true);
+    if (id === 'fmt ' && v.getUint16(o + 22, true) !== 16) break;
+    if (id === 'data') { louder(bytes.subarray(o + 8, Math.min(bytes.length, o + 8 + len))); break; }
+    o += 8 + len + (len & 1);
+  }
+  return new Blob([bytes], { type: 'audio/wav' });
 }
 
 async function generate(text) {
@@ -90,7 +116,7 @@ async function generate(text) {
     const a = findAudio(await res.json());
     if (!a) { last = new Error('Gemini hat kein Audio geliefert'); continue; }
     localStorage.setItem('tts-method', String(i));
-    if (/^UklGR/.test(a.data)) return new Blob([Uint8Array.from(atob(a.data), c => c.charCodeAt(0))], { type: 'audio/wav' });
+    if (/^UklGR/.test(a.data)) return wavLouder(Uint8Array.from(atob(a.data), c => c.charCodeAt(0)));
     const rate = Number(/rate=(\d+)/.exec(a.mimeType || a.mime_type || '')?.[1]) || 24000;
     return pcmToWav(a.data, rate);
   }
