@@ -4,6 +4,7 @@ import * as store from './store.js';
 import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, uid, isFav, toggleFav } from './store.js';
 import { analyze, fmt, planAsText } from './analysis.js';
 import * as audio from './audio.js';
+import { installHaptics } from './haptics.js';
 import * as chat from './chat.js';
 import { APP_VERSION } from './version.js';
 import * as videos from './videos.js';
@@ -581,6 +582,18 @@ document.addEventListener('change', e => {
   if (t.dataset.action === 'day-title') update(s => { s.days[t.dataset.day].title = t.value || 'Training'; });
 });
 
+// Haptik bei jedem Tipp, und eine schwebende Taste, um eine laufende Ansage abzubrechen.
+installHaptics();
+{
+  const b = document.createElement('button');
+  b.id = 'speak-stop';
+  b.dataset.action = 'stop-speaking';
+  b.textContent = '■ Ansage stoppen';
+  b.hidden = true;
+  document.body.appendChild(b);
+  audio.onSpeakingChange(on => { b.hidden = !on; });
+}
+
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-action],[data-tab]');
   if (!el) return;
@@ -589,6 +602,7 @@ document.addEventListener('click', e => {
   if (handleBodyMapAction(a, el, exById)) return;
   switch (a) {
     case 'modal-bg': if (e.target === el) closeModal(); break;
+    case 'stop-speaking': audio.stopSpeaking(); break;
     case 'close': closeModal(); break;
     case 'go': go(d.tab); break;
     case 'settings': settingsModal(); break;

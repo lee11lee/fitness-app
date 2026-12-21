@@ -8,6 +8,9 @@ let wakeLock = null;
 
 let voicePlayer = null;
 let speakToken = 0;
+const speakingListeners = new Set();
+export function onSpeakingChange(fn) { speakingListeners.add(fn); }
+const setSpeaking = on => speakingListeners.forEach(fn => fn(on));
 export let lastTtsError = '';
 
 // Spricht den Text mit der Gemini-Stimme (Audiodatei, mischt sich mit Musik).
@@ -20,9 +23,10 @@ export async function speak(text) {
       if (token !== speakToken) { URL.revokeObjectURL(url); return; }
       lastTtsError = '';
       return await new Promise(resolve => {
-        const done = () => { URL.revokeObjectURL(url); resolve(); };
-        voicePlayer.onended = voicePlayer.onerror = done;
+        const done = () => { voicePlayer.onpause = voicePlayer.onended = voicePlayer.onerror = null; URL.revokeObjectURL(url); setSpeaking(false); resolve(); };
+        voicePlayer.onpause = voicePlayer.onended = voicePlayer.onerror = done;
         voicePlayer.src = url;
+        setSpeaking(true);
         voicePlayer.play().catch(done);
       });
     } catch (e) { lastTtsError = e.message || String(e); }

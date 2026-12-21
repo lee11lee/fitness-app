@@ -62,7 +62,11 @@ p { margin: 8px 0; }
 
 /* Buttons */
 button, .btn { font: 600 16px/1.1 var(--cond); letter-spacing: .03em; text-transform: uppercase; border: 1px solid var(--hair-strong); background: none; color: var(--ink); padding: 10px 14px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; justify-content: center; touch-action: manipulation; }
-button:active, .btn:active { background: var(--ink-xfaint); }
+button:active, .btn:active { background: var(--ink-xfaint); transform: scale(.96); }
+button, .btn { transition: transform .08s ease, background-color .08s ease; }
+#speak-stop { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + var(--safe-b)); z-index: 60; background: var(--accent); border-color: var(--accent); color: #000; padding: 14px 22px; font-size: 18px; }
+#speak-stop:active { transform: translateX(-50%) scale(.96); }
+#speak-stop[hidden] { display: none; }
 button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: #000; }
 button.primary:active { opacity: .85; }
 button.ghost { background: none; border-color: transparent; color: var(--accent); padding: 6px 4px; }
