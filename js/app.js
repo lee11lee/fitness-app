@@ -599,7 +599,7 @@ function screenDiag() {
     `innerHeight ${innerHeight} · outerHeight ${outerHeight} · screen ${screen.width}×${screen.height}`,
     `visualViewport ${Math.round(visualViewport?.height || 0)} (offsetTop ${Math.round(visualViewport?.offsetTop || 0)}) · clientHeight ${document.documentElement.clientHeight}`,
     `100vh ${probe('height:100vh')} · 100svh ${probe('height:100svh')} · 100dvh ${probe('height:100dvh')} · 100lvh ${probe('height:100lvh')}`,
-    `safe oben ${probe('height:env(safe-area-inset-top)')} · unten ${probe('height:env(safe-area-inset-bottom)')}`,
+    `safe oben ${probe('height:env(safe-area-inset-top)')} · unten ${probe('height:env(safe-area-inset-bottom)')} · Ausgleich unten ${probe('height:var(--gap-b)')}`,
     `Kopf ${Math.round(hdr?.top)}–${Math.round(hdr?.bottom)} · Tabs ${Math.round(nav?.top)}–${Math.round(nav?.bottom)}`,
     `standalone ${navigator.standalone} · display-mode standalone ${matchMedia('(display-mode: standalone)').matches} · dpr ${devicePixelRatio}`,
     `statusbar ${document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]')?.content || '-'} · theme ${document.querySelector('meta[name=theme-color]')?.content}`,
@@ -803,6 +803,7 @@ async function remoteVersion() {
 // aus dem Browser-Cache, die alte Version bliebe aktiv und der Hinweis käme endlos wieder.
 async function forceReload() {
   toast('Lade neu…');
+  document.querySelector('.gear.refresh')?.classList.add('spin');
   try {
     if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
     if ('caches' in window) for (const k of await caches.keys()) if (!k.startsWith('tts-')) await caches.delete(k);
@@ -818,6 +819,7 @@ async function forceReload() {
 // wird der Hinweis höchstens alle 10 Minuten wieder gezeigt (dann ist GitHub sicher fertig).
 remoteVersion().then(v => {
   if (!v || v === APP_VERSION) { localStorage.removeItem('updTry'); return; }
+  document.querySelector('.gear.refresh')?.classList.add('has-update');
   let last = null; try { last = JSON.parse(localStorage.getItem('updTry') || 'null'); } catch { }
   if (last && last.v === v && Date.now() - last.t < 10 * 60 * 1000) {
     if (!last.told) { toast('Update wird noch bereitgestellt – in ein paar Minuten nochmal öffnen'); localStorage.setItem('updTry', JSON.stringify({ ...last, told: true })); }
