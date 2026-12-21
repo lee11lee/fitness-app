@@ -1,4 +1,4 @@
-import { MUSCLES, PATTERNS, imgUrls, youtubeSearchUrl } from './exercises.js';
+import { MUSCLES, PATTERNS, imgUrls as ownImgUrls, youtubeSearchUrl } from './exercises.js';
 import { anatomyHtml, initBodyMap, handleBodyMapAction } from './bodymap.js';
 import * as store from './store.js';
 import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, uid, isFav, toggleFav } from './store.js';
@@ -8,6 +8,7 @@ import { installHaptics } from './haptics.js';
 import * as chat from './chat.js';
 import { APP_VERSION } from './version.js';
 import * as videos from './videos.js';
+import { fillPhotos } from './photos.js';
 
 const $view = document.getElementById('view');
 const $modal = document.getElementById('modal');
@@ -15,6 +16,13 @@ const $title = document.getElementById('title');
 const $meta = document.getElementById('meta');
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Bilder einer Übung; ohne eigenes Foto das Vorschaubild ihres Videos.
+function imgUrls(ex) {
+  const own = ownImgUrls(ex);
+  if (own.length) return own;
+  const v = ytId(videoLink(ex));
+  return v ? [`https://i.ytimg.com/vi/${v}/mqdefault.jpg`] : [];
+}
 const thumb = ex => imgUrls(ex)[0] || 'icons/icon-192.png';
 const favFirst = list => [...list.filter(e => isFav(e.id)), ...list.filter(e => !isFav(e.id))];
 const weightTxt = w => (Number(w) ? `${fmt(Number(w))} kg` : 'Körpergewicht');
@@ -183,7 +191,7 @@ function detailModal(id) {
     <p class="note" style="margin:6px 0 0">Ausschnitt aus dem Video unten (${clip.s}–${clip.e} s), stumm in Schleife. Antippen zum Anhalten. <a href="#" data-action="redo-clip" data-id="${ex.id}">Passt nicht? Anderen Ausschnitt suchen</a></p>`
     : imgs.length > 1 ? `<div class="ex-imgs anim loop" data-action="loop-toggle"><span class="badge">Bewegung</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
     <p class="note" style="margin:6px 0 0">${videos.isFindingClip(ex.id) ? 'Suche den passenden Ausschnitt im Video …' : 'Start- und Endposition im Wechsel. Antippen zum Anhalten.'}</p>`
-    : imgs.length ? `<div class="ex-imgs anim"><img src="${imgs[0]}" alt=""></div>` : ''}
+    : ownImgUrls(ex).length ? `<div class="ex-imgs anim"><img src="${imgs[0]}" alt=""></div>` : ''}
     ${ex.equipment || ex.level || ex.pattern ? `<div class="facts">
       ${ex.equipment ? `<div><div class="pl">Gerät</div><div class="pv">${esc(ex.equipment)}</div></div>` : ''}
       ${ex.level ? `<div><div class="pl">Niveau</div><div class="pv">${esc(ex.level)}</div></div>` : ''}
@@ -213,6 +221,7 @@ function detailModal(id) {
     <button style="align-self:stretch" data-action="save-video" data-id="${ex.id}">Speichern</button></div>
     <p class="muted small">Ein gespeicherter Link wird hier direkt eingebettet. Leer speichern stellt das Standardvideo wieder her. Videos starten mit doppelter Geschwindigkeit (im Player änderbar).</p>
     ${ex.custom ? `<div class="btn-row" style="margin-top:14px"><button data-action="edit-custom" data-id="${ex.id}">Bearbeiten</button><button class="danger" data-action="del-custom" data-id="${ex.id}">Löschen</button></div>` : ''}
+    ${ex.custom && ex.photo && !ex.imageUrl ? `<p class="muted small" style="margin-top:16px">Foto automatisch zugeordnet, aus free-exercise-db (Public Domain). <a href="#" data-action="drop-photo" data-id="${ex.id}">Foto passt nicht</a></p>` : ''}
     ${ex.custom ? (ex.byCoach ? '<p class="muted small" style="margin-top:16px">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : '') : '<p class="muted small" style="margin-top:16px">Bilder: free-exercise-db (Public Domain).</p>'}
     <p class="muted small">Körperkarte: js-rich-body-highlighter (MIT-Lizenz).</p>`);
   initBodyMap($modal);
@@ -235,6 +244,20 @@ function searchVideo(ex, replace = false) {
   p.then(url => { if (!url && replace) toast('Kein anderes Video gefunden'); refresh(); })
     .catch(e => { toast('Videosuche: ' + (e?.message || e).slice(0, 120)); refresh(); });
 }
+
+// Eigene Übungen ohne Bild bekommen im Hintergrund ein Foto, sonst ein Video (dessen Vorschaubild dann als Bild dient).
+function autoPhotos() {
+  if (chatBusy) return;
+  fillPhotos(id => {
+    if ($modal.querySelector(`[data-detail="${CSS.escape(id)}"]`)) { const sc = modalScroll(); detailModal(id); modalScroll(sc); }
+    if ((tab === 'plan' || tab === 'library') && !document.activeElement?.matches('input, textarea, select')) render();
+  });
+}
+// Bild nicht ladbar (offline, gelöscht): Platzhalter statt kaputtem Symbol.
+document.addEventListener('error', e => {
+  const t = e.target;
+  if (t.tagName === 'IMG' && /^https?:/.test(t.getAttribute('src') || '')) t.src = 'icons/icon-192.png';
+}, true);
 
 function customModal(id, dayKey) {
   const ex = id ? exById(id) : { name: '', setup: '', steps: [], cues: [], primary: [], secondary: [], equipment: '', pattern: '', audio: '', imageUrl: '', video: '' };
@@ -533,6 +556,7 @@ async function sendChat(text, retry = false) {
   clearInterval(tick);
   chatBusy = false; streamingText = ''; chatAbort = null;
   if (tab === 'chat') { renderChat(); down(); }
+  autoPhotos();
 }
 
 // ---------------------------------------------------------------- Einstellungen
@@ -753,6 +777,7 @@ document.addEventListener('click', e => {
     case 'lib-m': libFilter.muscle = d.m; renderLibrary(); break;
     case 'speak': audio.unlock(); { const ex = exById(d.id); audio.speak(introText(ex)); } break;
     case 'add-from-detail': addFromDetailModal(d.id); break;
+    case 'drop-photo': e.preventDefault(); update(s => { const x = s.custom.find(x => x.id === d.id); if (x) x.photo = null; }); detailModal(d.id); toast('Foto entfernt'); autoPhotos(); break;
     case 'other-video': searchVideo(exById(d.id), true); break;
     case 'save-video': update(s => { const v = document.getElementById('vid-url').value.trim(); if (v) s.videos[d.id] = v; else delete s.videos[d.id]; }); detailModal(d.id); toast('Video gespeichert'); break;
     case 'new-custom': customModal(null, d.day); break;
@@ -770,11 +795,12 @@ document.addEventListener('click', e => {
         pattern: document.getElementById('c-pat').value || null,
         why: document.getElementById('c-why').value.trim(), setup: document.getElementById('c-setup').value, steps: lines('c-steps'), cues: lines('c-cues'), mistakes: old?.mistakes || [],
         audio: document.getElementById('c-audio').value, imageUrl: document.getElementById('c-img').value.trim(), video: document.getElementById('c-vid').value.trim(),
+        photo: old?.name === name ? old.photo : null, // neuer Name: neu zuordnen
         defaults: old?.defaults || { sets: 3, reps: '10', weight: 0, rest: 90 },
       };
       update(s => { const i = s.custom.findIndex(x => x.id === ex.id); if (i >= 0) s.custom[i] = ex; else s.custom.push(ex); });
       if (d.day && !d.id) addToDay(d.day, ex.id);
-      closeModal(); render(); toast('Gespeichert');
+      closeModal(); render(); toast('Gespeichert'); autoPhotos();
       break;
     }
     case 'ask-coach': go('chat'); if (chat.hasKey() && !chat.displayMessages().length) sendChat('Macht mein Plan Sinn für einen guten Ganzkörperausgleich? Was fehlt oder ist zu viel?'); break;
@@ -876,3 +902,4 @@ remoteVersion().then(v => {
   document.body.appendChild(bar);
 });
 render();
+setTimeout(autoPhotos, 3000);
