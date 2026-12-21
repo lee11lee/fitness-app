@@ -2,7 +2,7 @@
 // free-exercise-db zu. Gemini wählt aus der Namensliste, nur Namen aus der Liste werden angenommen.
 // Passt nichts, wird ein Video gesucht; sein Vorschaubild dient dann als Bild.
 import { get, update } from './store.js';
-import { geminiRequest } from './chat.js';
+import { geminiRequest, quotaPaused } from './chat.js';
 import { findVideo, ytId } from './videos.js';
 
 const MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
@@ -36,7 +36,7 @@ async function matchPhotos(list) {
 
 // Füllt alle fehlenden Bilder auf. onDone(id) nach jeder fertigen Übung.
 export async function fillPhotos(onDone) {
-  if (running || fails >= 2 || !get().settings.geminiKey || navigator.onLine === false) return;
+  if (running || fails >= 2 || quotaPaused() || !get().settings.geminiKey || navigator.onLine === false) return;
   running = true;
   try {
     const list = get().custom.filter(needsPhoto).slice(0, 25);
@@ -47,7 +47,7 @@ export async function fillPhotos(onDone) {
       onDone(ex.id);
     }
   } catch (e) {
-    fails++;
+    if (!e?.quota) fails++; // Kontingent leer zählt nicht als Fehler: nach der Pause wird es erneut versucht
     console.warn('Bildersuche:', e);
   } finally { running = false; }
 }
