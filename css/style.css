@@ -23,24 +23,28 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; border-radius: 0 !important; }
-html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 'Barlow', -apple-system, sans-serif; overscroll-behavior-y: none; }
-body { padding-bottom: calc(64px + var(--safe-b)); }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 'Barlow', -apple-system, sans-serif; overscroll-behavior: none; }
+/* Das Dokument selbst scrollt nie, nur der Inhaltsbereich (main). Sonst legt iOS 26 beim Scrollen
+   eine Unschärfe unter die Statusleiste (Scroll-Edge-Effekt). Gleiches Prinzip wie in Portafilter. */
+html { height: 100%; overflow: hidden; }
+body { height: 100%; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+:root { --pad-x: max(16px, calc((100% - 728px) / 2)); }
 ::selection { background: var(--accent); color: #000; }
 a { color: var(--accent); }
 b, strong { font-weight: 600; color: var(--ink); }
 
 /* Kopfzeile */
-header.top { position: sticky; top: 0; z-index: 10; background: var(--bg); padding: calc(14px + var(--safe-t)) 16px 8px; display: flex; align-items: flex-end; gap: 12px; border-bottom: 1px solid var(--ink); max-width: 760px; margin: 0 auto; box-shadow: none; }
+header.top { flex: none; width: 100%; z-index: 10; background: var(--bg); padding: calc(14px + var(--safe-t)) var(--pad-x) 8px; display: flex; align-items: flex-end; gap: 12px; border-bottom: 1px solid var(--ink); box-shadow: none; }
 header.top .ttl { flex: 1; min-width: 0; }
 header.top h1 { font: 700 30px/1 var(--cond); text-transform: uppercase; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 header.top .meta { display: block; margin-top: 5px; min-height: 11px; font: 600 10.5px/1 var(--semi); letter-spacing: .18em; text-transform: uppercase; color: var(--ink-dim); white-space: nowrap; }
 header.top .gear { flex: none; margin-bottom: 2px; padding: 8px 10px; gap: 7px; border: 1px solid var(--accent); color: var(--accent); background: none; font: 600 11px/1 var(--semi); letter-spacing: .14em; }
 header.top .gear svg { width: 16px; height: 16px; }
 header.top .gear svg rect { fill: #000; }
-main { padding: 16px 16px 28px; max-width: 760px; margin: 0 auto; }
+main { flex: 1; min-height: 0; width: 100%; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 16px var(--pad-x) 28px; }
 
 /* Tab-Leiste: nur Text, aktiver Tab mit Akzentstrich oben */
-nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg); border-top: 1px solid var(--hair); padding-bottom: var(--safe-b); }
+nav.tabs { flex: none; position: relative; z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg); border-top: 1px solid var(--hair); padding-bottom: var(--safe-b); }
 nav.tabs button { background: none; border: 0; border-top: 2px solid transparent; margin-top: -1px; color: var(--ink-faint); padding: 13px 0 15px; font: 600 10.5px/1 var(--semi); letter-spacing: .16em; text-transform: uppercase; }
 nav.tabs button.active { color: var(--ink); border-top-color: var(--accent); }
 
@@ -178,6 +182,13 @@ details[open] summary::after { content: " –"; }
 .ex-imgs.anim { grid-template-columns: 1fr; position: relative; border: 0; background: none; }
 .ex-imgs.anim img { grid-area: 1 / 1; transition: opacity .3s; }
 .ex-imgs.anim img:nth-child(2) { animation: flip 2.4s infinite; }
+/* Übungsansicht: Start- und Endposition laufen wie ein GIF in Schleife, Antippen hält an. */
+.ex-imgs.loop { cursor: pointer; }
+.ex-imgs.loop img:nth-child(2) { animation: loop 1.8s steps(1) infinite; transition: none; }
+.ex-imgs.loop.paused img:nth-child(2) { animation-play-state: paused; }
+@keyframes loop { 0% { opacity: 0 } 50% { opacity: 1 } }
+.ex-imgs .badge { position: absolute; left: 0; top: 0; z-index: 1; background: rgba(0,0,0,.72); color: var(--ink); padding: 5px 8px; font: 600 10px/1 var(--semi); letter-spacing: .16em; text-transform: uppercase; }
+.ex-imgs.paused .badge { background: var(--accent); color: #000; }
 @keyframes flip { 0%, 45% { opacity: 0 } 50%, 95% { opacity: 1 } 100% { opacity: 0 } }
 .facts { display: flex; border: 1px solid var(--hair); margin: 12px 0; }
 .facts > div { flex: 1; padding: 9px 11px; border-right: 1px solid var(--hair); min-width: 0; }
@@ -261,7 +272,7 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .msg.a.small { border-style: dashed; font-size: 13.5px; }
 .msg.a p { margin: 0 0 8px; } .msg.a p:last-child { margin: 0; }
 .msg.a ul { margin: 4px 0 8px; padding-left: 20px; }
-.chat-input { position: sticky; bottom: calc(64px + var(--safe-b)); display: flex; gap: 0; padding: 12px 0; margin-top: 8px; background: var(--bg); }
+.chat-input { position: sticky; bottom: 0; display: flex; gap: 0; padding: 12px 0; margin-top: 8px; background: var(--bg); }
 .chat-input textarea { min-height: 46px; max-height: 140px; border-right: 0; }
 .chat-input button { padding: 0 18px; font-size: 16px; }
 .proposal { border: 1px solid var(--ink); }

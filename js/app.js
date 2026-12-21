@@ -44,14 +44,14 @@ function videoLink(ex) { return get().videos[ex.id] || ex.video || ''; }
 const TITLES = { plan: 'Wochenplan', library: 'Übungen', balance: 'Balance', workout: 'Training', chat: 'Coach' };
 function headerMeta() {
   const s = get();
-  if (tab === 'plan') { const d = new Date(); return `${DAYS.find(x => x.key === todayKey())?.short || ''} · ${d.getDate()}.${d.getMonth() + 1}.`; }
+  if (tab === 'plan') { const d = new Date(); return `${DAYS.find(x => x.key === todayKey())?.short || ''} · ${d.getDate()}.${d.getMonth() + 1}. · v${APP_VERSION}`; }
   if (tab === 'library') return `${allExercises().length} Übungen`;
   if (tab === 'balance') return `${DAYS.filter(d => s.days[d.key].items.length).length} Trainingstage`;
   if (tab === 'workout') return session ? 'läuft' : '';
   if (tab === 'chat') return chat.providerName();
   return '';
 }
-function go(t) { tab = t; history.replaceState(null, '', '#' + t); render(); window.scrollTo(0, 0); }
+function go(t) { tab = t; history.replaceState(null, '', '#' + t); render(); $view.scrollTo(0, 0); }
 function render() {
   $title.textContent = TITLES[tab] || '';
   $meta.textContent = headerMeta();
@@ -186,8 +186,9 @@ function detailModal(id) {
         <div class="seg">${mo.views.map((v, i) => `<button class="small${i ? '' : ' on'}" data-m3d-view="${i}">${v[0]}</button>`).join('')}</div>
       </div>
     </div>` : ''}
-    ${imgs.length ? `<div class="ex-imgs">${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
-    <p class="note" style="margin:6px 0 0">Die zwei Phasen der Bewegung.</p>` : ''}
+    ${imgs.length > 1 ? `<div class="ex-imgs anim loop" data-action="loop-toggle"><span class="badge">Bewegung</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
+    <p class="note" style="margin:6px 0 0">Start- und Endposition im Wechsel. Antippen zum Anhalten.</p>`
+    : imgs.length ? `<div class="ex-imgs anim"><img src="${imgs[0]}" alt=""></div>` : ''}
     ${ex.equipment || ex.level || ex.pattern ? `<div class="facts">
       ${ex.equipment ? `<div><div class="pl">Gerät</div><div class="pv">${esc(ex.equipment)}</div></div>` : ''}
       ${ex.level ? `<div><div class="pl">Niveau</div><div class="pv">${esc(ex.level)}</div></div>` : ''}
@@ -506,13 +507,13 @@ async function sendChat(text) {
   if (!msg || chatBusy) return;
   chatError = '';
   chatBusy = true; streamingText = '';
-  renderChat(); window.scrollTo(0, document.body.scrollHeight);
+  renderChat(); $view.scrollTo(0, $view.scrollHeight);
   try {
     await chat.send(msg, {
       onText: t => {
         streamingText += t;
         const el = document.getElementById('stream');
-        if (el) { el.innerHTML = mdLite(streamingText); window.scrollTo(0, document.body.scrollHeight); }
+        if (el) { el.innerHTML = mdLite(streamingText); $view.scrollTo(0, $view.scrollHeight); }
       },
       onProposal: p => { pendingProposal = p; },
     });
@@ -521,7 +522,7 @@ async function sendChat(text) {
     console.error(e);
   }
   chatBusy = false; streamingText = '';
-  if (tab === 'chat') { renderChat(); window.scrollTo(0, document.body.scrollHeight); }
+  if (tab === 'chat') { renderChat(); $view.scrollTo(0, $view.scrollHeight); }
 }
 
 // ---------------------------------------------------------------- Einstellungen
@@ -619,6 +620,7 @@ document.addEventListener('click', e => {
     case 'modal-bg': if (e.target === el) closeModal(); break;
     case 'stop-speaking': audio.stopSpeaking(); break;
     case 'close': closeModal(); break;
+    case 'loop-toggle': { el.classList.toggle('paused'); const b = el.querySelector('.badge'); if (b) b.textContent = el.classList.contains('paused') ? 'Angehalten' : 'Bewegung'; break; }
     case 'go': go(d.tab); break;
     case 'settings': settingsModal(); break;
     case 'detail': detailModal(d.id); break;
@@ -742,21 +744,34 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 async function remoteVersion() {
   try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); return (await r.json()).version; } catch { return null; }
 }
+// GitHub Pages schickt max-age=600: ohne cache:'reload' kämen JS-Dateien bis zu 10 Minuten
+// aus dem Browser-Cache, die alte Version bliebe aktiv und der Hinweis käme endlos wieder.
 async function forceReload() {
   toast('Lade neu…');
   try {
     if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
-    if ('caches' in window) for (const k of await caches.keys()) await caches.delete(k);
+    if ('caches' in window) for (const k of await caches.keys()) if (!k.startsWith('tts-')) await caches.delete(k);
+    const files = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest',
+      ...[...document.querySelectorAll('script[type=module][src]')].map(s => s.getAttribute('src')),
+      ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(location.origin) && /\.(js|css)(\?|$)/.test(u))];
+    await Promise.all([...new Set(files)].map(u => fetch(u, { cache: 'reload' }).catch(() => { })));
   } catch { }
   location.replace(location.pathname + '?v=' + Date.now() + location.hash);
 }
 // Beim Start prüfen, ob auf GitHub eine neuere Version liegt, und dann einen Hinweis zeigen.
+// Schutz gegen Schleifen: hat ein Neuladen für dieselbe Version schon nichts gebracht,
+// wird der Hinweis höchstens alle 10 Minuten wieder gezeigt (dann ist GitHub sicher fertig).
 remoteVersion().then(v => {
-  if (!v || v === APP_VERSION) return;
+  if (!v || v === APP_VERSION) { localStorage.removeItem('updTry'); return; }
+  let last = null; try { last = JSON.parse(localStorage.getItem('updTry') || 'null'); } catch { }
+  if (last && last.v === v && Date.now() - last.t < 10 * 60 * 1000) {
+    if (!last.told) { toast('Update wird noch bereitgestellt – in ein paar Minuten nochmal öffnen'); localStorage.setItem('updTry', JSON.stringify({ ...last, told: true })); }
+    return;
+  }
   const bar = document.createElement('div');
   bar.className = 'toast'; bar.style.cursor = 'pointer';
   bar.textContent = `Neue Version ${v} verfügbar – tippen zum Aktualisieren`;
-  bar.onclick = forceReload;
+  bar.onclick = () => { localStorage.setItem('updTry', JSON.stringify({ v, t: Date.now() })); forceReload(); };
   document.body.appendChild(bar);
 });
 render();
