@@ -22,7 +22,7 @@ let blockedUntil = 0; // nach 429 (Kontingent) eine Weile nicht mehr fragen
 
 export function enabled() {
   const s = get().settings;
-  return s.ttsEngine === 'gemini' && !!s.geminiKey;
+  return !!s.geminiKey;
 }
 
 async function hash(str) {
