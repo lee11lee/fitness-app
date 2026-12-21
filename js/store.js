@@ -91,6 +91,8 @@ export function parseBackup(text) {
 export function restoreBackup(data) {
   const keep = {};
   for (const k of KEYS) keep[k] = data.settings?.[k] || state.settings[k] || '';
+  // Der Siri-Kanal steckt fest im Kurzbefehl auf diesem iPhone, also den vorhandenen behalten.
+  if (state.settings.siriTopic) Object.assign(keep, { siriTopic: state.settings.siriTopic, siriOn: !!state.settings.siriOn });
   replace({ ...data, settings: { ...data.settings, ...keep, lastBackup: state.settings.lastBackup } });
 }
 
