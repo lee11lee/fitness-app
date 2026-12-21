@@ -20,6 +20,7 @@ export async function speak(text) {
   if (tts.enabled() && voicePlayer) {
     try {
       const url = await tts.audioFor(text);
+      if (Date.now() < beepUntil) await new Promise(r => setTimeout(r, beepUntil - Date.now())); // Piepton ausklingen lassen
       if (token !== speakToken) { URL.revokeObjectURL(url); return; }
       lastTtsError = '';
       return await new Promise(resolve => {
@@ -100,21 +101,23 @@ function wavUrl(seconds, beeps) {
 export function startRestAudio(seconds) {
   if (!get().settings.bgTimer || !player) return;
   const s = Math.max(1, seconds);
-  const beeps = [];
-  for (const t of [3, 2, 1]) if (s - t > 0) beeps.push({ at: s - t, dur: 0.15, freq: 660 });
-  beeps.push({ at: s, dur: 0.6, freq: 990 });
   const old = player.src;
-  player.src = wavUrl(s + 0.8, beeps);
+  player.src = wavUrl(s + 0.4, [BEEP(s)]); // nur ein kurzer Piepton am Ende der Pause
   player.play().catch(() => {});
   if (old.startsWith('blob:')) URL.revokeObjectURL(old);
 }
 export function stopRestAudio() { if (player) player.pause(); }
 
+const BEEP = at => ({ at, dur: 0.22, freq: 990 });
+// Kurzer Piepton (Pausenende). Im Musik-Modus über den Stimmen-Player, damit Spotify weiterläuft.
 export function beep() {
-  if (!player) return;
-  player.src = wavUrl(0.7, [{ at: 0, dur: 0.6, freq: 990 }]);
-  player.play().catch(() => {});
+  const p = mixMusic() || !player ? voicePlayer : player;
+  if (!p || (p === voicePlayer && !voicePlayer.paused)) return; // nicht in eine laufende Ansage piepen
+  p.src = wavUrl(0.3, [BEEP(0.02)]);
+  beepUntil = Date.now() + 400;
+  p.play().catch(() => {});
 }
+let beepUntil = 0;
 
 export function setNowPlaying(title, subtitle) {
   if (!('mediaSession' in navigator)) return;
