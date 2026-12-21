@@ -202,6 +202,7 @@ function detailModal(id) {
     : imgs.length > 1 ? `<div class="ex-imgs anim loop" data-action="loop-toggle"><span class="badge">Bewegung</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
     <p class="note" style="margin:6px 0 0">${videos.isFindingClip(ex.id) ? 'Gemini sucht den passenden Ausschnitt im Video, das kann bis zu einer Minute dauern …'
       : clipFail ? `Kein Videoausschnitt: ${esc(clipFail)} <a href="#" data-action="redo-clip" data-id="${ex.id}">Nochmal versuchen</a>`
+      : vId && get().settings.geminiKey && videos.quotaPaused() ? 'Start- und Endposition im Wechsel. Das Gemini-Kontingent ist gerade aufgebraucht, der Videoausschnitt kommt später.'
       : vId && !get().settings.geminiKey ? 'Start- und Endposition im Wechsel. Mit Gemini-Schlüssel läuft hier ein Ausschnitt aus dem Video.'
       : 'Start- und Endposition im Wechsel. Antippen zum Anhalten.'}</p>`
     : ownImgUrls(ex).length ? `<div class="ex-imgs anim"><img src="${imgs[0]}" alt=""></div>` : ''}
@@ -242,11 +243,11 @@ function detailModal(id) {
   videos.mountClips($modal);
   if (vId && !clip && videos.canFindClip(ex.id, vId)) {
     const refresh = () => { if ($modal.querySelector(`[data-detail="${CSS.escape(ex.id)}"]`)) { const sc = modalScroll(); detailModal(ex.id); modalScroll(sc); } };
-    videos.findClip(ex, vId).then(refresh, err => { toast('Videoausschnitt: ' + String(err?.message || err).slice(0, 140)); refresh(); });
+    videos.findClip(ex, vId).then(refresh, err => { toast(err?.quota ? err.message : 'Videoausschnitt: ' + String(err?.message || err).slice(0, 140)); refresh(); });
     refresh();
     return;
   }
-  if (!vid && videos.canSearch() && !autoVideoTried.has(ex.id)) { autoVideoTried.add(ex.id); searchVideo(ex); }
+  if (!vid && videos.autoAllowed() && !autoVideoTried.has(ex.id)) { autoVideoTried.add(ex.id); searchVideo(ex); }
 }
 
 // Sucht im Hintergrund ein Video und zeigt es an, sobald es da ist (falls die Übung noch offen ist).
@@ -255,7 +256,10 @@ function searchVideo(ex, replace = false) {
   const refresh = () => { if ($modal.querySelector(`[data-detail="${CSS.escape(ex.id)}"]`)) { const sc = modalScroll(); detailModal(ex.id); modalScroll(sc); } };
   refresh();
   p.then(url => { if (!url && replace) toast('Kein anderes Video gefunden'); refresh(); })
-    .catch(e => { toast('Videosuche: ' + (e?.message || e).slice(0, 120)); refresh(); });
+    .catch(e => {
+      if (e?.quota) autoVideoTried.delete(ex.id); // nach der Pause automatisch erneut versuchen
+      toast(e?.quota ? e.message : 'Videosuche: ' + (e?.message || e).slice(0, 120)); refresh();
+    });
 }
 
 // Eigene Übungen ohne Bild bekommen im Hintergrund ein Foto, sonst ein Video (dessen Vorschaubild dann als Bild dient).

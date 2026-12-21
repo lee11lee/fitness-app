@@ -313,11 +313,22 @@ export async function geminiRequest(key, models, body, onText, onModel, { onRest
         lastErr = e;
         if (e.timeout && ++timeouts >= MAX_TIMEOUTS) throw e;
         if (e.noStream) stream = false; // z. B. Safari "Load failed" oder kaputter Werkzeugaufruf im Stream
+        if (e.quota) { noteQuota(); break; } // Kontingent leer: gleich das nächste Modell, nicht dasselbe nochmal
         if (e.status === 404 || (e.timeout && models.length > 1)) break; // nächstes Modell
       }
     }
   }
+  if (lastErr?.quota) throw lastErr;
   throw new Error(`${lastErr?.message || 'Gemini nicht erreichbar'} (mehrfach probiert, bitte in einer Minute nochmal versuchen)`);
+}
+
+// Kostenloses Kontingent aufgebraucht (HTTP 429). Hintergrund-Aufgaben (Video-, Ausschnitt-, Fotosuche)
+// pausieren dann 15 Minuten, damit nicht jeder Klick das Kontingent weiter belastet.
+const QUOTA_MSG = 'Das kostenlose Gemini-Kontingent ist gerade aufgebraucht. Die App versucht es später automatisch nochmal.';
+const QUOTA_KEY = 'fitnessapp.geminiQuota';
+function noteQuota() { try { localStorage.setItem(QUOTA_KEY, String(Date.now())); } catch { } }
+export function quotaPaused() {
+  try { return Date.now() - (+localStorage.getItem(QUOTA_KEY) || 0) < 15 * 60e3; } catch { return false; }
 }
 
 // Ein einzelner Versuch. Fehler tragen: fatal (nicht wiederholen), timeout, status, noStream.
@@ -346,7 +357,9 @@ async function geminiOnce(key, model, body, onText, stream, signal) {
     last = Date.now();
     if (!res.ok) {
       const retry = [404, 429, 500, 502, 503, 504].includes(res.status); // sonst z. B. falscher Schlüssel: sofort melden
-      throw Object.assign(new Error('Gemini ' + await errText(res)), { status: res.status, fatal: !retry });
+      const detail = await errText(res);
+      if (res.status === 429) throw Object.assign(new Error(QUOTA_MSG), { status: 429, quota: true, detail });
+      throw Object.assign(new Error('Gemini ' + detail), { status: res.status, fatal: !retry });
     }
     if (stream) await readSse(res, take, () => { last = Date.now(); });
     else take(await res.json());

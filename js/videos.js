@@ -2,12 +2,14 @@
 // (eigene Übungen, Coach-Übungen). Nutzt Gemini mit Google-Suche (kostenloser AI-Studio-Schlüssel)
 // und prüft jeden Treffer über das Vorschaubild, damit keine erfundenen Links gespeichert werden.
 import { get, update } from './store.js';
-import { geminiRequest } from './chat.js';
+import { geminiRequest, quotaPaused } from './chat.js';
 
 const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
 const running = new Map(); // exId -> Promise
 
 export const canSearch = () => !!get().settings.geminiKey;
+export { quotaPaused };
+export const autoAllowed = () => canSearch() && !quotaPaused() && navigator.onLine !== false;
 
 export function ytId(url) {
   const m = String(url || '').match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);
@@ -135,10 +137,10 @@ export function clipFor(exId, vId) {
 // Fehlversuche nicht ständig wiederholen (kostet Kontingent): frühestens nach 12 Stunden erneut.
 function recentlyFailed(exId, vId) {
   const c = get().clips?.[exId];
-  return c && c.v === vId && c.fail && c.why && Date.now() - c.fail < 12 * 3600e3; // alte Einträge ohne Grund (v1.18.0) neu versuchen
+  return c && c.v === vId && c.fail && c.why && Date.now() - c.fail < (c.quota ? 15 * 60e3 : 12 * 3600e3); // alte Einträge ohne Grund (v1.18.0) neu versuchen
 }
 export function clipFailure(exId, vId) { const c = get().clips?.[exId]; return c && c.v === vId && c.fail && c.why ? c.why : null; }
-export const canFindClip = (exId, vId) => !!get().settings.geminiKey && navigator.onLine !== false && !clipFor(exId, vId) && !recentlyFailed(exId, vId) && !clipRunning.has(exId);
+export const canFindClip = (exId, vId) => autoAllowed() && !clipFor(exId, vId) && !recentlyFailed(exId, vId) && !clipRunning.has(exId);
 
 function clipPrompt(ex, avoid) {
   const name = ex.en ? `${ex.name} (englisch: ${ex.en})` : ex.name;
@@ -170,7 +172,7 @@ export function findClip(ex, vId, avoid = null) {
     const clip = { v: vId, s: Math.max(0, Math.round(s)), e: Math.round(e) };
     update(st => { st.clips = st.clips || {}; st.clips[ex.id] = clip; });
     return clip;
-  }).catch(err => { update(st => { st.clips = st.clips || {}; st.clips[ex.id] = { v: vId, fail: Date.now(), why: String(err?.message || err).slice(0, 160) }; }); throw err; })
+  }).catch(err => { update(st => { st.clips = st.clips || {}; st.clips[ex.id] = { v: vId, fail: Date.now(), why: String(err?.message || err).slice(0, 160), quota: !!err?.quota }; }); throw err; })
     .finally(() => clipRunning.delete(ex.id));
   clipRunning.set(ex.id, p);
   return p;
