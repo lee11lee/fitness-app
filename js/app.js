@@ -9,6 +9,7 @@ import { APP_VERSION } from './version.js';
 const $view = document.getElementById('view');
 const $modal = document.getElementById('modal');
 const $title = document.getElementById('title');
+const $meta = document.getElementById('meta');
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const thumb = ex => imgUrls(ex)[0] || 'icons/icon-192.png';
@@ -38,10 +39,20 @@ function ytId(url) {
 function videoLink(ex) { return get().videos[ex.id] || ex.video || ''; }
 
 // ---------------------------------------------------------------- Router
-const TITLES = { plan: 'Wochenplan', library: 'Übungen', balance: 'Ganzkörper-Balance', workout: 'Training', chat: 'Coach' };
+const TITLES = { plan: 'Wochenplan', library: 'Übungen', balance: 'Balance', workout: 'Training', chat: 'Coach' };
+function headerMeta() {
+  const s = get();
+  if (tab === 'plan') { const d = new Date(); return `${DAYS.find(x => x.key === todayKey())?.short || ''} · ${d.getDate()}.${d.getMonth() + 1}.`; }
+  if (tab === 'library') return `${allExercises().length} Übungen`;
+  if (tab === 'balance') return `${DAYS.filter(d => s.days[d.key].items.length).length} Trainingstage`;
+  if (tab === 'workout') return session ? 'läuft' : '';
+  if (tab === 'chat') return chat.providerName();
+  return '';
+}
 function go(t) { tab = t; history.replaceState(null, '', '#' + t); render(); window.scrollTo(0, 0); }
 function render() {
-  $title.textContent = tab === 'chat' ? `Coach (${chat.providerName()})` : (TITLES[tab] || '');
+  $title.textContent = TITLES[tab] || '';
+  $meta.textContent = headerMeta();
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   ({ plan: renderPlan, library: renderLibrary, balance: renderBalance, workout: renderWorkout, chat: renderChat }[tab] || renderPlan)();
 }
@@ -52,8 +63,8 @@ function renderPlan() {
   const tk = todayKey();
   const favs = s.favs.map(exById).filter(Boolean);
   const empty = !DAYS.some(d => s.days[d.key].items.length);
-  $view.innerHTML = (empty ? `<div class="card small muted">Dein Plan ist noch leer. Füge an einem Tag Übungen mit „＋ Übung" hinzu, sammle zuerst Favoriten unter „Übungen" oder lass dir vom Coach einen Plan vorschlagen.</div>` : '') + (favs.length ? `<div class="card"><b>⭐ Deine Favoriten</b>
-      <div class="fav-strip">${favs.map(e => `<div data-action="detail" data-id="${e.id}"><img src="${thumb(e)}" alt=""><span>${esc(e.name)}</span></div>`).join('')}</div></div>` : '') + DAYS.map(d => {
+  $view.innerHTML = (empty ? `<div class="intro"><div class="lead">Plan ist noch leer</div>Füge an einem Tag Übungen mit „+ Übung" hinzu, sammle zuerst Favoriten unter „Übungen" oder lass dir vom Coach einen Plan vorschlagen.</div>` : '') + (favs.length ? `<span class="section-label">Favoriten · ${favs.length}</span>
+      <div class="fav-strip">${favs.map(e => `<div data-action="detail" data-id="${e.id}"><img src="${thumb(e)}" alt=""><span>${esc(e.name)}</span></div>`).join('')}</div>` : '') + `<span class="section-label">Woche</span>` + DAYS.map(d => {
     const day = s.days[d.key];
     const items = day.items.map((it, i) => {
       const ex = exById(it.exId);
@@ -62,26 +73,28 @@ function renderPlan() {
         <img src="${thumb(ex)}" alt="" loading="lazy" data-action="detail" data-id="${ex.id}">
         <div class="grow" data-action="edit-item" data-day="${d.key}" data-uid="${it.uid}">
           <div class="name">${esc(ex.name)}</div>
-          <div class="meta">${esc(it.sets)} × ${esc(it.reps)} · ${weightTxt(it.weight)} · Pause ${esc(it.rest)}s${it.note ? ' · ' + esc(it.note) : ''}</div>
+          <div class="meta"><span class="n">${esc(it.sets)} × ${esc(it.reps)}</span> · ${weightTxt(it.weight)} · Pause ${esc(it.rest)}s${it.note ? ' · ' + esc(it.note) : ''}</div>
         </div>
         <button class="ghost" data-action="move" data-day="${d.key}" data-i="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
       </div>`;
     }).join('');
-    return `<div class="card">
+    const sets = day.items.reduce((n, it) => n + (Number(it.sets) || 0), 0);
+    return `<div class="day ${d.key === tk ? 'today' : ''} ${day.items.length ? '' : 'rest'}">
       <div class="day-head">
         <span class="dname">${d.short}</span>
         <input class="grow" value="${esc(day.title)}" data-action="day-title" data-day="${d.key}" aria-label="Titel ${d.name}">
-        ${d.key === tk ? '<span class="pill p">heute</span>' : ''}
+        ${d.key === tk ? '<span class="pill fill">Heute</span>' : (day.items.length ? `<span class="cnt">${day.items.length} Üb · ${sets} Sätze</span>` : '')}
+        ${day.items.length ? '' : `<button class="add" data-action="add-ex" data-day="${d.key}" aria-label="Übung hinzufügen">+ Übung</button>`}
       </div>
       ${items}
-      <div class="row" style="margin-top:8px">
-        <button data-action="add-ex" data-day="${d.key}">＋ Übung</button>
-        ${day.items.length ? `<button data-action="start" data-day="${d.key}">▶︎ Starten</button>` : ''}
+      ${day.items.length ? `<div class="day-foot">
+        <button data-action="add-ex" data-day="${d.key}">+ Übung</button>
+        <button data-action="copy-day" data-day="${d.key}">Kopieren</button>
         <span class="grow"></span>
-        ${day.items.length ? `<button class="ghost small muted" data-action="copy-day" data-day="${d.key}">Kopieren</button>` : ''}
-      </div>
+        <button class="primary" data-action="start" data-day="${d.key}">Starten</button>
+      </div>` : ''}
     </div>`;
-  }).join('') + `<p class="muted small">Tipp: Tippe auf eine Übung, um Sätze, Wiederholungen und Gewicht zu ändern. Tippe aufs Bild für die Anleitung.</p>
+  }).join('') + `<p class="note">Tippe auf eine Übung, um Sätze, Wiederholungen und Gewicht zu ändern. Tippe aufs Bild für die Anleitung.</p>
     ${DAYS.some(d => s.days[d.key].items.length) ? '<button class="ghost small danger" data-action="clear-plan">Plan leeren</button>' : ''}`;
 }
 
@@ -90,7 +103,7 @@ function editItemModal(dayKey, itemUid) {
   const ex = exById(it.exId);
   const last = lastLog(it.exId);
   openModal(ex.name, `
-    <div class="row"><img class="thumb" src="${thumb(ex)}"><span class="muted small">${esc(ex.equipment || '')}</span>
+    <div class="row"><img class="thumb" src="${thumb(ex)}"><span class="label dim" style="margin:0">${esc(ex.equipment || '')}</span>
     <span class="grow"></span><button data-action="detail" data-id="${ex.id}">Anleitung</button></div>
     <div class="inputs" style="grid-template-columns:1fr 1fr">
       <label class="f"><span>Sätze</span><input id="f-sets" type="number" inputmode="numeric" min="1" value="${esc(it.sets)}"></label>
@@ -100,25 +113,24 @@ function editItemModal(dayKey, itemUid) {
     </div>
     ${last ? `<p class="muted small">Zuletzt: ${esc(last.reps)} Wdh. mit ${weightTxt(last.weight)} am ${esc(last.date)}</p>` : ''}
     <label class="f"><span>Notiz</span><input id="f-note" value="${esc(it.note)}" placeholder="z. B. Tempo 3-1-1, Sitzhöhe 4"></label>
-    <div class="row wrap" style="margin-top:12px">
-      <button class="primary" data-action="save-item" data-day="${dayKey}" data-uid="${itemUid}">Speichern</button>
+    <button class="primary big" style="margin-top:12px" data-action="save-item" data-day="${dayKey}" data-uid="${itemUid}">Speichern</button>
+    <div class="btn-row">
       <button data-action="swap-item" data-day="${dayKey}" data-uid="${itemUid}">Tauschen</button>
-      <span class="grow"></span>
       <button class="danger" data-action="del-item" data-day="${dayKey}" data-uid="${itemUid}">Entfernen</button>
     </div>`);
 }
 
 function pickerModal(dayKey, swapUid) {
   openModal(swapUid ? 'Übung tauschen' : 'Übung hinzufügen', `
-    <input id="pick-q" placeholder="Suchen…" autocomplete="off">
-    <div id="pick-list" style="margin-top:8px"></div>
-    <button style="margin-top:10px" data-action="new-custom" data-day="${dayKey}">＋ Eigene Übung anlegen</button>`);
+    <label class="search"><span>Suche</span><input id="pick-q" placeholder="Name oder Muskel" autocomplete="off"></label>
+    <button style="width:100%" data-action="new-custom" data-day="${dayKey}">+ Eigene Übung anlegen</button>
+    <div id="pick-list" style="margin-top:8px"></div>`);
   const list = () => {
     const q = document.getElementById('pick-q').value.toLowerCase();
     document.getElementById('pick-list').innerHTML = favFirst(allExercises())
       .filter(e => !q || (e.name + ' ' + (e.primary || []).map(m => MUSCLES[m]).join(' ')).toLowerCase().includes(q))
       .map(e => `<div class="ex-row" data-action="pick" data-day="${dayKey}" data-id="${e.id}" data-swap="${swapUid || ''}">
-        <img src="${thumb(e)}" loading="lazy"><div class="grow"><div class="name">${isFav(e.id) ? '⭐ ' : ''}${esc(e.name)}</div>
+        <img src="${thumb(e)}" loading="lazy"><div class="grow"><div class="name">${esc(e.name)}${isFav(e.id) ? ' <span style="color:var(--accent)">★</span>' : ''}</div>
         <div class="meta">${(e.primary || []).map(m => MUSCLES[m]).join(', ')}</div></div></div>`).join('');
   };
   document.getElementById('pick-q').addEventListener('input', list);
@@ -137,10 +149,10 @@ function renderLibrary() {
     (!libFilter.muscle || (libFilter.muscle === 'fav' ? isFav(e.id) : (e.primary || []).includes(libFilter.muscle))) &&
     (!q || (e.name + ' ' + (e.equipment || '')).toLowerCase().includes(q)));
   $view.innerHTML = `
-    <input id="lib-q" placeholder="Übung suchen…" value="${esc(libFilter.q)}" style="margin-bottom:10px">
+    <label class="search"><span>Suche</span><input id="lib-q" placeholder="Übung oder Gerät" value="${esc(libFilter.q)}"></label>
     <div class="chips">
       <button class="${!libFilter.muscle ? 'on' : ''}" data-action="lib-m" data-m="">Alle</button>
-      <button class="${libFilter.muscle === 'fav' ? 'on' : ''}" data-action="lib-m" data-m="fav">⭐ Favoriten (${get().favs.length})</button>
+      <button class="${libFilter.muscle === 'fav' ? 'on' : ''}" data-action="lib-m" data-m="fav">★ Favoriten · ${get().favs.length}</button>
       ${Object.entries(MUSCLES).map(([k, v]) => `<button class="${libFilter.muscle === k ? 'on' : ''}" data-action="lib-m" data-m="${k}">${esc(v.split(' (')[0])}</button>`).join('')}
     </div>
     <div class="lib-grid">${list.map(e => `
@@ -150,8 +162,8 @@ function renderLibrary() {
         <div class="t">${esc(e.name)}</div>
         <div class="s">${(e.primary || []).map(m => MUSCLES[m]?.split(' (')[0]).join(', ')}</div>
       </div>`).join('')}</div>
-    ${list.length ? '' : `<p class="empty">${libFilter.muscle === 'fav' ? 'Noch keine Favoriten. Tippe auf den ☆ bei einer Übung.' : 'Keine Übung gefunden.'}</p>`}
-    <button style="margin-top:14px" data-action="new-custom">＋ Eigene Übung anlegen</button>`;
+    ${list.length ? '' : `<p class="empty">${libFilter.muscle === 'fav' ? 'Noch keine Favoriten. Tippe auf den Stern bei einer Übung.' : 'Keine Übung gefunden.'}</p>`}
+    <button style="margin-top:14px;width:100%" data-action="new-custom">+ Eigene Übung anlegen</button>`;
   const inp = document.getElementById('lib-q');
   inp.addEventListener('input', () => { libFilter.q = inp.value; const pos = inp.selectionStart; renderLibrary(); const n = document.getElementById('lib-q'); n.focus(); n.setSelectionRange(pos, pos); });
 }
@@ -163,18 +175,22 @@ function detailModal(id) {
   const vId = ytId(vid);
   openModal(ex.name, `
     ${imgs.length ? `<div class="ex-imgs">${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
-    <p class="muted small" style="margin:4px 0 0">Die zwei Phasen der Bewegung.</p>` : ''}
+    <p class="note" style="margin:6px 0 0">Die zwei Phasen der Bewegung.</p>` : ''}
+    ${ex.equipment || ex.level || ex.pattern ? `<div class="facts">
+      ${ex.equipment ? `<div><div class="pl">Gerät</div><div class="pv">${esc(ex.equipment)}</div></div>` : ''}
+      ${ex.level ? `<div><div class="pl">Niveau</div><div class="pv">${esc(ex.level)}</div></div>` : ''}
+      ${ex.pattern ? `<div><div class="pl">Muster</div><div class="pv">${esc(PATTERNS[ex.pattern]?.name)}</div></div>` : ''}
+    </div>` : ''}
     <div style="margin:10px 0">
       ${(ex.primary || []).map(m => `<span class="pill p">${esc(MUSCLES[m])}</span>`).join('')}
       ${(ex.secondary || []).map(m => `<span class="pill">${esc(MUSCLES[m])}</span>`).join('')}
     </div>
-    <div class="row wrap small muted">${ex.equipment ? `<span>🏋️ ${esc(ex.equipment)}</span>` : ''}${ex.level ? `<span>· ${esc(ex.level)}</span>` : ''}${ex.pattern ? `<span>· ${esc(PATTERNS[ex.pattern]?.name)}</span>` : ''}</div>
 
-    <div class="row wrap" style="margin:12px 0">
-      <a class="btn yt" href="${esc(vid || youtubeSearchUrl(ex))}" target="_blank" rel="noopener">▶ YouTube${vid ? '' : ' (Suche)'}</a>
-      <button data-action="speak" data-id="${ex.id}">🔊 Anleitung anhören</button>
-      <button data-action="add-from-detail" data-id="${ex.id}">＋ Zum Plan</button>
+    <div class="actions">
+      <button class="primary" data-action="add-from-detail" data-id="${ex.id}">+ Zum Plan</button>
       <button data-action="fav" data-id="${ex.id}" data-detail="1">${isFav(ex.id) ? '★ Favorit' : '☆ Favorit'}</button>
+      <a class="btn yt" href="${esc(vid || youtubeSearchUrl(ex))}" target="_blank" rel="noopener">YouTube${vid ? '' : ' (Suche)'}</a>
+      <button data-action="speak" data-id="${ex.id}">Anhören</button>
     </div>
     ${vId ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${vId}?playsinline=1&rel=0" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : ''}
 
@@ -182,13 +198,13 @@ function detailModal(id) {
     ${ex.steps?.length ? `<h3>Ausführung</h3><ol class="steps">${ex.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
     ${ex.cues?.length ? `<h3>Darauf achten</h3><ul class="ticks">${ex.cues.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
     ${ex.mistakes?.length ? `<h3>Häufige Fehler</h3><ul class="ticks bad">${ex.mistakes.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
-    ${ex.defaults ? `<p class="muted small">Startempfehlung: ${ex.defaults.sets} × ${esc(ex.defaults.reps)}, Pause ${ex.defaults.rest}s</p>` : ''}
+    ${ex.defaults ? `<div class="facts"><div><div class="pl">Start-Empfehlung</div><div class="pv big">${ex.defaults.sets} × ${esc(ex.defaults.reps)}</div></div><div><div class="pl">Pause</div><div class="pv big">${ex.defaults.rest}<span class="unit"> s</span></div></div></div>` : ''}
 
     <h3>Eigenes Video</h3>
-    <div class="row"><input id="vid-url" class="grow" placeholder="YouTube-Link einfügen" value="${esc(get().videos[ex.id] || '')}">
-    <button data-action="save-video" data-id="${ex.id}">Speichern</button></div>
+    <div class="row" style="gap:0"><input id="vid-url" class="grow" style="border-right:0" placeholder="YouTube-Link einfügen" value="${esc(get().videos[ex.id] || '')}">
+    <button style="align-self:stretch" data-action="save-video" data-id="${ex.id}">Speichern</button></div>
     <p class="muted small">Ein gespeicherter Link wird hier direkt eingebettet und ersetzt die Suche.</p>
-    ${ex.custom ? `<div class="row" style="margin-top:14px"><button data-action="edit-custom" data-id="${ex.id}">Bearbeiten</button><button class="danger" data-action="del-custom" data-id="${ex.id}">Löschen</button></div>` : ''}
+    ${ex.custom ? `<div class="btn-row" style="margin-top:14px"><button data-action="edit-custom" data-id="${ex.id}">Bearbeiten</button><button class="danger" data-action="del-custom" data-id="${ex.id}">Löschen</button></div>` : ''}
     ${ex.custom ? (ex.byCoach ? '<p class="muted small" style="margin-top:16px">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : '') : '<p class="muted small" style="margin-top:16px">Bilder: free-exercise-db (Public Domain).</p>'}`);
 }
 
@@ -205,43 +221,48 @@ function customModal(id, dayKey) {
     <label class="f"><span>Audio-Ansage beim ersten Satz (leer = automatisch)</span><textarea id="c-audio" rows="2">${esc(ex.audio)}</textarea></label>
     <label class="f"><span>Bild-URL (optional)</span><input id="c-img" value="${esc(ex.imageUrl)}"></label>
     <label class="f"><span>YouTube-Link (optional)</span><input id="c-vid" value="${esc(ex.video)}"></label>
-    <button class="primary" data-action="save-custom" data-id="${id || ''}" data-day="${dayKey || ''}">Speichern</button>`);
+    <button class="primary big" data-action="save-custom" data-id="${id || ''}" data-day="${dayKey || ''}">Speichern</button>`);
 }
 
 // ---------------------------------------------------------------- Balance
 function renderBalance() {
   const a = analyze(get().days);
-  const color = a.score >= 80 ? 'var(--accent)' : a.score >= 55 ? 'var(--warn)' : 'var(--bad)';
+  const color = a.score >= 80 ? 'var(--ink)' : a.score >= 55 ? 'var(--accent)' : 'var(--bad)';
   $view.innerHTML = `
-    <div class="card row">
-      <div class="score" style="color:${color}">${a.score}</div>
-      <div class="grow"><b>Balance-Wert</b><div class="muted small">${a.trainingDays} Trainingstage · ${a.totalSets} Sätze pro Woche · Drücken ${a.push} / Ziehen ${a.pull}</div></div>
+    <div class="score-plate">
+      <div class="sc"><div class="score" style="color:${color}">${a.score}</div><div class="sl">Balance</div></div>
+      <div class="facts">
+        <div><div class="pl">Tage</div><div class="pv big">${a.trainingDays}</div></div>
+        <div><div class="pl">Sätze / Woche</div><div class="pv big">${a.totalSets}</div></div>
+        <div><div class="pl">Drücken</div><div class="pv big">${a.push}</div></div>
+        <div><div class="pl">Ziehen</div><div class="pv big">${a.pull}</div></div>
+      </div>
     </div>
-    ${a.warnings.map(w => `<div class="card warn small">⚠️ ${esc(w)}</div>`).join('')}
+    ${a.warnings.map(w => `<div class="card warn small">${esc(w)}</div>`).join('')}
 
-    ${a.suggestions.length ? `<h2>Das fehlt für einen guten Ausgleich</h2>` + a.suggestions.map(s => `
+    ${a.suggestions.length ? `<span class="section-label" style="margin-top:22px">Das fehlt für einen guten Ausgleich</span>` + a.suggestions.map(s => `
       <div class="card">
-        <b>${esc(s.title)}</b><div class="muted small">${esc(s.why)}</div>
-        ${s.options.map(id => { const e = exById(id); return `<div class="ex-row"><img src="${thumb(e)}" data-action="detail" data-id="${id}"><div class="grow" data-action="detail" data-id="${id}"><div class="name">${esc(e.name)}</div><div class="meta">${esc(e.equipment)}</div></div><button data-action="add-from-detail" data-id="${id}">＋</button></div>`; }).join('')}
-      </div>`).join('') : '<div class="card">✅ Alle wichtigen Bewegungsmuster und Muskelgruppen sind abgedeckt.</div>'}
+        <div class="lead">${esc(s.title)}</div><div class="muted small">${esc(s.why)}</div>
+        ${s.options.map(id => { const e = exById(id); return `<div class="ex-row"><img src="${thumb(e)}" data-action="detail" data-id="${id}"><div class="grow" data-action="detail" data-id="${id}"><div class="name">${esc(e.name)}</div><div class="meta">${esc(e.equipment)}</div></div><button data-action="add-from-detail" data-id="${id}" aria-label="Zum Plan">+</button></div>`; }).join('')}
+      </div>`).join('') : '<div class="card warn plain">Alle wichtigen Bewegungsmuster und Muskelgruppen sind abgedeckt.</div>'}
 
-    <h2>Bewegungsmuster</h2>
-    <div class="card">${Object.entries(PATTERNS).map(([k, p]) => `<div class="pat"><span>${a.patterns[k] ? '✅' : (k === 'carry' ? '➖' : '❌')}</span><span class="grow">${esc(p.name)}</span><span class="muted">${a.patterns[k]} Sätze</span></div>`).join('')}
-    <p class="muted small">Tragen ist optional, aber gut für Griff und Rumpf.</p></div>
+    <span class="section-label" style="margin-top:22px">Bewegungsmuster</span>
+    <div class="card">${Object.entries(PATTERNS).map(([k, p]) => `<div class="pat"><i class="mark ${a.patterns[k] ? 'on' : (k === 'carry' ? 'opt' : 'miss')}"></i><span class="grow">${esc(p.name)}</span><span class="muted">${a.patterns[k]} Sätze</span></div>`).join('')}
+    <p class="note">Tragen ist optional, aber gut für Griff und Rumpf.</p></div>
 
-    <h2>Sätze pro Muskelgruppe und Woche</h2>
+    <span class="section-label" style="margin-top:22px">Sätze pro Muskelgruppe und Woche</span>
     <div class="card">${a.muscles.map(m => `<div class="mrow">
       <div class="row"><span class="grow">${esc(m.name)}</span><span class="muted">${fmt(m.sets)} / ~${m.target}</span></div>
       <div class="bar"><i class="${m.status}" style="width:${Math.min(100, m.ratio * 100 / 1.5)}%"></i></div></div>`).join('')}
-    <p class="muted small">Hauptmuskel zählt einen Satz, Hilfsmuskel einen halben. Richtwerte für Einsteiger bis Mittel, Fortgeschrittene brauchen meist mehr. Gelb = wenig, Rot = fehlt fast, Blau = sehr viel.</p></div>
-    <button class="big" data-action="ask-coach">💬 Plan mit Claude besprechen</button>`;
+    <p class="note">Hauptmuskel zählt einen Satz, Hilfsmuskel einen halben. Richtwerte für Einsteiger bis Mittel, Fortgeschrittene brauchen meist mehr. Blass = wenig, Rot = fehlt fast, Hell = sehr viel.</p></div>
+    <button class="big primary" data-action="ask-coach">Plan mit dem Coach besprechen</button>`;
 }
 
 function addFromDetailModal(id) {
   const ex = exById(id);
-  openModal(`${ex.name} hinzufügen`, `<p class="muted">An welchem Tag?</p>
-    ${DAYS.map(d => `<button style="width:100%;justify-content:flex-start;margin:4px 0" data-action="pick" data-day="${d.key}" data-id="${id}" data-swap="">
-      <b style="width:34px;display:inline-block">${d.short}</b> ${esc(get().days[d.key].title)} <span class="muted small">(${get().days[d.key].items.length} Übungen)</span></button>`).join('')}`);
+  openModal(`${ex.name} hinzufügen`, `<span class="section-label">An welchem Tag?</span><div class="btn-list">
+    ${DAYS.map(d => `<button data-action="pick" data-day="${d.key}" data-id="${id}" data-swap="">
+      <span class="d">${d.short}</span> ${esc(get().days[d.key].title)} <span class="x">${get().days[d.key].items.length} Übungen</span></button>`).join('')}</div>`);
 }
 
 // ---------------------------------------------------------------- Training
@@ -250,16 +271,14 @@ function renderWorkout() {
     const tk = todayKey();
     const s = get();
     $view.innerHTML = `
-      <div class="card"><b>Welcher Tag?</b>
-        ${DAYS.filter(d => s.days[d.key].items.length).map(d => `<button style="width:100%;justify-content:flex-start;margin:6px 0;${d.key === tk ? 'border-color:var(--accent)' : ''}" data-action="start" data-day="${d.key}">
-          <b style="width:34px;display:inline-block">${d.short}</b> ${esc(s.days[d.key].title)} <span class="muted small">· ${s.days[d.key].items.length} Übungen${d.key === tk ? ' · heute' : ''}</span></button>`).join('') || '<p class="muted">Noch kein Trainingstag im Plan.</p>'}
-      </div>
-      <div class="card small muted">
-        <b style="color:var(--text)">So funktioniert das Audio auf dem iPhone</b><br>
+      <span class="section-label">Welcher Tag?</span>
+      ${DAYS.some(d => s.days[d.key].items.length) ? `<div class="btn-list">${DAYS.filter(d => s.days[d.key].items.length).map(d => `<button class="${d.key === tk ? 'on' : ''}" data-action="start" data-day="${d.key}">
+          <span class="d">${d.short}</span> ${esc(s.days[d.key].title)} <span class="x">${s.days[d.key].items.length} Übungen${d.key === tk ? ' · heute' : ''}</span><span class="chev">›</span></button>`).join('')}</div>` : '<div class="intro"><div class="lead">Noch kein Trainingstag</div>Leg im Plan zuerst Übungen an einem Tag an.</div>'}
+      <details class="small" style="margin-top:22px"><summary>So funktioniert das Audio auf dem iPhone</summary><div class="muted" style="margin-top:8px">
         Beim ersten Satz einer Übung am Tag liest dir die App vor, wie du dich hinstellst und worauf du achten musst. Der Bildschirm bleibt dafür während des Trainings an.<br><br>
         Der Pausen-Timer läuft als Audio und piept auch, wenn du das iPhone sperrst oder in eine andere App wechselst. Dafür pausiert iOS aber deine Musik. Willst du Spotify nebenher hören, schalte in den Einstellungen „Musik weiterlaufen lassen“ ein und nimm die Gemini-Stimme – die iPhone-Stimme unterbricht Musik leider immer.<br><br>
         Am besten über Safari „Teilen → Zum Home-Bildschirm" installieren.
-      </div>`;
+      </div></details>`;
     return;
   }
   const day = get().days[session.day];
@@ -272,32 +291,36 @@ function renderWorkout() {
   const prevWeight = session.weights[it.uid] ?? it.weight;
 
   $view.innerHTML = `
-    <div class="row small muted"><span class="grow">${esc(day.title)} · Übung ${session.idx + 1} von ${day.items.length}</span>
-      <button class="ghost" data-action="wo-prev" ${session.idx === 0 ? 'disabled' : ''}>⏮</button>
-      <button class="ghost" data-action="wo-next">⏭</button>
-      <button class="ghost danger" data-action="wo-stop">Beenden</button></div>
+    <div class="wo-top"><span class="grow">${esc(day.title)} · Übung ${session.idx + 1}/${day.items.length}</span>
+      <button data-action="wo-prev" ${session.idx === 0 ? 'disabled' : ''} aria-label="Vorherige Übung">‹</button>
+      <button data-action="wo-next" aria-label="Nächste Übung">›</button>
+      <button class="danger" data-action="wo-stop">Beenden</button></div>
     <div class="progress"><i style="width:${(session.idx / day.items.length) * 100}%"></i></div>
     <div class="wo-ex">
       <div class="ex-imgs anim" style="margin-top:12px" data-action="detail" data-id="${ex.id}">${imgUrls(ex).map(u => `<img src="${u}" alt="">`).join('')}</div>
       <h2>${esc(ex.name)}</h2>
       <div class="setdots">${dots}</div>
       ${resting ? `
-        <div class="muted">Pause</div>
+        <span class="section-label" style="text-align:center;margin-top:18px">Pause</span>
         <div class="timer" id="timer">--</div>
         <div class="progress"><i id="rest-bar" style="width:0%"></i></div>
-        <p class="muted">${nextInfo}</p>
-        <div class="row"><button class="grow" data-action="rest-add">+30 s</button><button class="grow primary" data-action="rest-skip">Weiter</button></div>
+        <p class="muted" style="text-align:center">${nextInfo}</p>
+        <div class="btn-row"><button data-action="rest-add">+30 s</button><button class="primary" data-action="rest-skip">Weiter</button></div>
       ` : `
-        <div class="target">Satz ${session.set}/${it.sets}: ${esc(it.reps)} Wdh. · ${weightTxt(prevWeight)}</div>
+        <div class="facts target">
+          <div class="fill"><div class="pl">Satz</div><div class="pv big">${session.set}<span class="unit"> / ${it.sets}</span></div></div>
+          <div><div class="pl">Ziel</div><div class="pv big">${esc(it.reps)}<span class="unit"> Wdh.</span></div></div>
+          <div><div class="pl">Gewicht</div><div class="pv big">${Number(prevWeight) ? `${fmt(Number(prevWeight))}<span class="unit"> kg</span>` : 'KG'}</div></div>
+        </div>
         ${it.note ? `<p class="muted small">${esc(it.note)}</p>` : ''}
         <div class="inputs">
           <label class="f"><span>Geschafft (Wdh.)</span><input id="wo-reps" inputmode="numeric" value="${esc(String(it.reps).match(/\d+/)?.[0] || '')}"></label>
           <label class="f"><span>Gewicht (kg)</span><input id="wo-weight" type="number" inputmode="decimal" step="0.5" value="${esc(prevWeight)}"></label>
         </div>
-        <button class="big primary" data-action="set-done">✓ Satz fertig</button>
-        <div class="row" style="margin-top:10px">
-          <button class="grow" data-action="speak" data-id="${ex.id}">🔊 Anleitung</button>
-          <a class="btn grow yt" href="${esc(videoLink(ex) || youtubeSearchUrl(ex))}" target="_blank" rel="noopener">▶ Video</a>
+        <button class="big primary" data-action="set-done">Satz fertig</button>
+        <div class="btn-row">
+          <button data-action="speak" data-id="${ex.id}">Anleitung</button>
+          <a class="btn yt" href="${esc(videoLink(ex) || youtubeSearchUrl(ex))}" target="_blank" rel="noopener">Video</a>
         </div>`}
     </div>`;
   tickRest();
@@ -402,8 +425,8 @@ function finishWorkout() {
   session = null; persistSession();
   audio.stopRestAudio(); audio.keepAwake(false);
   audio.speak('Training geschafft. Stark!');
-  $view.innerHTML = `<div class="card empty"><div style="font-size:54px">🎉</div><h2>${esc(day.title)} geschafft!</h2><p>${n} Sätze heute eingetragen.</p>
-    <button class="primary" data-action="go" data-tab="plan">Zum Plan</button></div>`;
+  $view.innerHTML = `<div class="empty"><span class="section-label">Training geschafft</span><div class="done-n">${n}</div><div class="label dim" style="margin:6px 0 18px">Sätze heute</div><h2 style="margin:0 0 18px">${esc(day.title)}</h2>
+    <button class="primary big" data-action="go" data-tab="plan">Zum Plan</button></div>`;
 }
 
 // ---------------------------------------------------------------- Chat
@@ -417,7 +440,7 @@ function renderChat() {
   const s = get();
   const msgs = chat.displayMessages();
   const bubbles = msgs.map(m => m.plan !== undefined
-    ? `<div class="msg a small muted">📋 Planvorschlag erstellt${m.plan ? ': ' + esc(m.plan) : ''}</div>`
+    ? `<div class="msg a small muted">Planvorschlag erstellt${m.plan ? ': ' + esc(m.plan) : ''}</div>`
     : m.info !== undefined
     ? `<div class="msg a small muted" ${m.exName ? `data-action="detail-name" data-name="${esc(m.exName)}" style="cursor:pointer"` : ''}>${esc(m.info)}${m.exName ? ' ›' : ''}</div>`
     : `<div class="msg ${m.role}">${m.role === 'u' ? esc(m.text) : mdLite(m.text)}</div>`);
@@ -427,8 +450,8 @@ function renderChat() {
   $view.innerHTML = `
     ${noKey ? `<div class="card warn small">${chat.provider() === 'gemini'
       ? 'Für den Chat brauchst du einen kostenlosen Gemini-Schlüssel: aistudio.google.com → „Get API key" → „Create API key".'
-      : 'Für den Chat mit Claude brauchst du einen Anthropic-API-Schlüssel (console.anthropic.com → API Keys).'} Er wird nur auf diesem Gerät gespeichert. <button style="margin-top:8px" data-action="settings">Schlüssel eintragen</button></div>` : ''}
-    ${hasMsgs ? '' : `<div class="quick">
+      : 'Für den Chat mit Claude brauchst du einen Anthropic-API-Schlüssel (console.anthropic.com → API Keys).'} Er wird nur auf diesem Gerät gespeichert.<br><button class="primary" style="margin-top:10px" data-action="settings">Schlüssel eintragen</button></div>` : ''}
+    ${hasMsgs ? '' : `<span class="section-label">Frag zum Beispiel</span><div class="quick">
       <button data-action="quick" data-q="Macht mein Plan Sinn? Was würdest du verbessern?">Macht mein Plan Sinn?</button>
       <button data-action="quick" data-q="Welche Übungen fehlen mir für einen guten Ganzkörperausgleich? Schlag mir einen verbesserten Plan vor.">Was fehlt mir?</button>
       <button data-action="quick" data-q="Wie sollte ich Gewicht und Wiederholungen in den nächsten Wochen steigern?">Wie steigern?</button>
@@ -436,12 +459,12 @@ function renderChat() {
     </div>`}
     <div class="chat">${bubbles.join('')}</div>
     ${chatError ? `<div class="card warn small" style="margin-top:10px"><b>Fehler</b><br>${esc(chatError)}<br><span class="muted">Deine Nachricht wurde nicht gespeichert, du kannst es einfach nochmal schicken.</span></div>` : ''}
-    ${pendingProposal ? `<div class="card proposal" style="margin-top:12px"><b>📋 Planvorschlag</b><p class="small">${esc(pendingProposal.summary || '')}</p>
+    ${pendingProposal ? `<div class="card proposal" style="margin-top:12px"><span class="section-label">Planvorschlag</span><p class="small">${esc(pendingProposal.summary || '')}</p>
       <pre class="small muted" style="white-space:pre-wrap">${esc(planAsText(pendingProposal.days))}</pre>
-      <div class="row"><button class="primary" data-action="apply-proposal">Übernehmen</button><button data-action="discard-proposal">Verwerfen</button></div></div>` : ''}
+      <div class="btn-row"><button data-action="discard-proposal">Verwerfen</button><button class="primary" data-action="apply-proposal">Übernehmen</button></div></div>` : ''}
     <div class="chat-input">
       <textarea id="chat-in" rows="1" placeholder="Frag deinen Coach…" ${chatBusy ? 'disabled' : ''}></textarea>
-      <button class="primary" data-action="chat-send" ${chatBusy || noKey ? 'disabled' : ''}>➤</button>
+      <button class="primary" data-action="chat-send" ${chatBusy || noKey ? 'disabled' : ''}>Senden</button>
     </div>
     ${hasMsgs ? '<button class="ghost small muted" data-action="chat-clear">Verlauf löschen</button>' : ''}`;
   const ta = document.getElementById('chat-in');
@@ -504,7 +527,7 @@ function settingsModal() {
 
     <h3>Audio</h3>
     <label class="toggle"><input type="checkbox" id="s-intro" ${s.settings.audioIntro ? 'checked' : ''}> Anleitung beim ersten Satz einer Übung am Tag vorlesen</label>
-    <label class="toggle"><input type="checkbox" id="s-mix" ${s.settings.bgTimer ? '' : 'checked'}> 🎵 Musik (z. B. Spotify) weiterlaufen lassen</label>
+    <label class="toggle"><input type="checkbox" id="s-mix" ${s.settings.bgTimer ? '' : 'checked'}> Musik (z. B. Spotify) weiterlaufen lassen</label>
     <p class="muted small">An: Deine Musik läuft weiter, die Ansagen kommen darüber (Musik wird dabei kurz leiser). Der Pausen-Timer piept dann nur bei offenem Bildschirm – der bleibt im Training ohnehin an.<br>Aus: Der Pausen-Timer piept auch bei gesperrtem iPhone, pausiert dafür aber deine Musik.</p>
     <label class="toggle"><input type="checkbox" id="s-wake" ${s.settings.wakeLock ? 'checked' : ''}> Bildschirm während des Trainings anlassen</label>
     <label class="f"><span>Sprachausgabe</span><select id="s-engine">
@@ -522,7 +545,7 @@ function settingsModal() {
       <p class="muted">Danach die App ganz schließen und neu öffnen, hier die neue Stimme wählen und mit „Stimme testen" anhören. Siri-Stimmen stehen Web-Apps leider nicht zur Verfügung.</p>
     </details>
     <label class="f"><span>Sprechtempo: <b id="rate-v">${s.settings.rate}</b></span><input type="range" id="s-rate" min="0.7" max="1.3" step="0.05" value="${s.settings.rate}"></label>
-    <button data-action="test-voice">🔊 Stimme testen</button>
+    <button style="width:100%" data-action="test-voice">Stimme testen</button>
 
     <h3>Coach (KI)</h3>
     <label class="f"><span>Anbieter</span><select id="s-prov">
@@ -531,23 +554,23 @@ function settingsModal() {
     <label class="f"><span>Gemini API-Schlüssel</span><input id="s-gkey" type="password" autocomplete="off" value="${esc(s.settings.geminiKey)}" placeholder="AIza…"></label>
     <p class="muted small">Kostenlos unter aistudio.google.com → „Get API key" → „Create API key". Hinweis: Im kostenlosen Kontingent darf Google die Chats zur Verbesserung seiner Modelle verwenden.</p>
     <label class="f"><span>Gemini-Modell</span><input id="s-gmodel" list="gmodels" value="${esc(s.settings.geminiModel)}"><datalist id="gmodels"></datalist></label>
-    <button data-action="test-gemini">Gemini-Verbindung testen</button> <span id="gtest" class="small"></span>
+    <button style="width:100%" data-action="test-gemini">Gemini-Verbindung testen</button> <p id="gtest" class="small"></p>
     <label class="f"><span>Anthropic API-Schlüssel (für Claude)</span><input id="s-key" type="password" autocomplete="off" value="${esc(s.settings.apiKey)}" placeholder="sk-ant-…"></label>
     <p class="muted small">Schlüssel bleiben nur auf diesem Gerät und gehen direkt an den jeweiligen Anbieter.</p>
 
     <button class="primary big" data-action="save-settings" style="margin-top:10px">Speichern</button>
 
     <h3>Daten</h3>
-    <div class="row wrap">
+    <div class="btn-row">
       <button data-action="export">Sichern (JSON)</button>
       <label class="btn">Wiederherstellen<input type="file" id="import" accept="application/json" hidden></label>
-      <button class="danger" data-action="reset">Alles zurücksetzen</button>
     </div>
+    <button class="danger" style="width:100%;margin-top:6px" data-action="reset">Alles zurücksetzen</button>
     <p class="muted small">Plan und Trainingsverlauf liegen nur in diesem Browser. Sichere sie ab und zu.</p>
 
     <h3>App-Version</h3>
     <div class="row"><span class="grow">Version <b>${APP_VERSION}</b> <span id="ver-remote" class="muted small"></span></span>
-    <button data-action="force-reload">⟳ Neu von GitHub laden</button></div>
+    <button data-action="force-reload">Neu laden</button></div>
     <p class="muted small">Lädt alle App-Dateien frisch von GitHub. Dein Plan, Verlauf und deine Schlüssel bleiben erhalten.</p>`);
   remoteVersion().then(v => { const el = document.getElementById('ver-remote'); if (el && v) el.textContent = v === APP_VERSION ? '(aktuell)' : `(neu verfügbar: ${v})`; });
   document.getElementById('s-rate').addEventListener('input', e => { document.getElementById('rate-v').textContent = e.target.value; });
@@ -561,7 +584,7 @@ function settingsModal() {
 // ---------------------------------------------------------------- Modal
 function openModal(title, html) {
   $modal.innerHTML = `<div class="modal-bg" data-action="modal-bg"><div class="modal" role="dialog" aria-label="${esc(title)}">
-    <div class="mh"><h2>${esc(title)}</h2><button class="ghost" data-action="close">✕</button></div>${html}</div></div>`;
+    <div class="mh"><h2>${esc(title)}</h2><button data-action="close" aria-label="Schließen">✕</button></div>${html}</div></div>`;
   document.body.style.overflow = 'hidden';
 }
 function closeModal() { $modal.innerHTML = ''; document.body.style.overflow = ''; }
@@ -589,7 +612,7 @@ document.addEventListener('click', e => {
     case 'pick': {
       if (d.swap) update(s => { const it = s.days[d.day].items.find(x => x.uid === d.swap); Object.assign(it, { ...newItem(d.id), uid: it.uid }); });
       else addToDay(d.day, d.id);
-      closeModal(); render(); toast(`${exById(d.id).name} → ${DAYS.find(x => x.key === d.day).name}`);
+      closeModal(); render(); toast(`${exById(d.id).name} · ${DAYS.find(x => x.key === d.day).name}`);
       break;
     }
     case 'save-item': update(s => {
@@ -603,14 +626,14 @@ document.addEventListener('click', e => {
     case 'swap-item': pickerModal(d.day, d.uid); break;
     case 'del-item': update(s => { s.days[d.day].items = s.days[d.day].items.filter(x => x.uid !== d.uid); if (!s.days[d.day].items.length) s.days[d.day].title = 'Ruhetag'; }); closeModal(); render(); break;
     case 'move': update(s => { const arr = s.days[d.day].items; const i = +d.i, j = i + +d.dir; [arr[i], arr[j]] = [arr[j], arr[i]]; }); render(); break;
-    case 'copy-day': openModal('Tag kopieren nach…', DAYS.filter(x => x.key !== d.day).map(x => `<button style="width:100%;justify-content:flex-start;margin:4px 0" data-action="copy-to" data-from="${d.day}" data-to="${x.key}"><b style="width:34px;display:inline-block">${x.short}</b> ${esc(get().days[x.key].title)}</button>`).join('') + '<p class="muted small">Der Zieltag wird ersetzt.</p>'); break;
+    case 'copy-day': openModal('Tag kopieren nach…', '<div class="btn-list">' + DAYS.filter(x => x.key !== d.day).map(x => `<button data-action="copy-to" data-from="${d.day}" data-to="${x.key}"><span class="d">${x.short}</span> ${esc(get().days[x.key].title)}</button>`).join('') + '</div><p class="note">Der Zieltag wird ersetzt.</p>'); break;
     case 'copy-to': update(s => { const src = s.days[d.from]; s.days[d.to] = { title: src.title, items: src.items.map(it => ({ ...it, uid: uid() })) }; }); closeModal(); render(); break;
     case 'start': startWorkout(d.day); break;
     case 'fav': {
       toggleFav(d.id);
       if (d.detail) detailModal(d.id);
       else render();
-      toast(isFav(d.id) ? '⭐ Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
+      toast(isFav(d.id) ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
       break;
     }
     case 'clear-plan': if (confirm('Alle Übungen aus dem Wochenplan entfernen? Favoriten und Verlauf bleiben.')) { update(s => { for (const k in s.days) s.days[k] = { title: 'Ruhetag', items: [] }; }); render(); } break;
@@ -656,7 +679,7 @@ document.addEventListener('click', e => {
     case 'discard-proposal': pendingProposal = null; renderChat(); break;
     // Einstellungen
     case 'test-voice': audio.unlock(); update(s => { Object.assign(s.settings, { voice: v('s-voice'), rate: Number(v('s-rate')), ttsEngine: v('s-engine'), geminiVoice: v('s-gvoice'), geminiKey: v('s-gkey').trim() }); });
-      audio.speak('Hallo! So klingt deine Trainingsstimme. Füße hüftbreit, Bauch fest.').then(() => { const e = document.getElementById('tts-err'); if (e) e.textContent = audio.lastTtsError ? `⚠️ Gemini-Stimme ging nicht (${audio.lastTtsError}), es lief die iPhone-Stimme.` : ''; }); break;
+      audio.speak('Hallo! So klingt deine Trainingsstimme. Füße hüftbreit, Bauch fest.').then(() => { const e = document.getElementById('tts-err'); if (e) e.textContent = audio.lastTtsError ? `Achtung: Gemini-Stimme ging nicht (${audio.lastTtsError}), es lief die iPhone-Stimme.` : ''; }); break;
     case 'save-settings': update(s => {
       s.profile = { goal: v('p-goal'), level: v('p-level'), equipment: v('p-eq'), limits: v('p-lim') };
       Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), voice: v('s-voice'), ttsEngine: v('s-engine'), geminiVoice: v('s-gvoice'), rate: Number(v('s-rate')), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
@@ -672,8 +695,8 @@ document.addEventListener('click', e => {
       chat.testGemini(document.getElementById('s-gkey').value.trim()).then(models => {
         document.getElementById('gmodels').innerHTML = models.map(m => `<option value="${esc(m)}">`).join('');
         const want = document.getElementById('s-gmodel').value.trim();
-        out.textContent = models.includes(want) ? ` ✅ Schlüssel ok, Modell „${want}" verfügbar.` : ` ⚠️ Schlüssel ok, aber „${want}" nicht gefunden. Verfügbar z. B.: ${models.filter(m => m.includes('flash')).slice(0, 4).join(', ')}`;
-      }).catch(err => { out.textContent = ' ❌ ' + (err?.message || err); });
+        out.textContent = models.includes(want) ? `Schlüssel ok, Modell „${want}" verfügbar.` : `Achtung: Schlüssel ok, aber „${want}" nicht gefunden. Verfügbar z. B.: ${models.filter(m => m.includes('flash')).slice(0, 4).join(', ')}`;
+      }).catch(err => { out.textContent = 'Fehler: ' + (err?.message || err); });
       break;
     }
     case 'force-reload': forceReload(); break;

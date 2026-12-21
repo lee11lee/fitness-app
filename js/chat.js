@@ -119,7 +119,7 @@ function runTool(name, a, onProposal) {
       defaults: { sets: a.saetze || 3, reps: String(a.wdh || '10'), weight: Number(a.gewicht) || 0, rest: a.pause || 90 },
     };
     update(s => s.custom.push(ex));
-    return { ok: true, text: `Angelegt mit ID: ${ex.id}`, info: `➕ Neue Übung angelegt: ${ex.name}` };
+    return { ok: true, text: `Angelegt mit ID: ${ex.id}`, info: `Neue Übung angelegt: ${ex.name}` };
   }
   if (name === FAV_TOOL.name) {
     const ex = exById(a.id);
@@ -134,7 +134,7 @@ function runTool(name, a, onProposal) {
 function toolLabel(name, a) {
   a = a || {};
   if (name === PLAN_TOOL.name) return { plan: a.zusammenfassung || '' };
-  if (name === NEW_EX_TOOL.name) return { info: `➕ Neue Übung angelegt: ${a.name || ''}`, exName: a.name };
+  if (name === NEW_EX_TOOL.name) return { info: `Neue Übung angelegt: ${a.name || ''}`, exName: a.name };
   if (name === FAV_TOOL.name) return { info: `${a.favorit ? '⭐ Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt'}: ${exById(a.id)?.name || a.id}` };
   return { info: name };
 }

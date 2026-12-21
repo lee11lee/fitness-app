@@ -23,3 +23,4 @@ python3 -m http.server 8000
 ```
 
 Bilder: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense / Public Domain).
+Schrift: [Barlow](https://github.com/jpt/barlow) (SIL Open Font License), liegt in `fonts/`.
