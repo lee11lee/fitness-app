@@ -122,6 +122,8 @@ select { background-image: linear-gradient(45deg, transparent 50%, var(--ink-dim
 select[multiple] { background-image: none; padding: 4px; }
 select option { background: var(--bg); color: var(--ink); }
 textarea { resize: vertical; }
+input.secret { -webkit-text-security: disc; }
+input.secret:focus { -webkit-text-security: none; }
 input[type=range] { border: 0; padding: 0; height: 28px; background: none; }
 input[type=range]::-webkit-slider-runnable-track { height: 1px; background: var(--hair-strong); }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -10px; background: var(--accent); border: 1px solid var(--ink); }
