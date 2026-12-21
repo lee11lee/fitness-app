@@ -175,9 +175,12 @@ function detailModal(id) {
   const imgs = imgUrls(ex);
   const vid = videoLink(ex);
   const vId = ytId(vid);
+  const clip = vId && navigator.onLine !== false ? videos.clipFor(ex.id, vId) : null;
   openModal(ex.name, `<div data-detail="${esc(ex.id)}"></div>
-    ${imgs.length > 1 ? `<div class="ex-imgs anim loop" data-action="loop-toggle"><span class="badge">Bewegung</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
-    <p class="note" style="margin:6px 0 0">Start- und Endposition im Wechsel. Antippen zum Anhalten.</p>`
+    ${clip ? `<div class="ex-imgs anim loop ex-clip" data-clip="${clip.v}" data-s="${clip.s}" data-e="${clip.e}"><span class="badge">Video</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}<div class="clip-slot"></div></div>
+    <p class="note" style="margin:6px 0 0">Ausschnitt aus dem Video unten (${clip.s}–${clip.e} s), stumm in Schleife. Antippen zum Anhalten. <a href="#" data-action="redo-clip" data-id="${ex.id}">Passt nicht? Anderen Ausschnitt suchen</a></p>`
+    : imgs.length > 1 ? `<div class="ex-imgs anim loop" data-action="loop-toggle"><span class="badge">Bewegung</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
+    <p class="note" style="margin:6px 0 0">${videos.isFindingClip(ex.id) ? 'Suche den passenden Ausschnitt im Video …' : 'Start- und Endposition im Wechsel. Antippen zum Anhalten.'}</p>`
     : imgs.length ? `<div class="ex-imgs anim"><img src="${imgs[0]}" alt=""></div>` : ''}
     ${ex.equipment || ex.level || ex.pattern ? `<div class="facts">
       ${ex.equipment ? `<div><div class="pl">Gerät</div><div class="pv">${esc(ex.equipment)}</div></div>` : ''}
@@ -212,6 +215,13 @@ function detailModal(id) {
     <p class="muted small">Körperkarte: js-rich-body-highlighter (MIT-Lizenz).</p>`);
   initBodyMap($modal);
   videos.mountPlayers($modal);
+  videos.mountClips($modal);
+  if (vId && !clip && videos.canFindClip(ex.id, vId)) {
+    const refresh = () => { if ($modal.querySelector(`[data-detail="${CSS.escape(ex.id)}"]`)) { const sc = modalScroll(); detailModal(ex.id); modalScroll(sc); } };
+    videos.findClip(ex, vId).then(refresh, refresh);
+    refresh();
+    return;
+  }
   if (!vid && videos.canSearch() && !autoVideoTried.has(ex.id)) { autoVideoTried.add(ex.id); searchVideo(ex); }
 }
 
@@ -675,6 +685,16 @@ document.addEventListener('click', e => {
     case 'modal-bg': if (e.target === el) closeModal(); break;
     case 'stop-speaking': audio.stopSpeaking(); break;
     case 'close': closeModal(); break;
+    case 'redo-clip': {
+      e.preventDefault();
+      const ex = exById(d.id), vId = ytId(videoLink(ex)), old = videos.clipFor(d.id, vId);
+      if (!ex || !vId || !get().settings.geminiKey) break;
+      update(s => { delete s.clips?.[d.id]; });
+      const refresh = () => { if ($modal.querySelector(`[data-detail="${CSS.escape(d.id)}"]`)) { const sc = modalScroll(); detailModal(d.id); modalScroll(sc); } };
+      videos.findClip(ex, vId, old).then(c => { if (!c) toast('Keinen anderen Ausschnitt gefunden'); refresh(); }, err => { toast('Ausschnitt: ' + (err?.message || err).slice(0, 120)); refresh(); });
+      refresh();
+      break;
+    }
     case 'loop-toggle': { el.classList.toggle('paused'); const b = el.querySelector('.badge'); if (b) b.textContent = el.classList.contains('paused') ? 'Angehalten' : 'Bewegung'; break; }
     case 'go': go(d.tab); break;
     case 'settings': settingsModal(); break;

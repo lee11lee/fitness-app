@@ -121,3 +121,93 @@ export function mountPlayers(root) {
     }).catch(() => { if (el.isConnected) plainIframe(el, id); });
   }
 }
+
+// ---------------------------------------------------------------- Bewegungs-Ausschnitt
+// Gemini schaut sich das YouTube-Video an (YouTube-Link als Eingabe) und nennt die paar Sekunden,
+// in denen die Übung am saubersten vorgeführt wird. Das Ergebnis wird je Übung gespeichert;
+// der Ausschnitt läuft dann stumm in Schleife im eingebetteten Player. Nichts wird heruntergeladen.
+const clipRunning = new Map();
+
+export function clipFor(exId, vId) {
+  const c = get().clips?.[exId];
+  return c && c.v === vId && c.e > c.s ? c : null;
+}
+// Fehlversuche nicht ständig wiederholen (kostet Kontingent): frühestens nach 12 Stunden erneut.
+function recentlyFailed(exId, vId) {
+  const c = get().clips?.[exId];
+  return c && c.v === vId && c.fail && Date.now() - c.fail < 12 * 3600e3;
+}
+export const canFindClip = (exId, vId) => !!get().settings.geminiKey && navigator.onLine !== false && !clipFor(exId, vId) && !recentlyFailed(exId, vId) && !clipRunning.has(exId);
+
+function clipPrompt(ex, avoid) {
+  const name = ex.en ? `${ex.name} (englisch: ${ex.en})` : ex.name;
+  return `Das Video ist eine Anleitung zur Übung "${name}". Finde den Abschnitt, in dem die Übung selbst am deutlichsten vorgeführt wird: ` +
+    'eine Person macht 1 bis 3 saubere Wiederholungen, gut sichtbar, möglichst ohne Texttafeln, Schnitte, Zeitlupe oder Nahaufnahmen von Gesicht oder Händen. ' +
+    'Der Abschnitt soll 3 bis 8 Sekunden lang sein und genau am Anfang einer Wiederholung beginnen. ' +
+    'Antworte NUR mit Start und Ende in Sekunden ab Videobeginn, als ganze Zahlen im Format START-ENDE, zum Beispiel 42-48. ' +
+    'Wenn das Video die Übung gar nicht vorführt, antworte nur mit KEINE.' +
+    (avoid ? ` Der Abschnitt ${avoid.s}-${avoid.e} war nicht gut, nimm einen anderen.` : '');
+}
+
+export function findClip(ex, vId, avoid = null) {
+  if (clipRunning.has(ex.id)) return clipRunning.get(ex.id);
+  const key = get().settings.geminiKey;
+  const body = JSON.stringify({
+    contents: [{ role: 'user', parts: [{ file_data: { file_uri: 'https://www.youtube.com/watch?v=' + vId } }, { text: clipPrompt(ex, avoid) }] }],
+    generationConfig: { temperature: avoid ? 0.7 : 0 },
+  });
+  let text = '';
+  const p = geminiRequest(key, MODELS, body, t => { text += t; }, () => {}).then(() => {
+    const m = text.match(/(\d+(?:[.,]\d+)?)\s*[-–]\s*(\d+(?:[.,]\d+)?)/);
+    let s = m ? parseFloat(m[1].replace(',', '.')) : NaN, e = m ? parseFloat(m[2].replace(',', '.')) : NaN;
+    if (!(e > s) || e - s > 15) { update(st => { st.clips = st.clips || {}; st.clips[ex.id] = { v: vId, fail: Date.now() }; }); return null; }
+    if (e - s < 2) e = s + 3;
+    const clip = { v: vId, s: Math.max(0, Math.round(s)), e: Math.round(e) };
+    update(st => { st.clips = st.clips || {}; st.clips[ex.id] = clip; });
+    return clip;
+  }).catch(err => { update(st => { st.clips = st.clips || {}; st.clips[ex.id] = { v: vId, fail: Date.now() }; }); throw err; })
+    .finally(() => clipRunning.delete(ex.id));
+  clipRunning.set(ex.id, p);
+  return p;
+}
+export const isFindingClip = id => clipRunning.has(id);
+
+// Ersetzt <div data-clip="ID" data-s data-e> durch einen stummen Player ohne Bedienelemente, der den
+// Ausschnitt endlos wiederholt. Bis er läuft (oder offline) bleiben die Fotos darunter sichtbar.
+export function mountClips(root) {
+  for (const box of root.querySelectorAll('[data-clip]')) {
+    const id = box.dataset.clip, s = +box.dataset.s, e = +box.dataset.e;
+    box.removeAttribute('data-clip');
+    const slot = box.querySelector('.clip-slot');
+    loadApi().then(YT => {
+      if (!slot?.isConnected) return;
+      let timer = null;
+      const player = new YT.Player(slot, {
+        videoId: id,
+        host: 'https://www.youtube-nocookie.com',
+        playerVars: { playsinline: 1, mute: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, start: s, end: e, autoplay: 1 },
+        events: {
+          onReady: ev => { ev.target.mute(); ev.target.seekTo(s, true); ev.target.playVideo(); },
+          onStateChange: ev => {
+            if (ev.data === YT.PlayerState.PLAYING) {
+              box.classList.add('playing');
+              clearInterval(timer);
+              // Eigene Schleife: am Ende zurück zum Start, ohne dass YouTube Vorschläge einblendet.
+              timer = setInterval(() => {
+                if (!box.isConnected) return clearInterval(timer);
+                try { if (player.getCurrentTime() >= e - 0.15) player.seekTo(s, true); } catch { }
+              }, 100);
+            }
+            if (ev.data === YT.PlayerState.ENDED) { player.seekTo(s, true); player.playVideo(); }
+          },
+        },
+      });
+      box.addEventListener('click', () => {
+        if (!box.classList.contains('playing')) return;
+        const paused = box.classList.toggle('paused');
+        try { paused ? player.pauseVideo() : player.playVideo(); } catch { }
+        const b = box.querySelector('.badge'); if (b) b.textContent = paused ? 'Angehalten' : 'Video';
+      });
+    }).catch(() => { });
+  }
+}
