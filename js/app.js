@@ -1,6 +1,6 @@
 import { MUSCLES, PATTERNS, imgUrls as ownImgUrls, youtubeSearchUrl } from './exercises.js';
 import { anatomyHtml, initBodyMap, handleBodyMapAction } from './bodymap.js';
-import { MOTIONS } from './motions.js';
+import { MOTIONS3D } from './motions3d.js';
 import * as store from './store.js';
 import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, uid, isFav, toggleFav } from './store.js';
 import { analyze, fmt, planAsText } from './analysis.js';
@@ -197,7 +197,7 @@ function detailModal(id) {
   const vId = ytId(vid);
   const clip = vId && navigator.onLine !== false ? videos.clipFor(ex.id, vId) : null;
   const clipFail = vId && !clip ? videos.clipFailure(ex.id, vId) : null;
-  const mo = MOTIONS[ex.id];
+  const mo = MOTIONS3D[ex.id];
   openModal(ex.name, `<div data-detail="${esc(ex.id)}"></div>
     ${mo ? `<div class="m3d">
       <div class="m3d-stage"></div>
@@ -247,11 +247,11 @@ function detailModal(id) {
     ${ex.custom ? `<div class="btn-row" style="margin-top:14px"><button data-action="edit-custom" data-id="${ex.id}">Bearbeiten</button><button class="danger" data-action="del-custom" data-id="${ex.id}">Löschen</button></div>` : ''}
     ${ex.custom && ex.photo && !ex.imageUrl ? `<p class="muted small" style="margin-top:16px">Foto automatisch zugeordnet, aus free-exercise-db (Public Domain). <a href="#" data-action="drop-photo" data-id="${ex.id}">Foto passt nicht</a></p>` : ''}
     ${ex.custom ? (ex.byCoach ? '<p class="muted small" style="margin-top:16px">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : '') : '<p class="muted small" style="margin-top:16px">Bilder: free-exercise-db (Public Domain).</p>'}
-    <p class="muted small">Körperkarte: js-rich-body-highlighter (MIT-Lizenz).${mo ? ' Bewegungsanimation: selbst gezeichnet.' : ''}</p>`);
+    <p class="muted small">Körperkarte: js-rich-body-highlighter (MIT-Lizenz).${mo ? ' 3D-Muskelmodell: BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan (vereinfacht und animiert).' : ''}</p>`);
   initBodyMap($modal);
   const m3d = $modal.querySelector('.m3d');
-  if (m3d) import('./anatomy2d.js').then(m => { m3d.ctl = m.mount2d(m3d, ex, mo); })
-    .catch(() => { m3d.innerHTML = '<p class="muted small">Die 3D-Ansicht läuft auf diesem Gerät nicht.</p>'; });
+  if (m3d) import('./muscle3d.js').then(m => m.mount3d(m3d, ex)).then(c => { m3d.ctl = c; })
+    .catch(e => { console.warn(e); m3d.innerHTML = '<p class="muted small" style="padding:10px">Das 3D-Muskelmodell läuft auf diesem Gerät nicht.</p>'; });
   videos.mountPlayers($modal);
   videos.mountClips($modal);
   if (vId && !clip && videos.canFindClip(ex.id, vId)) {
