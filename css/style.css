@@ -42,7 +42,6 @@ body { padding-top: var(--hdr-h, calc(64px + var(--safe-t))); padding-bottom: ca
 /* iOS 27 (Home-Bildschirm-App, black-translucent): Der Layout-Bereich ist um die Statusleisten-Höhe
    zu kurz (innerHeight 793 statt 852), gezeichnet wird aber ab Bildschirmoberkante. Fixierte Elemente
    unten (bottom: 0) enden deshalb 59 pt zu früh. 100lvh ist die echte Höhe, 100dvh die gemeldete. */
-@media (display-mode: standalone) { :root { --gap-b: max(0px, calc(100lvh - 100dvh)); } }
 ::selection { background: var(--accent); color: var(--on-accent); }
 a { color: var(--accent); }
 b, strong { font-weight: 600; color: var(--ink); }
