@@ -775,8 +775,13 @@ export const EXERCISES = [
 ];
 
 export const IMG_BASE = 'img/';
+// Fotos für eigene Übungen kommen direkt aus der freien Sammlung (feste Version, damit Links nicht brechen).
+export const PHOTO_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1/exercises/';
 export function imgUrls(ex) {
-  if (ex.custom) return ex.imageUrl ? [ex.imageUrl] : [];
+  if (ex.custom) {
+    if (ex.imageUrl) return [ex.imageUrl];
+    return ex.photo ? [0, 1].map(i => `${PHOTO_BASE}${encodeURIComponent(ex.photo)}/${i}.jpg`) : [];
+  }
   return [`${IMG_BASE}${ex.img}/0.jpg`, `${IMG_BASE}${ex.img}/1.jpg`];
 }
 export function youtubeSearchUrl(ex) {
