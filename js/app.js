@@ -51,8 +51,9 @@ function headerMeta() {
   if (tab === 'chat') return chat.providerName();
   return '';
 }
-function go(t) { tab = t; history.replaceState(null, '', '#' + t); render(); $view.scrollTo(0, 0); }
+function go(t) { tab = t; history.replaceState(null, '', '#' + t); render(); window.scrollTo(0, 0); }
 function render() {
+  applyTheme();
   $title.textContent = TITLES[tab] || '';
   $meta.textContent = headerMeta();
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -507,13 +508,13 @@ async function sendChat(text) {
   if (!msg || chatBusy) return;
   chatError = '';
   chatBusy = true; streamingText = '';
-  renderChat(); $view.scrollTo(0, $view.scrollHeight);
+  renderChat(); window.scrollTo(0, document.body.scrollHeight);
   try {
     await chat.send(msg, {
       onText: t => {
         streamingText += t;
         const el = document.getElementById('stream');
-        if (el) { el.innerHTML = mdLite(streamingText); $view.scrollTo(0, $view.scrollHeight); }
+        if (el) { el.innerHTML = mdLite(streamingText); window.scrollTo(0, document.body.scrollHeight); }
       },
       onProposal: p => { pendingProposal = p; },
     });
@@ -522,13 +523,17 @@ async function sendChat(text) {
     console.error(e);
   }
   chatBusy = false; streamingText = '';
-  if (tab === 'chat') { renderChat(); $view.scrollTo(0, $view.scrollHeight); }
+  if (tab === 'chat') { renderChat(); window.scrollTo(0, document.body.scrollHeight); }
 }
 
 // ---------------------------------------------------------------- Einstellungen
 function settingsModal() {
   const s = get();
   openModal('Einstellungen', `
+    <h3>Darstellung</h3>
+    <div class="swatches">${THEMES.map(([k, name, bg, ink, acc]) => `<button class="swatch ${themeKey() === k ? 'on' : ''}" data-action="theme" data-t="${k}" style="--sw-bg:${bg};--sw-ink:${ink};--sw-acc:${acc}"><i></i>${esc(name)}</button>`).join('')}</div>
+    <p class="note">Wird sofort übernommen.</p>
+
     <h3>Profil (für den Coach)</h3>
     <label class="f"><span>Ziel</span><input id="p-goal" value="${esc(s.profile.goal)}"></label>
     <label class="f"><span>Niveau</span><input id="p-level" value="${esc(s.profile.level)}"></label>
@@ -600,6 +605,31 @@ document.addEventListener('change', e => {
 
 // Haptik bei jedem Tipp, und eine schwebende Taste, um eine laufende Ansage abzubrechen.
 installHaptics();
+
+// Farbvariante
+const THEMES = [['messing', 'Graphit & Messing', '#1C1C1E', '#E9E3D7', '#C8A468'], ['salbei', 'Schiefer & Salbei', '#1D2021', '#DEE4DF', '#9CB9A0'], ['terrakotta', 'Anthrazit & Terrakotta', '#211F1E', '#EEE4DA', '#D27E59'], ['eis', 'Tinte & Eisblau', '#1A1D22', '#DCE3EC', '#8FB5DC'], ['champagner', 'Basalt & Champagner', '#202020', '#F1EEE7', '#E2D1AC'], ['petrol', 'Kohle & Petrol', '#1B1F1F', '#DFE7E5', '#56A8A4'], ['rose', 'Rauch & Rosé', '#211E20', '#EFE6E8', '#D99CA3'], ['limette', 'Grafit & Limette', '#1C1D1B', '#E6E8E1', '#C3DE62']];
+function themeKey() { const t = get().settings.theme; return THEMES.some(x => x[0] === t) ? t : THEMES[0][0]; }
+function applyTheme() {
+  const t = themeKey();
+  if (t === THEMES[0][0]) delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', THEMES.find(x => x[0] === t)[2]);
+}
+applyTheme();
+
+// Höhe der fixierten Kopfzeile messen, damit der Inhalt direkt darunter beginnt.
+{ const hdr = document.querySelector('header.top'); const setH = () => document.body.style.setProperty('--hdr-h', hdr.offsetHeight + 'px'); setH(); new ResizeObserver(setH).observe(hdr); }
+
+// Sichtbares Drück-Feedback: Element kurz einfärben, auch nach dem Loslassen noch einen Moment.
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest?.('button, .btn, .lib-item, .ex-row, .fav-strip > div');
+  if (!el) return;
+  el.classList.add('pressed');
+  const off = () => setTimeout(() => el.classList.remove('pressed'), 160);
+  el.addEventListener('pointerup', off, { once: true });
+  el.addEventListener('pointercancel', () => el.classList.remove('pressed'), { once: true });
+  el.addEventListener('pointerleave', () => el.classList.remove('pressed'), { once: true });
+}, { passive: true });
+document.addEventListener('touchstart', () => { }, { passive: true }); // aktiviert :active in iOS Safari
 {
   const b = document.createElement('button');
   b.id = 'speak-stop';
@@ -649,9 +679,16 @@ document.addEventListener('click', e => {
     case 'start': startWorkout(d.day); break;
     case 'fav': {
       toggleFav(d.id);
-      if (d.detail) detailModal(d.id);
-      else render();
-      toast(isFav(d.id) ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
+      const on = isFav(d.id);
+      if (d.detail) { // Detailfenster neu aufbauen, Scrollposition behalten
+        const sc = $modal.querySelector('.modal')?.scrollTop || 0;
+        detailModal(d.id);
+        const m = $modal.querySelector('.modal'); if (m) m.scrollTop = sc;
+      } else if (tab === 'library' && libFilter.muscle !== 'fav') { // nur Stern umschalten, Liste nicht neu sortieren (sonst springt die Seite)
+        el.classList.toggle('on', on); el.textContent = on ? '★' : '☆';
+        const chip = $view.querySelector('[data-m="fav"]'); if (chip) chip.textContent = `★ Favoriten · ${get().favs.length}`;
+      } else { const y = window.scrollY; render(); window.scrollTo(0, y); }
+      toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
       break;
     }
     case 'clear-plan': if (confirm('Alle Übungen aus dem Wochenplan entfernen? Favoriten und Verlauf bleiben.')) { update(s => { for (const k in s.days) s.days[k] = { title: 'Ruhetag', items: [] }; }); render(); } break;
@@ -699,6 +736,7 @@ document.addEventListener('click', e => {
     // Einstellungen
     case 'test-voice': audio.unlock(); update(s => { Object.assign(s.settings, { geminiVoice: v('s-gvoice'), geminiKey: v('s-gkey').trim() }); });
       audio.speak('Hallo! So klingt deine Trainingsstimme. Füße hüftbreit, Bauch fest.').then(() => { const e = document.getElementById('tts-err'); if (e) e.textContent = audio.lastTtsError ? `Achtung: Gemini-Stimme ging nicht (${audio.lastTtsError}).` : ''; }); break;
+    case 'theme': update(s => { s.settings.theme = d.t; }); applyTheme(); document.querySelectorAll('.swatch').forEach(b => b.classList.toggle('on', b.dataset.t === d.t)); break;
     case 'save-settings': update(s => {
       s.profile = { goal: v('p-goal'), level: v('p-level'), equipment: v('p-eq'), limits: v('p-lim') };
       Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), geminiVoice: v('s-gvoice'), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });

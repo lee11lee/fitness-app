@@ -207,11 +207,12 @@ export async function mount(el, ex, { style = 'muscle' } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.setClearColor(0x000000);
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#000';
+  renderer.setClearColor(new THREE.Color(bg));
   stage.prepend(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x000000, M.dist + 1.5, M.dist + 5);
+  scene.fog = new THREE.Fog(new THREE.Color(bg), M.dist + 1.5, M.dist + 5);
   scene.add(new THREE.HemisphereLight(0xfff1e0, 0x1a1410, 1.35));
   const key = new THREE.DirectionalLight(0xffffff, 1.9); key.position.set(2.5, 4, 3); scene.add(key);
   const rim = new THREE.DirectionalLight(0xE3CCAE, 1.1); rim.position.set(-3, 2, -3); scene.add(rim);
