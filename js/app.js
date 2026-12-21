@@ -539,11 +539,11 @@ function settingsModal() {
     <label class="f"><span>Anbieter</span><select id="s-prov">
       <option value="gemini" ${s.settings.provider === 'gemini' ? 'selected' : ''}>Google Gemini (kostenloses Kontingent)</option>
       <option value="claude" ${s.settings.provider === 'claude' ? 'selected' : ''}>Anthropic Claude</option></select></label>
-    <label class="f"><span>Gemini API-Schlüssel</span><input id="s-gkey" type="password" autocomplete="off" value="${esc(s.settings.geminiKey)}" placeholder="AIza…"></label>
+    <label class="f"><span>Gemini API-Schlüssel</span><input id="s-gkey" class="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" value="${esc(s.settings.geminiKey)}" placeholder="AIza…"></label>
     <p class="muted small">Kostenlos unter aistudio.google.com → „Get API key" → „Create API key". Hinweis: Im kostenlosen Kontingent darf Google die Chats zur Verbesserung seiner Modelle verwenden.</p>
     <label class="f"><span>Gemini-Modell</span><input id="s-gmodel" list="gmodels" value="${esc(s.settings.geminiModel)}"><datalist id="gmodels"></datalist></label>
     <button style="width:100%" data-action="test-gemini">Gemini-Verbindung testen</button> <p id="gtest" class="small"></p>
-    <label class="f"><span>Anthropic API-Schlüssel (für Claude)</span><input id="s-key" type="password" autocomplete="off" value="${esc(s.settings.apiKey)}" placeholder="sk-ant-…"></label>
+    <label class="f"><span>Anthropic API-Schlüssel (für Claude)</span><input id="s-key" class="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" value="${esc(s.settings.apiKey)}" placeholder="sk-ant-…"></label>
     <p class="muted small">Schlüssel bleiben nur auf diesem Gerät und gehen direkt an den jeweiligen Anbieter.</p>
 
     <button class="primary big" data-action="save-settings" style="margin-top:10px">Speichern</button>
@@ -565,6 +565,12 @@ function settingsModal() {
     <details class="small"><summary>Diagnose (Bildschirm)</summary><pre id="diag" class="note" style="white-space:pre-wrap;margin:8px 0 0"></pre></details>`);
   document.getElementById('diag').textContent = screenDiag();
   remoteVersion().then(v => { const el = document.getElementById('ver-remote'); if (el && v) el.textContent = v === APP_VERSION ? '(aktuell)' : `(neu verfügbar: ${v})`; });
+  // Schlüssel und Coach-Einstellungen sofort speichern, nicht erst über „Speichern“ ganz unten.
+  for (const id of ['s-gkey', 's-key', 's-gmodel', 's-prov']) document.getElementById(id).addEventListener('change', () => {
+    const v = x => document.getElementById(x).value;
+    update(st => { Object.assign(st.settings, { geminiKey: v('s-gkey').trim(), apiKey: v('s-key').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest', provider: v('s-prov') }); });
+    toast('Gespeichert');
+  });
   for (const id of ['s-gvoice']) document.getElementById(id).addEventListener('change', () => document.querySelector('[data-action="test-voice"]').click());
   document.getElementById('import').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
