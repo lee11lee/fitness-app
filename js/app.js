@@ -191,7 +191,7 @@ function detailModal(id) {
       <button data-action="speak" data-id="${ex.id}">Anhören</button>
     </div>
     ${!vId && videos.isSearching(ex.id) ? '<p class="note" data-video-wait>Suche passendes Video …</p>' : ''}
-    ${vId ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${vId}?playsinline=1&rel=0" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
+    ${vId ? `<div class="video"><div data-yt="${vId}"></div></div>
     ${videos.canSearch() ? `<button class="small" data-action="other-video" data-id="${ex.id}" ${videos.isSearching(ex.id) ? 'disabled' : ''}>${videos.isSearching(ex.id) ? 'Suche läuft …' : 'Anderes Video suchen'}</button>` : ''}` : ''}
     ${!vId && !videos.canSearch() ? '<p class="muted small">Mit Gemini-Schlüssel in den Einstellungen sucht die App automatisch ein passendes Video.</p>' : ''}
 
@@ -204,11 +204,12 @@ function detailModal(id) {
     <h3>Eigenes Video</h3>
     <div class="row" style="gap:0"><input id="vid-url" class="grow" style="border-right:0" placeholder="YouTube-Link einfügen" value="${esc(get().videos[ex.id] || '')}">
     <button style="align-self:stretch" data-action="save-video" data-id="${ex.id}">Speichern</button></div>
-    <p class="muted small">Ein gespeicherter Link wird hier direkt eingebettet. Leer speichern stellt das Standardvideo wieder her.</p>
+    <p class="muted small">Ein gespeicherter Link wird hier direkt eingebettet. Leer speichern stellt das Standardvideo wieder her. Videos starten mit doppelter Geschwindigkeit (im Player änderbar).</p>
     ${ex.custom ? `<div class="btn-row" style="margin-top:14px"><button data-action="edit-custom" data-id="${ex.id}">Bearbeiten</button><button class="danger" data-action="del-custom" data-id="${ex.id}">Löschen</button></div>` : ''}
     ${ex.custom ? (ex.byCoach ? '<p class="muted small" style="margin-top:16px">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : '') : '<p class="muted small" style="margin-top:16px">Bilder: free-exercise-db (Public Domain).</p>'}
     <p class="muted small">Körperkarte: js-rich-body-highlighter (MIT-Lizenz).</p>`);
   initBodyMap($modal);
+  videos.mountPlayers($modal);
   if (!vid && videos.canSearch() && !autoVideoTried.has(ex.id)) { autoVideoTried.add(ex.id); searchVideo(ex); }
 }
 
