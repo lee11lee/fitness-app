@@ -186,11 +186,15 @@ function detailModal(id) {
   const vid = videoLink(ex);
   const vId = ytId(vid);
   const clip = vId && navigator.onLine !== false ? videos.clipFor(ex.id, vId) : null;
+  const clipFail = vId && !clip ? videos.clipFailure(ex.id, vId) : null;
   openModal(ex.name, `<div data-detail="${esc(ex.id)}"></div>
     ${clip ? `<div class="ex-imgs anim loop ex-clip" data-clip="${clip.v}" data-s="${clip.s}" data-e="${clip.e}"><span class="badge">Video</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}<div class="clip-slot"></div></div>
     <p class="note" style="margin:6px 0 0">Ausschnitt aus dem Video unten (${clip.s}–${clip.e} s), stumm in Schleife. Antippen zum Anhalten. <a href="#" data-action="redo-clip" data-id="${ex.id}">Passt nicht? Anderen Ausschnitt suchen</a></p>`
     : imgs.length > 1 ? `<div class="ex-imgs anim loop" data-action="loop-toggle"><span class="badge">Bewegung</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
-    <p class="note" style="margin:6px 0 0">${videos.isFindingClip(ex.id) ? 'Suche den passenden Ausschnitt im Video …' : 'Start- und Endposition im Wechsel. Antippen zum Anhalten.'}</p>`
+    <p class="note" style="margin:6px 0 0">${videos.isFindingClip(ex.id) ? 'Gemini sucht den passenden Ausschnitt im Video, das kann bis zu einer Minute dauern …'
+      : clipFail ? `Kein Videoausschnitt: ${esc(clipFail)} <a href="#" data-action="redo-clip" data-id="${ex.id}">Nochmal versuchen</a>`
+      : vId && !get().settings.geminiKey ? 'Start- und Endposition im Wechsel. Mit Gemini-Schlüssel läuft hier ein Ausschnitt aus dem Video.'
+      : 'Start- und Endposition im Wechsel. Antippen zum Anhalten.'}</p>`
     : ownImgUrls(ex).length ? `<div class="ex-imgs anim"><img src="${imgs[0]}" alt=""></div>` : ''}
     ${ex.equipment || ex.level || ex.pattern ? `<div class="facts">
       ${ex.equipment ? `<div><div class="pl">Gerät</div><div class="pv">${esc(ex.equipment)}</div></div>` : ''}
@@ -229,7 +233,7 @@ function detailModal(id) {
   videos.mountClips($modal);
   if (vId && !clip && videos.canFindClip(ex.id, vId)) {
     const refresh = () => { if ($modal.querySelector(`[data-detail="${CSS.escape(ex.id)}"]`)) { const sc = modalScroll(); detailModal(ex.id); modalScroll(sc); } };
-    videos.findClip(ex, vId).then(refresh, refresh);
+    videos.findClip(ex, vId).then(refresh, err => { toast('Videoausschnitt: ' + String(err?.message || err).slice(0, 140)); refresh(); });
     refresh();
     return;
   }
