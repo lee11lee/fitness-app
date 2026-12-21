@@ -25,6 +25,8 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; border-radius: 0 !important; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 'Barlow', -apple-system, sans-serif; overscroll-behavior: none; }
+/* iOS 27 (WebKit-Bug 336512): Web-App ist manchmal 59pt zu kurz. Jede Seite mindestens bildschirmhoch, damit die Reiter überall gleich sitzen. */
+html { min-height: calc(100lvh + 1px); }
 /* iOS 26/27 legt in Home-Screen-Apps eine Unschärfe unter die Statusleiste, außer ganz oben liegt ein
    festes (position: fixed), deckendes, volle Breite einnehmendes Element ohne backdrop-filter. Deshalb ist
    die Kopfzeile fixiert und der Inhalt mit --hdr-h (per JS gemessen) nach unten versetzt. Das Dokument
