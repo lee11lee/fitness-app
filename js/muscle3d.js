@@ -296,6 +296,7 @@ export async function mount3d(el, ex) {
     if (stopped) return;
     if (!el.isConnected) { dispose(); return; }
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (el.hidden || el.closest('[hidden]')) { requestAnimationFrame(frame); return; } // umgeschaltet: nicht rechnen
     if (playing) tt = (tt + dt * speed / mo.keys.reduce((a, k) => a + k.d, 0)) % 1;
     const st = sc.pose(tt);
     if (st.label !== lastLabel) { lastLabel = st.label; phase.textContent = st.label; }

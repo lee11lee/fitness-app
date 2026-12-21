@@ -191,6 +191,7 @@ function renderLibrary() {
   inp.addEventListener('input', () => { libFilter.q = inp.value; const pos = inp.selectionStart; renderLibrary(); const n = document.getElementById('lib-q'); n.focus(); n.setSelectionRange(pos, pos); });
 }
 
+let mediaView = { id: null, v: '3d' };
 function detailModal(id) {
   const ex = exById(id);
   const imgs = imgUrls(ex);
@@ -199,8 +200,11 @@ function detailModal(id) {
   const clip = vId && navigator.onLine !== false ? videos.clipFor(ex.id, vId) : null;
   const clipFail = vId && !clip ? videos.clipFailure(ex.id, vId) : null;
   const mo = MOTIONS3D[ex.id];
+  if (mediaView.id !== ex.id) mediaView = { id: ex.id, v: '3d' }; // jede Übung startet mit dem 3D-Modell
+  const view3d = mediaView.v === '3d';
   openModal(ex.name, `<div data-detail="${esc(ex.id)}"></div>
-    ${mo ? `<div class="m3d">
+    ${mo && (clip || imgs.length > 1 || ownImgUrls(ex).length) ? `<div class="seg media-switch"><button class="small${view3d ? ' on' : ''}" data-action="media-view" data-v="3d">3D-Modell</button><button class="small${view3d ? '' : ' on'}" data-action="media-view" data-v="img">${clip ? 'Video' : 'Fotos'}</button></div>` : ''}
+    ${mo ? `<div class="m3d"${view3d ? '' : ' hidden'}>
       <div class="m3d-stage"></div>
       <div class="m3d-phase"></div>
       <div class="m3d-ctrl">
@@ -208,6 +212,7 @@ function detailModal(id) {
         <div class="seg">${[[0.25, '¼×'], [0.5, '½×'], [1, '1×']].map(([v, t]) => `<button class="small${v === 0.5 ? ' on' : ''}" data-m3d-speed="${v}">${t}</button>`).join('')}</div>
       </div>
     </div>` : ''}
+    <div class="media-alt"${mo && view3d ? ' hidden' : ''}>
     ${clip ? `<div class="ex-imgs anim loop ex-clip" data-clip="${clip.v}" data-s="${clip.s}" data-e="${clip.e}"><span class="badge">Video</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}<div class="clip-slot"></div></div>
     <p class="note" style="margin:6px 0 0">Ausschnitt aus dem Video unten (${clip.s}–${clip.e} s), stumm in Schleife. Antippen zum Anhalten. <a href="#" data-action="redo-clip" data-id="${ex.id}">Passt nicht? Anderen Ausschnitt suchen</a></p>`
     : imgs.length > 1 ? `<div class="ex-imgs anim loop" data-action="loop-toggle"><span class="badge">Bewegung</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
@@ -217,6 +222,7 @@ function detailModal(id) {
       : vId && !get().settings.geminiKey ? 'Start- und Endposition im Wechsel. Mit Gemini-Schlüssel läuft hier ein Ausschnitt aus dem Video.'
       : 'Start- und Endposition im Wechsel. Antippen zum Anhalten.'}</p>`
     : ownImgUrls(ex).length ? `<div class="ex-imgs anim"><img src="${imgs[0]}" alt=""></div>` : ''}
+    </div>
     ${ex.equipment || ex.level || ex.pattern ? `<div class="facts">
       ${ex.equipment ? `<div><div class="pl">Gerät</div><div class="pv">${esc(ex.equipment)}</div></div>` : ''}
       ${ex.level ? `<div><div class="pl">Niveau</div><div class="pv">${esc(ex.level)}</div></div>` : ''}
@@ -812,6 +818,7 @@ function openModal(title, html) {
   } else document.body.style.overflow = 'hidden';
 }
 function closeModal() {
+  mediaView.id = null;
   const was = document.body.classList.contains('modal-open');
   $modal.innerHTML = ''; document.body.style.overflow = ''; document.body.classList.remove('modal-open');
   siri.stop(); siriSync();
@@ -888,6 +895,15 @@ document.addEventListener('click', e => {
       const refresh = () => { if ($modal.querySelector(`[data-detail="${CSS.escape(d.id)}"]`)) { const sc = modalScroll(); detailModal(d.id); modalScroll(sc); } };
       videos.findClip(ex, vId, old).then(c => { if (!c) toast('Keinen anderen Ausschnitt gefunden'); refresh(); }, err => { toast('Ausschnitt: ' + (err?.message || err).slice(0, 120)); refresh(); });
       refresh();
+      break;
+    }
+    case 'media-view': {
+      mediaView.v = d.v;
+      const box = el.closest('.modal') || $modal;
+      box.querySelectorAll('[data-action=media-view]').forEach(b => b.classList.toggle('on', b === el));
+      const m = box.querySelector('.m3d'), alt = box.querySelector('.media-alt');
+      if (m) m.hidden = d.v !== '3d';
+      if (alt) alt.hidden = d.v === '3d';
       break;
     }
     case 'loop-toggle': { el.classList.toggle('paused'); const b = el.querySelector('.badge'); if (b) b.textContent = el.classList.contains('paused') ? 'Angehalten' : 'Bewegung'; break; }
