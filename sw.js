@@ -1,6 +1,6 @@
 // Offline-Cache: immer zuerst frisch aus dem Netz (damit Updates sofort ankommen), offline aus dem Cache.
-const CACHE = 'training-v9';
-const CORE = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/store.js', 'js/exercises.js', 'js/analysis.js', 'js/audio.js', 'js/tts.js', 'js/chat.js', 'js/version.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
+const CACHE = 'training-v10';
+const CORE = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/store.js', 'js/exercises.js', 'js/analysis.js', 'js/audio.js', 'js/tts.js', 'js/chat.js', 'js/version.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png', 'fonts/Barlow-400.woff2', 'fonts/Barlow-500.woff2', 'fonts/Barlow-600.woff2', 'fonts/Barlow-700.woff2', 'fonts/BarlowCondensed-500.woff2', 'fonts/BarlowCondensed-600.woff2', 'fonts/BarlowCondensed-700.woff2', 'fonts/BarlowSemiCondensed-500.woff2', 'fonts/BarlowSemiCondensed-600.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -12,7 +12,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // API, YouTube, SDK: immer Netz
   if (url.pathname.endsWith('version.json')) return; // nie cachen
-  const isImg = url.pathname.includes('/img/');
+  const isImg = url.pathname.includes('/img/') || url.pathname.includes('/fonts/');
   e.respondWith(caches.open(CACHE).then(async cache => {
     if (isImg) { // Bilder ändern sich nicht: Cache zuerst
       const hit = await cache.match(e.request);
