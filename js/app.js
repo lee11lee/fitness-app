@@ -50,7 +50,7 @@ function headerMeta() {
   if (tab === 'chat') return chat.providerName();
   return '';
 }
-function go(t) { tab = t; history.replaceState(null, '', '#' + t); render(); window.scrollTo(0, 0); }
+function go(t) { tab = t; history.replaceState(null, '', '#' + t); render(); $view.scrollTo(0, 0); }
 function render() {
   $title.textContent = TITLES[tab] || '';
   $meta.textContent = headerMeta();
@@ -175,8 +175,9 @@ function detailModal(id) {
   const vid = videoLink(ex);
   const vId = ytId(vid);
   openModal(ex.name, `<div data-detail="${esc(ex.id)}"></div>
-    ${imgs.length ? `<div class="ex-imgs">${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
-    <p class="note" style="margin:6px 0 0">Die zwei Phasen der Bewegung.</p>` : ''}
+    ${imgs.length > 1 ? `<div class="ex-imgs anim loop" data-action="loop-toggle"><span class="badge">Bewegung</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
+    <p class="note" style="margin:6px 0 0">Start- und Endposition im Wechsel. Antippen zum Anhalten.</p>`
+    : imgs.length ? `<div class="ex-imgs anim"><img src="${imgs[0]}" alt=""></div>` : ''}
     ${ex.equipment || ex.level || ex.pattern ? `<div class="facts">
       ${ex.equipment ? `<div><div class="pl">Gerät</div><div class="pv">${esc(ex.equipment)}</div></div>` : ''}
       ${ex.level ? `<div><div class="pl">Niveau</div><div class="pv">${esc(ex.level)}</div></div>` : ''}
@@ -492,13 +493,13 @@ async function sendChat(text) {
   if (!msg || chatBusy) return;
   chatError = '';
   chatBusy = true; streamingText = '';
-  renderChat(); window.scrollTo(0, document.body.scrollHeight);
+  renderChat(); $view.scrollTo(0, $view.scrollHeight);
   try {
     await chat.send(msg, {
       onText: t => {
         streamingText += t;
         const el = document.getElementById('stream');
-        if (el) { el.innerHTML = mdLite(streamingText); window.scrollTo(0, document.body.scrollHeight); }
+        if (el) { el.innerHTML = mdLite(streamingText); $view.scrollTo(0, $view.scrollHeight); }
       },
       onProposal: p => { pendingProposal = p; },
     });
@@ -507,7 +508,7 @@ async function sendChat(text) {
     console.error(e);
   }
   chatBusy = false; streamingText = '';
-  if (tab === 'chat') { renderChat(); window.scrollTo(0, document.body.scrollHeight); }
+  if (tab === 'chat') { renderChat(); $view.scrollTo(0, $view.scrollHeight); }
 }
 
 // ---------------------------------------------------------------- Einstellungen
@@ -605,6 +606,7 @@ document.addEventListener('click', e => {
     case 'modal-bg': if (e.target === el) closeModal(); break;
     case 'stop-speaking': audio.stopSpeaking(); break;
     case 'close': closeModal(); break;
+    case 'loop-toggle': { el.classList.toggle('paused'); const b = el.querySelector('.badge'); if (b) b.textContent = el.classList.contains('paused') ? 'Angehalten' : 'Bewegung'; break; }
     case 'go': go(d.tab); break;
     case 'settings': settingsModal(); break;
     case 'detail': detailModal(d.id); break;
