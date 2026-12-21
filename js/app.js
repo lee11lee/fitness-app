@@ -26,6 +26,8 @@ let pendingProposal = null;
 let streamingText = '';
 let chatBusy = false;
 let chatError = '';
+let chatAbort = null;
+let chatStart = 0;
 
 function toast(msg) {
   const t = document.createElement('div');
@@ -453,6 +455,8 @@ function mdLite(t) {
     .replace(/^#{1,4} (.+)$/gm, '<b>$1</b>')
     .replace(/^[-*] (.+)$/gm, '• $1');
 }
+const streamHtml = () => streamingText.trim() ? mdLite(streamingText) : `<span class="muted">Denkt nach … ${Math.round((Date.now() - chatStart) / 1000)} s</span>`;
+function updateStream() { const el = document.getElementById('stream'); if (el) el.innerHTML = streamHtml(); }
 function renderChat() {
   const s = get();
   const msgs = chat.displayMessages();
@@ -461,7 +465,8 @@ function renderChat() {
     : m.info !== undefined
     ? `<div class="msg a small muted" ${m.exName ? `data-action="detail-name" data-name="${esc(m.exName)}" style="cursor:pointer"` : ''}>${esc(m.info)}${m.exName ? ' ›' : ''}</div>`
     : `<div class="msg ${m.role}">${m.role === 'u' ? esc(m.text) : mdLite(m.text)}</div>`);
-  if (chatBusy) bubbles.push(`<div class="msg a" id="stream">${streamingText ? mdLite(streamingText) : '…'}</div>`);
+  if (chatBusy) bubbles.push(`<div class="msg a" id="stream">${streamHtml()}</div>`);
+  const open = !chatBusy && chat.unanswered();
   const noKey = !chat.hasKey();
   const hasMsgs = msgs.length > 0;
   $view.innerHTML = `
@@ -475,41 +480,49 @@ function renderChat() {
       <button data-action="quick" data-q="Ich habe nur 45 Minuten pro Training. Passt das so?">Nur 45 Minuten</button>
     </div>`}
     <div class="chat">${bubbles.join('')}</div>
-    ${chatError ? `<div class="card warn small" style="margin-top:10px"><b>Fehler</b><br>${esc(chatError)}<br><span class="muted">Deine Nachricht wurde nicht gespeichert, du kannst es einfach nochmal schicken.</span></div>` : ''}
+    ${chatError || open ? `<div class="card warn small" id="chat-err" style="margin-top:10px"><b>${chatError ? 'Fehler' : 'Keine Antwort erhalten'}</b><br>${esc(chatError || 'Die letzte Anfrage wurde unterbrochen.')}
+      ${open === 'tools' ? '<br><span class="muted">Was oben als erledigt steht, ist gespeichert.</span>' : ''}
+      ${open ? '<div class="btn-row" style="margin-top:10px"><button data-action="chat-discard">Verwerfen</button><button class="primary" data-action="chat-retry">Nochmal versuchen</button></div>' : ''}</div>` : ''}
     ${pendingProposal ? `<div class="card proposal" style="margin-top:12px"><span class="section-label">Planvorschlag</span><p class="small">${esc(pendingProposal.summary || '')}</p>
       <pre class="small muted" style="white-space:pre-wrap">${esc(planAsText(pendingProposal.days))}</pre>
       <div class="btn-row"><button data-action="discard-proposal">Verwerfen</button><button class="primary" data-action="apply-proposal">Übernehmen</button></div></div>` : ''}
     <div class="chat-input">
       <textarea id="chat-in" rows="1" placeholder="Frag deinen Coach…" ${chatBusy ? 'disabled' : ''}></textarea>
-      <button class="primary" data-action="chat-send" ${chatBusy || noKey ? 'disabled' : ''}>Senden</button>
+      ${chatBusy ? '<button data-action="chat-stop">Stopp</button>' : `<button class="primary" data-action="chat-send" ${noKey ? 'disabled' : ''}>Senden</button>`}
     </div>
-    ${hasMsgs ? '<button class="ghost small muted" data-action="chat-clear">Verlauf löschen</button>' : ''}`;
+    ${hasMsgs && !chatBusy ? '<button class="ghost small muted" data-action="chat-clear">Verlauf löschen</button>' : ''}`;
   const ta = document.getElementById('chat-in');
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendChat(); } });
 }
 
-async function sendChat(text) {
+// text: Nachricht, sonst Inhalt des Eingabefelds. retry: letzte unbeantwortete Anfrage erneut schicken.
+async function sendChat(text, retry = false) {
   const ta = document.getElementById('chat-in');
-  const msg = (text ?? ta?.value ?? '').trim();
-  if (!msg || chatBusy) return;
+  const msg = retry ? null : (text ?? ta?.value ?? '').trim();
+  if ((!msg && !retry) || chatBusy) return;
+  const down = () => window.scrollTo(0, document.body.scrollHeight);
   chatError = '';
-  chatBusy = true; streamingText = '';
-  renderChat(); window.scrollTo(0, document.body.scrollHeight);
+  chatBusy = true; streamingText = ''; chatStart = Date.now();
+  chatAbort = new AbortController();
+  const tick = setInterval(() => { if (!streamingText.trim()) updateStream(); }, 1000);
   try {
-    await chat.send(msg, {
-      onText: t => {
-        streamingText += t;
-        const el = document.getElementById('stream');
-        if (el) { el.innerHTML = mdLite(streamingText); window.scrollTo(0, document.body.scrollHeight); }
-      },
+    const done = chat.send(msg, {
+      signal: chatAbort.signal,
+      onText: t => { streamingText += t; updateStream(); if (tab === 'chat') down(); },
+      onRestart: () => { streamingText = ''; updateStream(); },
+      // Werkzeug ausgeführt: Ergebnis sofort im Verlauf zeigen, dann kommt die nächste Runde.
+      onStep: () => { streamingText = ''; if (tab === 'chat') { renderChat(); down(); } },
       onProposal: p => { pendingProposal = p; },
     });
+    renderChat(); down();
+    await done;
   } catch (e) {
     chatError = `${e?.name && e.name !== 'Error' ? e.name + ': ' : ''}${e?.message || e}`;
     console.error(e);
   }
-  chatBusy = false; streamingText = '';
-  if (tab === 'chat') { renderChat(); window.scrollTo(0, document.body.scrollHeight); }
+  clearInterval(tick);
+  chatBusy = false; streamingText = ''; chatAbort = null;
+  if (tab === 'chat') { renderChat(); down(); }
 }
 
 // ---------------------------------------------------------------- Einstellungen
@@ -755,7 +768,10 @@ document.addEventListener('click', e => {
     // Chat
     case 'chat-send': sendChat(); break;
     case 'quick': sendChat(d.q); break;
-    case 'chat-clear': if (confirm('Chatverlauf löschen?')) { chat.clearChat(); pendingProposal = null; renderChat(); } break;
+    case 'chat-stop': chatAbort?.abort(); break;
+    case 'chat-retry': sendChat(null, true); break;
+    case 'chat-discard': chat.discardUnanswered(); chatError = ''; renderChat(); break;
+    case 'chat-clear': if (confirm('Chatverlauf löschen?')) { chat.clearChat(); pendingProposal = null; chatError = ''; renderChat(); } break;
     case 'apply-proposal': update(s => { s.days = pendingProposal.days; }); pendingProposal = null; toast('Neuer Plan übernommen'); renderChat(); break;
     case 'discard-proposal': pendingProposal = null; renderChat(); break;
     // Einstellungen
