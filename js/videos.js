@@ -135,8 +135,9 @@ export function clipFor(exId, vId) {
 // Fehlversuche nicht ständig wiederholen (kostet Kontingent): frühestens nach 12 Stunden erneut.
 function recentlyFailed(exId, vId) {
   const c = get().clips?.[exId];
-  return c && c.v === vId && c.fail && Date.now() - c.fail < 12 * 3600e3;
+  return c && c.v === vId && c.fail && c.why && Date.now() - c.fail < 12 * 3600e3; // alte Einträge ohne Grund (v1.18.0) neu versuchen
 }
+export function clipFailure(exId, vId) { const c = get().clips?.[exId]; return c && c.v === vId && c.fail && c.why ? c.why : null; }
 export const canFindClip = (exId, vId) => !!get().settings.geminiKey && navigator.onLine !== false && !clipFor(exId, vId) && !recentlyFailed(exId, vId) && !clipRunning.has(exId);
 
 function clipPrompt(ex, avoid) {
@@ -160,12 +161,16 @@ export function findClip(ex, vId, avoid = null) {
   const p = geminiRequest(key, MODELS, body, t => { text += t; }, () => {}).then(() => {
     const m = text.match(/(\d+(?:[.,]\d+)?)\s*[-–]\s*(\d+(?:[.,]\d+)?)/);
     let s = m ? parseFloat(m[1].replace(',', '.')) : NaN, e = m ? parseFloat(m[2].replace(',', '.')) : NaN;
-    if (!(e > s) || e - s > 15) { update(st => { st.clips = st.clips || {}; st.clips[ex.id] = { v: vId, fail: Date.now() }; }); return null; }
+    if (!(e > s) || e - s > 15) {
+      const why = /KEINE/i.test(text) ? 'Gemini findet im Video keine Vorführung der Übung.' : 'Gemini hat keine Zeitangabe geliefert' + (text.trim() ? ` („${text.trim().slice(0, 60)}“).` : '.');
+      update(st => { st.clips = st.clips || {}; st.clips[ex.id] = { v: vId, fail: Date.now(), why }; });
+      return null;
+    }
     if (e - s < 2) e = s + 3;
     const clip = { v: vId, s: Math.max(0, Math.round(s)), e: Math.round(e) };
     update(st => { st.clips = st.clips || {}; st.clips[ex.id] = clip; });
     return clip;
-  }).catch(err => { update(st => { st.clips = st.clips || {}; st.clips[ex.id] = { v: vId, fail: Date.now() }; }); throw err; })
+  }).catch(err => { update(st => { st.clips = st.clips || {}; st.clips[ex.id] = { v: vId, fail: Date.now(), why: String(err?.message || err).slice(0, 160) }; }); throw err; })
     .finally(() => clipRunning.delete(ex.id));
   clipRunning.set(ex.id, p);
   return p;
@@ -187,10 +192,14 @@ export function mountClips(root) {
         host: 'https://www.youtube-nocookie.com',
         playerVars: { playsinline: 1, mute: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, start: s, end: e, autoplay: 1 },
         events: {
-          onReady: ev => { ev.target.mute(); ev.target.seekTo(s, true); ev.target.playVideo(); },
+          onReady: ev => {
+            ev.target.mute(); ev.target.seekTo(s, true); ev.target.playVideo();
+            // iOS startet eingebettete Videos manchmal nicht von selbst: dann den YouTube-Startknopf antippbar machen.
+            setTimeout(() => { if (box.isConnected && !box.classList.contains('playing')) { box.classList.add('tap-to-start'); const n = box.nextElementSibling; if (n?.classList.contains('note')) n.insertAdjacentHTML('afterbegin', '<b>Zum Starten aufs Video tippen.</b> '); } }, 2500);
+          },
           onStateChange: ev => {
             if (ev.data === YT.PlayerState.PLAYING) {
-              box.classList.add('playing');
+              box.classList.add('playing'); box.classList.remove('tap-to-start');
               clearInterval(timer);
               // Eigene Schleife: am Ende zurück zum Start, ohne dass YouTube Vorschläge einblendet.
               timer = setInterval(() => {

@@ -225,8 +225,8 @@ details[open] summary::after { content: " –"; }
 @keyframes loop { 0% { opacity: 0 } 50% { opacity: 1 } }
 .ex-clip { aspect-ratio: 16 / 9; overflow: hidden; }
 .ex-clip img { height: 100%; object-fit: cover; }
-.ex-clip iframe, .ex-clip .clip-slot { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; z-index: 0; transition: opacity .3s; }
-.ex-clip.playing iframe { opacity: 1; }
+.ex-clip iframe, .ex-clip .clip-slot { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; z-index: 0; }
+.ex-clip.tap-to-start iframe { pointer-events: auto; }
 .ex-imgs .badge { position: absolute; left: 0; top: 0; z-index: 1; background: color-mix(in srgb, var(--bg) 75%, transparent); color: var(--ink); padding: 5px 8px; font: 600 10px/1 var(--semi); letter-spacing: .16em; text-transform: uppercase; }
 .ex-imgs.paused .badge { background: var(--accent); color: var(--on-accent); }
 @keyframes flip { 0%, 45% { opacity: 0 } 50%, 95% { opacity: 1 } 100% { opacity: 0 } }
