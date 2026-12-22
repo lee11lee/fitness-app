@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 const dir = new URL('../../models/', import.meta.url), bin = f => { const b = fs.readFileSync(new URL(f, dir)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }, json = f => JSON.parse(fs.readFileSync(new URL(f, dir)));
 globalThis.localStorage = { getItem() { }, setItem() { } };
-globalThis.MUSCLE_DATA = { meta: json('muscles.json'), buf: bin('muscles.bin'), sb: bin('muscles-skin.bin'), hb: bin('hand2.bin'), bm: json('bones.json'), bb: bin('bones.bin'), hk: bin('handbones.bin'), cv: new ArrayBuffer(0) };
+globalThis.MUSCLE_DATA = { meta: json('muscles.json'), buf: bin('muscles.bin'), sb: bin('muscles-skin.bin'), hb: bin('hand2.bin'), bm: json('bones.json'), bb: bin('bones.bin'), cv: new ArrayBuffer(0) };
 const T = await import('../../js/vendor/three.min.js'), { loadModel } = await import('../../js/muscle3d.js');
 const { parts } = await loadModel();
 
@@ -27,8 +27,8 @@ function cavities(parts, body, S) {
     geo.setAttribute('cav', new T.BufferAttribute(ao, 1));
   }
 }
-// Muskeln untereinander, Haut an Händen und Füßen feiner, Knochen nur mit Knochen (sonst wären sie ohne Muskeln zu dunkel)
-const flesh = parts.filter(p => p.g !== 'bone' && p.g !== 'skin' || p.name === 'skin'), of = f => parts.filter(f);
+// Muskeln untereinander, Haut an Händen und Füßen feiner, Knochen nur mit Knochen (sonst wären sie zu dunkel)
+const flesh = parts.filter(p => p.g !== 'bone' && p.g !== 'skin' || p.name === 'head'), of = f => parts.filter(f);
 cavities(flesh, flesh, 7);
 cavities(of(p => p.name === 'footskin'), of(p => p.name === 'footskin'), 4);
 const skel = of(p => p.g === 'bone' && !p.sd); cavities(skel, skel, 6);

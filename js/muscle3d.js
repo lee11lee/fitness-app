@@ -20,7 +20,7 @@ export function loadModel() {
     // Dateien liegen im Offline-Speicher: Passt eine geänderte Datei nicht mehr zum älteren Code, bekommt sie einen neuen Namen
     // Testseiten können die Daten direkt mitgeben (globalThis.MUSCLE_DATA = { meta, buf, sb })
     const pre = globalThis.MUSCLE_DATA;
-    const [meta, buf, sb, hb, bm, bb, hk, cv] = pre ? [pre.meta, pre.buf, pre.sb, pre.hb, pre.bm, pre.bb, pre.hk, pre.cv] : await Promise.all([get('muscles.json', 'json'), get('muscles.bin'), get('muscles-skin.bin'), get('hand2.bin'), get('bones.json', 'json'), get('bones.bin'), get('handbones.bin'), get('cav.bin')]);
+    const [meta, buf, sb, hb, bm, bb, cv] = pre ? [pre.meta, pre.buf, pre.sb, pre.hb, pre.bm, pre.bb, pre.cv] : await Promise.all([get('muscles.json', 'json'), get('muscles.bin'), get('muscles-skin.bin'), get('hand2.bin'), get('bones.json', 'json'), get('bones.bin'), get('cav.bin')]);
     clearTimeout(timer);
     const bones = [...meta.bones, 'fore2_L', 'fore2_R', ...HALF.flatMap(([b]) => [`${b}_L`, `${b}_R`])];
     const nv = meta.parts.reduce((a, p) => a + p.nv, 0);
@@ -30,13 +30,12 @@ export function loadModel() {
     let vo = 0, io = 0;
     for (const p of meta.parts) {
       const at = { vo, io }; vo += p.nv; io += p.ni;
-      if (p.g === 'fascia' || p.g === 'bone') continue;
+      if (['fascia', 'bone', 'skin'].includes(p.g)) continue; // Knochen und Haut kommen aus bones.bin und hand2.bin
       const pos = new Float32Array(p.nv * 3);
       for (let i = 0; i < p.nv * 3; i++) pos[i] = Q[at.vo * 3 + i] * meta.scale;
       const g = new T.BufferGeometry();
       g.setAttribute('position', new T.BufferAttribute(pos, 3));
       let idx = IDX.slice(at.io, at.io + p.ni);
-      if (p.g === 'skin') idx = idx.filter((_, i) => !/^(hand|fing|foot)/.test(bones[SI[(at.vo + idx[i - i % 3]) * 4]])); // nur der Kopf: Hände kommen aus hand2.bin, Füße aus bones.bin
       // Sehnen enden knapp über Handgelenk und Knöchel unter der Haut, sonst stechen sie bei abgeknicktem Gelenk heraus
       const end = p.g === 'forearms' ? meta.joints.wr_L[2] + 26 : p.g === 'shin' || p.g === 'calves' ? meta.joints.an_L[2] + 30 : 0;
       if (end) idx = idx.filter((_, i) => { const t = i - i % 3; return Math.min(pos[idx[t] * 3 + 2], pos[idx[t + 1] * 3 + 2], pos[idx[t + 2] * 3 + 2]) > end; });
@@ -50,9 +49,8 @@ export function loadModel() {
       parts.push({ name: p.name, g: p.g, geo: g });
     }
     const extra = boneParts(bm, bb, bones, meta.joints);
-    const hands = ['L', 'R'].map(sd => ({ name: 'hand', g: 'skin', sd, view: 'body', geo: handGeo(hb, meta.joints, bones, sd) }));
-    const handBones = ['L', 'R'].map(sd => ({ name: 'handbones', g: 'bone', sd, view: 'bones', geo: handGeo(hk, meta.joints, bones, sd) }));
-    parts.push(...extra, ...hands, ...handBones);
+    const hands = ['L', 'R'].map(sd => ({ name: 'hand', g: 'skin', sd, geo: handGeo(hb, meta.joints, bones, sd) }));
+    parts.push(...extra, ...hands);
     fibres(parts);
     // Schatten in den Vertiefungen, vorab berechnet (tools/modell/cav.mjs), ein Byte je Eckpunkt in der Reihenfolge von parts
     let at = 0; const all = new Uint8Array(cv);
@@ -95,30 +93,28 @@ function twistWeights(bones, J, pos, si, sw) {
     }
   }
 }
-// Skelett, Füße und Achillessehne (models/bones.bin). Seitengleiche Teile liegen einmal in der Datei und werden gespiegelt.
-// view: 'bones' = nur in der Knochenansicht, 'body' = nur in der Muskelansicht, sonst immer
-const BONE_VIEW = { skull: 'bones', foot: 'bones', footskin: 'body', tendon: 'body' };
+// Knochen, Hals, Kopf, Füße und Achillessehne (models/bones.bin). Seitengleiche Teile liegen einmal in der Datei und werden gespiegelt.
+const PART = { footskin: 'skin', head: 'skin', tendon: 'tendon', throat: 'throat' }; // sonst Knochen
 function boneParts(list, buf, bones, J) {
   const out = []; let o = 0;
   for (const m of list) {
     const P = new Int16Array(buf, o, m.nv * 3), I = new Uint16Array(buf, o + m.nv * 6, m.ni), W = new Uint8Array(buf, o + m.nv * 6 + m.ni * 2, m.nv * 3);
     o += m.nv * 9 + m.ni * 2; o += o % 2;
     for (const side of m.mirror ? [1, -1] : [1]) {
-      const pos = new Float32Array(P.length), si = new Float32Array(m.nv * 4), sw = new Float32Array(m.nv * 4), idx = I.slice();
+      const pos = new Float32Array(P.length), si = new Float32Array(m.nv * 4), sw = new Float32Array(m.nv * 4); let idx = I.slice();
       const map = bones.map(b => (side < 0 ? bones.indexOf(b.replace(/_L$/, '_R')) : bones.indexOf(b)));
       for (let i = 0; i < P.length; i++) pos[i] = P[i] / 10 * (i % 3 ? 1 : side);
       if (side < 0) for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; }
       for (let i = 0; i < m.nv; i++) { const w = W[m.nv * 2 + i] / 255; si[i * 4] = map[W[i]]; si[i * 4 + 1] = map[W[m.nv + i]]; sw[i * 4] = 1 - w; sw[i * 4 + 1] = w; }
       if (m.g === 'footskin' || m.g === 'tendon') { const h = bones.indexOf(side < 0 ? 'foot2_R' : 'foot2_L'); for (let i = 0; i < m.nv; i++) viaHalf(si, sw, i, map[W[i]], h, map[W[m.nv + i]], W[m.nv * 2 + i] / 255); }
-      let body = m.ni;
-      if (m.g === 'limb') { // Speichen- und Ellenende am Handgelenk nach hinten sortieren: In der Muskelansicht bleiben sie weg, dort liegt die Haut dicht darüber
-        const end = v => /^fore/.test(bones[si[v * 4 + (sw[v * 4 + 1] > 0.5 ? 1 : 0)]]) && pos[v * 3 + 2] < J.wr_L[2] + 30, a = [], b = [];
-        for (let i = 0; i < idx.length; i += 3) (end(idx[i]) ? b : a).push(idx[i], idx[i + 1], idx[i + 2]);
-        body = a.length; idx.set(a.concat(b)); twistWeights(bones, J, pos, si, sw);
+      if (m.g === 'limb') { // Speichen- und Ellenende am Handgelenk weglassen: Dort liegt die Haut dicht darüber
+        const end = v => /^fore/.test(bones[si[v * 4 + (sw[v * 4 + 1] > 0.5 ? 1 : 0)]]) && pos[v * 3 + 2] < J.wr_L[2] + 30, a = [];
+        for (let i = 0; i < idx.length; i += 3) if (!end(idx[i])) a.push(idx[i], idx[i + 1], idx[i + 2]);
+        idx = Uint16Array.from(a); twistWeights(bones, J, pos, si, sw);
       }
       const g = new T.BufferGeometry(); g.setIndex(new T.BufferAttribute(idx, 1)); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.computeVertexNormals();
       g.setAttribute('sIdx', new T.BufferAttribute(si, 4)); g.setAttribute('sW', new T.BufferAttribute(sw, 4));
-      out.push({ name: m.g, g: m.g === 'footskin' ? 'skin' : m.g === 'tendon' ? 'tendon' : 'bone', view: BONE_VIEW[m.g], body, geo: g });
+      out.push({ name: m.g, g: PART[m.g] || 'bone', geo: g });
     }
   }
   return out;
@@ -192,7 +188,7 @@ export function buildScene(model, mo, { primary = [], secondary = [], brace = []
   const uB = { value: Array.from({ length: NB }, () => new T.Matrix4()) };
   const SK = `attribute vec4 sIdx; attribute vec4 sW; uniform mat4 uB[${NB}];
 mat4 skinM(){ return uB[int(sIdx.x)]*sW.x + uB[int(sIdx.y)]*sW.y + uB[int(sIdx.z)]*sW.z + uB[int(sIdx.w)]*sW.w; }`;
-  const uIn = { value: 0 }, none = { value: 0 }; // Knochen in der Muskelansicht etwas dünner, damit sie nicht durch die Haut stoßen
+  const uIn = { value: 2.5 }, none = { value: 0 }; // Knochen etwas dünner, damit sie nicht durch die Haut stoßen
   const VS = SK + `uniform float uIn; attribute vec3 fib; attribute float cav; varying vec3 vN; varying vec3 vP; varying vec3 vF; varying float vC; void main(){ vF=fib; vC=cav; mat4 m=skinM(); vec4 wp=m*vec4(position,1.); wp.xyz-=normalize(mat3(m)*normal)*uIn; vN=normalize(normalMatrix*mat3(m)*normal); vec4 p=viewMatrix*wp; vP=p.xyz; gl_Position=projectionMatrix*p; }`;
   // Hände: zwischen locker, gestreckt und Faust überblenden
   const HND = `attribute vec3 pOpen; attribute vec3 nOpen; attribute vec3 pFist; attribute vec3 nFist; uniform vec3 uG;
@@ -211,25 +207,18 @@ vec3 hP(){ return position+(pOpen-position)*uG.x+(pFist-position)*uG.y; } vec3 h
     }
     return mats[k];
   };
-  const handMats = [], shown = []; // shown: [Netz, Ansicht, Rolle]
+  const handMats = [];
   for (const p of parts) {
     if (p.sd) {
       const u = { uB, uIn: none, uG: uG[p.sd] };
       const a = new T.ShaderMaterial({ vertexShader: asHand(VS), fragmentShader: FS, uniforms: { ...u, uCol: { value: new T.Color(...COL[p.g]) } } });
-      const m = new T.Mesh(p.geo, a); m.frustumCulled = false; S.add(m); handMats.push(a); shown.push([m, p.view, p.g]);
+      const m = new T.Mesh(p.geo, a); m.frustumCulled = false; S.add(m); handMats.push(a);
       continue;
     }
     const key = p.g === 'skin' || p.g === 'bone' ? p.g : hot.has(p.g) ? 'hot' : tense.has(p.g) ? 'tense' : soft.has(p.g) ? 'soft' : 'base';
     const off = /trapezius|deltoid/.test(p.name) ? -1 : /latissimus/.test(p.name) ? 1 : /rectus abdominis/.test(p.name) ? OFF_ABS : 0; // gerader Bauch liegt im Modell unter der Sehnenplatte der seitlichen Bauchmuskeln
-    const m = new T.Mesh(p.geo, matFor(key, COL[key], off)); m.frustumCulled = false; S.add(m); shown.push([m, p.view, key, p.body]);
+    const m = new T.Mesh(p.geo, matFor(key, COL[key], off)); m.frustumCulled = false; S.add(m);
   }
-  // Knochenansicht: Skelett, dazu nur die Muskeln, um die es geht
-  function skeleton(on) {
-    uIn.value = on ? 0 : 2.5;
-    for (const [m, , , body] of shown) if (body) m.geometry.setDrawRange(0, on ? Infinity : body);
-    for (const [m, view, role] of shown) m.visible = on ? view !== 'body' && !['base', 'skin'].includes(role) : view !== 'bones';
-  }
-  skeleton(false);
   const floor = new T.Mesh(new T.PlaneGeometry(4000, 4000), new T.ShaderMaterial({ vertexShader: SH_VS, fragmentShader: SH_FS, transparent: true, depthWrite: false,
     uniforms: { uA: { value: new Float32Array(NSEG * 4) }, uE: { value: new Float32Array(NSEG * 4) } } }));
   floor.position.z = rig.FLOOR - 1; S.add(floor);
@@ -281,7 +270,7 @@ vec3 hP(){ return position+(pOpen-position)*uG.x+(pFist-position)*uG.y; } vec3 h
     }
     return { mn, mx, pts };
   }
-  return { scene: S, pose, bounds, skeleton, dispose: () => disposables.forEach(d => d.dispose()) };
+  return { scene: S, pose, bounds, dispose: () => disposables.forEach(d => d.dispose()) };
 }
 
 // Scheibe mit abgerundetem Rand, vertiefter Fläche und Nabe, flat: Kopf einer Kurzhantel. Gleiche Maße wie der Zylinder (Radius 1, Höhe 1)
@@ -486,7 +475,6 @@ export function makeView({ mn, mx, pts }, mo) {
   };
 }
 
-let showBones = false; // Knochenansicht gilt für alle Übungen, bis die App neu startet
 // In der Übungsansicht einhängen. el enthält .m3d-stage, .m3d-phase und die Knöpfe.
 export async function mount3d(el, ex, onFail, alive = () => true) {
   const mo = motionFor(ex);
@@ -547,9 +535,6 @@ export async function mount3d(el, ex, onFail, alive = () => true) {
   const SPEEDS = [[0.25, '¼×'], [0.5, '½×'], [1, '1×']];
   const setPlaying = on => { playing = on; pb.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="${on ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : 'M8 5v14l11-7z'}"/></svg>`; pb.setAttribute('aria-label', on ? 'Pause' : 'Weiter'); };
   setPlaying(true);
-  const kb = el.querySelector('[data-m3d-bones]');
-  const setBones = on => { showBones = on; sc.skeleton(on); kb.classList.toggle('on', on); kb.setAttribute('aria-pressed', on); };
-  setBones(showBones); kb.onclick = () => setBones(!showBones);
   pb.onclick = () => setPlaying(!playing);
   sb.onclick = () => { const [v, t] = SPEEDS[(SPEEDS.findIndex(x => x[0] === speed) + 1) % SPEEDS.length]; speed = v; sb.textContent = t; setPlaying(true); };
   ib.onclick = () => { info.hidden = !info.hidden; ib.classList.toggle('on', !info.hidden); ib.setAttribute('aria-expanded', !info.hidden); };

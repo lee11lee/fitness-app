@@ -1,7 +1,7 @@
-# Baut models/bones.bin + bones.json (Skelett, Füße, Achillessehne) und models/hand2.bin, handbones.bin aus BodyParts3D.
-# Reihenfolge: hand1.py, hand2.py (Pfade oben in den Dateien anpassen, schreiben T.pkl und poses.npz), dann
-# python3 build.py <Klon von kevin-mattheus-moerman/bodyparts3d> <fitness-app> <Ordner mit poses.npz und T.pkl>, zuletzt node tools/modell/cav.mjs
-import sys,json,numpy as np,trimesh,fast_simplification as fs,pickle
+# Baut models/bones.bin + bones.json (Knochen, Hals, Kopf, Füße, Achillessehne) und models/hand2.bin aus BodyParts3D.
+# Reihenfolge: hand1.py, hand2.py (Pfade oben in den Dateien anpassen, schreiben poses.npz), dann
+# python3 build.py <Klon von kevin-mattheus-moerman/bodyparts3d> <fitness-app> <Ordner mit poses.npz>, zuletzt node tools/modell/cav.mjs
+import sys,json,numpy as np,trimesh,fast_simplification as fs
 R,APP,HAND=sys.argv[1:4]; D=R+'/assets/BodyParts3D_data/'
 N={}
 for l in open(D+'parts_list_e.txt',encoding='utf8',errors='ignore'):
@@ -16,7 +16,7 @@ def taubin(v,f,it=6):
 groups={}
 def put(g,v,f,b): # b: (Knochen a, Knochen b, Gewicht b je Punkt oder Zahl)
     a,c,w=b; w=np.broadcast_to(np.asarray(w,float),(len(v),))
-    groups.setdefault(g,[]).append((v,f,np.full(len(v),BN.index(a),np.uint8),np.full(len(v),BN.index(c),np.uint8),np.round(w*255).astype(np.uint8)))
+    groups.setdefault(g,[]).append((v,f,*[np.full(len(v),BN.index(q),np.uint8) if isinstance(q,str) else q for q in (a,c)],np.round(w*255).astype(np.uint8)))
 one=lambda b:(b,b,0)
 def bone(g,n,t,b): v,f=load(n); v,f=simp(v,f,t); put(g,v,f,b)
 for n,t,b in [('femur',1700,'femur'),('tibia',1300,'tibia'),('fibula',500,'tibia'),('patella',300,'tibia'),('humerus',1300,'hum'),('radius',700,'fore'),('ulna',800,'fore'),('scapula',1500,'scap'),('clavicle',400,'clav')]: bone('limb','left '+n,t,one(b+'_L'))
@@ -38,15 +38,28 @@ V=[('atlas',12519),('axis',12520)]+[(o+' cervical vertebra',None) for o in O[2:7
 V+=[(f'intervertebral disk of {x}',None) for x in ['axis']+[o+' cervical vertebra' for o in O[2:7]]+[o+' thoracic vertebra' for o in O]+[o+' lumbar vertebra' for o in O[:5]]]
 for n,i in V:
     v,f=load(i or n); v,f=simp(v,f,110 if 'disk' in n else 560); put('mid',v,f,spine(float(v[:,2].mean())))
-# Schädel (nur in der Knochen-Ansicht)
-sk=[52735,52734,52736,52738,52739,52788,52789,52892,52893,53647,53648,53649,53650]
-teeth=[int(v[3:]) for k,v in N.items() if 'tooth' in k]
-import os
-for i,t in [(52735,900),(52734,1000),(52736,700),(52738,800),(52739,800),(52788,500),(52789,500),(52892,250),(52893,250),(53647,60),(53648,60),(53649,700),(53650,700),(52748,1300)]+[(i,60) for i in teeth if os.path.exists(D+f'stl/FMA{i}.stl')]: bone('skull',i,t,one('head'))
-# Fußknochen
-foot=[n for n in N if (' of left' in n and ' toe' in n and 'phalanx' in n) or n in ['left talus','left calcaneus','navicular bone of left foot','left cuboid bone','left medial cuneiform bone','left intermediate cuneiform bone','left lateral cuneiform bone'] or (n.startswith('left') and 'metatarsal bone' in n)]
-for n in foot:
-    if os.path.exists(D+'stl/'+N[n]+'.stl'): bone('foot',n,700 if 'calcan' in n else 450 if 'talus' in n else 130 if 'phalanx' in n else 260,one('foot_L'))
+# Kehle: füllt den Hals vorn und an den Seiten, bewegt sich wie die Wirbel (Schulterblattheber ist schon in muscles.bin)
+def along(v): # Gewichte je Punkt nach Höhe
+    S=[spine(float(z)) for z in v[:,2]]; return [np.array([BN.index(q[k]) for q in S],np.uint8) for k in (0,1)]+[np.array([q[2] for q in S])]
+sides=lambda n:[n.replace('*',q) for q in ('left','right')] if '*' in n else [n]
+for n,t in [('* sternohyoid',300),('superior belly of * omohyoid',200),('* sternothyroid',200),('* thyrohyoid',120),('* mylohyoid',250),('anterior belly of * digastric',120),('posterior belly of * digastric',200),('* stylohyoid',120),('* scalenus anterior',250),('* scalenus medius',250),('* scalenus posterior',200),('* longus capitis',200),('thyroid cartilage',500),('trachea',600),('hyoid bone',250)]:
+    for k in sides(n):
+        if k not in N or not __import__('os').path.exists(D+f'stl/{N[k]}.stl'): print('fehlt:',k); continue
+        v,f=load(k); v,f=simp(v,f,t,8); put('throat',v,f,along(v))
+# Kopf: glatte Puppe. Haut und Inneres als Würfelgitter füllen, weichzeichnen, Oberfläche neu abtasten
+from scipy import ndimage as nd
+from skimage import measure
+sk=trimesh.load(D+'stl/FMA7163.stl'); sk.merge_vertices(); c=sk.triangles_center; sk=sk.submesh([(c[:,2]>1410)&(abs(c[:,0])<100)],append=True)
+h=1.25; lo=np.array([-105,-225,1405.]); n=(np.array([210,250,250])/h).astype(int)
+q=np.round((np.vstack([trimesh.sample.sample_surface(sk,1500000,seed=1)[0],sk.vertices])-lo)/h).astype(int); q=q[((q>=0)&(q<n)).all(1)]
+o=np.zeros(n,bool); o[tuple(q.T)]=1; o=nd.binary_closing(o,iterations=2)
+def fill(o): # gefüllt, wo es in mindestens zwei Schnittrichtungen innen liegt (Nase und Mund sind offen)
+    return sum(np.moveaxis(np.stack([nd.binary_fill_holes(x) for x in np.moveaxis(o,k,0)]),0,k).astype(int) for k in range(3))>=2
+o=fill(nd.binary_closing(fill(o),iterations=5))
+y,z=np.meshgrid(np.arange(n[1])*h+lo[1],np.arange(n[2])*h+lo[2],indexing='ij'); o&=(z>1432+np.clip((y+165)/115,0,1.35)*52)[None] # Unterkante vom Kinn zum Hinterkopf
+v,f,_,_=measure.marching_cubes(nd.gaussian_filter(o.astype(np.float32),5/h),.5); m=max(trimesh.Trimesh(v*h+lo,f).split(only_watertight=False),key=lambda x:len(x.faces))
+if m.volume<0: m.invert()
+v,f=simp(np.asarray(m.vertices,np.float32),np.asarray(m.faces,np.int32),6000); print('Kopf',len(v),len(f)); put('head',v,f,one('head'))
 # Achillessehne: oben am Unterschenkel, unten am Fuß
 an=np.array(J['an_L']); v,f=load('left calcaneal tendon'); v,f=simp(v,f,700); print('Achilles z',v[:,2].min(),v[:,2].max())
 # Übergang Unterschenkel → Fuß: hinten an der Ferse über eine längere Strecke, sonst faltet sich die Haut beim Zehenstand
@@ -70,12 +83,12 @@ for g,L in groups.items():
     o=0;Vs=[];Fs=[];A=[];B=[];W=[]
     for v,f,a,c,w in L: Vs.append(v);Fs.append(f+o);A.append(a);B.append(c);W.append(w);o+=len(v)
     V_=np.concatenate(Vs);F=np.concatenate(Fs); assert o<65536
-    out.append(dict(g=g,nv=o,ni=int(F.size),mirror=g not in('mid','skull')))
+    out.append(dict(g=g,nv=o,ni=int(F.size),mirror=g not in('mid','throat','head')))
     x=np.round(V_*10).astype('<i2').tobytes()+F.astype('<u2').tobytes()+np.concatenate(A).tobytes()+np.concatenate(B).tobytes()+np.concatenate(W).tobytes()
     b+=x+b'\0'*(-len(x)%2); print(g,o,len(F))
 open(APP+'/models/bones.bin','wb').write(b); json.dump(out,open(APP+'/models/bones.json','w')); print(len(b)/1e3,'kB')
 # ---- Hände
-z=np.load(HAND+'/poses.npz'); f=z['f']; wr=np.array(J['wr_L']); T=pickle.load(open(HAND+'/T.pkl','rb')); q=lambda X:np.round((X-wr)*100).astype('<i2').tobytes()
+z=np.load(HAND+'/poses.npz'); f=z['f']; wr=np.array(J['wr_L']); q=lambda X:np.round((X-wr)*100).astype('<i2').tobytes()
 S=[np.asarray(z[k],float) for k in ('rest','open','grip')]
 CUT=wr[2]+66
 # alle drei Haltungen gleich schneiden: am Unterarm bewegt sich nichts, also reicht ein Schnitt mit gemeinsamer Punktliste
@@ -87,12 +100,3 @@ w=np.clip((S[0][:,2]-(wr[2]-28))/58,0,1); w=np.round(w*w*(3-2*w)*255).astype(np.
 def write(p,S,f,w):
     w=w if len(w)%2==0 else np.append(w,0).astype(np.uint8); x=np.array([len(S[0]),f.size],'<u4').tobytes()+b''.join(q(X) for X in S)+f.astype('<u2').tobytes()+w.tobytes(); open(p,'wb').write(x); print(p,len(S[0]),len(f),len(x)/1e3,'kB')
 write(APP+'/models/hand2.bin',S,f,w)
-Fg={'thumb':[24465,65470,23951],'index':[24467,71915,23938,23953],'middle':[24469,71908,23940,23955],'ring':[24471,71916,23942,23957],'little':[24473,66791,23944,23959]}
-L=[(i,220,('hand',0)) for i in (24436,24438,24440,24442,24444,24445,24447,24449)]
-for k,ids in Fg.items():
-    for n,i in enumerate(ids): L.append((i,200 if n==0 else 150,('hand',0) if k!='thumb' and n==0 else (k,n)))
-P=[[],[],[]];F=[];o=0
-for i,t,key in L:
-    v,f=simp(*load(i),t); F.append(f+o); o+=len(v); P[0].append(v)
-    for n in (0,1): M=T[n][key]; P[n+1].append(v@M[:3,:3].T+M[:3,3])
-write(APP+'/models/handbones.bin',[np.concatenate(p) for p in P],np.concatenate(F),np.zeros(o,np.uint8))
