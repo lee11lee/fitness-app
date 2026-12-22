@@ -34,7 +34,7 @@ function imgUrls(ex) {
 function thumb(ex) {
   if (!ex.custom) return `img/thumb/${ex.id}.jpg`;
   const mo = !ex.imageUrl && motionKey(ex);
-  return mo ? `img/thumb/${EXERCISES.some(e => e.id === mo) ? '' : 'coach_'}${mo}.jpg` : imgUrls(ex)[0] || 'icons/symbol-192.png';
+  return mo ? `img/thumb/${EXERCISES.some(e => e.id === mo) ? '' : 'coach_'}${mo}.jpg` : imgUrls(ex)[0] || 'icons/ruecken-192.png';
 }
 const favFirst = list => [...list.filter(e => isFav(e.id)), ...list.filter(e => !isFav(e.id))];
 const weightTxt = w => (Number(w) ? `${fmt(Number(w))} kg` : 'Körpergewicht');
@@ -352,7 +352,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) auto
 // Bild nicht ladbar (offline, gelöscht): Platzhalter statt kaputtem Symbol.
 document.addEventListener('error', e => {
   const t = e.target;
-  if (t.tagName === 'IMG' && /^https?:/.test(t.getAttribute('src') || '')) t.src = 'icons/symbol-192.png';
+  if (t.tagName === 'IMG' && /^https?:/.test(t.getAttribute('src') || '')) t.src = 'icons/ruecken-192.png';
 }, true);
 
 function customModal(id, dayKey) {
