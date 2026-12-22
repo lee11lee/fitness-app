@@ -27,7 +27,7 @@ function defaultState() {
     videos: {},            // exId -> eigener YouTube-Link
     log: [],               // { date, day, uid, exId, set, reps, weight } (day/uid erst ab v1.22.0)
     spoken: {},            // 'YYYY-MM-DD' -> [exId] (Audio-Intro schon gehört)
-    profile: { goal: 'Muskelaufbau und allgemeine Fitness', level: 'Einsteiger bis Mittel', equipment: 'Fitnessstudio', target: '', days: '', minutes: '', age: '', sex: '', height: '', weight: '', work: '', pains: '', limits: '' }, // Auswahl in js/profile.js
+    profile: { goal: 'Muskeln aufbauen; Fit und gesund bleiben', level: 'Einsteiger bis Mittel', equipment: 'Fitnessstudio', target: '', days: '', minutes: '', age: '', sex: '', height: '', weight: '', work: '', pains: '', limits: '' }, // Auswahl in js/profile.js
     settings: { provider: 'gemini', apiKey: '', geminiKey: '', geminiModel: 'gemini-flash-latest', geminiVoice: 'Kore', audioIntro: true, bgTimer: true, wakeLock: true, welcomed: false },
     chat: [],
     gchat: [],
@@ -80,6 +80,14 @@ export const cleanDay = d => ({
   warmup: [...new Set(list(d.warmup).filter(okId))].slice(0, 12),
   items: list(d.items).filter(it => okId(it?.exId)).map(it => ({ ...it, uid: okId(it.uid) ? it.uid : uid(), ...cleanSets(it), note: str(it.note, 500), warm: Math.round(num(it.warm, 0, 0, 4)), ss: okId(it.ss) ? it.ss : undefined })),
 });
+// Seit v1.46.0 sind mehrere Angaben wählbar: alte Sammeltexte in einzelne Häkchen übersetzen
+const OLD_PROFILE = Object.assign(Object.create(null), {
+  'Muskelaufbau und allgemeine Fitness': 'Muskeln aufbauen; Fit und gesund bleiben',
+  'Zu Hause: Kurzhanteln und Bank': 'Kurzhanteln; Hantelbank',
+  'Zu Hause: Kurzhanteln, Bänder und Klimmzugstange': 'Kurzhanteln; Klimmzugstange; Widerstandsbänder',
+  'Zu Hause: nur Widerstandsband': 'Widerstandsbänder',
+  'Draußen: Klimmzugstange und Barren': 'Klimmzugstange; Barren',
+});
 function clean(s) {
   s = { ...obj(s) };
   const days = obj(s.days);
@@ -94,7 +102,7 @@ function clean(s) {
   s.videos = Object.fromEntries(Object.entries(obj(s.videos)).map(([id, u]) => [id, cleanUrl(u)]).filter(([id, u]) => okId(id) && u));
   if (s.clips) s.clips = Object.fromEntries(Object.entries(obj(s.clips)).filter(([id, c]) => okId(id) && /^[\w-]{11}$/.test(c?.v) && (c.fail || (Number.isFinite(c.s) && Number.isFinite(c.e)))));
   s.spoken = Object.fromEntries(Object.entries(obj(s.spoken)).map(([d, ids]) => [d, list(ids).filter(okId)]));
-  s.profile = Object.fromEntries(Object.entries(obj(s.profile)).map(([k, v]) => [k, str(v, 1000)]));
+  s.profile = Object.fromEntries(Object.entries(obj(s.profile)).map(([k, v]) => [k, OLD_PROFILE[v] || str(v, 2000)]));
   s.settings = { ...obj(s.settings) };
   for (const k of ['apiKey', 'geminiKey', 'geminiModel', 'geminiVoice', 'provider']) if (k in s.settings) s.settings[k] = str(s.settings[k], 300);
   if (s.settings.siriTopic && !okId(s.settings.siriTopic)) delete s.settings.siriTopic;

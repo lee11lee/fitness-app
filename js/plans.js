@@ -26,11 +26,12 @@ export const PLANS = [
 
 // Startplan passend zu den Angaben unter „Über dich“, null = zu wenig bekannt oder keiner passt
 export function planFor(p) {
-  if (p.goal === 'Beweglicher werden') return 'yogasurf';
-  if (/^Nur Körpergewicht/.test(p.equipment)) return 'home';
+  const goals = String(p.goal || '').split('; ').filter(Boolean), gear = String(p.equipment || '').split('; ').filter(Boolean), gym = gear.includes('Fitnessstudio');
+  if (goals.includes('Beweglicher werden') && goals.every(g => ['Beweglicher werden', 'Stress abbauen', 'Besseres Gleichgewicht'].includes(g))) return 'yogasurf';
+  if (!gym && gear.length && gear.every(g => g === 'Nur Körpergewicht' || g === 'Matte')) return 'home';
   const days = parseInt(p.days);
-  if (p.equipment !== 'Fitnessstudio' || !days) return null;
-  return days >= 4 && /^(Mittel|Fortgeschritten)/.test(p.level) ? 'ul4' : days >= 3 ? 'gk3' : 'gk2';
+  if (!gym || !days) return null;
+  return days >= 4 && /^(Mittel|Fortgeschritten|Sehr erfahren)/.test(p.level) ? 'ul4' : days >= 3 ? 'gk3' : 'gk2';
 }
 
 // Vorsichtiges Startgewicht: etwa die Hälfte der üblichen Empfehlung, die Langhantelstange wiegt schon 20 kg

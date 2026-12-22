@@ -214,6 +214,7 @@ Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen
 
 ## Profil
 ${profileText()}
+Bei mehreren Zielen: alle berücksichtigen und offen sagen, wenn sich welche im Weg stehen.
 
 ## Aktueller Wochenplan
 ${planAsText(s.days)}
