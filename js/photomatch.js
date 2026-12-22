@@ -32,7 +32,7 @@ const KNOWN = [
   [/jefferson.?curl/, 'YGlAdtSKQaU'],
   [/thread.*needle/, 'rmPP1bVn5XM'],
   [/foam.?roll.*thoracic|thoracic.*foam.?roll|(faszien|blackroll|foam).*(bws|brustwirbel)|(bws|brustwirbel).*(faszien|blackroll|foam)/, '9LJDGUulS_8'], // *
-  [/\b(dead|passive).?hang\b/, 'iIqC8oTRoaw'], // *
+  [/\b(dead|passive).?hang\b/, 'Nc-JGSZZMAQ'],
   [/cossack/, 'X4P7z_Kgmu8'], // *
   [/hollow.?(body)?.?hold/, 'Gkh7ZF_lcGw'],
   [/(single.?leg|einbeinig).*(rdl|romanian|rumänisch)/, 'Zfr6wizR8rs'], // *
@@ -56,7 +56,8 @@ export const REPLACED = {
   'bnVfloe6yTo': '-D1HDRNXkoc',
   '81kPLsMt6wY': '9LJDGUulS_8',
   'I_drRVYlHbc': 'C89EKtI8a3o',
-  'no_ZdiJsLu4': 'iIqC8oTRoaw',
+  'no_ZdiJsLu4': 'Nc-JGSZZMAQ',
+  'iIqC8oTRoaw': 'Nc-JGSZZMAQ',
   'kbzYML05Vac': '7hrTiJIqvr4',
 };
 

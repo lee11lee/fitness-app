@@ -1089,15 +1089,15 @@ const VIDEOS = {
   incline_db: '5o9czDnYAHw', pushup: 'Yd1grZkAark', dips: 'U7HeutDqS_w', ohp: 'd2uus7QUt4c',
   db_ohp: 'WKEl69bIGus', lateral_raise: 'lDfNbXS2E0Y', pullup: 'p40iUjf02j0', lat_pulldown: '8PNbAeLl68w',
   bb_row: 'c2Q17FVxYbE', db_row: 'fURsHPHgssI', cable_row: 'wR1xbyd8VI8', inverted_row: 'sHeLHRd_nCs',
-  face_pull: 'eQaSpG7aMYQ', band_pull_apart: '54d4TFnM2Z8', db_curl: 'cldwA5ljehI', hammer_curl: 'zC3nLlEvin4',
+  face_pull: 'eQaSpG7aMYQ', band_pull_apart: '54d4TFnM2Z8', db_curl: 'MtXdEcW3Eog', hammer_curl: 'zC3nLlEvin4',
   triceps_pushdown: 'IBGvZUzoQiQ', oh_triceps: 'hzALkeq748Y', plank: 'JEpN7tk0T8c', side_plank: '3VGCNAqvdUQ',
   dead_bug: '0XVbn86Btj0', pallof: 'iBDXkpKDRy8', hanging_leg_raise: 'JXztA3fLp50', farmers_walk: 'VBobkldqqvk',
   // Squat University
-  front_squat: 'G-Vamqoy8qM', nordic_curl: 'htyDuCI8cm8', copenhagen_plank: '6OZA6IRF1rw', ab_wheel: 'YgIf-8yklUA', turkish_getup: 'jFK8FOiLa_M', dead_hang: 'iIqC8oTRoaw',
+  front_squat: 'G-Vamqoy8qM', nordic_curl: 'htyDuCI8cm8', copenhagen_plank: '6OZA6IRF1rw', ab_wheel: 'YgIf-8yklUA', turkish_getup: 'jFK8FOiLa_M',
   // MTMT
   bird_dog: 'NFZ_KomXVB8', open_book: 'TxNvQqcEV48',
   // auf Lees Kanälen kein passendes Video
-  chest_stretch: 'c709Ym6HWHc', band_row: '0wrB8VduUnM', superman: 'UXUGfiNL1lI', tibialis_raise: 'VzIcGAgBiaM', cable_fly: 'PRw7ieDBLl4', chinup: 'mRy9m2Q9_1I', reverse_fly: '3MKmYlhxgOo',
+  chest_stretch: 'c709Ym6HWHc', band_row: '0wrB8VduUnM', superman: 'UXUGfiNL1lI', tibialis_raise: 'VzIcGAgBiaM', dead_hang: 'Nc-JGSZZMAQ', cable_fly: 'PRw7ieDBLl4', chinup: 'mRy9m2Q9_1I', reverse_fly: '3MKmYlhxgOo',
 };
 for (const ex of EXERCISES) if (VIDEOS[ex.id]) ex.video = 'https://www.youtube.com/watch?v=' + VIDEOS[ex.id];
 
