@@ -73,12 +73,14 @@ export function cleanExercise(ex) {
 }
 // Sporteintrag im Plan: uid, Sportart, Minuten, Intensität 1 bis 3
 export const cleanSport = a => ({ uid: okId(a.uid) ? a.uid : uid(), id: a.id, min: Math.round(num(a.min, 60, 5, 600)), level: Math.round(num(a.level, 2, 1, 3)) });
+// Nur für heute getauscht: swap merkt sich Datum und die Übung, die eigentlich im Plan steht
+const cleanSwap = w => (okId(w?.exId) && /^\d{4}-\d\d-\d\d$/.test(w.date) ? { date: w.date, exId: w.exId, ...cleanSets(w), note: str(w.note, 500), warm: Math.round(num(w.warm, 0, 0, 4)) } : undefined);
 // Ein Tag im Wochenplan. warmup: Übungs-IDs zum Aufwärmen, warm: Aufwärmsätze, ss: gleicher Wert bei zwei Nachbarn = Supersatz
 export const cleanDay = d => ({
   title: str(d.title, 80) || 'Ruhetag',
   sport: list(d.sport).filter(a => okId(a?.id)).map(cleanSport),
   warmup: [...new Set(list(d.warmup).filter(okId))].slice(0, 12),
-  items: list(d.items).filter(it => okId(it?.exId)).map(it => ({ ...it, uid: okId(it.uid) ? it.uid : uid(), ...cleanSets(it), note: str(it.note, 500), warm: Math.round(num(it.warm, 0, 0, 4)), ss: okId(it.ss) ? it.ss : undefined })),
+  items: list(d.items).filter(it => okId(it?.exId)).map(it => ({ ...it, uid: okId(it.uid) ? it.uid : uid(), ...cleanSets(it), note: str(it.note, 500), warm: Math.round(num(it.warm, 0, 0, 4)), ss: okId(it.ss) ? it.ss : undefined, swap: cleanSwap(it.swap) })),
 });
 // Seit v1.46.0 sind mehrere Angaben wählbar: alte Sammeltexte in einzelne Häkchen übersetzen
 const OLD_PROFILE = Object.assign(Object.create(null), {
@@ -187,6 +189,22 @@ export function setPlan(days, label) {
 export function undoPlan() {
   update(s => { for (const { key } of DAYS) { const { title, items, warmup } = s.undoPlan.days[key]; Object.assign(s.days[key], { title, items, warmup }); } s.undoPlan = null; });
 }
+// Übung nur für heute ersetzen. Schon geschaffte Sätze zählen mit: Von der neuen kommt nur noch der Rest.
+export function swapToday(dayKey, itemUid, exId, weight) {
+  const items = state.days[dayKey].items, i = items.findIndex(x => x.uid === itemUid), it = items[i];
+  if (!it) return;
+  const left = Math.max(1, Number(it.sets) - dayProgress(dayKey).done[i]), { swap, uid: _, ss, ...plan } = it, neu = newItem(exId);
+  update(() => { Object.assign(it, neu, { uid: itemUid, sets: left, weight, warm: 0, swap: swap || { ...plan, date: trainDay() } }); });
+}
+// So steht die Übung wirklich im Plan, auch wenn sie heute getauscht ist
+export const planned = it => { if (!it.swap) return it; const { date, ...old } = it.swap; return { ...it, ...old, swap: undefined }; };
+// Getauschte Übungen zurücksetzen: eine bestimmte oder alle von früheren Tagen
+export function unswap(itemUid) {
+  const old = it => it.swap && (itemUid ? it.uid === itemUid : it.swap.date !== trainDay());
+  const all = Object.values(state.days).flatMap(d => d.items).filter(old);
+  if (all.length) update(() => all.forEach(it => Object.assign(it, planned(it))));
+  return all.length;
+}
 // Partner einer Übung im Supersatz (Position) oder -1. Nur direkte Nachbarn zählen, nach dem Umsortieren löst sich das Paar.
 export function partner(items, i) {
   const g = items[i]?.ss;
@@ -246,8 +264,9 @@ export function todayKey() {
   return DAYS[(new Date().getDay() + 6) % 7].key; // JS: 0 = Sonntag
 }
 // Sätze seit Beginn des Trainingstags. Der endet erst um 4 Uhr früh, damit ein Training über Mitternacht zusammenbleibt.
+const trainDay = () => isoDate(new Date(Date.now() - 4 * 3600e3));
 export function setsToday() {
-  const from = isoDate(new Date(Date.now() - 4 * 3600e3));
+  const from = trainDay();
   return state.log.filter(l => l.date >= from);
 }
 // Heute erledigte Sätze je Übung eines Plantags: { done: [Anzahl je Übung], sets, total }

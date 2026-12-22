@@ -18,6 +18,9 @@ const refs = [...PLANS.flatMap(p => Object.values(p.days).flatMap(d => d[1].map(
 ok('Übungen in Startplänen, Sport und Aufwärmen', refs.every(exById), refs.filter(id => !exById(id)).join());
 const ms = [...SPORTS.flatMap(s => Object.keys(s.load)), ...POOL.flatMap(p => Object.keys(p.for)), ...allExercises().flatMap(e => [...e.primary, ...(e.secondary || [])])];
 ok('Muskelnamen', ms.every(m => MUSCLES[m]), ms.filter(m => !MUSCLES[m]).join());
+const { needOf, alternatives } = await import('../js/alternatives.js');
+const noNeed = allExercises().filter(e => !needOf(e)); ok('Geräteangabe bei jeder Übung zugeordnet (NEED)', !noNeed.length, noNeed.map(e => `${e.id}: ${e.equipment}`).join());
+const noAlt = allExercises().filter(e => e.pattern && !needOf(e).some(o => !o.length)).filter(e => { const a = alternatives(e.id); return !a.fits.length && !a.others.length; }); ok('Ersatz für jede Kraftübung mit Gerät', !noAlt.length, noAlt.map(e => e.id).join());
 const plain = allExercises().filter(e => /^Bauch rundum leicht anspannen und weiter/.test(safetyFor(e).tense));
 ok('Anspannen und Rücken bei jeder Übung', !plain.length, plain.map(e => e.id).join());
 const noImg = allExercises().filter(e => !fs.existsSync(new URL(`img/thumb/${e.id}.jpg`, root)));

@@ -404,7 +404,7 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: calc(100
 .anat-side .label.dim { margin-top: 14px; }
 .anat-side .pill { cursor: pointer; background: none; }
 .anat-side .pill.sel { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.more { margin-top: 24px; }
+.more { margin-top: 24px; } .more.alts { margin: 10px 0 14px; } .meta.swap { color: var(--accent); }
 .more > details { border-style: solid; margin: -1px 0 0; }
 .more > details > summary { padding: 6px 0; }
 .more > details[open] > summary { margin-bottom: 8px; }
