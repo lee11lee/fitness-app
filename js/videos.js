@@ -233,10 +233,10 @@ export async function findAllClips(onProgress) {
   onProgress();
   return { error, left: clipsMissing().length };
 }
-// Gefundene Stellen je Video, zum festen Hinterlegen in js/clips.js.
+// Gefundene und korrigierte Stellen je Video, die noch nicht fest in js/clips.js stehen.
 export function clipsText(appVersion) {
   const clips = {};
-  for (const ex of allExercises()) { const v = videoOf(ex), c = get().clips?.[ex.id]; if (valid(c, v) && (c.q || c.own)) clips[v] = [c.s, c.e]; }
+  for (const ex of allExercises()) { const v = videoOf(ex), c = get().clips?.[ex.id]; if (valid(c, v) && (CLIPS[v] ? c.own && (c.s !== CLIPS[v][0] || c.e !== CLIPS[v][1]) : c.q || c.own)) clips[v] = [c.s, c.e]; }
   return Object.keys(clips).length ? JSON.stringify({ type: 'fitnessapp-ausschnitte', appVersion, clips }) : '';
 }
 
