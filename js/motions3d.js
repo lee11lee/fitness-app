@@ -1,7 +1,7 @@
 // Bewegungen für das 3D-Muskelmodell (rig3d.js). Maße in mm wie im Modell:
 // x = links des Körpers, y = hinten (vorn ist −y), z = oben, Boden bei z = −14.
 // view: Blickwinkel in Grad um die Hochachse (0 = von hinten, 90 = von links, 180 = von vorn); el: Kamerahöhe in Grad.
-// Jede Bewegung: keys = [{ d: Dauer in s, label, pose }]; der Ablauf wiederholt sich.
+// Jede Bewegung: keys = [{ d: Dauer in s, label, pose }]; d ist die Zeit bis zur Haltung pose. Der Ablauf wiederholt sich.
 // Arme und Beine werden für links angegeben und für rechts gespiegelt, außer es gibt eine eigene Angabe für R (in Weltkoordinaten).
 
 const RAD = Math.PI / 180;
