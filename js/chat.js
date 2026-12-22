@@ -48,6 +48,8 @@ const PLAN_TOOL = {
                   gewicht: { type: 'number', description: 'kg, 0 = Körpergewicht' },
                   pause: { type: 'integer', description: 'Sekunden' },
                   notiz: { type: 'string' },
+                  aufwaermsaetze: { type: 'integer', description: 'Leichtere Sätze davor, 0 bis 4. Sinnvoll nur bei schweren Grundübungen.' },
+                  supersatz: { type: 'boolean', description: 'true = im Wechsel mit der nächsten Übung in der Liste' },
                 },
                 required: ['id', 'saetze', 'wdh', 'gewicht', 'pause'],
               },
@@ -246,8 +248,9 @@ export function toPlan(input) {
   for (const d of DAYS) {
     const t = input.tage?.[d.key] || { titel: 'Ruhetag', uebungen: [] };
     const items = (Array.isArray(t.uebungen) ? t.uebungen : []).filter(u => exById(u?.id)).map(u => ({
-      uid: uid(), exId: u.id, ...cleanSets({ sets: u.saetze, reps: u.wdh, weight: u.gewicht, rest: u.pause }), note: String(u.notiz || ''),
+      uid: uid(), exId: u.id, ...cleanSets({ sets: u.saetze, reps: u.wdh, weight: u.gewicht, rest: u.pause }), note: String(u.notiz || ''), warm: Math.min(4, Math.max(0, Math.round(Number(u.aufwaermsaetze)) || 0)), pair: u.supersatz === true,
     }));
+    items.forEach((it, i) => { if (it.pair && items[i + 1] && !it.ss) it.ss = items[i + 1].ss = uid(); delete it.pair; });
     days[d.key] = { title: items.length ? String(t.titel || 'Training') : 'Ruhetag', items };
   }
   return days;

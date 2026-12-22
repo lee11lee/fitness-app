@@ -4,7 +4,7 @@ import { motionFor, motionKey } from './motions3d-coach.js';
 import './motions3d-flow.js';
 import { safetyFor, braceFor } from './safety.js';
 import * as store from './store.js';
-import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, setsToday, dayProgress, resetToday, uid, isFav, toggleFav, cleanUrl } from './store.js';
+import { partner, setPlan, DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, setsToday, dayProgress, resetToday, uid, isFav, toggleFav, cleanUrl } from './store.js';
 import { analyze, fmt, planAsText } from './analysis.js';
 import * as audio from './audio.js';
 import { installHaptics } from './haptics.js';
@@ -18,13 +18,19 @@ import * as share from './share.js';
 import * as sports from './sports.js';
 import * as offline from './offline.js';
 import { search, sections } from './find.js';
+import { esc, decimal, repsUnit, dateDe, setTxt, weightTxt } from './format.js';
+import { PLANS, planDays } from './plans.js';
+import { suggestWarmup, warmAmount, warmMinutes, warmSets } from './warmup.js';
+import { suggestion } from './progress.js';
+import { reviewHtml, shiftMonth } from './review.js';
+import * as planlink from './planlink.js';
+import { installSort } from './sort.js';
 
 const $view = document.getElementById('view');
 const $modal = document.getElementById('modal');
 const $title = document.getElementById('title');
 const $meta = document.getElementById('meta');
 
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Bilder einer Übung; ohne eigenes Foto das Vorschaubild ihres Videos.
 function imgUrls(ex) {
   const own = ownImgUrls(ex);
@@ -42,18 +48,16 @@ function thumbUrl(ex) {
   return mo ? `img/thumb/${EXERCISES.some(e => e.id === mo) ? '' : 'coach_'}${mo}.jpg` : imgUrls(ex)[0] || 'icons/ruecken-192.png';
 }
 const favFirst = list => [...list.filter(e => isFav(e.id)), ...list.filter(e => !isFav(e.id))];
-// Zahl aus einem Eingabefeld, mit Komma oder Punkt
-const decimal = t => Math.min(1000, Math.max(0, parseFloat(String(t ?? '').replace(',', '.')) || 0));
-// Einheit einer Wiederholungsangabe: „30 Sek“ und „45 s“ sind Sekunden, „30-40 m“ Meter
-const repsUnit = r => /\d\s*(s|sek)\b|sekunden/i.test(r) ? 'Sek.' : /\d\s*m\b|meter/i.test(r) ? 'm' : 'Wdh.';
-const dateDe = d => { const [y, m, t] = String(d).split('-'); return `${+t}.${+m}.${y === String(new Date().getFullYear()) ? '' : y.slice(2)}`; };
-// Ein gemachter Satz: „8 × 22,5 kg“, „30 Sek.“
-const setTxt = l => `${l.reps || '–'}${l.unit ? ' ' + l.unit : ''}${Number(l.weight) ? ` × ${fmt(Number(l.weight))} kg` : l.unit ? '' : ' Wdh.'}`;
-const weightTxt = w => (Number(w) ? `${fmt(Number(w))} kg` : 'Körpergewicht');
+// iPhone/iPad oder nicht: Texte, Siri und die Installation unterscheiden sich
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const INSTALLED = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const DEVICE = IOS ? 'iPhone' : 'Handy';
 
 let tab = ['plan', 'library', 'balance', 'workout', 'chat'].find(t => t === location.hash.slice(1)) || 'plan';
 let libFilter = { q: '', muscle: '', group: '', sub: '' };
 let pickGroup = '', pickSub = '';
+let reviewDay = '';      // gewählter Tag im Rückblick, leer = Balance des Plans
+let offeredPlan = null;  // Startplan oder Plan aus einem Link, wartet auf „Übernehmen“
 let session = null;      // laufendes Training
 let pendingProposal = null;
 let streamingText = '';
@@ -108,19 +112,20 @@ function renderPlan() {
   const tk = todayKey();
   const favs = s.favs.map(exById).filter(Boolean);
   const empty = !DAYS.some(d => s.days[d.key].items.length || s.days[d.key].sport.length);
-  $view.innerHTML = backupHtml() + (empty ? `<div class="intro"><div class="lead">Plan ist noch leer</div>Füge an einem Tag Übungen mit „+ Übung" hinzu, sammle zuerst Favoriten unter „Übungen" oder lass dir vom Coach einen Plan vorschlagen.</div>` : '') + (favs.length ? `<span class="section-label">Favoriten · ${favs.length}</span>
+  $view.innerHTML = backupHtml() + undoPlanHtml() + (empty ? `<div class="intro"><div class="lead">Plan ist noch leer</div>Nimm einen fertigen Startplan und pass ihn an, oder füge an einem Tag selbst Übungen mit „+ Übung“ hinzu.<div class="btn-row"><button class="primary" data-action="plans">Startplan wählen</button></div></div>` : '') + (favs.length ? `<span class="section-label">Favoriten · ${favs.length}</span>
       <div class="fav-strip">${favs.map(e => `<div data-action="detail" data-id="${e.id}"><img src="${thumb(e)}" alt=""><span>${esc(e.name)}</span></div>`).join('')}</div>` : '') + `<span class="section-label">Woche</span>` + DAYS.map(d => {
     const day = s.days[d.key];
     const items = day.items.map((it, i) => {
       const ex = exById(it.exId);
       if (!ex) return '';
-      return `<div class="ex-row">
+      const mate = partner(day.items, i), up = suggestion(it);
+      return `<div class="ex-row ${mate < 0 ? '' : mate > i ? 'ss ss-a' : 'ss ss-b'}" data-uid="${it.uid}">
         <img src="${thumb(ex)}" alt="" loading="lazy" data-action="detail" data-id="${ex.id}">
         <div class="grow" data-action="edit-item" data-day="${d.key}" data-uid="${it.uid}">
           <div class="name">${esc(ex.name)}</div>
-          <div class="meta"><span class="n">${esc(it.sets)} × ${esc(it.reps)}</span> · ${weightTxt(it.weight)} · Pause ${esc(it.rest)}s${it.note ? ' · ' + esc(it.note) : ''}</div>
+          <div class="meta"><span class="n">${esc(it.sets)} × ${esc(it.reps)}</span> · ${weightTxt(it.weight)} · ${mate > i ? 'ohne Pause weiter' : `Pause ${esc(it.rest)}s`}${it.warm ? ` · ${it.warm} Aufwärm${it.warm > 1 ? 'sätze' : 'satz'}` : ''}${it.note ? ' · ' + esc(it.note) : ''}${up ? ` <span class="up">↑ ${esc(upTxt(up))}</span>` : ''}</div>
         </div>
-        <button class="ghost" data-action="move" data-day="${d.key}" data-i="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
+        ${day.items.length > 1 ? `<button class="ghost grip" data-day="${d.key}" data-i="${i}" aria-label="${esc(ex.name)} verschieben, Pfeiltasten oder ziehen"><svg viewBox="0 0 20 14" width="20" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 2h18M1 7h18M1 12h18"/></svg></button>` : ''}
       </div>`;
     }).join('');
     const sets = day.items.reduce((n, it) => n + (Number(it.sets) || 0), 0);
@@ -132,17 +137,101 @@ function renderPlan() {
         ${day.items.length ? '' : `<button class="add" data-action="add-ex" data-day="${d.key}" aria-label="Übung hinzufügen">+ Übung</button>`}
       </div>
       ${dayBanner(d.key)}
+      ${warmupRow(day, d.key)}
       ${day.sport.map(a => sportRow(a, d.key, d.key === tk)).join('')}
       ${items}
+      ${!day.items.length && day.sport.length && !day.warmup.length ? `<div class="day-foot"><button data-action="warmup-add" data-day="${d.key}">+ Aufwärmen</button></div>` : ''}
       ${day.items.length ? `<div class="day-foot">
         <button data-action="add-ex" data-day="${d.key}">+ Übung</button>
+        ${day.warmup.length ? '' : `<button data-action="warmup-add" data-day="${d.key}">+ Aufwärmen</button>`}
         <button data-action="copy-day" data-day="${d.key}">Kopieren</button>
         <span class="grow"></span>
         <button class="primary" data-action="start" data-day="${d.key}">${isPartial(d.key) ? 'Weitermachen' : isDone(d.key) ? 'Nochmal trainieren' : 'Starten'}</button>
       </div>` : ''}
     </div>`;
-  }).join('') + `<p class="note">Tippe auf eine Übung, um Sätze, Wiederholungen und Gewicht zu ändern. Tippe aufs Bild für die Anleitung.</p>
-    ${DAYS.some(d => s.days[d.key].items.length) ? '<button class="ghost small danger" data-action="clear-plan">Plan leeren</button>' : ''}`;
+  }).join('') + `<p class="note">Tippe auf eine Übung, um Sätze, Wiederholungen und Gewicht zu ändern. Tippe aufs Bild für die Anleitung. Am Griff rechts ziehst du Übungen in eine andere Reihenfolge.</p>
+    <div class="plan-foot"><button data-action="plans">Startpläne</button>${DAYS.some(d => s.days[d.key].items.length) ? '<button data-action="share-plan">Plan teilen</button><button class="danger" data-action="clear-plan">Plan leeren</button>' : ''}</div>`;
+}
+function undoPlanHtml() {
+  const u = get().undoPlan;
+  if (!u || session || Date.now() - u.at > 3 * 864e5) return '';
+  return `<div class="intro"><div class="lead">${esc(u.label)}</div>Dein vorheriger Plan ist noch da.
+    <div class="btn-row"><button data-action="undo-plan-ok">So lassen</button><button data-action="undo-plan">Zurückholen</button></div></div>`;
+}
+const upTxt = up => (up.weight ? `${fmt(up.weight)} kg` : up.reps);
+
+// ---------------------------------------------------------------- Aufwärmen
+function warmupRow(day, dayKey) {
+  if (!day.warmup.length || !(day.items.length || day.sport.length)) return '';
+  const n = day.warmup.length;
+  return `<button class="warm-row" data-action="warmup" data-day="${dayKey}"><b>Aufwärmen</b> ${n} ${n === 1 ? 'Übung' : 'Übungen'} · ca. ${warmMinutes(n)} Min<span class="chev">›</span></button>`;
+}
+function warmupModal(dayKey) {
+  const day = get().days[dayKey];
+  openModal(`Aufwärmen am ${DAYS.find(d => d.key === dayKey).name}`, `<p class="muted small">Zuerst 2 bis 3 Minuten locker in Bewegung kommen, zum Beispiel zügig gehen, Rad oder Rudergerät. Dann diese Übungen einmal durch, ohne Pause:</p>
+    ${day.warmup.map(id => { const ex = exById(id); return ex ? `<div class="ex-row"><img src="${thumb(ex)}" alt="" data-action="detail" data-id="${id}"><div class="grow" data-action="detail" data-id="${id}"><div class="name">${esc(ex.name)}</div><div class="meta"><span class="n">${esc(warmAmount(id))}</span></div></div>
+      <button class="small" data-action="warmup-swap" data-day="${dayKey}" data-id="${id}">Tauschen</button><button class="small" data-action="warmup-del" data-day="${dayKey}" data-id="${id}" aria-label="${esc(ex.name)} entfernen">✕</button></div>` : ''; }).join('')}
+    <div class="btn-row"><button data-action="warmup-more" data-day="${dayKey}">+ Noch eine</button><button data-action="warmup-new" data-day="${dayKey}">Neu zum Tag passend</button></div>
+    <p class="note">Aufwärmen zählt nicht in Balance und Verlauf.${day.items.length ? ' Beim Start des Trainings kommt es als erste Seite.' : ''}</p>
+    <button class="primary big" data-action="close">Fertig</button>
+    <button class="ghost small danger" style="margin-top:8px" data-action="warmup-clear" data-day="${dayKey}">Aufwärmen entfernen</button>`);
+}
+// Erste Seite des Trainings: alles auf einmal zum Abhaken, ohne Pausen-Timer
+function prepHtml(day) {
+  const ids = day.warmup.filter(exById), left = ids.filter(id => !session.prep.includes(id)).length;
+  return `<div class="wo-top"><span class="grow">${esc(day.title)} · Aufwärmen</span><button class="danger" data-action="wo-stop">Beenden</button></div>
+    <p class="muted small">Zuerst 2 bis 3 Minuten locker in Bewegung kommen, zum Beispiel zügig gehen, Rad oder Rudergerät.</p>
+    ${ids.map(id => { const ex = exById(id), on = session.prep.includes(id); return `<div class="ex-row prep ${on ? 'on' : ''}"><img src="${thumb(ex)}" alt="" data-action="detail" data-id="${id}"><div class="grow" data-action="prep-tick" data-id="${id}"><div class="name">${esc(ex.name)}</div><div class="meta"><span class="n">${esc(warmAmount(id))}</span></div></div>
+      <button class="small ${on ? 'on' : ''}" data-action="prep-tick" data-id="${id}" aria-pressed="${on}" aria-label="${esc(ex.name)} abhaken">${on ? '✓' : 'Fertig'}</button></div>`; }).join('')}
+    <button class="big ${left ? '' : 'primary'}" style="margin-top:14px" data-action="prep-done">${left ? 'Weiter zum Training' : 'Training starten'}</button>
+    ${siriButton()}`;
+}
+const siriButton = () => (IOS ? `<button class="ghost small" id="siri-state" data-action="siri">${siriStatus()}</button>` : '');
+
+// ---------------------------------------------------------------- Startpläne und Plan per Link
+function plansModal() {
+  openModal('Startpläne', `<p class="muted small">Zum Loslegen und Anpassen. Die Gewichte sind bewusst leicht angesetzt.</p>
+    <div class="btn-list plans">${PLANS.map(p => `<button data-action="plan-show" data-id="${p.id}"><span class="grow"><b>${esc(p.name)}</b><small>${esc(p.info)}</small></span><span class="chev">›</span></button>`).join('')}</div>
+    <h3>Plan von jemand anderem</h3>
+    <div class="row" style="gap:0"><input id="plan-link" class="grow" style="border-right:0" autocapitalize="off" autocorrect="off" autocomplete="off" placeholder="Link einfügen"><button style="align-self:stretch" data-action="plan-open">Öffnen</button></div>`);
+}
+// Vorschau, bevor ein Plan übernommen wird. p: { name, about, days, custom, link, missing }
+function planPreview(p) {
+  offeredPlan = p;
+  const full = DAYS.some(d => get().days[d.key].items.length);
+  openModal(p.name, `<p>${esc(p.about)}</p>
+    ${p.custom?.length ? `<p class="small">Dabei ${p.custom.length === 1 ? 'ist eine eigene Übung' : `sind ${p.custom.length} eigene Übungen`}: ${p.custom.map(ex => esc(ex.name)).join(', ')}. Die Anleitung hat der Absender geschrieben.</p>` : ''}
+    ${p.missing ? `<p class="small">${p.missing} Übungen kennt diese App-Version nicht, sie fehlen hier.</p>` : ''}
+    ${p.link && IOS && !INSTALLED ? '<div class="card warn small">Hast du die App schon auf dem Home-Bildschirm? Dann übernimm den Plan dort, denn Safari speichert getrennt: Link kopieren, App öffnen, „Startpläne“ antippen und einfügen.<div class="btn-row"><button data-action="plan-copy">Link kopieren</button></div></div>' : ''}
+    ${DAYS.filter(d => p.days[d.key].items.length).map(d => `<div class="card"><div class="lead">${d.short} · ${esc(p.days[d.key].title)}</div>${p.days[d.key].items.map(it => `<div class="row small"><span class="grow">${esc((exById(it.exId) || p.custom.find(ex => ex.id === it.exId)).name)}</span><span class="muted">${it.sets} × ${esc(it.reps)}${it.weight ? ` · ${fmt(it.weight)} kg` : ''}</span></div>`).join('')}</div>`).join('')}
+    <p class="note">${full ? 'Ersetzt die Übungen in deinem Wochenplan. Du kannst deinen jetzigen Plan danach drei Tage lang zurückholen. Sport' : 'Sport'}, Favoriten und Verlauf bleiben.</p>
+    <button class="primary big" data-action="plan-take">Übernehmen</button>
+    ${p.link ? '' : '<button style="width:100%;margin-top:8px" data-action="plans">Zurück zur Auswahl</button>'}`);
+}
+async function openPlanLink(code) {
+  try { planPreview({ name: 'Geteilter Plan', about: 'Jemand hat dir diesen Wochenplan geschickt. Schau ihn dir an, bevor du ihn übernimmst.', link: code, ...(await planlink.readPlan(code)) }); }
+  catch (e) { console.warn(e); toast('Dieser Plan-Link ist unvollständig oder kaputt'); }
+}
+function sharePlanModal() {
+  openModal('Plan teilen', `<p>Der Link enthält deine Übungen mit Sätzen und Pausen. Wer ihn öffnet, sieht den Plan und kann ihn übernehmen.</p>
+    <label class="toggle"><input type="checkbox" id="pl-own"> Meine Gewichte und Notizen mitschicken</label>
+    <p class="note">Sport, Verlauf, Profil und Schlüssel sind nie dabei. Der Plan steckt im Link selbst und liegt auf keinem Server.</p>
+    <button class="primary big" data-action="share-plan-go">Link teilen</button>`);
+}
+
+// ---------------------------------------------------------------- Begrüßung beim ersten Start
+let installPrompt = null; // Android/Chrome: Installieren direkt aus der App
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; const b = document.getElementById('inst-btn'); if (b) b.hidden = false; });
+function welcomeModal() {
+  const empty = !DAYS.some(d => get().days[d.key].items.length);
+  openModal('Willkommen', `<p>Dein Trainingsplan in einer App. So geht es los:</p>
+    <ol class="steps"><li><b>Plan</b>: Nimm einen fertigen Startplan oder stell dir die Woche selbst zusammen.</li>
+      <li><b>Training</b>: Die App führt dich Satz für Satz, zählt die Pause und merkt sich deine Gewichte.</li>
+      <li><b>Balance und Coach</b>: Du siehst, welche Muskeln zu kurz kommen. Der Coach antwortet auf Fragen, dafür brauchst du einen kostenlosen Schlüssel von Google.</li></ol>
+    ${INSTALLED ? '' : `<h3>Zuerst auf den Home-Bildschirm</h3><p>${IOS ? 'Tippe in Safari auf Teilen und dann auf „Zum Home-Bildschirm“ (Add to Home Screen). Mach das vor dem Eintragen: Die App auf dem Home-Bildschirm speichert getrennt von Safari.' : 'Tippe im Browser-Menü auf „App installieren“ oder „Zum Startbildschirm hinzufügen“. Dann startet sie wie eine normale App.'}</p>
+      ${IOS ? '' : `<button id="inst-btn" style="width:100%" data-action="install" ${installPrompt ? '' : 'hidden'}>App installieren</button>`}`}
+    <h3>Gut zu wissen</h3><p>Alles bleibt auf diesem Gerät, es gibt kein Konto. Mach ab und zu eine Sicherung in den Einstellungen. Die App ersetzt weder Arzt noch Trainer: Bei Schmerzen hör auf und lass es abklären.</p>
+    ${empty ? '<button class="primary big" data-action="welcome-done" data-next="plans">Startplan wählen</button><button style="width:100%;margin-top:8px" data-action="welcome-done">Selbst zusammenstellen</button><button class="ghost small" style="margin-top:8px" data-action="welcome-done" data-next="restore">Ich habe schon eine Sicherung</button>' : '<button class="primary big" data-action="welcome-done">Los geht’s</button>'}`);
 }
 function sportRow(a, dayKey, isToday) {
   const done = isToday && store.sportDone(a);
@@ -182,9 +271,10 @@ function backupHtml() {
 }
 
 function editItemModal(dayKey, itemUid) {
-  const it = get().days[dayKey].items.find(x => x.uid === itemUid);
+  const items = get().days[dayKey].items, i = items.findIndex(x => x.uid === itemUid), it = items[i];
   const ex = exById(it.exId);
-  const last = lastLog(it.exId);
+  const last = lastLog(it.exId), up = suggestion(it);
+  const mate = partner(items, i) >= 0 ? partner(items, i) : items[i + 1] ? i + 1 : i - 1; // Supersatz mit der nächsten, bei der letzten mit der davor
   openModal(ex.name, `
     <div class="row"><img class="thumb" src="${thumb(ex)}"><span class="label dim" style="margin:0">${esc(ex.equipment || '')}</span>
     <span class="grow"></span><button data-action="detail" data-id="${ex.id}">Anleitung</button></div>
@@ -194,7 +284,10 @@ function editItemModal(dayKey, itemUid) {
       <label class="f"><span>Gewicht (kg, 0 = Körpergewicht)</span><input id="f-weight" inputmode="decimal" autocomplete="off" value="${fmt(Number(it.weight))}"></label>
       <label class="f"><span>Pause (Sek.)</span><input id="f-rest" type="number" inputmode="numeric" step="15" value="${esc(it.rest)}"></label>
     </div>
+    ${up ? `<div class="last-time"><span class="grow">Letztes Mal alles geschafft. Nächster Schritt: <b class="up">${esc(upTxt(up))}</b></span><button data-action="up-form" data-w="${up.weight || ''}" data-r="${esc(up.reps || '')}">Eintragen</button></div>` : ''}
     ${last ? `<p class="muted small">Zuletzt: ${esc(last.reps)} ${esc(last.unit || repsUnit(it.reps))} mit ${weightTxt(last.weight)} am ${dateDe(last.date)}</p>` : ''}
+    <label class="f"><span>Aufwärmsätze davor (zählen nicht mit)</span><select id="f-warm">${[0, 1, 2, 3, 4].map(n => `<option value="${n}" ${n === (it.warm || 0) ? 'selected' : ''}>${n ? `${n} · ${warmSets({ ...it, warm: n }).map(w => (w.weight ? `${fmt(w.weight)} kg` : w.reps)).join(', ')}` : 'keine'}</option>`).join('')}</select></label>
+    ${mate >= 0 ? `<label class="toggle"><input type="checkbox" id="f-ss" data-mate="${items[mate].uid}" ${partner(items, i) >= 0 ? 'checked' : ''}> Supersatz: im Wechsel mit ${esc(exById(items[mate].exId)?.name || 'Übung')}</label>` : ''}
     <label class="f"><span>Notiz</span><input id="f-note" value="${esc(it.note)}" placeholder="z. B. Tempo 3-1-1, Sitzhöhe 4"></label>
     <button class="primary big" style="margin-top:12px" data-action="save-item" data-day="${dayKey}" data-uid="${itemUid}">Speichern</button>
     <div class="btn-row">
@@ -344,7 +437,7 @@ function detailModal(id) {
   const noClip = !vId || clip ? ''
     : videos.isFindingClip(ex.id) ? 'Gemini sucht den passenden Videoausschnitt, das kann bis zu einer Minute dauern …'
     : clipFail ? `Kein Videoausschnitt: ${esc(clipFail)} <a href="#" data-action="redo-clip" data-id="${ex.id}">Nochmal versuchen</a>`
-    : !get().settings.geminiKey ? 'Mit Gemini-Schlüssel läuft hier ein Ausschnitt aus dem Video.'
+    : !get().settings.geminiKey ? ''
     : videos.quotaPaused() ? 'Das Gemini-Kontingent ist gerade aufgebraucht, der Videoausschnitt kommt später.' : '';
   openModal(ex.name, `<div data-detail="${esc(ex.id)}"></div>
     ${mo ? `<div class="m3d${view3d ? '' : ' off'}">
@@ -467,9 +560,11 @@ function balanceRow(id) {
   return `<div class="ex-row"><img src="${thumb(e)}" alt="" data-action="detail" data-id="${id}"><div class="grow" data-action="detail" data-id="${id}"><div class="name">${esc(e.name)}</div><div class="meta">${esc(e.equipment)}</div></div><button data-action="add-from-detail" data-id="${id}" aria-label="Zum Plan">+</button></div>`;
 }
 function renderBalance() {
+  const seg = `<div class="media-switch"><button class="${reviewDay ? '' : 'on'}" data-action="rev-off">Plan</button><button class="${reviewDay ? 'on' : ''}" data-action="rev-on">Rückblick</button></div>`;
+  if (reviewDay) { $view.innerHTML = seg + reviewHtml(reviewDay); return; }
   const a = analyze(get().days);
   const color = a.score >= 80 ? 'var(--ink)' : a.score >= 55 ? 'var(--accent)' : 'var(--bad)';
-  $view.innerHTML = `
+  $view.innerHTML = `${seg}
     <div class="score-plate">
       <div class="sc"><div class="score" style="color:${color}">${a.score}</div><div class="sl">Balance</div></div>
       <div class="facts">
@@ -555,21 +650,23 @@ function renderWorkout() {
       <span class="section-label">Welcher Tag?</span>
       ${DAYS.some(d => s.days[d.key].items.length) ? `<div class="btn-list">${DAYS.filter(d => s.days[d.key].items.length).map(d => `<button class="${d.key === tk ? 'on' : ''}" data-action="start" data-day="${d.key}">
           <span class="d">${d.short}</span> ${esc(s.days[d.key].title)} <span class="x">${dayStatus(d.key)}</span><span class="chev">›</span></button>`).join('')}</div>${partial.map(d => `<button class="ghost small" data-action="restart" data-day="${d.key}">${d.name} von vorne beginnen</button>`).join('')}` : '<div class="intro"><div class="lead">Noch kein Trainingstag</div>Leg im Plan zuerst Übungen an einem Tag an.</div>'}
-      <details class="small" style="margin-top:22px"><summary>So funktioniert das Audio auf dem iPhone</summary><div class="muted" style="margin-top:8px">
-        Beim ersten Satz einer Übung am Tag liest dir die App vor, wie du dich hinstellst und worauf du achten musst. Der Bildschirm bleibt dafür während des Trainings an.<br><br>
-        Der Pausen-Timer läuft als Audio und piept auch, wenn du das iPhone sperrst oder in eine andere App wechselst. Dafür pausiert iOS aber deine Musik. Willst du Spotify nebenher hören, schalte in den Einstellungen „Musik weiterlaufen lassen“ ein.<br><br>
-        Am besten über Safari „Teilen → Zum Home-Bildschirm" installieren.
+      <details class="small" style="margin-top:22px"><summary>So funktioniert der Ton</summary><div class="muted" style="margin-top:8px">
+        Mit Gemini-Schlüssel (Einstellungen) liest dir die App beim ersten Satz einer Übung am Tag vor, wie du dich hinstellst und worauf du achten musst. Der Bildschirm bleibt dafür während des Trainings an.<br><br>
+        Der Pausen-Timer läuft als Audio und piept auch, wenn du das ${DEVICE} sperrst oder in eine andere App wechselst. Dafür kann deine Musik anhalten. Willst du Spotify nebenher hören, schalte in den Einstellungen „Musik weiterlaufen lassen“ ein.
       </div></details>`;
     return;
   }
   const day = get().days[session.day];
+  if (session.prep && !day.warmup.some(exById)) session.prep = null; // inzwischen entfernt
+  if (session.prep) { $view.innerHTML = prepHtml(day); return; }
   const it = day.items[session.idx];
   const ex = exById(it.exId);
+  const mate = partner(day.items, session.idx);
   const resting = session.restEnd && Date.now() < session.restEnd;
   const doneN = resting ? session.set : session.set - 1;
   const dots = Array.from({ length: it.sets }, (_, i) => `<i class="${i < doneN ? 'done' : i === doneN ? 'cur' : ''}"></i>`).join('');
-  const next = nextOpen(session.idx);
-  const nextInfo = session.set < it.sets ? `Gleich: Satz ${session.set + 1} von ${it.sets}` : (next >= 0 ? `Gleich: ${esc(exById(day.items[next].exId).name)}` : 'Letzter Satz geschafft!');
+  const next = resting ? nextStep() : -1;
+  const nextInfo = next === session.idx ? `Gleich: Satz ${session.set + 1} von ${it.sets}` : (next >= 0 ? `Gleich: ${esc(exById(day.items[next].exId).name)}` : 'Letzter Satz geschafft!');
   const prevWeight = session.weights[it.uid] ?? it.weight;
 
   $view.innerHTML = `
@@ -581,6 +678,7 @@ function renderWorkout() {
     <div class="wo-ex">
       <div class="ex-imgs anim" style="margin-top:12px" data-action="detail" data-id="${ex.id}">${imgTags(ex)}</div>
       <h2>${esc(ex.name)}</h2>
+      ${mate >= 0 ? `<p class="small ss-note">Supersatz mit ${esc(exById(day.items[mate].exId)?.name || '')}</p>` : ''}
       <div class="setdots">${dots}</div>
       ${resting ? `
         <span class="section-label" style="text-align:center;margin-top:18px">Pause</span>
@@ -589,20 +687,20 @@ function renderWorkout() {
         <p class="muted" style="text-align:center">${nextInfo}</p>
         <div class="btn-row"><button data-action="rest-add">+30 s</button><button class="primary" data-action="rest-skip">Weiter</button></div>
         ${lastSetHtml()}
-      ` : `
+      ` : session.warm ? warmSetHtml(it, prevWeight) : `
         <div class="facts target">
           <div class="fill"><div class="pl">Satz</div><div class="pv big">${session.set}<span class="unit"> / ${esc(it.sets)}</span></div></div>
           <div><div class="pl">Ziel</div><div class="pv big">${esc(it.reps)}${/\d$/.test(it.reps) ? '<span class="unit"> Wdh.</span>' : ''}</div></div>
           <div><div class="pl">Gewicht</div>${Number(prevWeight) ? `<div class="pv big">${fmt(Number(prevWeight))}<span class="unit"> kg</span></div>` : '<div class="pv">Körper&shy;gewicht</div>'}</div>
         </div>
         ${it.note ? `<p class="muted small">${esc(it.note)}</p>` : ''}
-        ${lastTimeHtml(ex.id)}
+        ${lastTimeHtml(ex.id, upNow(it, prevWeight))}
         <div class="inputs">
           <label class="f"><span>Geschafft (${repsUnit(it.reps)})</span><input id="wo-reps" inputmode="numeric" value="${firstNumber(it.reps)}"></label>
           <label class="f"><span>Gewicht (kg)</span><input id="wo-weight" inputmode="decimal" autocomplete="off" value="${fmt(decimal(prevWeight))}"></label>
         </div>
         <button class="big primary" data-action="set-done">Satz fertig</button>
-        <button class="ghost small" id="siri-state" data-action="siri">${siriStatus()}</button>
+        ${siriButton()}
         ${lastSetHtml()}
         <div class="btn-row">
           <button data-action="speak" data-id="${ex.id}">Anleitung</button>
@@ -612,13 +710,26 @@ function renderWorkout() {
   tickRest();
 }
 
+// Leichter Satz vor den Arbeitssätzen. Wird nicht gespeichert.
+function warmSetHtml(it, weight) {
+  const list = warmSets(it, Number(weight)), w = list[session.warm - 1];
+  return `<div class="facts target"><div class="fill"><div class="pl">Aufwärmsatz</div><div class="pv big">${session.warm}<span class="unit"> / ${list.length}</span></div></div>
+      <div><div class="pl">Ziel</div><div class="pv big">${esc(w.reps)}${/\d$/.test(w.reps) ? '<span class="unit"> Wdh.</span>' : ''}</div></div>
+      <div><div class="pl">Gewicht</div>${w.weight ? `<div class="pv big">${fmt(w.weight)}<span class="unit"> kg</span></div>` : '<div class="pv">Körper&shy;gewicht</div>'}</div></div>
+    <p class="muted small">Locker und sauber, das zählt noch nicht mit. Danach kommen ${it.sets} ${it.sets === 1 ? 'Satz' : 'Sätze'} mit ${weightTxt(weight)}.</p>
+    <button class="big primary" data-action="set-done">Aufwärmsatz fertig</button>
+    <button style="width:100%;margin-top:8px" data-action="warm-skip">Aufwärmsätze überspringen</button>
+    ${siriButton()}`;
+}
+// Steigerung anbieten, solange noch kein Satz gemacht ist
+const upNow = (it, weight) => (session.set > 1 || session.repeat ? null : suggestion({ ...it, weight }));
 // Was beim letzten Training dieser Übung geschafft wurde. „Übernehmen“ trägt den gleichen Satz von damals ein.
-function lastTimeHtml(exId) {
+function lastTimeHtml(exId, up) {
   const last = store.lastTime(exId);
   if (!last) return '';
   const same = last.sets[Math.min(session.set, last.sets.length) - 1];
-  return `<div class="last-time"><div class="grow" data-action="history" data-id="${exId}"><span class="pl">Letztes Mal · ${dateDe(last.date)}</span>${last.sets.map(l => `<span class="${l === same ? 'cur' : ''}">${esc(setTxt(l))}</span>`).join(' ')}</div>
-    <button data-action="take-last" data-id="${same.id}">Übernehmen</button></div>`;
+  return `<div class="last-time ${up ? 'up-box' : ''}"><div class="grow" data-action="history" data-id="${exId}"><span class="pl">Letztes Mal · ${dateDe(last.date)}</span>${last.sets.map(l => `<span class="${l === same ? 'cur' : ''}">${esc(setTxt(l))}</span>`).join(' ')}${up ? `<br>Alles geschafft, heute <b class="up">${esc(upTxt(up))}</b>?` : ''}</div>
+    ${up ? `<button data-action="up-take" data-w="${up.weight || ''}" data-r="${esc(up.reps || '')}">Steigern</button>` : `<button data-action="take-last" data-id="${same.id}">Übernehmen</button>`}</div>`;
 }
 // Zuletzt abgehakter Satz dieses Trainings, zum Korrigieren oder Zurücknehmen
 let finished = null; // eben beendetes Training, falls der letzte Satz ein Versehen war
@@ -665,12 +776,14 @@ function undoSet(id) {
   const wasLast = lastSet() === l;
   update(s => { s.log = s.log.filter(x => x.id !== id); });
   if (wasLast && !session) { session = finished; finished = null; audio.keepAwake(true); }
+  if (session?.counts?.[l.uid]) session.counts[l.uid]--;
   if (session?.day !== l.day) return;
   const items = get().days[session.day].items, i = items.findIndex(it => it.uid === l.uid && it.exId === l.exId);
   if (i < 0 || (!wasLast && (i !== session.idx || session.repeat))) return;
   audio.stopRestAudio(); audio.stopSpeaking();
   session.restEnd = 0;
   openExercise(i);
+  session.warm = 0; // die Aufwärmsätze sind da längst vorbei
   if (wasLast) session.set = Math.min(l.set, Number(items[i].sets));
   persistSession();
 }
@@ -682,7 +795,8 @@ async function startWorkout(dayKey, restart = false) {
   if (restart || session?.day !== dayKey) {
     const p = dayProgress(dayKey);
     const items = get().days[dayKey].items;
-    session = { day: dayKey, idx: 0, set: 1, restEnd: 0, restTotal: 0, weights: {}, readyAt: Date.now(), repeat: restart || p.sets >= p.total };
+    session = { day: dayKey, idx: 0, set: 1, restEnd: 0, restTotal: 0, weights: {}, counts: {}, warmed: {}, readyAt: Date.now(), repeat: restart || p.sets >= p.total };
+    if ((!p.sets || session.repeat) && get().days[dayKey].warmup.some(exById)) session.prep = []; // abgehakte Aufwärmübungen
     if (!session.repeat) {
       for (const l of setsToday()) for (const it of items) if (it.exId === l.exId && (!l.uid || l.uid === it.uid)) session.weights[it.uid] = l.weight;
     }
@@ -694,18 +808,22 @@ async function startWorkout(dayKey, restart = false) {
   audio.keepAwake(true);
   go('workout');
   if (!session) return;
-  if (!session.restEnd) await announce(true);
+  if (!session.restEnd && !session.prep) await announce(true);
   audio.prefetchSpeech(workoutTexts(dayKey)); // restliche Ansagen im Hintergrund vorbereiten
 }
 
 // Alle Ansagen eines Trainingstags (für das Vorab-Erzeugen der Gemini-Stimme).
 function workoutTexts(dayKey) {
   const out = [];
-  for (const it of get().days[dayKey].items) {
+  const items = get().days[dayKey].items;
+  for (const [i, it] of items.entries()) {
     const ex = exById(it.exId);
     if (!ex) continue;
     out.push(exerciseText(ex, it, Number(it.weight), true), exerciseText(ex, it, Number(it.weight), false));
-    for (let n = 2; n <= Number(it.sets); n++) out.push(setText(n, it));
+    const pair = partner(items, i) >= 0;
+    if (pair) out.push(`${ex.name}.`);
+    if (it.warm) out.push(setText(1, it));
+    for (let n = 2; n <= Number(it.sets) && !pair; n++) out.push(setText(n, it));
   }
   out.push('Training geschafft. Stark!');
   return out;
@@ -717,10 +835,25 @@ function nextOpen(idx) {
   const { done } = dayProgress(session.day);
   return items.findIndex((it, i) => i > idx && exById(it.exId) && (session.repeat || done[i] < Number(it.sets)));
 }
+// Heute (beim Wiederholen: in diesem Durchgang) erledigte Sätze einer Übung
+function doneSets(idx) {
+  return session.repeat ? session.counts?.[get().days[session.day].items[idx].uid] || 0 : dayProgress(session.day).done[idx];
+}
+// Was nach einem Satz der laufenden Übung kommt: gleiche Übung, Partner im Supersatz, nächste offene Übung oder -1.
+function nextStep() {
+  const items = get().days[session.day].items, i = session.idx, j = partner(items, i);
+  if (j >= 0 && exById(items[j].exId)) {
+    const open = [i, j].filter(k => doneSets(k) < Number(items[k].sets)).sort((a, b) => doneSets(a) - doneSets(b) || a - b);
+    if (open.length) return open[0];
+  }
+  return session.set < Number(items[i].sets) ? i : nextOpen(Math.max(i, j));
+}
 // Zur Übung wechseln, beim ersten offenen Satz (ist sie schon fertig: Satz 1).
 function openExercise(idx) {
-  const n = session.repeat ? 0 : dayProgress(session.day).done[idx];
   const it = get().days[session.day].items[idx];
+  if (session.repeat && doneSets(idx) >= Number(it.sets)) session.counts[it.uid] = 0;
+  const n = doneSets(idx);
+  session.warm = !n && it.warm && !session.warmed?.[it.uid] ? 1 : 0;
   Object.assign(session, { idx, uid: it.uid, exId: it.exId });
   session.readyAt = Date.now();
   session.set = n < Number(it.sets) ? n + 1 : 1;
@@ -743,6 +876,7 @@ async function announce(newExercise) {
   const ex = exById(it.exId);
   audio.setNowPlaying(ex.name, `Satz ${session.set}/${it.sets} · ${it.reps}${/\d$/.test(it.reps) ? ' Wdh.' : ''}`);
   if (!newExercise) return audio.speak(setText(session.set, it));
+  if (partner(day.items, session.idx) >= 0 && doneSets(session.idx)) return audio.speak(`${ex.name}.`); // Wechsel im Supersatz: nur der Name
   const s = get();
   const d = today();
   const withGuide = s.settings.audioIntro && !(s.spoken[d] || []).includes(ex.id);
@@ -774,18 +908,25 @@ const firstNumber = r => String(r).match(/\d+/)?.[0] || '';
 function setDone(at = Date.now()) {
   if (!syncSession()) return renderWorkout();
   const day = get().days[session.day];
+  if (session.prep) { // per Siri: die nächste Aufwärmübung abhaken
+    const next = day.warmup.find(id => exById(id) && !session.prep.includes(id));
+    if (!next) return endPrep();
+    session.prep.push(next); session.readyAt = Date.now(); persistSession(); return renderWorkout();
+  }
   const it = day.items[session.idx];
+  if (session.warm) return warmDone(session.warm >= it.warm);
   const reps = document.getElementById('wo-reps')?.value ?? firstNumber(it.reps);
   const field = document.getElementById('wo-weight');
   const weight = field ? decimal(field.value) : Number(session.weights[it.uid] ?? it.weight);
   session.weights[it.uid] = weight;
   update(s => s.log.push({ id: uid(), date: today(), day: session.day, uid: it.uid, exId: it.exId, set: session.set, reps, weight, ...(repsUnit(it.reps) !== 'Wdh.' && { unit: repsUnit(it.reps) }) }));
-  const lastSet = session.set >= it.sets;
-  const lastEx = nextOpen(session.idx) < 0;
-  if (lastSet && lastEx) return finishWorkout();
-  session.restTotal = Number(it.rest) || 0; // 0 = ohne Pause weiter
+  session.counts = { ...session.counts, [it.uid]: (session.counts?.[it.uid] || 0) + 1 };
+  const next = nextStep();
+  if (next < 0) return finishWorkout();
+  // Im Supersatz geht es ohne Pause zum Partner, solange der in dieser Runde noch dran ist. 0 = ohne Pause weiter
+  const sameRound = next !== session.idx && next === partner(day.items, session.idx) && doneSets(next) < doneSets(session.idx);
+  session.restTotal = sameRound ? 0 : Number(it.rest) || 0;
   session.restEnd = at + session.restTotal * 1000;
-  session.afterRest = lastSet ? 'next-ex' : 'next-set';
   if (session.restEnd > Date.now()) audio.startRestAudio(Math.ceil((session.restEnd - Date.now()) / 1000));
   persistSession();
   renderWorkout();
@@ -798,11 +939,23 @@ function endRest(skipped = false) {
   const readyAt = skipped ? Date.now() : session.restEnd;
   session.restEnd = 0;
   if (!syncSession()) return renderWorkout();
-  if (session.afterRest === 'next-ex' || session.set >= Number(get().days[session.day].items[session.idx].sets)) {
-    const i = nextOpen(session.idx);
-    if (i < 0) return finishWorkout();
+  const i = nextStep();
+  if (i < 0) return finishWorkout();
+  if (i !== session.idx) {
     openExercise(i); session.readyAt = readyAt; persistSession(); renderWorkout(); announce(true);
   } else { session.set++; session.readyAt = readyAt; persistSession(); renderWorkout(); announce(false); }
+}
+
+function warmDone(all) {
+  const it = get().days[session.day].items[session.idx];
+  if (all) { session.warm = 0; session.warmed = { ...session.warmed, [it.uid]: true }; } else session.warm++;
+  session.readyAt = Date.now();
+  persistSession(); renderWorkout();
+  if (all) announce(false);
+}
+function endPrep() {
+  session.prep = null; session.readyAt = Date.now();
+  persistSession(); renderWorkout(); window.scrollTo(0, 0); announce(true);
 }
 
 function tickRest() {
@@ -877,7 +1030,7 @@ function finishView() {
   const day = get().days[finished.day], n = setsToday().length;
   $meta.textContent = headerMeta();
   $view.innerHTML = `<div class="empty"><span class="section-label">Training geschafft</span><div class="done-n">${n}</div><div class="label dim" style="margin:6px 0 18px">Sätze heute</div><h2 style="margin:0 0 18px">${esc(day.title)}</h2>
-    <button class="primary big" data-action="go" data-tab="plan">Zum Plan</button></div>${lastSetHtml()}`;
+    <button class="primary big" data-action="go" data-tab="plan">Zum Plan</button><button style="width:100%;margin-top:8px" data-action="rev-on">Wochenrückblick</button></div>${lastSetHtml()}`;
 }
 
 // ---------------------------------------------------------------- Chat
@@ -904,9 +1057,10 @@ function renderChat() {
   $view.innerHTML = `
     ${noKey ? `<div class="card warn small">${chat.provider() === 'gemini'
       ? 'Für den Chat brauchst du einen kostenlosen Gemini-Schlüssel: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com</a> → „Get API key" → „Create API key".'
-      : 'Für den Chat mit Claude brauchst du einen Anthropic-API-Schlüssel (console.anthropic.com → API Keys).'} Er wird nur auf diesem Gerät gespeichert.<br><button class="primary" style="margin-top:10px" data-action="settings">Schlüssel eintragen</button></div>` : ''}
+      : 'Für den Chat mit Claude brauchst du einen Anthropic-API-Schlüssel (console.anthropic.com → API Keys).'} Er wird nur auf diesem Gerät gespeichert.<br><button class="primary" style="margin-top:10px" data-action="settings" data-sec="set-key">Schlüssel eintragen</button></div>` : ''}
     ${hasMsgs && !chatBusy ? '<button class="ghost small muted chat-clear" data-action="chat-clear">Verlauf löschen</button>' : ''}
-    ${hasMsgs ? '' : `<span class="section-label">Frag zum Beispiel</span><div class="quick">
+    ${noKey && !hasMsgs ? '<p class="muted small">Mit Schlüssel beantwortet der Coach Fragen zu deinem Plan, schlägt einen neuen vor, legt Übungen mit Anleitung an und trägt Sport ein. Alles andere in der App geht auch ohne.</p>' : ''}
+    ${hasMsgs || noKey ? '' : `<span class="section-label">Frag zum Beispiel</span><div class="quick">
       <button data-action="quick" data-q="Macht mein Plan Sinn? Was würdest du verbessern?">Macht mein Plan Sinn?</button>
       <button data-action="quick" data-q="Welche Übungen fehlen mir für einen guten Ganzkörperausgleich? Schlag mir einen verbesserten Plan vor.">Was fehlt mir?</button>
       <button data-action="quick" data-q="Wie sollte ich Gewicht und Wiederholungen in den nächsten Wochen steigern?">Wie steigern?</button>
@@ -1019,46 +1173,57 @@ function offlineHtml() {
   return `<p class="muted small">${text}</p>${st === 'failed' || st === 'open' ? '<button style="width:100%" data-action="offline-load">Jetzt laden</button>' : ''}`;
 }
 offline.onProgress(() => { const b = document.getElementById('offline-box'); if (b) b.innerHTML = offlineHtml(); });
-function settingsModal() {
+function settingsModal(sec) {
   const s = get();
   openModal('Einstellungen', `
-    <h3>Profil (für den Coach)</h3>
+    <p class="muted small">Änderungen gelten sofort.</p>
+    <h3>Training und Ton</h3>
+    <label class="toggle"><input type="checkbox" id="s-mix" ${s.settings.bgTimer ? '' : 'checked'}> Musik (z. B. Spotify) weiterlaufen lassen</label>
+    <p class="muted small">An: Deine Musik läuft weiter, Ansagen kommen darüber. Der Pausen-Timer piept dann nur bei offenem Bildschirm.<br>Aus: Der Pausen-Timer piept auch bei gesperrtem ${DEVICE}, kann aber deine Musik anhalten.</p>
+    <label class="toggle"><input type="checkbox" id="s-wake" ${s.settings.wakeLock ? 'checked' : ''}> Bildschirm während des Trainings anlassen</label>
+    <label class="toggle"><input type="checkbox" id="s-intro" ${s.settings.audioIntro ? 'checked' : ''}> Anleitung beim ersten Satz einer Übung am Tag vorlesen</label>
+    <label class="f"><span>Stimme</span><select id="s-gvoice">${audio.GEMINI_VOICES.map(([k, l]) => `<option value="${k}" ${k === (s.settings.geminiVoice || 'Kore') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <p class="muted small">Die Ansagen macht Gemini mit deinem Schlüssel (unten bei Coach). Jede wird einmal erzeugt und dann gespeichert, beim ersten Mal brauchst du Internet. Ohne Schlüssel oder bei leerem Kontingent bleiben sie stumm, der Piepton kommt trotzdem. <span id="tts-err"></span></p>
+    <button style="width:100%" data-action="test-voice">Stimme testen</button>
+
+    ${IOS ? `<h3>Satz per Siri abschließen</h3>
+    <p class="muted small">„Hey Siri, Satz fertig“ hakt den Satz ab, ohne dass du das iPhone anfasst.</p>
+    <button style="width:100%" data-action="siri">${s.settings.siriOn ? 'Eingerichtet · Anleitung und Test' : 'Einrichten'}</button>` : ''}
+
+    <h3 id="set-key">Coach</h3>
+    <label class="f"><span>Gemini-Schlüssel (kostenlos)</span><input id="s-gkey" class="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" value="${esc(s.settings.geminiKey)}" placeholder="AIza…"></label>
+    <p class="muted small">Gibt es unter <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com</a> → „Get API key" → „Create API key". Er bleibt auf diesem Gerät. Im kostenlosen Kontingent darf Google die Chats zur Verbesserung seiner Modelle verwenden.</p>
+    <button style="width:100%" data-action="test-gemini">Verbindung testen</button> <p id="gtest" class="small"></p>
+
+    <h3>Über dich (für den Coach)</h3>
     <label class="f"><span>Ziel</span><input id="p-goal" value="${esc(s.profile.goal)}"></label>
     <label class="f"><span>Niveau</span><input id="p-level" value="${esc(s.profile.level)}"></label>
     <label class="f"><span>Ausstattung</span><input id="p-eq" value="${esc(s.profile.equipment)}"></label>
     <label class="f"><span>Beschwerden / Einschränkungen</span><input id="p-lim" value="${esc(s.profile.limits)}" placeholder="z. B. Knie links empfindlich"></label>
 
-    <h3>Audio</h3>
-    <label class="toggle"><input type="checkbox" id="s-intro" ${s.settings.audioIntro ? 'checked' : ''}> Anleitung beim ersten Satz einer Übung am Tag vorlesen</label>
-    <label class="toggle"><input type="checkbox" id="s-mix" ${s.settings.bgTimer ? '' : 'checked'}> Musik (z. B. Spotify) weiterlaufen lassen</label>
-    <p class="muted small">An: Deine Musik läuft weiter, die Ansagen kommen darüber (Musik wird dabei kurz leiser). Der Pausen-Timer piept dann nur bei offenem Bildschirm – der bleibt im Training ohnehin an.<br>Aus: Der Pausen-Timer piept auch bei gesperrtem iPhone, pausiert dafür aber deine Musik.</p>
-    <label class="toggle"><input type="checkbox" id="s-wake" ${s.settings.wakeLock ? 'checked' : ''}> Bildschirm während des Trainings anlassen</label>
-    <label class="f"><span>Stimme (Gemini)</span><select id="s-gvoice">${audio.GEMINI_VOICES.map(([k, l]) => `<option value="${k}" ${k === (s.settings.geminiVoice || 'Kore') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <p class="muted small">Die Ansagen kommen von Gemini und nutzen deinen Gemini-Schlüssel (unten). Jede Ansage wird einmal erzeugt und dann auf dem iPhone gespeichert; beim ersten Training brauchst du Internet. Ist das kostenlose Kontingent aufgebraucht, bleiben neue Ansagen stumm. <span id="tts-err"></span></p>
-    <button style="width:100%" data-action="test-voice">Stimme testen</button>
+    <h3 id="set-backup">Sicherung</h3>
+    <p class="muted small">Plan, Favoriten, eigene Übungen, Videos, Verlauf und Chat liegen nur auf diesem Gerät. ${s.settings.lastBackup ? `Letzte Sicherung: <b>${new Date(s.settings.lastBackup).toLocaleDateString('de-DE')}</b>.` : '<b>Noch keine Sicherung.</b>'}</p>
+    <label class="toggle"><input type="checkbox" id="b-keys"> API-Schlüssel mitsichern (Datei dann nicht weitergeben)</label>
+    <div class="btn-row">
+      <button data-action="export">Sichern</button>
+      <label class="btn">Wiederherstellen<input type="file" id="import" accept=".json,application/json,text/plain" hidden></label>
+    </div>
+    <p class="muted small">${IOS ? '„Sichern“ öffnet das Teilen-Menü: dort „In Dateien sichern“ (Save to Files) wählen, z. B. in iCloud Drive.' : '„Sichern“ öffnet das Teilen-Menü oder lädt eine Datei herunter. Leg sie am besten in deine Cloud.'} Zum Wiederherstellen die Datei dort auswählen.</p>
 
-    <h3>Satz per Siri abschließen</h3>
-    <p class="muted small">„Hey Siri, Satz fertig“ hakt den Satz ab, ohne dass du das iPhone anfasst.</p>
-    <button style="width:100%" data-action="siri">${s.settings.siriOn ? 'Eingerichtet · Anleitung und Test' : 'Einrichten'}</button>
+    <h3>App</h3>
+    <div class="row"><span class="grow">Version <b>${APP_VERSION}</b> <span id="ver-remote" class="muted small"></span></span>
+    <button data-action="force-reload">Neu laden</button></div>
+    <div id="offline-box">${offlineHtml()}</div>
 
-    <h3>Coach (KI)</h3>
-    <label class="f"><span>Anbieter</span><select id="s-prov">
+    <details><summary>Erweitert</summary>
+    <h3>KI-Anbieter</h3>
+    <label class="f"><span>Anbieter für den Coach</span><select id="s-prov">
       <option value="gemini" ${s.settings.provider === 'gemini' ? 'selected' : ''}>Google Gemini (kostenloses Kontingent)</option>
       <option value="claude" ${s.settings.provider === 'claude' ? 'selected' : ''}>Anthropic Claude</option></select></label>
-    <label class="f"><span>Gemini API-Schlüssel</span><input id="s-gkey" class="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" value="${esc(s.settings.geminiKey)}" placeholder="AIza…"></label>
-    <p class="muted small">Kostenlos unter <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com</a> → „Get API key" → „Create API key". Hinweis: Im kostenlosen Kontingent darf Google die Chats zur Verbesserung seiner Modelle verwenden.</p>
     <label class="f"><span>Gemini-Modell</span><input id="s-gmodel" list="gmodels" value="${esc(s.settings.geminiModel)}"><datalist id="gmodels"></datalist></label>
-    <button style="width:100%" data-action="test-gemini">Gemini-Verbindung testen</button> <p id="gtest" class="small"></p>
     <button style="width:100%" data-action="check-quota">Gemini-Kontingent prüfen</button>
     <div id="gquota" class="small" aria-live="polite">${quotaPauseText()}</div>
     <label class="f"><span>Anthropic API-Schlüssel (für Claude)</span><input id="s-key" class="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" value="${esc(s.settings.apiKey)}" placeholder="sk-ant-…"></label>
-    <p class="muted small">Schlüssel bleiben nur auf diesem Gerät und gehen direkt an den jeweiligen Anbieter.</p>
-
-    <button class="primary big" data-action="save-settings" style="margin-top:10px">Speichern</button>
-
-    <h3>3D-Modelle</h3>
-    ${no3d().length ? `<p class="muted small">${no3d().length === 1 ? 'Eine eigene Übung hat' : `${no3d().length} eigene Übungen haben`} noch kein 3D-Modell. Kopiere die Liste und schick sie an Claude.</p>
-    <button style="width:100%" data-action="copy-no3d">Übungen ohne 3D-Modell kopieren (${no3d().length})</button>` : '<p class="muted small">Alle deine Übungen haben ein 3D-Modell.</p>'}
 
     <h3>Videoausschnitte</h3>
     <div id="clips-box">${clipsHtml()}</div>
@@ -1066,28 +1231,19 @@ function settingsModal() {
     <h3>Eigene Übungen an Claude schicken</h3>
     ${shareHtml()}
 
-    <h3>Ohne Internet</h3>
-    <div id="offline-box">${offlineHtml()}</div>
+    <h3>3D-Modelle</h3>
+    ${no3d().length ? `<p class="muted small">${no3d().length === 1 ? 'Eine eigene Übung hat' : `${no3d().length} eigene Übungen haben`} noch kein 3D-Modell. Kopiere die Liste und schick sie an Claude.</p>
+    <button style="width:100%" data-action="copy-no3d">Übungen ohne 3D-Modell kopieren (${no3d().length})</button>` : '<p class="muted small">Alle deine Übungen haben ein 3D-Modell.</p>'}
 
-    <h3>Sicherung</h3>
-    <p class="muted small">Plan, Favoriten, eigene Übungen, Videos, Verlauf und Chat liegen nur in diesem Browser. ${s.settings.lastBackup ? `Letzte Sicherung: <b>${new Date(s.settings.lastBackup).toLocaleDateString('de-DE')}</b>.` : '<b>Noch keine Sicherung.</b>'}</p>
-    <label class="toggle"><input type="checkbox" id="b-keys"> API-Schlüssel mitsichern (Datei dann nicht weitergeben)</label>
-    <div class="btn-row">
-      <button data-action="export">Sichern</button>
-      <label class="btn">Wiederherstellen<input type="file" id="import" accept=".json,application/json,text/plain" hidden></label>
-    </div>
-    <p class="muted small">„Sichern“ öffnet am iPhone das Teilen-Menü: dort „In Dateien sichern“ (Save to Files) wählen, z. B. in iCloud Drive. Zum Wiederherstellen die Datei dort auswählen.</p>
-    <button class="danger" style="width:100%;margin-top:6px" data-action="reset">Alles zurücksetzen</button>
-
-    <h3>App-Version</h3>
-    <div class="row"><span class="grow">Version <b>${APP_VERSION}</b> <span id="ver-remote" class="muted small"></span></span>
-    <button data-action="force-reload">Neu laden</button></div>
-    <p class="muted small">Lädt alle App-Dateien frisch von GitHub. Dein Plan, Verlauf und deine Schlüssel bleiben erhalten.</p>
+    <h3>Zurücksetzen</h3>
+    <button style="width:100%" data-action="welcome">Begrüßung nochmal zeigen</button>
+    <button class="danger" style="width:100%;margin-top:8px" data-action="reset">Alles löschen</button>
+    </details>
 `);
+  if (sec) document.getElementById(sec)?.scrollIntoView();
   remoteVersion().then(v => { const el = document.getElementById('ver-remote'); if (el && v) el.textContent = v === APP_VERSION ? '(aktuell)' : `(neu verfügbar: ${v})`; });
-  // Alles sofort speichern: „Speichern“ steht mitten im Fenster, mit ✕ gingen Änderungen sonst verloren.
   for (const id of ['p-goal', 'p-level', 'p-eq', 'p-lim', 's-intro', 's-mix', 's-wake', 's-gvoice', 's-gkey', 's-key', 's-gmodel', 's-prov'])
-    document.getElementById(id).addEventListener('change', () => { saveSettings(); toast('Gespeichert'); });
+    document.getElementById(id).addEventListener('change', () => { saveSettings(); render(); toast('Gespeichert'); });
   for (const id of ['s-gvoice']) document.getElementById(id).addEventListener('change', () => document.querySelector('[data-action="test-voice"]').click());
   document.getElementById('import').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -1106,12 +1262,16 @@ function settingsModal() {
 function openModal(title, html) {
   $modal.innerHTML = `<div class="modal-bg" data-action="modal-bg"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <div class="mh"><h2>${esc(title)}</h2><button data-action="close" aria-label="Schließen">✕</button></div>${html}</div></div>`;
+  // Android: Die Zurück-Taste schließt das Fenster statt die App (CloseWatcher kennt nur Chrome, iOS braucht es nicht)
+  if ('CloseWatcher' in window && !closer) { closer = new CloseWatcher(); closer.onclose = () => { closer = null; closeModal(); }; }
   if (mobileModal()) {
     if (!document.body.classList.contains('modal-open')) { modalReturnY = window.scrollY; document.body.classList.add('modal-open'); }
     window.scrollTo(0, 0);
   } else document.body.style.overflow = 'hidden';
 }
+let closer = null;
 function closeModal() {
+  closer?.destroy(); closer = null;
   mediaView.id = null;
   const was = document.body.classList.contains('modal-open');
   $modal.innerHTML = ''; document.body.style.overflow = ''; document.body.classList.remove('modal-open');
@@ -1195,7 +1355,56 @@ document.addEventListener('click', e => {
     }
     case 'loop-toggle': { el.classList.toggle('paused'); const b = el.querySelector('.badge'); if (b) b.textContent = el.classList.contains('paused') ? 'Angehalten' : 'Bewegung'; break; }
     case 'go': go(d.tab); break;
-    case 'settings': settingsModal(); break;
+    case 'settings': settingsModal(d.sec); break;
+    case 'plans': plansModal(); break;
+    case 'welcome': welcomeModal(); break;
+    case 'plan-show': { const p = PLANS.find(p => p.id === d.id); planPreview({ name: p.name, about: p.about, days: planDays(p) }); break; }
+    case 'plan-open': { const code = planlink.planCode(v('plan-link')); if (code) openPlanLink(code); else toast('Das ist kein Plan-Link'); break; }
+    case 'plan-copy': { const t = `${location.origin}${location.pathname}#plan=${offeredPlan.link}`; navigator.clipboard.writeText(t).then(() => toast('Link kopiert'), () => prompt('Link kopieren:', t)); break; }
+    case 'plan-take': {
+      if (session && !confirm('Das laufende Training wird beendet. Deine Sätze bleiben gespeichert. Plan übernehmen?')) break;
+      if (session) endSession();
+      const p = offeredPlan; offeredPlan = null;
+      if (p.custom?.length) update(s => { s.custom.push(...p.custom.filter(ex => !s.custom.some(x => x.id === ex.id))); });
+      setPlan(p.days, `Neuer Plan: ${p.name}`);
+      closeModal(); go('plan'); toast('Plan übernommen');
+      break;
+    }
+    case 'undo-plan': if (session) break; store.undoPlan(); render(); toast('Vorheriger Plan ist zurück'); break;
+    case 'undo-plan-ok': update(s => { s.undoPlan = null; }); render(); break;
+    case 'share-plan': sharePlanModal(); break;
+    case 'share-plan-go': sharePlan(c('pl-own')); break;
+    case 'install': installPrompt?.prompt(); installPrompt = null; el.hidden = true; break;
+    case 'welcome-done': update(s => { s.settings.welcomed = true; }); if (!get().settings.lastBackup) store.backupLater(); // nicht gleich am ersten Tag erinnern
+      closeModal(); render(); if (d.next === 'plans') plansModal(); if (d.next === 'restore') settingsModal('set-backup'); break;
+    case 'warmup-add': case 'warmup-new': setWarmup(d.day, day => suggestWarmup(day)); if (a === 'warmup-add') toast('Aufwärmen passend zum Tag hinzugefügt'); else warmupModal(d.day); break;
+    case 'warmup': warmupModal(d.day); break;
+    case 'warmup-more': { const n = get().days[d.day].warmup.length; setWarmup(d.day, day => [...day.warmup, ...suggestWarmup(day, 1, day.warmup)]); if (get().days[d.day].warmup.length === n) toast('Mehr passende Übungen gibt es nicht'); { const y = modalScroll(); warmupModal(d.day); modalScroll(y); } break; }
+    case 'warmup-swap': {
+      const seen = (swapped[d.day] ||= []); seen.push(d.id);
+      const day = get().days[d.day], rest = day.warmup.filter(id => id !== d.id);
+      let [neu] = suggestWarmup(day, 1, rest, seen);
+      if (!neu) { swapped[d.day] = [d.id]; [neu] = suggestWarmup(day, 1, rest, [d.id]); } // einmal durch: von vorne
+      if (neu) setWarmup(d.day, day => day.warmup.map(id => (id === d.id ? neu : id)));
+      const y = modalScroll(); warmupModal(d.day); modalScroll(y);
+      break;
+    }
+    case 'warmup-del': { setWarmup(d.day, day => day.warmup.filter(id => id !== d.id)); if (!get().days[d.day].warmup.length) { closeModal(); break; } const y = modalScroll(); warmupModal(d.day); modalScroll(y); break; }
+    case 'warmup-clear': setWarmup(d.day, () => []); closeModal(); break;
+    case 'prep-tick': { const p = session?.prep; if (!p) break; if (p.includes(d.id)) p.splice(p.indexOf(d.id), 1); else p.push(d.id); persistSession(); const y = window.scrollY; renderWorkout(); window.scrollTo(0, y); break; }
+    case 'prep-done': audio.unlock(); if (session) endPrep(); break;
+    case 'warm-skip': if (session?.warm) warmDone(true); break;
+    case 'up-form': if (d.w) document.getElementById('f-weight').value = fmt(+d.w); else document.getElementById('f-reps').value = d.r; toast('Eingetragen. Mit „Speichern“ übernehmen.'); break;
+    case 'up-take': {
+      if (!syncSession()) { renderWorkout(); break; }
+      update(s => { const it = s.days[session.day].items[session.idx]; if (d.w) it.weight = +d.w; else it.reps = d.r; });
+      if (d.w) session.weights[session.uid] = +d.w;
+      persistSession(); { const y = window.scrollY; renderWorkout(); window.scrollTo(0, y); } toast('Gesteigert, auch im Plan');
+      break;
+    }
+    case 'rev-on': reviewDay = today(); go('balance'); break;
+    case 'rev-off': reviewDay = ''; render(); break;
+    case 'rev-day': case 'rev-month': { reviewDay = d.date || shiftMonth(reviewDay, +d.n); if (reviewDay > today()) reviewDay = today(); const y = window.scrollY; render(); window.scrollTo(0, y); break; }
     case 'siri': siriModal(); break;
     case 'copy-no3d': { const t = no3dText(); navigator.clipboard.writeText(t).then(() => toast('Liste kopiert'), () => prompt('Liste kopieren:', t)); break; }
     case 'clips-all': findAllClips(); break;
@@ -1222,12 +1431,14 @@ document.addEventListener('click', e => {
       it.weight = decimal(document.getElementById('f-weight').value);
       it.rest = Math.min(3600, Math.max(0, parseInt(document.getElementById('f-rest').value) || 0));
       it.note = document.getElementById('f-note').value;
+      it.warm = +v('f-warm');
+      const box = document.getElementById('f-ss'), items = s.days[d.day].items, was = partner(items, items.indexOf(it)) >= 0;
+      if (box && box.checked !== was) { if (box.checked) it.ss = items.find(x => x.uid === box.dataset.mate).ss = uid(); else delete it.ss; }
     }); closeModal(); render(); break;
     case 'swap-item': pickerModal(d.day, d.uid); break;
     case 'del-item': update(s => { s.days[d.day].items = s.days[d.day].items.filter(x => x.uid !== d.uid); if (!s.days[d.day].items.length) s.days[d.day].title = 'Ruhetag'; }); closeModal(); render(); break;
-    case 'move': update(s => { const arr = s.days[d.day].items; const i = +d.i, j = i + +d.dir; [arr[i], arr[j]] = [arr[j], arr[i]]; }); render(); break;
     case 'copy-day': openModal('Tag kopieren nach…', '<div class="btn-list">' + DAYS.filter(x => x.key !== d.day).map(x => `<button data-action="copy-to" data-from="${d.day}" data-to="${x.key}"><span class="d">${x.short}</span> ${esc(get().days[x.key].title)}</button>`).join('') + '</div><p class="note">Der Zieltag wird ersetzt.</p>'); break;
-    case 'copy-to': if (get().days[d.to].items.length && !confirm(`${DAYS.find(x => x.key === d.to).name} hat schon ${get().days[d.to].items.length} Übungen. Ersetzen?`)) break; update(s => { const src = s.days[d.from]; s.days[d.to] = { ...s.days[d.to], title: src.title, items: src.items.map(it => ({ ...it, uid: uid() })) }; }); closeModal(); render(); break;
+    case 'copy-to': if (get().days[d.to].items.length && !confirm(`${DAYS.find(x => x.key === d.to).name} hat schon ${get().days[d.to].items.length} Übungen. Ersetzen?`)) break; update(s => { const src = s.days[d.from]; s.days[d.to] = { ...s.days[d.to], title: src.title, warmup: [...src.warmup], items: src.items.map(it => ({ ...it, uid: uid() })) }; }); closeModal(); render(); break;
     case 'start': startWorkout(d.day); break;
     case 'reset-day':
       if (!confirm('Heutige Sätze für diesen Tag löschen? Das lässt sich nicht rückgängig machen.')) break;
@@ -1248,7 +1459,7 @@ document.addEventListener('click', e => {
       toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
       break;
     }
-    case 'clear-plan': if (confirm('Alle Übungen aus dem Wochenplan entfernen? Favoriten, Sport und Verlauf bleiben.')) { update(s => { for (const k in s.days) Object.assign(s.days[k], { title: 'Ruhetag', items: [] }); }); render(); } break;
+    case 'clear-plan': if (confirm('Alle Übungen aus dem Wochenplan entfernen? Favoriten, Sport und Verlauf bleiben.')) { setPlan(Object.fromEntries(DAYS.map(x => [x.key, { warmup: [] }])), 'Plan geleert'); render(); } break;
     case 'lib-g': libFilter = { ...libFilter, group: d.g, sub: '', muscle: libFilter.muscle === 'fav' && d.g ? 'fav' : '' }; renderLibrary(); break;
     case 'lib-m': case 'lib-s': {
       const x = el.parentElement.scrollLeft;
@@ -1258,7 +1469,11 @@ document.addEventListener('click', e => {
       $view.querySelector('.chips.subs').scrollLeft = x; // Leiste nicht zurückspringen lassen
       break;
     }
-    case 'speak': audio.unlock(); { const ex = exById(d.id); audio.speak(introText(ex)); } break;
+    case 'speak':
+      if (!get().settings.geminiKey) { toast('Zum Vorlesen brauchst du einen kostenlosen Gemini-Schlüssel. Er kommt in die Einstellungen.'); break; }
+      audio.unlock();
+      audio.speak(introText(exById(d.id))).then(() => { if (audio.lastTtsError) toast('Vorlesen ging nicht: ' + audio.lastTtsError.slice(0, 120)); });
+      break;
     case 'add-from-detail': addFromDetailModal(d.id); break;
     case 'drop-photo': e.preventDefault(); update(s => { const x = s.custom.find(x => x.id === d.id); if (x) x.photo = null; }); detailModal(d.id); toast('Foto entfernt'); autoPhotos(); break;
     case 'other-video': searchVideo(exById(d.id), true); break;
@@ -1360,13 +1575,12 @@ document.addEventListener('click', e => {
     case 'chat-retry': sendChat(null, true); break;
     case 'chat-discard': chat.discardUnanswered(); chatError = ''; renderChat(); break;
     case 'chat-clear': if (confirm('Chatverlauf löschen?')) { chat.clearChat(); pendingProposal = null; chatError = ''; renderChat(); } break;
-    case 'apply-proposal': update(s => { for (const k in pendingProposal.days) Object.assign(s.days[k], pendingProposal.days[k]); }); // Sport bleibt stehen
+    case 'apply-proposal': setPlan(pendingProposal.days, 'Neuer Plan vom Coach');
       pendingProposal = null; toast('Neuer Plan übernommen'); renderChat(); break;
     case 'discard-proposal': pendingProposal = null; renderChat(); break;
     // Einstellungen
     case 'test-voice': audio.unlock(); update(s => { Object.assign(s.settings, { geminiVoice: v('s-gvoice'), geminiKey: v('s-gkey').trim() }); });
       audio.speak('Hallo! So klingt deine Trainingsstimme. Füße hüftbreit, Bauch fest.').then(() => { const e = document.getElementById('tts-err'); if (e) e.textContent = audio.lastTtsError ? `Achtung: Gemini-Stimme ging nicht (${audio.lastTtsError}).` : ''; }); break;
-    case 'save-settings': saveSettings(); closeModal(); render(); toast('Gespeichert'); break;
     case 'export': exportBackup(); break;
     case 'check-quota': {
       const out = document.getElementById('gquota'), key = v('s-gkey').trim();
@@ -1391,6 +1605,19 @@ document.addEventListener('click', e => {
     case 'force-reload': forceReload(); break;
     case 'reset': if (confirm('Wirklich alles löschen (Plan, Favoriten, Verlauf, Chat)?')) { if (session) endSession(); store.reset(); closeModal(); render(); } break;
   }
+});
+// Aufwärmliste eines Tages ändern. swapped: beim Tauschen schon gezeigte Übungen
+const swapped = {};
+function setWarmup(dayKey, fn) { update(s => { s.days[dayKey].warmup = fn(s.days[dayKey]); }); const y = window.scrollY; render(); if (!$modal.firstChild) window.scrollTo(0, y); }
+async function sharePlan(personal) {
+  const url = await planlink.planUrl(personal);
+  if (navigator.share) { try { await navigator.share({ title: 'Mein Trainingsplan', text: 'Mein Trainingsplan zum Übernehmen:', url }); closeModal(); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+  navigator.clipboard.writeText(url).then(() => { closeModal(); toast('Link kopiert'); }, () => prompt('Link kopieren:', url));
+}
+// Übungen im Plan per Griff sortieren
+installSort($view, (dayKey, from, to) => {
+  update(s => { const list = s.days[dayKey].items; list.splice(to, 0, ...list.splice(from, 1)); });
+  const y = window.scrollY; render(); window.scrollTo(0, y);
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $modal.firstChild) closeModal(); });
 // Nach dem Ändern eines Satzes: zurück zum Verlauf oder zur Seite darunter
@@ -1527,6 +1754,14 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !s
 store.onStorageFull(() => toast('Speicher voll! Bitte jetzt unter Einstellungen → Sicherung sichern.'));
 navigator.storage?.persist?.().catch(() => { }); // bittet den Browser, die Daten nicht von sich aus aufzuräumen
 render();
+// Plan-Link: beim Start oder wenn die App schon offen ist. Danach raus aus der Adresse, sonst käme er beim Neuladen wieder.
+function takePlanLink() {
+  const code = planlink.planCode(location.hash);
+  if (code) { history.replaceState(null, '', '#' + tab); openPlanLink(code); }
+  return !!code;
+}
+window.addEventListener('hashchange', takePlanLink);
+if (!takePlanLink() && !get().settings.welcomed) welcomeModal();
 if (tab === 'chat') { chatDown(); document.fonts?.ready.then(chatDown); }
 setTimeout(autoPhotos, 3000);
 const loadOffline = () => { if (offline.state(APP_VERSION) !== 'done') offline.preload(APP_VERSION); };

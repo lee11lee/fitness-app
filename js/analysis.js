@@ -1,16 +1,27 @@
 // Balance-Check: Wochensätze pro Muskelgruppe und abgedeckte Bewegungsmuster.
 import { MUSCLES, PATTERNS, EXERCISES } from './exercises.js';
-import { DAYS, exById } from './store.js';
+import { DAYS, exById, partner } from './store.js';
 import { weekLoad, sportText } from './sports.js';
 
 // Richtwerte für harte Sätze pro Woche (Einsteiger bis Mittel). Nur diese Muskeln zählen in der Bewertung, das Schienbein nicht. Kleine Muskeln brauchen weniger direkte Arbeit.
-const TARGET = {
+export const TARGET = {
   chest: 8, lats: 8, upperback: 8, frontdelt: 4, sidedelt: 6, reardelt: 6, biceps: 6, triceps: 6, forearms: 2,
   quads: 8, hamstrings: 8, glutes: 8, adductors: 3, calves: 6, abs: 6, obliques: 4, lowerback: 3,
 };
 
-export function analyze(days) {
+// Sätze je Muskel aus [Übung, Anzahl]: Hauptmuskel ganz, Hilfsmuskel halb. Dehnungen und Haltungen sind keine Kraftsätze.
+export function countMuscles(list) {
   const sets = Object.fromEntries(Object.keys(MUSCLES).map(k => [k, 0]));
+  for (const [ex, n] of list) {
+    if (!ex || ex.stretch) continue;
+    (ex.primary || []).forEach(m => { if (m in sets) sets[m] += n; });
+    (ex.secondary || []).forEach(m => { if (m in sets) sets[m] += n * 0.5; });
+  }
+  return sets;
+}
+
+export function analyze(days) {
+  const sets = countMuscles(DAYS.flatMap(d => (days[d.key]?.items || []).map(it => [exById(it.exId), Number(it.sets) || 0])));
   const patterns = Object.fromEntries(Object.keys(PATTERNS).map(k => [k, 0]));
   let trainingDays = 0, totalSets = 0;
   for (const d of DAYS) {
@@ -18,11 +29,9 @@ export function analyze(days) {
     if (items.length) trainingDays++;
     for (const it of items) {
       const ex = exById(it.exId);
-      if (!ex || ex.stretch) continue; // Dehnungen und Haltungen sind keine Kraftsätze
+      if (!ex || ex.stretch) continue;
       const n = Number(it.sets) || 0;
       totalSets += n;
-      (ex.primary || []).forEach(m => { if (m in sets) sets[m] += n; });
-      (ex.secondary || []).forEach(m => { if (m in sets) sets[m] += n * 0.5; });
       if (ex.pattern && ex.pattern in patterns) patterns[ex.pattern] += n;
     }
   }
@@ -76,9 +85,10 @@ export function planAsText(days) {
     const sport = (day?.sport || []).map(a => `  - Sport: ${sportText(a)}`);
     if (!day?.items?.length) { lines.push(`${d.name}: ${sport.length ? 'kein Krafttraining' : 'Ruhetag'}`, ...sport); continue; }
     lines.push(`${d.name}: ${day.title}`, ...sport);
-    for (const it of day.items) {
+    if (day.warmup?.length) lines.push(`  - Aufwärmen: ${day.warmup.map(id => exById(id)?.name).filter(Boolean).join(', ')}`);
+    for (const [i, it] of day.items.entries()) {
       const ex = exById(it.exId);
-      lines.push(`  - ${ex?.name || it.exId}: ${it.sets} x ${it.reps}, ${it.weight ? it.weight + ' kg' : 'Körpergewicht'}, Pause ${it.rest}s${it.note ? ' (' + it.note + ')' : ''}`);
+      lines.push(`  - ${ex?.name || it.exId}: ${it.sets} x ${it.reps}, ${it.weight ? it.weight + ' kg' : 'Körpergewicht'}, Pause ${it.rest}s${it.warm ? `, davor ${it.warm} Aufwärmsätze` : ''}${partner(day.items, i) === i + 1 ? ', Supersatz mit der nächsten Übung' : ''}${it.note ? ' (' + it.note + ')' : ''}`);
     }
   }
   return lines.join('\n');

@@ -1,0 +1,6 @@
+{
+  "name": "fitness-app-tests",
+  "private": true,
+  "scripts": { "test": "node alle.js" },
+  "devDependencies": { "playwright": "1.63.0" }
+}

@@ -17,7 +17,7 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 
 function defaultState() {
   const days = {};
-  for (const d of DAYS) days[d.key] = { title: 'Ruhetag', items: [], sport: [] };
+  for (const d of DAYS) days[d.key] = { title: 'Ruhetag', items: [], sport: [], warmup: [] };
   return {
     days,
     custom: [],            // eigene Übungen
@@ -28,7 +28,7 @@ function defaultState() {
     log: [],               // { date, day, uid, exId, set, reps, weight } (day/uid erst ab v1.22.0)
     spoken: {},            // 'YYYY-MM-DD' -> [exId] (Audio-Intro schon gehört)
     profile: { goal: 'Muskelaufbau und allgemeine Fitness', level: 'Einsteiger bis Mittel', equipment: 'Fitnessstudio', limits: '' },
-    settings: { provider: 'gemini', apiKey: '', geminiKey: '', geminiModel: 'gemini-flash-latest', geminiVoice: 'Kore', audioIntro: true, bgTimer: true, wakeLock: true },
+    settings: { provider: 'gemini', apiKey: '', geminiKey: '', geminiModel: 'gemini-flash-latest', geminiVoice: 'Kore', audioIntro: true, bgTimer: true, wakeLock: true, welcomed: false },
     chat: [],
     gchat: [],
   };
@@ -73,14 +73,19 @@ export function cleanExercise(ex) {
 }
 // Sporteintrag im Plan: uid, Sportart, Minuten, Intensität 1 bis 3
 export const cleanSport = a => ({ uid: okId(a.uid) ? a.uid : uid(), id: a.id, min: Math.round(num(a.min, 60, 5, 600)), level: Math.round(num(a.level, 2, 1, 3)) });
+// Ein Tag im Wochenplan. warmup: Übungs-IDs zum Aufwärmen, warm: Aufwärmsätze, ss: gleicher Wert bei zwei Nachbarn = Supersatz
+export const cleanDay = d => ({
+  title: str(d.title, 80) || 'Ruhetag',
+  sport: list(d.sport).filter(a => okId(a?.id)).map(cleanSport),
+  warmup: [...new Set(list(d.warmup).filter(okId))].slice(0, 12),
+  items: list(d.items).filter(it => okId(it?.exId)).map(it => ({ ...it, uid: okId(it.uid) ? it.uid : uid(), ...cleanSets(it), note: str(it.note, 500), warm: Math.round(num(it.warm, 0, 0, 4)), ss: okId(it.ss) ? it.ss : undefined })),
+});
 function clean(s) {
   s = { ...obj(s) };
   const days = obj(s.days);
-  s.days = Object.fromEntries(DAYS.filter(d => isObj(days[d.key])).map(({ key }) => [key, {
-    title: str(days[key].title, 80) || 'Ruhetag',
-    sport: list(days[key].sport).filter(a => okId(a?.id)).map(cleanSport),
-    items: list(days[key].items).filter(it => okId(it?.exId)).map(it => ({ ...it, uid: okId(it.uid) ? it.uid : uid(), ...cleanSets(it), note: str(it.note, 500) })),
-  }]));
+  s.days = Object.fromEntries(DAYS.filter(d => isObj(days[d.key])).map(({ key }) => [key, cleanDay(days[key])]));
+  const old = obj(s.undoPlan);
+  s.undoPlan = isObj(old.days) ? { label: str(old.label, 60), at: num(old.at, 0, 0, 1e14), days: Object.fromEntries(DAYS.map(({ key }) => [key, cleanDay(obj(old.days[key]))])) } : null;
   s.custom = list(s.custom).filter(ex => okId(ex?.id)).map(cleanExercise);
   s.sports = list(s.sports).filter(x => okId(x?.id)).map(x => ({ id: x.id, name: str(x.name, 60) || 'Sport', muscles: list(x.muscles).filter(m => Object.hasOwn(MUSCLES, m)) }));
   s.sportLog = list(s.sportLog).filter(a => okId(a?.id) && /^\d{4}-\d\d-\d\d$/.test(a.date)).map(a => ({ ...cleanSport(a), date: a.date }));
@@ -122,13 +127,13 @@ function merge(s) {
   // Alter Beispielplan (bis v1.2) wird entfernt, solange er unverändert ist.
   const sample = { mo: 'goblet_squat,db_bench,db_row,rdl,plank', mi: 'bulgarian,db_ohp,lat_pulldown,hip_thrust,pallof', fr: 'leg_press,incline_db,cable_row,leg_curl,face_pull,dead_bug' };
   if (Object.entries(s.days).every(([k, v]) => (v.items || []).map(i => i.exId).join(',') === (sample[k] || ''))) s.days = d.days;
-  return adopt({ ...d, ...s, days: { ...d.days, ...s.days }, profile: { ...d.profile, ...s.profile }, settings: { ...d.settings, ...s.settings } });
+  return adopt({ ...d, ...s, days: { ...d.days, ...s.days }, profile: { ...d.profile, ...s.profile }, settings: { ...d.settings, welcomed: true, ...s.settings } }); // wer schon Daten hat, braucht keine Begrüßung
 }
 // Eigene Übungen, die es jetzt eingebaut gibt, zusammenführen: alle Verweise auf die eingebaute umschreiben.
 function adopt(s) {
   if (!s.custom.some(ex => MERGED[ex.id])) return s;
   const to = id => MERGED[id] || id;
-  for (const day of Object.values(s.days)) for (const it of day.items || []) it.exId = to(it.exId);
+  for (const day of [...Object.values(s.days), ...Object.values(s.undoPlan?.days || {})]) { for (const it of day.items) it.exId = to(it.exId); day.warmup = day.warmup.map(to); }
   for (const l of s.log) l.exId = to(l.exId);
   s.favs = [...new Set(s.favs.map(to))];
   for (const d in s.spoken) s.spoken[d] = [...new Set(s.spoken[d].map(to))];
@@ -164,6 +169,21 @@ export function recentChat(chat, n) {
 }
 export function update(fn) { fn(state); save(); }
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+// Ersetzt den Plan (Startplan, Link, Coach, leeren). Sport bleibt stehen, der alte Plan lässt sich zurückholen.
+export function setPlan(days, label) {
+  update(s => {
+    if (Object.values(s.days).some(d => d.items.length)) s.undoPlan = { label, at: Date.now(), days: JSON.parse(JSON.stringify(s.days)) };
+    for (const { key } of DAYS) Object.assign(s.days[key], { title: 'Ruhetag', items: [] }, days[key]);
+  });
+}
+export function undoPlan() {
+  update(s => { for (const { key } of DAYS) { const { title, items, warmup } = s.undoPlan.days[key]; Object.assign(s.days[key], { title, items, warmup }); } s.undoPlan = null; });
+}
+// Partner einer Übung im Supersatz (Position) oder -1. Nur direkte Nachbarn zählen, nach dem Umsortieren löst sich das Paar.
+export function partner(items, i) {
+  const g = items[i]?.ss;
+  return !g ? -1 : items[i + 1]?.ss === g ? i + 1 : items[i - 1]?.ss === g ? i - 1 : -1;
+}
 export function reset() { state = defaultState(); save(); }
 export function replace(s) { state = merge(s); save(); }
 
@@ -211,7 +231,7 @@ export function newItem(exId) {
 }
 
 export const today = () => isoDate(new Date());
-function isoDate(d) {
+export function isoDate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 export function todayKey() {
