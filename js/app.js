@@ -1,4 +1,4 @@
-import { MUSCLES, PATTERNS, GROUPS, groupsOf, imgUrls as ownImgUrls, youtubeSearchUrl } from './exercises.js';
+import { EXERCISES, MUSCLES, PATTERNS, GROUPS, groupsOf, imgUrls as ownImgUrls, youtubeSearchUrl } from './exercises.js';
 import { anatomyHtml, initBodyMap, handleBodyMapAction } from './bodymap.js';
 import { motionFor, motionKey } from './motions3d-coach.js';
 import './motions3d-flow.js';
@@ -34,7 +34,7 @@ function imgUrls(ex) {
 function thumb(ex) {
   if (!ex.custom) return `img/thumb/${ex.id}.jpg`;
   const mo = !ex.imageUrl && motionKey(ex);
-  return mo ? `img/thumb/coach_${mo}.jpg` : imgUrls(ex)[0] || 'icons/symbol-192.png';
+  return mo ? `img/thumb/${EXERCISES.some(e => e.id === mo) ? '' : 'coach_'}${mo}.jpg` : imgUrls(ex)[0] || 'icons/symbol-192.png';
 }
 const favFirst = list => [...list.filter(e => isFav(e.id)), ...list.filter(e => !isFav(e.id))];
 const weightTxt = w => (Number(w) ? `${fmt(Number(w))} kg` : 'Körpergewicht');
