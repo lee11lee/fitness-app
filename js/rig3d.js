@@ -201,13 +201,13 @@ export function lerpPose(a, b, t) {
   return t < 0.5 ? a : b;
 }
 export const ease = x => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
-// Bewegung: keys = [{ d: Dauer s, label, pose }], wiederholt; Zeit t in [0,1)
+// Bewegung: keys = [{ d: Dauer s, label, pose }], wiederholt; Zeit t in [0,1). Während d geht es von der vorigen Haltung in pose dieses Schrittes.
 export function sample(motion, t) {
   const ks = motion.keys, tot = ks.reduce((a, k) => a + k.d, 0);
   let x = (t % 1) * tot;
   for (let i = 0; i < ks.length; i++) {
-    const k = ks[i], n = ks[(i + 1) % ks.length];
-    if (x <= k.d) return { pose: lerpPose(k.pose, n.pose, ease(x / k.d)), label: k.label, effort: k.effort ?? 0.5 };
+    const k = ks[i], p = ks[(i + ks.length - 1) % ks.length];
+    if (x <= k.d) return { pose: lerpPose(p.pose, k.pose, ease(x / k.d)), label: k.label, effort: k.effort ?? 0.5 };
     x -= k.d;
   }
   return { pose: ks[0].pose, label: ks[0].label };

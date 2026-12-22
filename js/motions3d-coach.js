@@ -71,7 +71,24 @@ C.bird_dog = {
     { d: 1.2, label: 'Halten, das Becken bleibt waagrecht', pose: bdA },
     { d: 1.2, label: 'Seite wechseln', pose: bdRest },
     { d: 1.2, label: 'Linken Arm und rechtes Bein lang ausstrecken', pose: bdB },
-    { d: 1.2, label: 'Zurück zur Mitte', pose: bdB },
+    { d: 1.2, label: 'Zurück zur Mitte', pose: bdRest },
+  ],
+};
+
+// ---------- Bauchlage (Kopf nach −y) ----------
+const suLeg = { L: { t: [95, 762, 62], foot: [158, 0, 0], pole: [0, 0, -1] } };
+const suPose = (ext, neck, arm) => ({ root: place([90, 0, 0], HIP, [0, 0, 118]), spine: [-ext, 0, 0], neck: [neck, 0, 0], leg: suLeg, arm: { L: { f: 't', grip: X_, ...arm } } });
+const suLow = suPose(0, -12, { t: [190, -175, 1915], pole: [1, 0.2, 0], shrug: 20, pro: 0 });
+const suLong = suPose(30, 4, { t: [200, -215, 1910], pole: [1, 0.2, 0], shrug: 15, pro: -8 });
+const suPull = suPose(32, 4, { t: [400, -40, 1490], pole: [1, 0.4, -1], shrug: -15, pro: -24 });
+C.superman = {
+  view: 65, el: 12, props: [],
+  keys: [
+    { d: 0.8, label: 'Bauchlage, Beine lang, Po anspannen, Blick zur Matte', pose: suLow },
+    { d: 1.0, label: 'Brustkorb und Arme kontrolliert vom Boden abheben', pose: suLong },
+    { d: 1.0, label: 'Schulterblätter zusammenziehen, wie beim Paddeln', pose: suPull },
+    { d: 2.0, label: '2 Sekunden halten, der Nacken bleibt lang', pose: suPull },
+    { d: 1.4, label: 'Langsam wieder absenken', pose: suLow },
   ],
 };
 
@@ -120,7 +137,7 @@ C.nordic_curl = {
     { d: 0.6, label: 'Knien, Füße fest fixiert, Körper gerade', pose: ncPose(2, { t: [190, -330, 1160] }) },
     { d: 2.8, label: 'So langsam wie möglich nach vorn sinken, Hüfte gestreckt', pose: ncPose(60, { t: [190, -400, 1200] }) },
     { d: 0.5, label: 'Unten mit den Händen abfangen', pose: ncPose(68, { t: [200, -420, 1210] }) },
-    { d: 1.2, label: 'Mit den Händen abstoßen und wieder hoch', pose: ncPose(60, { t: [190, -400, 1200] }) },
+    { d: 1.2, label: 'Mit den Händen abstoßen und wieder hoch', pose: ncPose(2, { t: [190, -330, 1160] }) },
   ],
 };
 const kwLegs = { L: FOOT(100, -300, 0, [0, -1, 0]), R: { ...onBall([-100, 330, -14], 40), pole: [0, -1, -0.2] } };
@@ -200,10 +217,10 @@ C.cossack_squat = {
   keys: [
     { d: 0.9, label: 'Sehr breiter Stand, Hände vor der Brust', pose: coPose(0) },
     { d: 1.4, label: 'Tief auf eine Seite, das andere Bein bleibt gestreckt', pose: coPose(1) },
-    { d: 0.9, label: 'Hochdrücken und zur Mitte', pose: coPose(1) },
-    { d: 0.9, label: 'Seite wechseln', pose: coPose(0) },
+    { d: 0.9, label: 'Hochdrücken und zur Mitte', pose: coPose(0) },
+    { d: 0.3, label: 'Seite wechseln', pose: coPose(0) },
     { d: 1.4, label: 'Ferse bleibt am Boden, Brust aufrecht', pose: coPose(-1) },
-    { d: 0.9, label: 'Zurück zur Mitte', pose: coPose(-1) },
+    { d: 0.9, label: 'Zurück zur Mitte', pose: coPose(0) },
   ],
 };
 C.dead_hang = {
@@ -269,6 +286,7 @@ const NAMES = [
   [/cat.?(and.?)?cow|katze.?(und.?)?kuh/, 'cat_cow'],
   [/bird.?dog/, 'bird_dog'],
   [/^(?!.*(single|one|einbein|barbell|langhantel|march)).*(glute.?bridge|beckenheben|hüftheben am boden)/, 'glute_bridge'],
+  [/^(?!.*(kneeling|quadruped|vierfüß|schrägbank)).*superman(?!.*(push|punch|liegest))/, 'superman'],
   [/hollow.?(body)?.?hold/, 'hollow_hold'],
   [/hip.?flexor.*stretch|hüftbeuger.*dehn/, 'hip_flexor_stretch'],
   [/^(?!.*reverse).*nordic/, 'nordic_curl'],
