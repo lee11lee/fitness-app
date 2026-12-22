@@ -1,11 +1,12 @@
 // 3D-Muskelmodell in der Übungsansicht.
 // Modell: BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan (Muskeln und Knochen, vereinfacht).
 // Jeder Eckpunkt hängt mit bis zu vier Gewichten an Knochen des Skeletts (rig3d.js); die Haltung kommt aus motions3d.js.
+import { braceFor } from './safety.js';
 import * as T from './vendor/three.min.js';
-import { makeRig, sample } from './rig3d.js';
+import { makeRig, sample, prepare } from './rig3d.js';
 import { MOTIONS3D } from './motions3d.js';
 import { motionFor } from './motions3d-coach.js';
-import './motions3d-flow.js'; // trägt Yoga und Surf in MOTIONS3D ein
+import './hands3d.js'; // Handhaltung je Bewegung (lädt auch Yoga und Surf)
 
 export { MOTIONS3D };
 
@@ -17,7 +18,8 @@ export function loadModel() {
     const get = async (f, type) => { const r = await fetch(new URL(f, BASE)); if (!r.ok) throw new Error(f + ': ' + r.status); return type === 'json' ? r.json() : r.arrayBuffer(); };
     // Testseiten können die Daten direkt mitgeben (globalThis.MUSCLE_DATA = { meta, buf, sb })
     const pre = globalThis.MUSCLE_DATA;
-    const [meta, buf, sb] = pre ? [pre.meta, pre.buf, pre.sb] : await Promise.all([get('muscles.json', 'json'), get('muscles.bin'), get('muscles-skin.bin')]);
+    const [meta, buf, sb, hb] = pre ? [pre.meta, pre.buf, pre.sb, pre.hb] : await Promise.all([get('muscles.json', 'json'), get('muscles.bin'), get('muscles-skin.bin'), get('hand.bin')]);
+    const bones = [...meta.bones, 'fore2_L', 'fore2_R'];
     const nv = meta.parts.reduce((a, p) => a + p.nv, 0);
     const Q = new Int16Array(buf, 0, nv * 3), IDX = new Uint16Array(buf, nv * 6);
     const SI = new Uint8Array(sb, 0, nv * 4), SW = new Uint8Array(sb, nv * 4, nv * 4);
@@ -30,17 +32,57 @@ export function loadModel() {
       for (let i = 0; i < p.nv * 3; i++) pos[i] = Q[at.vo * 3 + i] * meta.scale;
       const g = new T.BufferGeometry();
       g.setAttribute('position', new T.BufferAttribute(pos, 3));
-      g.setIndex(new T.BufferAttribute(IDX.slice(at.io, at.io + p.ni), 1));
+      let idx = IDX.slice(at.io, at.io + p.ni);
+      if (p.g === 'skin') idx = idx.filter((_, i) => !/^(hand|fing)/.test(bones[SI[(at.vo + idx[i - i % 3]) * 4]])); // alte Fäuste weglassen, Hände kommen aus hand.bin
+      g.setIndex(new T.BufferAttribute(idx, 1));
       g.computeVertexNormals();
       const si = new Float32Array(p.nv * 4), sw = new Float32Array(p.nv * 4);
       for (let i = 0; i < p.nv * 4; i++) { si[i] = SI[at.vo * 4 + i]; sw[i] = SW[at.vo * 4 + i] / 255; }
+      twistWeights(bones, meta.joints, pos, si, sw);
       g.setAttribute('sIdx', new T.BufferAttribute(si, 4));
       g.setAttribute('sW', new T.BufferAttribute(sw, 4));
       parts.push({ name: p.name, g: p.g, geo: g });
     }
-    return { meta, parts, rig: makeRig(meta.joints) };
+    for (const sd of ['L', 'R']) parts.push({ name: 'hand', g: 'skin', sd, geo: handGeo(hb, meta.joints, bones, sd) });
+    return { meta, bones, parts, rig: makeRig(meta.joints) };
   })().catch(e => { modelP = null; throw e; });
   return modelP;
+}
+
+// Unterarm-Muskeln: Drehung nimmt vom Ellbogen (fore) über die Mitte (fing) zum Handgelenk (fore2) zu
+function twistWeights(bones, J, pos, si, sw) {
+  for (const sd of ['L', 'R']) {
+    const id = n => bones.indexOf(`${n}_${sd}`), F = [id('fore'), id('fing'), id('hand')], out = [id('fore'), id('fing'), id('fore2')];
+    const z0 = J[`el_${sd}`][2] - 40, z1 = J[`wr_${sd}`][2] + 10;
+    for (let v = 0; v < pos.length / 3; v++) {
+      let w = 0, keep = [];
+      for (let k = 0; k < 4; k++) { const x = sw[v * 4 + k]; if (!x) continue; if (F.includes(si[v * 4 + k])) w += x; else keep.push([si[v * 4 + k], x]); }
+      if (!w) continue;
+      const s = Math.max(0, Math.min(1, (z0 - pos[v * 3 + 2]) / (z0 - z1))) * 2, i = s < 1 ? 0 : 1, f = s - i;
+      keep = [...keep.sort((a, b) => b[1] - a[1]).slice(0, 2), [out[i], w * (1 - f)], [out[i + 1], w * f]];
+      const sum = keep.reduce((a, x) => a + x[1], 0);
+      for (let k = 0; k < 4; k++) { si[v * 4 + k] = keep[k]?.[0] ?? 0; sw[v * 4 + k] = (keep[k]?.[1] ?? 0) / sum; }
+    }
+  }
+}
+// Hand mit Fingern (BodyParts3D-Haut, an den Fingerknochen gebeugt): locker, dazu die Formen „gestreckt“ und „Faust“
+function handGeo(hb, J, bones, sd) {
+  const [nv, ni] = new Uint32Array(hb, 0, 2), P = new Int16Array(hb, 8, nv * 9), idx = new Uint16Array(hb, 8 + nv * 18, ni).slice(), W = new Uint8Array(hb, 8 + nv * 18 + ni * 2, nv);
+  const m = sd === 'R' ? -1 : 1, wr = J.wr_L;
+  if (m < 0) for (let i = 0; i < ni; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; }
+  const g = new T.BufferGeometry(); g.setIndex(new T.BufferAttribute(idx, 1));
+  ['Rest', 'Open', 'Fist'].forEach((n, k) => {
+    const a = new Float32Array(nv * 3);
+    for (let v = 0; v < nv; v++) for (let c = 0; c < 3; c++) a[v * 3 + c] = (P[(k * nv + v) * 3 + c] / 100 + wr[c]) * (c ? 1 : m);
+    g.setAttribute('position', new T.BufferAttribute(a, 3)); g.computeVertexNormals();
+    if (k) { g.setAttribute('p' + n, g.getAttribute('position')); g.setAttribute('n' + n, g.getAttribute('normal')); } else { g.userData = { p: g.getAttribute('position'), n: g.getAttribute('normal') }; }
+    g.deleteAttribute('normal');
+  });
+  g.setAttribute('position', g.userData.p); g.setAttribute('normal', g.userData.n);
+  const si = new Float32Array(nv * 4), sw = new Float32Array(nv * 4), h = bones.indexOf('hand_' + sd), f = bones.indexOf('fore2_' + sd);
+  for (let v = 0; v < nv; v++) { si[v * 4] = h; si[v * 4 + 1] = f; sw[v * 4 + 1] = W[v] / 255; sw[v * 4] = 1 - W[v] / 255; }
+  g.setAttribute('sIdx', new T.BufferAttribute(si, 4)); g.setAttribute('sW', new T.BufferAttribute(sw, 4));
+  return g;
 }
 
 // Tiefe Muskeln ohne Umriss (sie liegen unter anderen und würden sonst durchscheinen)
@@ -51,20 +93,26 @@ const FS = `uniform vec3 uCol; varying vec3 vN; varying vec3 vP; void main(){ ve
 const PVS = `varying vec3 vN; varying vec3 vP; void main(){vN=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;}`;
 
 const OFF_ABS = -12;
-const COL = { hot: [0.94, 0.47, 0.13], soft: [0.85, 0.62, 0.45], base: [0.58, 0.59, 0.61], skin: [0.62, 0.63, 0.65] };
+const COL = { hot: [0.94, 0.47, 0.13], soft: [0.85, 0.62, 0.45], tense: [0.25, 0.62, 0.78], base: [0.58, 0.59, 0.61], skin: [0.62, 0.63, 0.65] };
 
 // Szene mit Körper und Geräten für eine Bewegung. Wird auch von Testseiten benutzt.
-export function buildScene(model, mo, { primary = [], secondary = [] } = {}) {
-  const { meta, parts, rig } = model;
-  const NB = meta.bones.length;
+export function buildScene(model, mo, { primary = [], secondary = [], brace = [] } = {}) {
+  const { meta, bones, parts, rig } = model;
+  mo = prepare(rig, mo, bones);
+  const NB = bones.length;
   const uB = { value: Array.from({ length: NB }, () => new T.Matrix4()) };
   const SK = `attribute vec4 sIdx; attribute vec4 sW; uniform mat4 uB[${NB}];
 mat4 skinM(){ return uB[int(sIdx.x)]*sW.x + uB[int(sIdx.y)]*sW.y + uB[int(sIdx.z)]*sW.z + uB[int(sIdx.w)]*sW.w; }`;
   const VS = SK + `varying vec3 vN; varying vec3 vP; void main(){ mat4 m=skinM(); vec4 wp=m*vec4(position,1.); vN=normalize(normalMatrix*mat3(m)*normal); vec4 p=viewMatrix*wp; vP=p.xyz; gl_Position=projectionMatrix*p; }`;
   const OVS = SK + `uniform float uW; void main(){ mat4 m=skinM(); vec3 n=normalize(mat3(m)*normal); vec4 wp=m*vec4(position,1.)+vec4(n*uW,0.); gl_Position=projectionMatrix*viewMatrix*wp; }`;
+  // Hände: zwischen locker, gestreckt und Faust überblenden
+  const HND = `attribute vec3 pOpen; attribute vec3 nOpen; attribute vec3 pFist; attribute vec3 nFist; uniform vec3 uG;
+vec3 hP(){ return position+(pOpen-position)*uG.x+(pFist-position)*uG.y; } vec3 hN(){ return normal+(nOpen-normal)*uG.x+(nFist-normal)*uG.y; }`;
+  const asHand = src => HND + src.replace(/vec4\(position,1\.\)/g, 'vec4(hP(),1.)').replace(/\*normal\)/g, '*hN())');
+  const uG = { L: { value: new T.Vector3() }, R: { value: new T.Vector3() } };
   const OFS = `void main(){ gl_FragColor=vec4(.16,.16,.17,1.); }`;
   const S = new T.Scene();
-  const hot = new Set(primary), soft = new Set(secondary);
+  const hot = new Set(primary), soft = new Set(secondary), tense = new Set(brace); // brace: zum Schutz anspannen
   const outlineMat = { skin: null, mus: null };
   const mkOutline = w => new T.ShaderMaterial({ vertexShader: OVS, fragmentShader: OFS, side: T.BackSide, uniforms: { uW: { value: w }, uB } });
   outlineMat.skin = mkOutline(2.5); outlineMat.mus = mkOutline(1.2);
@@ -78,8 +126,16 @@ mat4 skinM(){ return uB[int(sIdx.x)]*sW.x + uB[int(sIdx.y)]*sW.y + uB[int(sIdx.z
     }
     return mats[k];
   };
+  const handMats = [];
   for (const p of parts) {
-    const key = p.g === 'skin' ? 'skin' : hot.has(p.g) ? 'hot' : soft.has(p.g) ? 'soft' : 'base';
+    if (p.sd) {
+      const u = { uB, uG: uG[p.sd] };
+      const a = new T.ShaderMaterial({ vertexShader: asHand(VS), fragmentShader: FS, uniforms: { ...u, uCol: { value: new T.Color(...COL.skin) } } });
+      const b = new T.ShaderMaterial({ vertexShader: asHand(OVS), fragmentShader: OFS, side: T.BackSide, uniforms: { ...u, uW: { value: 1.2 } } });
+      for (const mt of [a, b]) { const m = new T.Mesh(p.geo, mt); m.frustumCulled = false; S.add(m); handMats.push(mt); }
+      continue;
+    }
+    const key = p.g === 'skin' ? 'skin' : hot.has(p.g) ? 'hot' : tense.has(p.g) ? 'tense' : soft.has(p.g) ? 'soft' : 'base';
     const off = /trapezius|deltoid/.test(p.name) ? -1 : /latissimus/.test(p.name) ? 1 : /rectus abdominis/.test(p.name) ? OFF_ABS : 0; // gerader Bauch liegt im Modell unter der Sehnenplatte der seitlichen Bauchmuskeln
     const m = new T.Mesh(p.geo, matFor(key, COL[key], off)); m.frustumCulled = false; S.add(m);
     if (!NO_OUTLINE.test(p.name)) { const o = new T.Mesh(p.geo, p.g === 'skin' ? outlineMat.skin : outlineMat.mus); o.frustumCulled = false; S.add(o); }
@@ -87,11 +143,12 @@ mat4 skinM(){ return uB[int(sIdx.x)]*sW.x + uB[int(sIdx.y)]*sW.y + uB[int(sIdx.z
   const floor = new T.Mesh(new T.PlaneGeometry(4000, 4000), new T.MeshBasicMaterial({ color: 0x252527 }));
   floor.position.z = rig.FLOOR - 1; S.add(floor);
   const props = makeProps(S, mo.props || [], rig);
-  const disposables = [...Object.values(mats), outlineMat.skin, outlineMat.mus, floor.geometry, floor.material, ...props.disposables];
+  const disposables = [...Object.values(mats), outlineMat.skin, outlineMat.mus, ...handMats, floor.geometry, floor.material, ...props.disposables];
   function pose(t) {
     const st = sample(mo, t);
-    const sol = rig.solve(st.pose, meta.bones);
-    meta.bones.forEach((b, i) => uB.value[i].copy(sol.M[b]));
+    const sol = rig.solve(st.pose, bones);
+    for (const sd of ['L', 'R']) if (sol.grasp[sd]) uG[sd].value.set(sol.grasp[sd].open * (1 - sol.grasp[sd].fist), sol.grasp[sd].fist, 0);
+    bones.forEach((b, i) => uB.value[i].copy(sol.M[b]));
     props.update(sol);
     return { ...st, sol };
   }
@@ -131,6 +188,17 @@ function makeProps(S, list, rig) {
   const add = (g, m) => { const x = new T.Mesh(g, m); x.frustumCulled = false; S.add(x); return x; };
   const V = a => new T.Vector3(a[0], a[1], a[2]);
   const ups = [], ext = [];
+  // Wand oder Rückenlehne: wird durchsichtig, sobald sie beim Drehen vor dem Körper steht
+  const seeThrough = (m, y, thick) => {
+    const n = y < -92 ? 1 : -1, face = y + n * thick / 2; // Seite, die zum Körper zeigt
+    m.material = new T.ShaderMaterial({ vertexShader: PVS, fragmentShader: 'uniform float uA; ' + FS.replace('vec4(c,1.)', 'vec4(c,uA)'), transparent: true, uniforms: { uCol: pad.uniforms.uCol, uA: { value: 1 } } });
+    disposables.push(m.material);
+    m.onBeforeRender = (r, s, cam, g, mt) => {
+      const k = Math.max(0, Math.min(1, n * (cam.position.y - face) / cam.position.distanceTo(m.position) / 0.12)), a = 0.16 + 0.84 * k * k * (3 - 2 * k);
+      if (mt.uniforms?.uA) mt.uniforms.uA.value = a; else mt.opacity = a;
+      mt.depthWrite = a > 0.95;
+    };
+  };
   const handAxis = (sol, sd) => new T.Vector3(1, 0, 0).transformDirection(sol.M[`hand_${sd}`]).multiplyScalar(sd === 'R' ? -1 : 1);
   for (const p of list) {
     if (p.k === 'box') { // feste Kiste/Bank: box [[x0,y0,z0],[x1,y1,z1]], optional rx (Neigung um x, Grad) um die Kante bei y0
@@ -138,9 +206,11 @@ function makeProps(S, list, rig) {
       m.scale.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
       if (p.rx) { const piv = new T.Group(); piv.position.set(0, p.pivot ? p.pivot[0] : a[1], p.pivot ? p.pivot[1] : b[2]); piv.rotation.x = p.rx * Math.PI / 180; S.remove(m); piv.add(m); S.add(piv); m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - piv.position.y, (a[2] + b[2]) / 2 - piv.position.z); piv.updateMatrixWorld(true); }
       else m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+      if (b[2] > 1200) seeThrough(m, (a[1] + b[1]) / 2, b[1] - a[1]);
       ext.push(() => [V(a), V(b)]);
     } else if (p.k === 'slab') { // Polster/Platte: Mitte c, Größe [x, y, z], gekippt um x (Grad)
       const m = add(boxG, pad); m.position.set(...p.c); m.scale.set(...p.size); m.rotation.x = (p.rx || 0) * Math.PI / 180;
+      if (p.wall) seeThrough(m, p.c[1], p.size[1]);
       const hs = p.size.map(x => x / 2); ext.push(() => [V(p.c).add(V(hs)), V(p.c).sub(V(hs))]);
     } else if (p.k === 'goblet') { // eine Kurzhantel senkrecht mit beiden Händen
       const h = add(cylG, steel), e = [add(cylG, dark), add(cylG, dark)];
@@ -280,7 +350,7 @@ export async function mount3d(el, ex) {
   R.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   R.setClearColor(0x1c1c1e);
   stage.prepend(R.domElement);
-  const sc = buildScene(model, mo, ex);
+  const sc = buildScene(model, mo, { ...ex, brace: braceFor(ex).groups });
   const cam = new T.PerspectiveCamera(22, 1, 10, 40000);
   const view = makeView(sc.bounds(), mo);
   let az = view.az, el0 = view.el, speed = 0.5, playing = true, tt = 0, last = performance.now();

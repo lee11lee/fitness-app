@@ -689,7 +689,7 @@ export const EXERCISES = [
     defaults: { sets: 3, reps: '30-45 Sek', weight: 0, rest: 45 },
     setup: 'Unterarme auf den Boden, Ellbogen direkt unter den Schultern. Beine gestreckt, auf den Zehenspitzen. Körper bildet eine gerade Linie.',
     steps: [
-      'Bauchnabel leicht einziehen und Po anspannen, Becken leicht nach hinten kippen.',
+      'Bauch rundum fest machen und Po anspannen, Becken leicht nach hinten kippen.',
       'Unterarme aktiv in den Boden drücken.',
       'Ruhig weiteratmen und die Position halten.',
     ],

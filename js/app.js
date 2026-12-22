@@ -2,7 +2,7 @@ import { MUSCLES, PATTERNS, GROUPS, groupsOf, imgUrls as ownImgUrls, youtubeSear
 import { anatomyHtml, initBodyMap, handleBodyMapAction } from './bodymap.js';
 import { motionFor } from './motions3d-coach.js';
 import './motions3d-flow.js';
-import { safetyFor } from './safety.js';
+import { safetyFor, braceFor } from './safety.js';
 import * as store from './store.js';
 import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, setsToday, dayProgress, resetToday, uid, isFav, toggleFav } from './store.js';
 import { analyze, fmt, planAsText } from './analysis.js';
@@ -212,6 +212,13 @@ function mountModel(box, ex) {
     .catch(e => { console.warn(e); box.innerHTML = '<p class="muted small" style="padding:10px">Das 3D-Muskelmodell läuft auf diesem Gerät nicht.</p>'; });
 }
 
+// Farben im 3D-Modell. Muskeln, die zugleich trainiert werden, bleiben orange und werden so benannt.
+function colorKey(ex) {
+  const main = new Set(ex.primary || []);
+  const parts = braceFor(ex).parts.map(p => p.name + (p.groups.every(g => main.has(g)) ? ' (orange)' : ''));
+  return `<div class="m3d-key"><span><i class="k-hot"></i>Trainiert</span>${(ex.secondary || []).length ? '<span><i class="k-soft"></i>Hilft mit</span>' : ''}${parts.length ? `<span><i class="k-brace"></i>Anspannen: ${esc(parts.join(', '))}</span>` : ''}</div>`;
+}
+
 // Was anspannen, wie den Rücken halten: steht bei jeder Übung vor der Ausführung
 function safetyHtml(ex) {
   const s = safetyFor(ex);
@@ -240,6 +247,7 @@ function detailModal(id) {
     ${mo ? `<div class="m3d${view3d ? '' : ' off'}">
       <div class="m3d-stage"></div>
       <div class="m3d-phase"></div>
+      ${colorKey(ex)}
       <div class="m3d-ctrl">
         <button class="small" data-m3d-play>Pause</button>
         <div class="seg">${[[0.25, '¼×'], [0.5, '½×'], [1, '1×']].map(([v, t]) => `<button class="small${v === 0.5 ? ' on' : ''}" data-m3d-speed="${v}">${t}</button>`).join('')}</div>

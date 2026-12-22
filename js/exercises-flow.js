@@ -207,7 +207,7 @@ export const FLOW_EXERCISES = [
     pattern: 'squat', level: 'Mittel', defaults: { sets: 4, reps: '5-6', weight: 0, rest: 90 }, primary: ['quads', 'glutes'], secondary: ['calves', 'hamstrings'],
     why: 'Quadrizeps, Gesäß und Waden strecken Knie, Hüfte und Fuß gleichzeitig und so schnell wie möglich. Das trainiert Schnellkraft für Pop-up und Turns und ein weiches Abfedern.',
     setup: 'Schulterbreit stehen, Arme locker.',
-    steps: ['In die Kniebeuge gehen, Arme schwingen nach hinten.', 'Explosiv abspringen und die Hüfte ganz strecken.', 'Leise auf der ganzen Sohle landen, Knie federn ab.', 'Kurz stabil stehen, dann neu ansetzen.'],
+    steps: ['In die Kniebeuge gehen, Arme schwingen nach hinten.', 'Explosiv abspringen und die Hüfte ganz strecken.', 'Leise über die Fußballen auf die ganze Sohle landen, Knie federn ab.', 'Kurz stabil stehen, dann neu ansetzen.'],
     cues: ['Wenige saubere Sprünge statt vieler müder.', 'Knie zeigen bei der Landung zu den Zehen.', 'Bei Achillesschmerzen auslassen.'],
     mistakes: ['Knie fallen bei der Landung nach innen.', 'Hart auf den Fersen landen.'],
   }),

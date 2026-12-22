@@ -383,6 +383,11 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: calc(100
 .m3d-stage canvas { display: block; width: 100%; height: 100%; }
 .m3d-hint { position: absolute; right: 8px; top: 8px; font: 600 9.5px/1 var(--semi); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-faint); pointer-events: none; }
 .m3d-phase { min-height: 2.6em; padding: 8px 10px; border-top: 1px solid var(--hair); font: 500 14px/1.3 'Barlow', sans-serif; color: var(--ink); }
+.m3d-key { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 10px 10px; font: 500 12px/1.35 'Barlow', sans-serif; color: var(--ink-dim, var(--ink)); }
+.m3d-key i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; }
+.m3d-key .k-hot { background: #f07821; }
+.m3d-key .k-soft { background: #d99e73; }
+.m3d-key .k-brace { background: #409ec7; }
 .m3d-ctrl { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; }
 .m3d-ctrl .seg { display: flex; }
 .m3d-ctrl .seg button + button { border-left: 0; }
