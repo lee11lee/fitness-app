@@ -167,6 +167,9 @@ details[open] > summary::after { content: " –"; }
 .ex-row[data-kind]:not(.pressed) { background: var(--kind); }
 .day-state { display: flex; align-items: center; gap: 8px; margin: 4px 0 4px 38px; padding: 0 10px; border: 1px solid var(--hair); font: 600 14px/1.2 var(--semi); }
 .day.done .day-state { border-color: var(--accent); color: var(--accent); }
+.week-head { display: flex; align-items: center; justify-content: space-between; min-height: 30px; } .week-head .section-label { margin: 0; }
+.day-head .fold { flex: none; padding: 8px 2px 8px 6px; color: var(--ink-dim); } .day-head .fold svg { transition: transform .15s; } .day:not(.folded) .fold svg { transform: rotate(180deg); }
+.day-head .dots { display: flex; gap: 4px; flex: none; } .day.folded { padding-bottom: 2px; }
 .day-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0 0; }
 .day-foot button { padding: 6px 10px; font-size: 13.5px; }
 .day-foot .grow { display: none; }

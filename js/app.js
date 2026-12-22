@@ -124,13 +124,16 @@ function render() {
 }
 
 // ---------------------------------------------------------------- Plan
+const filledDays = () => DAYS.map(d => d.key).filter(k => get().days[k].items.length || get().days[k].sport.length);
+// Zugeklappter Tag: ein Farbquadrat je Übungsart, die darin vorkommt
+const dayDots = day => `<span class="dots">${[...new Set([...day.sport.map(() => 'sport'), ...day.items.map(it => exById(it.exId)).filter(Boolean).map(kindOf)])].map(k => `<i class="kind-dot" data-kind="${k}"></i>`).join('')}</span>`;
 function renderPlan() {
   const s = get();
   const tk = todayKey();
-  const empty = !DAYS.some(d => s.days[d.key].items.length || s.days[d.key].sport.length);
-  $view.innerHTML = backupHtml() + undoPlanHtml() + (empty ? `<div class="intro"><div class="lead">Plan ist noch leer</div>Nimm einen fertigen Startplan und pass ihn an, oder füge an einem Tag selbst Übungen mit „+ Übung“ hinzu.<div class="btn-row"><button class="primary" data-action="plans">Startplan wählen</button></div></div>` : '') + `<span class="section-label">Woche</span>` + DAYS.map(d => {
-    const day = s.days[d.key];
-    const items = day.items.map((it, i) => {
+  const full = filledDays(), empty = !full.length, allFolded = full.every(store.isFolded);
+  $view.innerHTML = backupHtml() + undoPlanHtml() + (empty ? `<div class="intro"><div class="lead">Plan ist noch leer</div>Nimm einen fertigen Startplan und pass ihn an, oder füge an einem Tag selbst Übungen mit „+ Übung“ hinzu.<div class="btn-row"><button class="primary" data-action="plans">Startplan wählen</button></div></div>` : '') + `<div class="week-head"><span class="section-label">Woche</span>${full.length > 1 ? `<button class="ghost small" data-action="fold-all">${allFolded ? 'Alle aufklappen' : 'Alle zuklappen'}</button>` : ''}</div>` + DAYS.map(d => {
+    const day = s.days[d.key], filled = full.includes(d.key), folded = filled && store.isFolded(d.key);
+    const items = folded ? '' : day.items.map((it, i) => {
       const ex = exById(it.exId);
       if (!ex) return '';
       const mate = partner(day.items, i), up = suggestion(it);
@@ -144,13 +147,16 @@ function renderPlan() {
       </div>`;
     }).join('');
     const sets = day.items.reduce((n, it) => n + (Number(it.sets) || 0), 0);
-    return `<div class="day ${d.key === tk ? 'today' : ''} ${isDone(d.key) ? 'done' : ''} ${day.items.length || day.sport.length ? '' : 'rest'}">
+    return `<div class="day ${d.key === tk ? 'today' : ''} ${isDone(d.key) ? 'done' : ''} ${filled ? '' : 'rest'} ${folded ? 'folded' : ''}">
       <div class="day-head">
-        <span class="dname">${d.short}</span>
+        <span class="dname" ${filled ? `data-action="fold" data-day="${d.key}"` : ''}>${d.short}</span>
         <input class="grow" value="${esc(!day.items.length && day.sport.length && day.title === 'Ruhetag' ? 'Sport' : day.title)}" data-action="day-title" data-day="${d.key}" aria-label="Titel ${d.name}">
-        ${d.key === tk ? '<span class="pill fill">Heute</span>' : (day.items.length ? `<span class="cnt">${day.items.length} Üb · ${sets} Sätze</span>` : '')}
+        ${folded ? dayDots(day) : ''}
+        ${folded && isDone(d.key) ? '<span class="cnt" aria-label="Erledigt">✓</span>' : ''}
+        ${d.key === tk ? '<span class="pill fill">Heute</span>' : (day.items.length ? `<span class="cnt">${day.items.length} Üb${folded ? '' : ` · ${sets} Sätze`}</span>` : '')}
         ${day.items.length ? '' : `<button class="add" data-action="add-ex" data-day="${d.key}" aria-label="Übung hinzufügen">+ Übung</button>`}
-      </div>
+        ${filled ? `<button class="ghost fold" data-action="fold" data-day="${d.key}" aria-expanded="${!folded}" aria-label="${d.name} ${folded ? 'aufklappen' : 'zuklappen'}"><svg viewBox="0 0 16 10" width="16" height="10" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 2l6 6 6-6"/></svg></button>` : ''}
+      </div>${folded ? '' : `
       ${dayBanner(d.key)}
       ${warmupRow(day, d.key)}
       ${day.sport.map(a => sportRow(a, d.key, d.key === tk)).join('')}
@@ -162,7 +168,7 @@ function renderPlan() {
         <button data-action="day-more" data-day="${d.key}">Mehr</button>
         <span class="grow"></span>
         <button class="primary" data-action="start" data-day="${d.key}">${isPartial(d.key) ? 'Weitermachen' : isDone(d.key) ? 'Nochmal trainieren' : 'Starten'}</button>
-      </div>` : ''}
+      </div>` : ''}`}
     </div>`;
   }).join('') + `<p class="note">Tippe auf eine Übung, um Sätze, Wiederholungen und Gewicht zu ändern. Tippe aufs Bild für die Anleitung. Am Griff rechts ziehst du Übungen in eine andere Reihenfolge, nach links gewischt verschwinden sie vom Tag.</p>
     <div class="plan-foot"><button data-action="plans">Startpläne</button>${DAYS.some(d => s.days[d.key].items.length) ? '<button data-action="share-plan">Plan teilen</button><button class="danger" data-action="clear-plan">Plan leeren</button>' : ''}</div>`;
@@ -362,6 +368,7 @@ function pickerModal(dayKey, swapUid) {
 }
 
 function addToDay(dayKey, exId) {
+  store.fold([dayKey], false); // sonst sähe man die neue Übung nicht
   update(s => s.days[dayKey].items.push(newItem(exId)));
   if (get().days[dayKey].title === 'Ruhetag') update(s => { s.days[dayKey].title = 'Training'; });
 }
@@ -1575,6 +1582,8 @@ document.addEventListener('click', e => {
     case 'plans': plansModal(); break;
     case 'welcome': welcomeModal(); break;
     case 'profile': profileModal(); break;
+    case 'fold': store.fold([d.day], !store.isFolded(d.day)); renderPlan(); $view.querySelector(`.fold[data-day="${d.day}"]`)?.focus({ preventScroll: true }); break;
+    case 'fold-all': { const k = filledDays(); store.fold(k, !k.every(store.isFolded)); renderPlan(); break; }
     case 'day-more': dayMoreModal(d.day); break;
     case 'clear-day': clearDay(d.day); break;
     case 'plan-show': { const p = PLANS.find(p => p.id === d.id); planPreview({ name: p.name, about: p.about, days: planDays(p) }); break; }
@@ -1783,6 +1792,7 @@ document.addEventListener('click', e => {
     case 'save-sport': {
       const entry = store.cleanSport({ uid: d.uid || uid(), id: d.id, min: v('sp-min'), level: +v('sp-level') });
       update(s => { const list = s.days[d.day].sport, i = list.findIndex(x => x.uid === d.uid); if (i >= 0) list[i] = entry; else list.push(entry); });
+      store.fold([d.day], false);
       closeModal(); render(); toast(`${sports.sportName(d.id)} · ${DAYS.find(x => x.key === d.day).name}`);
       break;
     }

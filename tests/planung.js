@@ -71,6 +71,17 @@ const T = {
     await p.evaluate(d => document.querySelector(`[data-date="${d}"]`)?.click(), iso(3)); if (await p.locator('.cal .sel.tr').count()) { ok('Bestwert der Woche oder Tag', /22,5 kg/.test(await p.innerText('main'))); if (SHOT) await p.screenshot({ path: SHOT + '/rueckblick2.png', fullPage: true }); }
     await p.click('[data-action=rev-month] >> nth=0'); await p.click('[data-action=rev-month] >> nth=0'); await p.click('[data-action=rev-month] >> nth=1'); ok('Monate blättern', !pe(a).length && await wide(p) <= 0, pe(a).join()); await p.click('[data-action=rev-off]'); ok('zurück zum Plan-Check', await p.isVisible('.score-plate')); await a.done();
   },
+  async zuklappen() {
+    const st = L.st(), other = L.tk === 'mo' ? 'di' : 'mo'; st.days[other] = { title: 'Beine', items: [L.it('goblet_squat', 'x')] };
+    const a = await L.open({ state: st }), p = a.page, rows = () => p.locator('.day .ex-row').count(), one = k => p.click(`.fold[data-day=${k}]`);
+    ok('Offen am Anfang', await rows() === 4); await one(other); ok('Tag zu', await rows() === 3 && await p.locator('.day.folded .kind-dot').count() === 1); await shot(p, 'zugeklappt');
+    await p.reload(); ok('Bleibt nach Neustart zu', await L.bis(async () => await rows() === 3));
+    await p.click('[data-action=fold-all]'); ok('Alle zu', await rows() === 0 && !(await p.locator('.day-foot').count())); await p.click(`.dname[data-day=${other}]`); ok('Tag auf', await rows() === 1);
+    // Der heutige Tag geht am nächsten Morgen, also mit altem Datum, von selbst wieder auf
+    await p.evaluate(k => { const s = JSON.parse(localStorage.getItem('fitnessapp.v1')); s.folded = { [k]: '2020-01-01' }; localStorage.setItem('fitnessapp.v1', JSON.stringify(s)); }, L.tk); await p.reload(); ok('Heute ist wieder offen', await L.bis(async () => await rows() === 4));
+    await one(other); await p.click('[data-tab=library]'); await p.click('.add-btn >> nth=0'); await p.click(`.modal [data-day=${other}]`); await p.click('[data-tab=plan]').catch(() => { }); ok('Neue Übung klappt den Tag auf', await L.bis(async () => await rows() === 5));
+    ok('keine Fehler (Zuklappen)', !pe(a).length && await wide(p) <= 0, pe(a).join()); await a.done();
+  },
   async sortieren() {
     const st = L.st(); st.days[L.tk].items.push(L.it('pushup', 'd')); // Hoher Bildschirm: Am Rand scrollt die Liste mit, dann hinge das Ergebnis vom Tempo des Rechners ab
     const a = await L.open({ state: st, ctx: { viewport: { width: 390, height: 1400 } } }), p = a.page; const order = async () => (await S(p)).days[L.tk].items.map(i => i.uid).join('');
@@ -132,15 +143,15 @@ const T = {
   async favoriten() {
     const a = await L.open({ state: L.st() }), p = a.page; ok('Plan ohne Favoriten', !/FAVORITEN/i.test(await p.innerText('main')));
     await p.click('[data-tab=library]'); await shot(p, 'favoriten'); ok('Favoriten oben bei den Übungen, nicht doppelt', /^Favoriten · 2/i.test((await p.innerText('.lib-h >> nth=0')).trim()) && (await p.locator('.lib-item[data-id=pullup]').count()) === 1 && (await p.locator('.lib-item').first().getAttribute('data-id')) === 'pullup');
-    await p.fill('#lib-q', 'rudern'); ok('Suche ohne Favoriten-Abschnitt', !(await p.locator('.lib-h').count())); ok('keine Fehler (Favoriten)', !pe(a).length, pe(a).join()); await a.done();
+    await p.fill('#lib-q', 'rudern'); ok('Suche ohne Favoriten-Abschnitt', !/FAVORITEN ·|ALLE ANDEREN/i.test(await p.innerText('#lib-list'))); ok('keine Fehler (Favoriten)', !pe(a).length, pe(a).join()); await a.done();
   },
   async schnell() {
     const a = await L.open({ state: L.st() }), p = a.page; await p.click('[data-tab=library]'); await p.locator('.lib-item[data-id=leg_curl]').scrollIntoViewIfNeeded(); const y = await p.evaluate(() => scrollY);
     await p.click('.lib-item[data-id=leg_curl] .add-btn'); ok('+ fragt nur nach dem Tag', (await p.locator('[data-action=pick]').count()) === 7); await p.click('[data-action=pick][data-day=so]'); let s = await S(p); ok('+ fügt hinzu, Liste bleibt stehen', s.days.so.items.at(-1).exId === 'leg_curl' && Math.abs(await p.evaluate(() => scrollY) - y) < 3, `${y} ${await p.evaluate(() => scrollY)}`); await shot(p, 'schnell'); const n = s.days.so.items.length;
     await p.click('.toast.undo button'); ok('+ rückgängig', (await S(p)).days.so.items.length === n - 1); await p.evaluate(() => scrollTo(0, 0));
     await p.click('[data-g=sport]'); await shot(p, 'sportliste'); await p.click('[data-action=sport-day][data-id=swim]'); await p.click('[data-action=pick-sport][data-day=mi]'); await p.click('[data-action=save-sport]'); s = await S(p); ok('Sport von der Übungsseite', s.days.mi.sport[0]?.id === 'swim' && await p.isVisible('[data-action=sport-day]'));
-    await p.click('[data-action=new-sport]'); await p.fill('#sp-name', 'Kajak'); await p.click('[data-action=save-own-sport]'); await p.click('[data-action=pick-sport][data-day=sa]'); await p.click('[data-action=save-sport]'); s = await S(p); ok('Eigene Sportart von dort', s.days.sa.sport[0]?.id === s.sports[0].id && await p.isVisible('text=Kajak'));
-    await p.click('[data-g=""]'); await p.fill('#lib-q', 'klettern'); ok('Suche findet Sport', await p.isVisible('[data-action=sport-day][data-id=boulder]')); await p.click('[data-g=strength]'); ok('Gruppen gehen weiter', (await p.locator('.chips.subs button').count()) > 3); ok('keine Fehler (Übungsseite)', !pe(a).length && await wide(p) <= 0, pe(a).join()); await a.done();
+    await p.click('[data-action=new-sport]'); await p.fill('#sp-name', 'Einrad'); await p.click('[data-action=save-own-sport]'); await p.click('[data-action=pick-sport][data-day=sa]'); await p.click('[data-action=save-sport]'); s = await S(p); ok('Eigene Sportart von dort', s.days.sa.sport[0]?.id === s.sports[0].id && await p.isVisible('text=Einrad'));
+    await p.click('[data-g=""]'); await p.fill('#lib-q', 'klettern'); ok('Suche findet Sport', await p.isVisible('[data-action=sport-day][data-id=climb]')); await p.click('[data-g=strength]'); ok('Gruppen gehen weiter', (await p.locator('.chips.subs button').count()) > 3); ok('keine Fehler (Übungsseite)', !pe(a).length && await wide(p) <= 0, pe(a).join()); await a.done();
   },
   async begruessung() {
     const a = await L.open(), p = a.page; if (SHOT) await p.screenshot({ path: SHOT + '/willkommen2.png', fullPage: true }); await p.click('[data-next=profile]'); await p.selectOption('[data-prof=days]', '3 Tage'); await p.selectOption('[data-prof=level]', 'Einsteiger (unter 6 Monate)');

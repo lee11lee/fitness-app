@@ -20,6 +20,7 @@ function defaultState() {
   for (const d of DAYS) days[d.key] = { title: 'Ruhetag', items: [], sport: [], warmup: [] };
   return {
     days,
+    folded: {},            // zugeklappte Tage im Wochenplan: Tag -> Datum des Zuklappens
     custom: [],            // eigene Übungen
     sports: [],            // eigene Sportarten { id, name, muscles }
     sportLog: [],          // erledigter Sport { date, uid, id, min, level }
@@ -99,6 +100,7 @@ function clean(s) {
   s.days = Object.fromEntries(DAYS.filter(d => isObj(days[d.key])).map(({ key }) => [key, cleanDay(days[key])]));
   const old = obj(s.undoPlan);
   s.undoPlan = isObj(old.days) ? { label: str(old.label, 60), at: num(old.at, 0, 0, 1e14), days: Object.fromEntries(DAYS.map(({ key }) => [key, cleanDay(obj(old.days[key]))])) } : null;
+  s.folded = Object.fromEntries(Object.entries(obj(s.folded)).filter(([k, v]) => DAYS.some(d => d.key === k) && /^\d{4}-\d\d-\d\d$/.test(v)));
   s.custom = list(s.custom).filter(ex => okId(ex?.id)).map(cleanExercise);
   s.sports = list(s.sports).filter(x => okId(x?.id)).map(x => ({ id: x.id, name: str(x.name, 60) || 'Sport', muscles: list(x.muscles).filter(m => Object.hasOwn(MUSCLES, m)) }));
   s.sportLog = list(s.sportLog).filter(a => okId(a?.id) && /^\d{4}-\d\d-\d\d$/.test(a.date)).map(a => ({ ...cleanSport(a), date: a.date }));
@@ -266,6 +268,9 @@ export function newItem(exId) {
 }
 
 export const today = () => isoDate(new Date());
+// Zugeklappte Tage bleiben zu. Nur der heutige geht von selbst auf, außer er wurde heute zugeklappt.
+export const isFolded = key => !!state.folded[key] && (key !== todayKey() || state.folded[key] === today());
+export const fold = (keys, on) => update(s => { for (const k of keys) if (on) s.folded[k] = today(); else delete s.folded[k]; });
 export function isoDate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
