@@ -512,6 +512,7 @@ function detailModal(id) {
         <button data-m3d-play aria-label="Pause"></button>
         <button data-m3d-speed aria-label="Tempo ändern">½×</button>
         <span class="grow"></span>
+        <button data-m3d-bones aria-label="Skelett zeigen" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M8.6 13.2 13.2 8.6a2.6 2.6 0 1 1 4.3-2.1 2.6 2.6 0 1 1-2.1 4.3l-4.6 4.6a2.6 2.6 0 1 1-4.3 2.1 2.6 2.6 0 1 1 2.1-4.3z"/></svg></button>
         <button data-m3d-info aria-label="Farben und Bewegung erklären" aria-expanded="false">i</button>
       </div>
     </div>` : ''}
