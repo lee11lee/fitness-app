@@ -33,7 +33,7 @@ function imgUrls(ex) {
 function thumb(ex) {
   if (!ex.custom) return `img/thumb/${ex.id}.jpg`;
   const mo = !ex.imageUrl && motionKey(ex);
-  return mo ? `img/thumb/${EXERCISES.some(e => e.id === mo) ? '' : 'coach_'}${mo}.jpg` : imgUrls(ex)[0] || 'icons/icon-192.png';
+  return mo ? `img/thumb/${EXERCISES.some(e => e.id === mo) ? '' : 'coach_'}${mo}.jpg` : imgUrls(ex)[0] || 'icons/symbol-192.png';
 }
 const favFirst = list => [...list.filter(e => isFav(e.id)), ...list.filter(e => !isFav(e.id))];
 const weightTxt = w => (Number(w) ? `${fmt(Number(w))} kg` : 'Körpergewicht');
@@ -351,7 +351,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) auto
 // Bild nicht ladbar (offline, gelöscht): Platzhalter statt kaputtem Symbol.
 document.addEventListener('error', e => {
   const t = e.target;
-  if (t.tagName === 'IMG' && /^https?:/.test(t.getAttribute('src') || '')) t.src = 'icons/icon-192.png';
+  if (t.tagName === 'IMG' && /^https?:/.test(t.getAttribute('src') || '')) t.src = 'icons/symbol-192.png';
 }, true);
 
 function customModal(id, dayKey) {
@@ -879,7 +879,9 @@ function settingsModal() {
     try { b = store.parseBackup(await f.text()); } catch { return toast('Datei ist keine gültige Sicherung'); }
     const m = b.summary;
     const when = b.createdAt ? ` vom ${new Date(b.createdAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}` : '';
-    if (!confirm(`Sicherung${when} einspielen?\n\n${m.items} Übungen im Plan, ${m.favs} Favoriten, ${m.custom} eigene Übungen, ${m.log} Sätze im Verlauf.\n\nDeine aktuellen Daten auf diesem Gerät werden dabei ersetzt.${m.keys ? '' : ' Deine API-Schlüssel bleiben erhalten.'}`)) return;
+    if (!confirm(`Sicherung${when} einspielen?\n\n${m.items} Übungen im Plan, ${m.favs} Favoriten, ${m.custom} eigene Übungen, ${m.log} Sätze im Verlauf.\n\nDeine aktuellen Daten auf diesem Gerät werden dabei ersetzt${session ? ' und das laufende Training beendet' : ''}.${m.keys ? '' : ' Deine API-Schlüssel bleiben erhalten.'}`)) return;
+    // Ein laufendes Training passt nicht mehr zum eingespielten Plan, also beenden (die Sätze stehen im Verlauf).
+    if (session) { session = null; persistSession(); audio.stopRestAudio(); audio.stopSpeaking(); audio.keepAwake(false); }
     store.restoreBackup(b.data); closeModal(); render(); toast('Wiederhergestellt');
   });
 }
