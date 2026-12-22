@@ -78,7 +78,7 @@ function clean(s) {
   }]));
   s.custom = list(s.custom).filter(ex => okId(ex?.id)).map(cleanExercise);
   s.favs = [...new Set(list(s.favs).filter(okId))];
-  s.log = list(s.log).filter(l => okId(l?.exId) && /^\d{4}-\d\d-\d\d$/.test(l.date)).map(l => ({ ...l, reps: str(l.reps, 40), weight: num(l.weight, 0, 0, 1000) }));
+  s.log = list(s.log).filter(l => okId(l?.exId) && /^\d{4}-\d\d-\d\d$/.test(l.date)).map(l => ({ ...l, id: okId(l.id) ? l.id : uid(), reps: str(l.reps, 40), weight: num(l.weight, 0, 0, 1000) }));
   s.videos = Object.fromEntries(Object.entries(obj(s.videos)).map(([id, u]) => [id, cleanUrl(u)]).filter(([id, u]) => okId(id) && u));
   if (s.clips) s.clips = Object.fromEntries(Object.entries(obj(s.clips)).filter(([id, c]) => okId(id) && /^[\w-]{11}$/.test(c?.v) && (c.fail || (Number.isFinite(c.s) && Number.isFinite(c.e)))));
   s.spoken = Object.fromEntries(Object.entries(obj(s.spoken)).map(([d, ids]) => [d, list(ids).filter(okId)]));
@@ -239,6 +239,27 @@ export function resetToday(dayKey) {
   const gone = new Set(setsToday().filter(l => (l.day ? l.day === dayKey : ids.has(l.exId))));
   update(s => { s.log = s.log.filter(l => !gone.has(l)); });
 }
+// Verlauf einer Übung, neueste zuerst: [{ date, sets: [Einträge] }]
+export function history(exId) {
+  const days = new Map();
+  for (const l of state.log) if (l.exId === exId) days.set(l.date, [...(days.get(l.date) || []), l]);
+  return [...days].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([date, sets]) => ({ date, sets }));
+}
+// Das letzte Training dieser Übung vor heute
+export function lastTime(exId) {
+  const now = new Set(setsToday().map(l => l.date));
+  now.add(today());
+  return history(exId).find(d => !now.has(d.date)) || null;
+}
+// Eine Sicherung ist fällig, wenn es etwas zu verlieren gibt und die letzte über 14 Tage her ist (oder fehlt).
+const DAY = 24 * 3600e3;
+export function backupDue() {
+  const s = state.settings;
+  if (Date.now() < (s.backupLater || 0)) return false;
+  if (!state.log.length && !state.custom.length && !state.favs.length && !Object.values(state.days).some(d => d.items.length)) return false;
+  return !(Date.now() - Date.parse(s.lastBackup) < 14 * DAY);
+}
+export function backupLater() { update(s => { s.settings.backupLater = Date.now() + 3 * DAY; }); }
 export function lastLog(exId) {
   for (let i = state.log.length - 1; i >= 0; i--) if (state.log[i].exId === exId) return state.log[i];
   return null;
