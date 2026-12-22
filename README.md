@@ -11,11 +11,17 @@ Persönlicher Wochenplan als Web-App (PWA), läuft komplett im Browser und koste
 
 ## iPhone und Audio im Hintergrund
 - In Safari öffnen → Teilen → „Zum Home-Bildschirm".
-- Sprachansagen nutzen die eingebaute Sprachausgabe von iOS. Die läuft nur, solange die App im Vordergrund ist; deshalb hält die App den Bildschirm während des Trainings an.
+- Sprachansagen kommen von Gemini (eigener Schlüssel) als Audiodatei und mischen sich mit laufender Musik. Sie brauchen die App im Vordergrund; deshalb hält die App den Bildschirm während des Trainings an.
 - Der Pausen-Timer wird als Audiodatei abgespielt und piept auch bei gesperrtem iPhone. Dabei kann laufende Musik kurz pausieren (abschaltbar in den Einstellungen).
 
 ## Daten
 Alles liegt im `localStorage` des Browsers. Über Einstellungen → Sichern/Wiederherstellen als JSON exportieren.
+
+## Sicherheit
+- API-Schlüssel liegen nur im Browser und gehen nur an den jeweiligen Anbieter. In die Sicherung kommen sie nur auf Wunsch.
+- Die Content-Security-Policy in `index.html` legt fest, welche Skripte laufen und wohin Daten gehen dürfen. Neue Dienste dort eintragen.
+- Daten aus Sicherungen und vom Coach prüft `clean()` in `js/store.js`, Texte werden vor dem Anzeigen maskiert.
+- Bibliotheken liegen fest in `js/vendor/`; nur der YouTube-Player kommt von youtube.com.
 
 ## Lokal starten
 ```

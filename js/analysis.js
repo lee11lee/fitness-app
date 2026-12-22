@@ -58,7 +58,7 @@ export function analyze(days) {
   return { sets, patterns, muscles, missingPatterns, warnings, suggestions, score, trainingDays, totalSets, push, pull };
 }
 
-export function fmt(n) { return Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ','); }
+export function fmt(n) { return String(Math.round(n * 100) / 100).replace('.', ','); }
 
 export function planAsText(days) {
   const lines = [];

@@ -4,7 +4,7 @@ import { motionFor, motionKey } from './motions3d-coach.js';
 import './motions3d-flow.js';
 import { safetyFor, braceFor } from './safety.js';
 import * as store from './store.js';
-import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, setsToday, dayProgress, resetToday, uid, isFav, toggleFav } from './store.js';
+import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, setsToday, dayProgress, resetToday, uid, isFav, toggleFav, cleanUrl } from './store.js';
 import { analyze, fmt, planAsText } from './analysis.js';
 import * as audio from './audio.js';
 import { installHaptics } from './haptics.js';
@@ -30,17 +30,23 @@ function imgUrls(ex) {
   const v = ytId(videoLink(ex));
   return v ? [`https://i.ytimg.com/vi/${v}/mqdefault.jpg`] : [];
 }
+const imgTags = ex => imgUrls(ex).map(u => `<img src="${esc(u)}" alt="">`).join('');
 // Kleines Vorschaubild in Listen: einheitlich aus dem 3D-Modell gerendert (img/thumb/<id>.jpg, eigene Übungen coach_<Bewegung>.jpg).
 // Selbst eingetragene Bilder gehen vor. Ohne 3D-Bewegung bleibt das Foto oder das Vorschaubild des Videos.
-function thumb(ex) {
+function thumb(ex) { return esc(thumbUrl(ex)); }
+function thumbUrl(ex) {
   if (!ex.custom) return `img/thumb/${ex.id}.jpg`;
   const mo = !ex.imageUrl && motionKey(ex);
   return mo ? `img/thumb/${EXERCISES.some(e => e.id === mo) ? '' : 'coach_'}${mo}.jpg` : imgUrls(ex)[0] || 'icons/ruecken-192.png';
 }
 const favFirst = list => [...list.filter(e => isFav(e.id)), ...list.filter(e => !isFav(e.id))];
+// Zahl aus einem Eingabefeld, mit Komma oder Punkt
+const decimal = t => Math.min(1000, Math.max(0, parseFloat(String(t ?? '').replace(',', '.')) || 0));
+// Einheit einer Wiederholungsangabe: „30 Sek“ und „45 s“ sind Sekunden, „30-40 m“ Meter
+const repsUnit = r => /\d\s*(s|sek)\b|sekunden/i.test(r) ? 'Sek.' : /\d\s*m\b|meter/i.test(r) ? 'm' : 'Wdh.';
 const weightTxt = w => (Number(w) ? `${fmt(Number(w))} kg` : 'Körpergewicht');
 
-let tab = location.hash.slice(1) || 'plan';
+let tab = ['plan', 'library', 'balance', 'workout', 'chat'].find(t => t === location.hash.slice(1)) || 'plan';
 let libFilter = { q: '', muscle: '', group: '', sub: '' };
 let pickGroup = '', pickSub = '';
 let session = null;      // laufendes Training
@@ -86,7 +92,7 @@ function render() {
   document.body.classList.toggle('tab-chat', tab === 'chat');
   $title.textContent = TITLES[tab] || '';
   $meta.textContent = headerMeta();
-  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('nav.tabs button').forEach(b => { b.classList.toggle('active', b.dataset.tab === tab); b.ariaCurrent = b.dataset.tab === tab ? 'page' : null; });
   ({ plan: renderPlan, library: renderLibrary, balance: renderBalance, workout: renderWorkout, chat: renderChat }[tab] || renderPlan)();
 }
 
@@ -140,12 +146,12 @@ function editItemModal(dayKey, itemUid) {
     <div class="row"><img class="thumb" src="${thumb(ex)}"><span class="label dim" style="margin:0">${esc(ex.equipment || '')}</span>
     <span class="grow"></span><button data-action="detail" data-id="${ex.id}">Anleitung</button></div>
     <div class="inputs" style="grid-template-columns:1fr 1fr">
-      <label class="f"><span>Sätze</span><input id="f-sets" type="number" inputmode="numeric" min="1" value="${esc(it.sets)}"></label>
+      <label class="f"><span>Sätze</span><input id="f-sets" type="number" inputmode="numeric" min="1" max="30" value="${esc(it.sets)}"></label>
       <label class="f"><span>Wiederholungen</span><input id="f-reps" value="${esc(it.reps)}"></label>
-      <label class="f"><span>Gewicht (kg, 0 = Körpergewicht)</span><input id="f-weight" type="number" inputmode="decimal" step="0.5" value="${esc(it.weight)}"></label>
+      <label class="f"><span>Gewicht (kg, 0 = Körpergewicht)</span><input id="f-weight" inputmode="decimal" autocomplete="off" value="${fmt(Number(it.weight))}"></label>
       <label class="f"><span>Pause (Sek.)</span><input id="f-rest" type="number" inputmode="numeric" step="15" value="${esc(it.rest)}"></label>
     </div>
-    ${last ? `<p class="muted small">Zuletzt: ${esc(last.reps)} Wdh. mit ${weightTxt(last.weight)} am ${esc(last.date)}</p>` : ''}
+    ${last ? `<p class="muted small">Zuletzt: ${esc(last.reps)} ${esc(last.unit || repsUnit(it.reps))} mit ${weightTxt(last.weight)} am ${esc(last.date)}</p>` : ''}
     <label class="f"><span>Notiz</span><input id="f-note" value="${esc(it.note)}" placeholder="z. B. Tempo 3-1-1, Sitzhöhe 4"></label>
     <button class="primary big" style="margin-top:12px" data-action="save-item" data-day="${dayKey}" data-uid="${itemUid}">Speichern</button>
     <div class="btn-row">
@@ -307,11 +313,11 @@ function detailModal(id) {
       </div>
     </div>` : ''}
     <div class="media-alt"${mo && view3d ? ' hidden' : ''}>
-    ${clip ? `<div class="ex-imgs anim loop ex-clip" data-clip="${clip.v}" data-s="${clip.s}" data-e="${clip.e}"><span class="badge">Video</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}<div class="clip-slot"></div></div>
+    ${clip ? `<div class="ex-imgs anim loop ex-clip" data-clip="${clip.v}" data-s="${clip.s}" data-e="${clip.e}"><span class="badge">Video</span>${imgTags(ex)}<div class="clip-slot"></div></div>
     <p class="note" style="margin:6px 0 0">Ausschnitt aus dem Video unten (${clip.s}–${clip.e} s), stumm in Schleife. Antippen zum Anhalten. <a href="#" data-action="redo-clip" data-id="${ex.id}">Passt nicht? Anderen Ausschnitt suchen</a></p>`
-    : imgs.length > 1 ? `<div class="ex-imgs anim loop" data-action="loop-toggle"><span class="badge">Bewegung</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
+    : imgs.length > 1 ? `<div class="ex-imgs anim loop" data-action="loop-toggle"><span class="badge">Bewegung</span>${imgTags(ex)}</div>
     <p class="note" style="margin:6px 0 0">Start- und Endposition im Wechsel. ${noClip || 'Antippen zum Anhalten.'}</p>`
-    : ownImgUrls(ex).length ? `<div class="ex-imgs anim"><img src="${imgs[0]}" alt=""></div>` : ''}
+    : ownImgUrls(ex).length ? `<div class="ex-imgs anim"><img src="${esc(imgs[0])}" alt=""></div>` : ''}
     </div>
     ${mo && hasAlt ? `<div class="media-switch"><button class="${view3d ? '' : 'on'}" data-action="media-view" data-v="img">${clip ? 'Video' : 'Fotos'}</button><button class="${view3d ? 'on' : ''}" data-action="media-view" data-v="3d">3D-Modell</button></div>
     ${noClip ? `<p class="note clip-note"${view3d ? '' : ' hidden'}>${noClip}</p>` : ''}` : ''}
@@ -338,7 +344,7 @@ function detailModal(id) {
     ${ex.steps?.length ? `<h3>Ausführung</h3><ol class="steps">${ex.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
     ${ex.cues?.length ? `<h3>Darauf achten</h3><ul class="ticks">${ex.cues.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
     ${ex.mistakes?.length ? `<h3>Häufige Fehler</h3><ul class="ticks bad">${ex.mistakes.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
-    ${ex.defaults ? `<div class="facts"><div><div class="pl">Start-Empfehlung</div><div class="pv big">${ex.defaults.sets} × ${esc(ex.defaults.reps)}</div></div><div><div class="pl">Pause</div><div class="pv big">${ex.defaults.rest}<span class="unit"> s</span></div></div></div>` : ''}
+    ${ex.defaults ? `<div class="facts"><div><div class="pl">Start-Empfehlung</div><div class="pv big">${esc(ex.defaults.sets)} × ${esc(ex.defaults.reps)}</div></div><div><div class="pl">Pause</div><div class="pv big">${esc(ex.defaults.rest)}<span class="unit"> s</span></div></div></div>` : ''}
 
     <h3>Eigenes Video</h3>
     <div class="row" style="gap:0"><input id="vid-url" class="grow" style="border-right:0" placeholder="YouTube-Link einfügen" value="${esc(get().videos[ex.id] || '')}">
@@ -387,7 +393,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) auto
 // Bild nicht ladbar (offline, gelöscht): Platzhalter statt kaputtem Symbol.
 document.addEventListener('error', e => {
   const t = e.target;
-  if (t.tagName === 'IMG' && /^https?:/.test(t.getAttribute('src') || '')) t.src = 'icons/ruecken-192.png';
+  if (t.tagName === 'IMG' && t.getAttribute('src') !== 'icons/ruecken-192.png') t.src = 'icons/ruecken-192.png';
 }, true);
 
 function customModal(id, dayKey) {
@@ -405,8 +411,8 @@ function customModal(id, dayKey) {
     <label class="f"><span>Ausführung (ein Schritt pro Zeile)</span><textarea id="c-steps" rows="4">${esc(ex.steps.join('\n'))}</textarea></label>
     <label class="f"><span>Darauf achten (eine Zeile pro Punkt)</span><textarea id="c-cues" rows="3">${esc(ex.cues.join('\n'))}</textarea></label>
     <label class="f"><span>Audio-Ansage beim ersten Satz (leer = automatisch)</span><textarea id="c-audio" rows="2">${esc(ex.audio)}</textarea></label>
-    <label class="f"><span>Bild-URL (optional)</span><input id="c-img" value="${esc(ex.imageUrl)}"></label>
-    <label class="f"><span>YouTube-Link (optional)</span><input id="c-vid" value="${esc(ex.video)}"></label>
+    <label class="f"><span>Bild-URL (optional)</span><input id="c-img" value="${esc(ex.imageUrl)}" type="url" autocapitalize="off" autocorrect="off" placeholder="https://…"></label>
+    <label class="f"><span>YouTube-Link (optional)</span><input id="c-vid" value="${esc(ex.video)}" type="url" autocapitalize="off" autocorrect="off" placeholder="https://…"></label>
     <button class="primary big" data-action="save-custom" data-id="${id || ''}" data-day="${dayKey || ''}">Speichern</button>`);
 }
 
@@ -466,7 +472,30 @@ function dayStatus(dayKey) {
   if (!p.sets) return `${get().days[dayKey].items.length} Übungen${dayKey === todayKey() ? ' · heute' : ''}`;
   return p.sets < p.total ? `Weitermachen · ${p.sets}/${p.total} Sätze` : `✓ Erledigt · ${p.sets}/${p.total} Sätze`;
 }
+// Der Plan kann sich während des Trainings ändern (bearbeitet, vom Coach ersetzt, zurückgesetzt).
+// Hält die Sitzung an der richtigen Übung fest. false = kein Training (mehr).
+function syncSession() {
+  if (!session) return false;
+  const items = get().days[session.day]?.items || [];
+  const i = session.uid ? items.findIndex(it => it.uid === session.uid) : session.idx;
+  const it = items[i];
+  if (it && exById(it.exId) && (!session.exId || session.exId === it.exId)) {
+    Object.assign(session, { idx: i, uid: it.uid, exId: it.exId, set: Math.min(session.set, Number(it.sets) || 1) });
+    return true;
+  }
+  // Übung entfernt oder getauscht: dort weiter, wo noch etwas offen ist
+  audio.stopRestAudio();
+  session.restEnd = 0;
+  const next = it && exById(it.exId) ? i : nextOpen(-1);
+  if (next < 0) { endSession(); return false; }
+  openExercise(next); persistSession();
+  return true;
+}
+function endSession() { session = null; persistSession(); audio.stopRestAudio(); audio.stopSpeaking(); audio.keepAwake(false); }
 function renderWorkout() {
+  if (tab !== 'workout') return; // z. B. Pause läuft ab, während ein anderer Reiter offen ist
+  syncSession();
+  $meta.textContent = headerMeta();
   if (!session) {
     const tk = todayKey();
     const s = get();
@@ -499,7 +528,7 @@ function renderWorkout() {
       <button class="danger" data-action="wo-stop">Beenden</button></div>
     <div class="progress"><i style="width:${(session.idx / day.items.length) * 100}%"></i></div>
     <div class="wo-ex">
-      <div class="ex-imgs anim" style="margin-top:12px" data-action="detail" data-id="${ex.id}">${imgUrls(ex).map(u => `<img src="${u}" alt="">`).join('')}</div>
+      <div class="ex-imgs anim" style="margin-top:12px" data-action="detail" data-id="${ex.id}">${imgTags(ex)}</div>
       <h2>${esc(ex.name)}</h2>
       <div class="setdots">${dots}</div>
       ${resting ? `
@@ -510,14 +539,14 @@ function renderWorkout() {
         <div class="btn-row"><button data-action="rest-add">+30 s</button><button class="primary" data-action="rest-skip">Weiter</button></div>
       ` : `
         <div class="facts target">
-          <div class="fill"><div class="pl">Satz</div><div class="pv big">${session.set}<span class="unit"> / ${it.sets}</span></div></div>
-          <div><div class="pl">Ziel</div><div class="pv big">${esc(it.reps)}<span class="unit"> Wdh.</span></div></div>
-          <div><div class="pl">Gewicht</div><div class="pv big">${Number(prevWeight) ? `${fmt(Number(prevWeight))}<span class="unit"> kg</span>` : 'KG'}</div></div>
+          <div class="fill"><div class="pl">Satz</div><div class="pv big">${session.set}<span class="unit"> / ${esc(it.sets)}</span></div></div>
+          <div><div class="pl">Ziel</div><div class="pv big">${esc(it.reps)}${/\d$/.test(it.reps) ? '<span class="unit"> Wdh.</span>' : ''}</div></div>
+          <div><div class="pl">Gewicht</div>${Number(prevWeight) ? `<div class="pv big">${fmt(Number(prevWeight))}<span class="unit"> kg</span></div>` : '<div class="pv">Körper&shy;gewicht</div>'}</div>
         </div>
         ${it.note ? `<p class="muted small">${esc(it.note)}</p>` : ''}
         <div class="inputs">
-          <label class="f"><span>Geschafft (Wdh.)</span><input id="wo-reps" inputmode="numeric" value="${esc(String(it.reps).match(/\d+/)?.[0] || '')}"></label>
-          <label class="f"><span>Gewicht (kg)</span><input id="wo-weight" type="number" inputmode="decimal" step="0.5" value="${esc(prevWeight)}"></label>
+          <label class="f"><span>Geschafft (${repsUnit(it.reps)})</span><input id="wo-reps" inputmode="numeric" value="${firstNumber(it.reps)}"></label>
+          <label class="f"><span>Gewicht (kg)</span><input id="wo-weight" inputmode="decimal" autocomplete="off" value="${fmt(decimal(prevWeight))}"></label>
         </div>
         <button class="big primary" data-action="set-done">Satz fertig</button>
         <button class="ghost small" id="siri-state" data-action="siri">${siriStatus()}</button>
@@ -538,12 +567,15 @@ async function startWorkout(dayKey, restart = false) {
     session = { day: dayKey, idx: 0, set: 1, restEnd: 0, restTotal: 0, weights: {}, readyAt: Date.now(), repeat: restart || p.sets >= p.total };
     if (!session.repeat) {
       for (const l of setsToday()) for (const it of items) if (it.exId === l.exId && (!l.uid || l.uid === it.uid)) session.weights[it.uid] = l.weight;
-      openExercise(nextOpen(-1));
     }
+    const first = nextOpen(-1);
+    if (first < 0) { session = null; return toast('Hier ist keine Übung, die du starten kannst'); }
+    openExercise(first);
   }
   persistSession();
   audio.keepAwake(true);
   go('workout');
+  if (!session) return;
   if (!session.restEnd) await announce(true);
   audio.prefetchSpeech(workoutTexts(dayKey)); // restliche Ansagen im Hintergrund vorbereiten
 }
@@ -565,26 +597,33 @@ function workoutTexts(dayKey) {
 function nextOpen(idx) {
   const items = get().days[session.day].items;
   const { done } = dayProgress(session.day);
-  return items.findIndex((it, i) => i > idx && (session.repeat || done[i] < Number(it.sets)));
+  return items.findIndex((it, i) => i > idx && exById(it.exId) && (session.repeat || done[i] < Number(it.sets)));
 }
 // Zur Übung wechseln, beim ersten offenen Satz (ist sie schon fertig: Satz 1).
 function openExercise(idx) {
   const n = session.repeat ? 0 : dayProgress(session.day).done[idx];
-  session.idx = idx;
+  const it = get().days[session.day].items[idx];
+  Object.assign(session, { idx, uid: it.uid, exId: it.exId });
   session.readyAt = Date.now();
-  session.set = n < Number(get().days[session.day].items[idx].sets) ? n + 1 : 1;
+  session.set = n < Number(it.sets) ? n + 1 : 1;
 }
 
 // localStorage, weil iOS sessionStorage beim Schließen der App löscht.
-function persistSession() { if (session) localStorage.setItem('wo', JSON.stringify({ ...session, at: Date.now() })); else localStorage.removeItem('wo'); siriSync(); }
+function persistSession() {
+  const put = () => localStorage.setItem('wo', JSON.stringify({ ...session, at: Date.now() }));
+  if (!session) localStorage.removeItem('wo');
+  else try { put(); } catch { store.freeSpace(); try { put(); } catch { } } // Speicher voll: Das Training läuft trotzdem weiter
+  siriSync();
+}
 
 // Gesprochen wird nur bei einer neuen Übung: erst was jetzt kommt, dann (einmal am Tag) die Anleitung.
 // Ein neuer Satz derselben Übung: kurzer Piepton (siehe endRest), dann nur „Satz 3, 15 Wiederholungen.“
 async function announce(newExercise) {
+  if (!syncSession()) return;
   const day = get().days[session.day];
   const it = day.items[session.idx];
   const ex = exById(it.exId);
-  audio.setNowPlaying(ex.name, `Satz ${session.set}/${it.sets} · ${it.reps} Wdh.`);
+  audio.setNowPlaying(ex.name, `Satz ${session.set}/${it.sets} · ${it.reps}${/\d$/.test(it.reps) ? ' Wdh.' : ''}`);
   if (!newExercise) return audio.speak(setText(session.set, it));
   const s = get();
   const d = today();
@@ -598,7 +637,7 @@ function exerciseText(ex, it, w, withGuide) {
   const head = `Jetzt: ${ex.name}. ${it.sets} ${Number(it.sets) === 1 ? 'Satz' : 'Sätze'} à ${spokenReps(it.reps)}${load}.`;
   return withGuide ? `${head} ${guideText(ex)}`.trim() : head;
 }
-const spokenReps = r => String(r).replace(/(\d+)\s*-\s*(\d+)/, '$1 bis $2').replace(/Sek/, 'Sekunden').replace(/Wdh\.?/, '') + (/\d$/.test(String(r)) ? ' Wiederholungen' : '');
+const spokenReps = r => String(r).replace(/(\d+)\s*[-–]\s*(\d+)/, '$1 bis $2').replace(/(\d)\s*(?:sek\.?|s)(?![a-zäöü])/i, '$1 Sekunden').replace(/(\d)\s*m(?![a-zäöü])/, '$1 Meter').replace(/Wdh\.?/, '') + (/\d$/.test(String(r)) ? ' Wiederholungen' : '');
 // Anleitung ohne Übungsnamen (der kommt in der Ansage schon vorher).
 function guideText(ex) {
   if (ex.audio) { // eigene Ansagetexte beginnen oft mit dem Namen: den nicht doppelt sagen
@@ -612,18 +651,21 @@ const firstSentence = t => (/^.*?[.!?](?=\s|$)/.exec(t) || [t])[0];
 function safetyText(ex) { const s = safetyFor(ex); return `${firstSentence(s.tense)} ${firstSentence(s.back)}`; }
 function introText(ex) { return `${ex.name}. ${guideText(ex)}`; }
 
+const firstNumber = r => String(r).match(/\d+/)?.[0] || '';
 // at: wann der Satz fertig war (per Siri evtl. etwas früher als jetzt)
 function setDone(at = Date.now()) {
+  if (!syncSession()) return renderWorkout();
   const day = get().days[session.day];
   const it = day.items[session.idx];
-  const reps = document.getElementById('wo-reps')?.value || '';
-  const weight = Number(document.getElementById('wo-weight')?.value) || 0;
+  const reps = document.getElementById('wo-reps')?.value ?? firstNumber(it.reps);
+  const field = document.getElementById('wo-weight');
+  const weight = field ? decimal(field.value) : Number(session.weights[it.uid] ?? it.weight);
   session.weights[it.uid] = weight;
-  update(s => s.log.push({ date: today(), day: session.day, uid: it.uid, exId: it.exId, set: session.set, reps, weight }));
+  update(s => s.log.push({ date: today(), day: session.day, uid: it.uid, exId: it.exId, set: session.set, reps, weight, ...(repsUnit(it.reps) !== 'Wdh.' && { unit: repsUnit(it.reps) }) }));
   const lastSet = session.set >= it.sets;
   const lastEx = nextOpen(session.idx) < 0;
   if (lastSet && lastEx) return finishWorkout();
-  session.restTotal = Number(it.rest) || 60;
+  session.restTotal = Number(it.rest) || 0; // 0 = ohne Pause weiter
   session.restEnd = at + session.restTotal * 1000;
   session.afterRest = lastSet ? 'next-ex' : 'next-set';
   if (session.restEnd > Date.now()) audio.startRestAudio(Math.ceil((session.restEnd - Date.now()) / 1000));
@@ -637,7 +679,8 @@ function endRest(skipped = false) {
   else setTimeout(audio.stopRestAudio, 500);
   const readyAt = skipped ? Date.now() : session.restEnd;
   session.restEnd = 0;
-  if (session.afterRest === 'next-ex') {
+  if (!syncSession()) return renderWorkout();
+  if (session.afterRest === 'next-ex' || session.set >= Number(get().days[session.day].items[session.idx].sets)) {
     const i = nextOpen(session.idx);
     if (i < 0) return finishWorkout();
     openExercise(i); session.readyAt = readyAt; persistSession(); renderWorkout(); announce(true);
@@ -650,12 +693,12 @@ function tickRest() {
   const t = document.getElementById('timer');
   if (t) t.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   const b = document.getElementById('rest-bar');
-  if (b) b.style.width = `${100 - (left / session.restTotal) * 100}%`;
+  if (b) b.style.width = `${100 - (left / (session.restTotal || 1)) * 100}%`;
   if (left <= 0) endRest();
 }
-setInterval(() => { if (tab === 'workout') tickRest(); }, 250);
+setInterval(tickRest, 250); // auch in anderen Reitern, sonst fehlen Piepton und Ansage am Pausenende
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && session) { audio.keepAwake(true); if (tab === 'workout') tickRest(); }
+  if (document.visibilityState === 'visible' && session) { audio.keepAwake(true); tickRest(); }
 });
 
 // ---------------------------------------------------------------- Satz per Siri
@@ -705,11 +748,13 @@ function siriModal() {
 }
 
 function finishWorkout() {
+  if (tab !== 'workout') go('workout');
   const day = get().days[session.day];
   const n = setsToday().length;
   session = null; persistSession();
   audio.stopRestAudio(); audio.keepAwake(false);
   audio.speak('Training geschafft. Stark!');
+  $meta.textContent = headerMeta();
   $view.innerHTML = `<div class="empty"><span class="section-label">Training geschafft</span><div class="done-n">${n}</div><div class="label dim" style="margin:6px 0 18px">Sätze heute</div><h2 style="margin:0 0 18px">${esc(day.title)}</h2>
     <button class="primary big" data-action="go" data-tab="plan">Zum Plan</button></div>`;
 }
@@ -737,7 +782,7 @@ function renderChat() {
   const hasMsgs = msgs.length > 0;
   $view.innerHTML = `
     ${noKey ? `<div class="card warn small">${chat.provider() === 'gemini'
-      ? 'Für den Chat brauchst du einen kostenlosen Gemini-Schlüssel: aistudio.google.com → „Get API key" → „Create API key".'
+      ? 'Für den Chat brauchst du einen kostenlosen Gemini-Schlüssel: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com</a> → „Get API key" → „Create API key".'
       : 'Für den Chat mit Claude brauchst du einen Anthropic-API-Schlüssel (console.anthropic.com → API Keys).'} Er wird nur auf diesem Gerät gespeichert.<br><button class="primary" style="margin-top:10px" data-action="settings">Schlüssel eintragen</button></div>` : ''}
     ${hasMsgs && !chatBusy ? '<button class="ghost small muted chat-clear" data-action="chat-clear">Verlauf löschen</button>' : ''}
     ${hasMsgs ? '' : `<span class="section-label">Frag zum Beispiel</span><div class="quick">
@@ -872,7 +917,7 @@ function settingsModal() {
       <option value="gemini" ${s.settings.provider === 'gemini' ? 'selected' : ''}>Google Gemini (kostenloses Kontingent)</option>
       <option value="claude" ${s.settings.provider === 'claude' ? 'selected' : ''}>Anthropic Claude</option></select></label>
     <label class="f"><span>Gemini API-Schlüssel</span><input id="s-gkey" class="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" value="${esc(s.settings.geminiKey)}" placeholder="AIza…"></label>
-    <p class="muted small">Kostenlos unter aistudio.google.com → „Get API key" → „Create API key". Hinweis: Im kostenlosen Kontingent darf Google die Chats zur Verbesserung seiner Modelle verwenden.</p>
+    <p class="muted small">Kostenlos unter <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com</a> → „Get API key" → „Create API key". Hinweis: Im kostenlosen Kontingent darf Google die Chats zur Verbesserung seiner Modelle verwenden.</p>
     <label class="f"><span>Gemini-Modell</span><input id="s-gmodel" list="gmodels" value="${esc(s.settings.geminiModel)}"><datalist id="gmodels"></datalist></label>
     <button style="width:100%" data-action="test-gemini">Gemini-Verbindung testen</button> <p id="gtest" class="small"></p>
     <button style="width:100%" data-action="check-quota">Gemini-Kontingent prüfen</button>
@@ -908,12 +953,9 @@ function settingsModal() {
     <p class="muted small">Lädt alle App-Dateien frisch von GitHub. Dein Plan, Verlauf und deine Schlüssel bleiben erhalten.</p>
 `);
   remoteVersion().then(v => { const el = document.getElementById('ver-remote'); if (el && v) el.textContent = v === APP_VERSION ? '(aktuell)' : `(neu verfügbar: ${v})`; });
-  // Schlüssel und Coach-Einstellungen sofort speichern, nicht erst über „Speichern“ ganz unten.
-  for (const id of ['s-gkey', 's-key', 's-gmodel', 's-prov']) document.getElementById(id).addEventListener('change', () => {
-    const v = x => document.getElementById(x).value;
-    update(st => { Object.assign(st.settings, { geminiKey: v('s-gkey').trim(), apiKey: v('s-key').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest', provider: v('s-prov') }); });
-    toast('Gespeichert');
-  });
+  // Alles sofort speichern: „Speichern“ steht mitten im Fenster, mit ✕ gingen Änderungen sonst verloren.
+  for (const id of ['p-goal', 'p-level', 'p-eq', 'p-lim', 's-intro', 's-mix', 's-wake', 's-gvoice', 's-gkey', 's-key', 's-gmodel', 's-prov'])
+    document.getElementById(id).addEventListener('change', () => { saveSettings(); toast('Gespeichert'); });
   for (const id of ['s-gvoice']) document.getElementById(id).addEventListener('change', () => document.querySelector('[data-action="test-voice"]').click());
   document.getElementById('import').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -923,14 +965,14 @@ function settingsModal() {
     const when = b.createdAt ? ` vom ${new Date(b.createdAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}` : '';
     if (!confirm(`Sicherung${when} einspielen?\n\n${m.items} Übungen im Plan, ${m.favs} Favoriten, ${m.custom} eigene Übungen, ${m.log} Sätze im Verlauf.\n\nDeine aktuellen Daten auf diesem Gerät werden dabei ersetzt${session ? ' und das laufende Training beendet' : ''}.${m.keys ? '' : ' Deine API-Schlüssel bleiben erhalten.'}`)) return;
     // Ein laufendes Training passt nicht mehr zum eingespielten Plan, also beenden (die Sätze stehen im Verlauf).
-    if (session) { session = null; persistSession(); audio.stopRestAudio(); audio.stopSpeaking(); audio.keepAwake(false); }
+    if (session) endSession();
     store.restoreBackup(b.data); closeModal(); render(); toast('Wiederhergestellt');
   });
 }
 
 // ---------------------------------------------------------------- Modal
 function openModal(title, html) {
-  $modal.innerHTML = `<div class="modal-bg" data-action="modal-bg"><div class="modal" role="dialog" aria-label="${esc(title)}">
+  $modal.innerHTML = `<div class="modal-bg" data-action="modal-bg"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <div class="mh"><h2>${esc(title)}</h2><button data-action="close" aria-label="Schließen">✕</button></div>${html}</div></div>`;
   if (mobileModal()) {
     if (!document.body.classList.contains('modal-open')) { modalReturnY = window.scrollY; document.body.classList.add('modal-open'); }
@@ -1043,21 +1085,21 @@ document.addEventListener('click', e => {
     }
     case 'save-item': update(s => {
       const it = s.days[d.day].items.find(x => x.uid === d.uid);
-      it.sets = Math.max(1, parseInt(document.getElementById('f-sets').value) || 1);
+      it.sets = Math.min(30, Math.max(1, parseInt(document.getElementById('f-sets').value) || 1));
       it.reps = document.getElementById('f-reps').value || '10';
-      it.weight = Number(document.getElementById('f-weight').value) || 0;
-      it.rest = parseInt(document.getElementById('f-rest').value) || 0;
+      it.weight = decimal(document.getElementById('f-weight').value);
+      it.rest = Math.min(3600, Math.max(0, parseInt(document.getElementById('f-rest').value) || 0));
       it.note = document.getElementById('f-note').value;
     }); closeModal(); render(); break;
     case 'swap-item': pickerModal(d.day, d.uid); break;
     case 'del-item': update(s => { s.days[d.day].items = s.days[d.day].items.filter(x => x.uid !== d.uid); if (!s.days[d.day].items.length) s.days[d.day].title = 'Ruhetag'; }); closeModal(); render(); break;
     case 'move': update(s => { const arr = s.days[d.day].items; const i = +d.i, j = i + +d.dir; [arr[i], arr[j]] = [arr[j], arr[i]]; }); render(); break;
     case 'copy-day': openModal('Tag kopieren nach…', '<div class="btn-list">' + DAYS.filter(x => x.key !== d.day).map(x => `<button data-action="copy-to" data-from="${d.day}" data-to="${x.key}"><span class="d">${x.short}</span> ${esc(get().days[x.key].title)}</button>`).join('') + '</div><p class="note">Der Zieltag wird ersetzt.</p>'); break;
-    case 'copy-to': update(s => { const src = s.days[d.from]; s.days[d.to] = { title: src.title, items: src.items.map(it => ({ ...it, uid: uid() })) }; }); closeModal(); render(); break;
+    case 'copy-to': if (get().days[d.to].items.length && !confirm(`${DAYS.find(x => x.key === d.to).name} hat schon ${get().days[d.to].items.length} Übungen. Ersetzen?`)) break; update(s => { const src = s.days[d.from]; s.days[d.to] = { title: src.title, items: src.items.map(it => ({ ...it, uid: uid() })) }; }); closeModal(); render(); break;
     case 'start': startWorkout(d.day); break;
     case 'reset-day':
       if (!confirm('Heutige Sätze für diesen Tag löschen? Das lässt sich nicht rückgängig machen.')) break;
-      if (session?.day === d.day) { session = null; persistSession(); audio.stopRestAudio(); audio.stopSpeaking(); audio.keepAwake(false); }
+      if (session?.day === d.day) endSession();
       resetToday(d.day); render(); toast('Zurückgesetzt'); break;
     case 'restart': if (confirm('Von vorne beginnen? Bisherige Sätze bleiben gespeichert.')) startWorkout(d.day, true); break;
     case 'fav': {
@@ -1088,14 +1130,23 @@ document.addEventListener('click', e => {
     case 'add-from-detail': addFromDetailModal(d.id); break;
     case 'drop-photo': e.preventDefault(); update(s => { const x = s.custom.find(x => x.id === d.id); if (x) x.photo = null; }); detailModal(d.id); toast('Foto entfernt'); autoPhotos(); break;
     case 'other-video': searchVideo(exById(d.id), true); break;
-    case 'save-video': update(s => { const v = document.getElementById('vid-url').value.trim(); if (v) s.videos[d.id] = v; else delete s.videos[d.id]; }); detailModal(d.id); toast('Video gespeichert'); break;
+    case 'save-video': {
+      const raw = v('vid-url').trim(), url = cleanUrl(raw);
+      if (raw && !ytId(url)) { toast('Das ist kein YouTube-Link'); break; }
+      update(s => { if (url) s.videos[d.id] = url; else delete s.videos[d.id]; });
+      detailModal(d.id); toast(url ? 'Video gespeichert' : 'Standardvideo wiederhergestellt');
+      break;
+    }
     case 'new-custom': customModal(null, d.day); break;
     case 'edit-custom': customModal(d.id); break;
-    case 'del-custom': if (confirm('Übung löschen?')) { update(s => { s.custom = s.custom.filter(x => x.id !== d.id); for (const k in s.days) s.days[k].items = s.days[k].items.filter(it => it.exId !== d.id); }); closeModal(); render(); } break;
+    case 'del-custom': if (confirm('Übung löschen? Sie verschwindet auch aus Plan und Favoriten.')) { update(s => { s.favs = s.favs.filter(x => x !== d.id); for (const map of [s.videos, s.clips, s.videoTried]) if (map) delete map[d.id]; s.custom = s.custom.filter(x => x.id !== d.id); for (const k in s.days) s.days[k].items = s.days[k].items.filter(it => it.exId !== d.id); }); closeModal(); render(); } break;
     case 'save-custom': {
       const old = d.id ? exById(d.id) : null;
       const name = document.getElementById('c-name').value.trim();
       if (!name) return toast('Name fehlt');
+      const img = cleanUrl(v('c-img')), video = cleanUrl(v('c-vid'));
+      if (v('c-img').trim() && !img) return toast('Die Bild-URL ist keine Webadresse');
+      if (v('c-vid').trim() && !ytId(video)) return toast('Das ist kein YouTube-Link');
       const lines = id => document.getElementById(id).value.split('\n').map(x => x.trim()).filter(Boolean);
       const group = document.getElementById('c-group').value;
       const ex = {
@@ -1106,7 +1157,7 @@ document.addEventListener('click', e => {
         groups: group && group === old?.groups?.[0] ? old.groups : group ? [group] : [],
         tense: document.getElementById('c-tense').value.trim(), back: document.getElementById('c-back').value.trim(),
         why: document.getElementById('c-why').value.trim(), setup: document.getElementById('c-setup').value, steps: lines('c-steps'), cues: lines('c-cues'), mistakes: old?.mistakes || [],
-        audio: document.getElementById('c-audio').value, imageUrl: document.getElementById('c-img').value.trim(), video: document.getElementById('c-vid').value.trim(),
+        audio: document.getElementById('c-audio').value, imageUrl: img, video,
         photo: old?.name === name ? old.photo : null, // neuer Name: neu zuordnen
         defaults: old?.defaults || { sets: 3, reps: '10', weight: 0, rest: 90 },
       };
@@ -1118,11 +1169,11 @@ document.addEventListener('click', e => {
     case 'ask-coach': go('chat'); if (chat.hasKey() && !chat.displayMessages().length) sendChat('Macht mein Plan Sinn für einen guten Ganzkörperausgleich? Was fehlt oder ist zu viel?'); break;
     // Training
     case 'set-done': setDone(); break;
-    case 'rest-skip': endRest(true); break;
-    case 'rest-add': session.restEnd += 30000; session.restTotal += 30; audio.startRestAudio(Math.ceil((session.restEnd - Date.now()) / 1000)); persistSession(); tickRest(); break;
-    case 'wo-next': audio.stopRestAudio(); session.restEnd = 0; if (session.idx < get().days[session.day].items.length - 1) { openExercise(session.idx + 1); persistSession(); renderWorkout(); announce(true); } else finishWorkout(); break;
-    case 'wo-prev': audio.stopRestAudio(); session.restEnd = 0; openExercise(Math.max(0, session.idx - 1)); persistSession(); renderWorkout(); announce(true); break;
-    case 'wo-stop': if (confirm('Training beenden? Bisherige Sätze bleiben gespeichert, du kannst heute dort weitermachen.')) { session = null; persistSession(); audio.stopRestAudio(); audio.stopSpeaking(); audio.keepAwake(false); renderWorkout(); } break;
+    case 'rest-skip': if (session?.restEnd) endRest(true); break;
+    case 'rest-add': if (!session?.restEnd) break; session.restEnd += 30000; session.restTotal += 30; audio.startRestAudio(Math.ceil((session.restEnd - Date.now()) / 1000)); persistSession(); tickRest(); break;
+    case 'wo-next': if (!syncSession()) { renderWorkout(); break; } audio.stopRestAudio(); session.restEnd = 0; if (session.idx < get().days[session.day].items.length - 1) { openExercise(session.idx + 1); persistSession(); renderWorkout(); announce(true); } else finishWorkout(); break;
+    case 'wo-prev': if (!syncSession()) { renderWorkout(); break; } audio.stopRestAudio(); session.restEnd = 0; openExercise(Math.max(0, session.idx - 1)); persistSession(); renderWorkout(); announce(true); break;
+    case 'wo-stop': if (confirm('Training beenden? Bisherige Sätze bleiben gespeichert, du kannst heute dort weitermachen.')) { endSession(); renderWorkout(); } break;
     // Chat
     case 'chat-send': sendChat(); break;
     case 'quick': sendChat(d.q); break;
@@ -1136,10 +1187,7 @@ document.addEventListener('click', e => {
     // Einstellungen
     case 'test-voice': audio.unlock(); update(s => { Object.assign(s.settings, { geminiVoice: v('s-gvoice'), geminiKey: v('s-gkey').trim() }); });
       audio.speak('Hallo! So klingt deine Trainingsstimme. Füße hüftbreit, Bauch fest.').then(() => { const e = document.getElementById('tts-err'); if (e) e.textContent = audio.lastTtsError ? `Achtung: Gemini-Stimme ging nicht (${audio.lastTtsError}).` : ''; }); break;
-    case 'save-settings': update(s => {
-      s.profile = { goal: v('p-goal'), level: v('p-level'), equipment: v('p-eq'), limits: v('p-lim') };
-      Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), geminiVoice: v('s-gvoice'), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
-    }); audio.applyAudioSession(); closeModal(); render(); toast('Gespeichert'); break;
+    case 'save-settings': saveSettings(); closeModal(); render(); toast('Gespeichert'); break;
     case 'export': exportBackup(); break;
     case 'check-quota': {
       const out = document.getElementById('gquota'), key = v('s-gkey').trim();
@@ -1162,9 +1210,10 @@ document.addEventListener('click', e => {
       break;
     }
     case 'force-reload': forceReload(); break;
-    case 'reset': if (confirm('Wirklich alles löschen (Plan, Favoriten, Verlauf, Chat)?')) { store.reset(); closeModal(); render(); } break;
+    case 'reset': if (confirm('Wirklich alles löschen (Plan, Favoriten, Verlauf, Chat)?')) { if (session) endSession(); store.reset(); closeModal(); render(); } break;
   }
 });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $modal.firstChild) closeModal(); });
 // Übungen, für die es noch keine 3D-Bewegung gibt, als Text mit allem, was man zum Nachbauen braucht.
 function no3d() { return allExercises().filter(ex => !motionFor(ex)); }
 function no3dText() {
@@ -1224,14 +1273,21 @@ async function exportBackup() {
   if (await shareFile(`fitness-sicherung-${today()}.json`, json)) { store.markBackup(); toast('Gesichert'); }
 }
 
+function saveSettings() {
+  update(s => {
+    s.profile = { goal: v('p-goal'), level: v('p-level'), equipment: v('p-eq'), limits: v('p-lim') };
+    Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), geminiVoice: v('s-gvoice'), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
+  });
+  audio.applyAudioSession();
+}
 const v = id => document.getElementById(id).value;
 const c = id => document.getElementById(id).checked;
 
 // Laufendes Training nach Neuladen wiederherstellen
 try {
   const s = JSON.parse(localStorage.getItem('wo') || 'null');
-  const it = get().days[s?.day]?.items[s.idx];
-  if (it && exById(it.exId) && Date.now() - s.at < 3 * 3600e3) session = { readyAt: Date.now(), ...s }; // älter: Einstieg über die gespeicherten Sätze
+  // älter als 3 Stunden: Einstieg über die gespeicherten Sätze
+  if (get().days[s?.day]?.items.length && Date.now() - s.at < 3 * 3600e3) { session = { weights: {}, readyAt: Date.now(), ...s }; syncSession(); }
 } catch { }
 // Nach einem App-Neustart ist der Ton gesperrt, bis man einmal tippt.
 if (session) document.addEventListener('click', () => { audio.unlock(); audio.keepAwake(true); }, { once: true, capture: true });
@@ -1241,16 +1297,19 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 
 // ---------------------------------------------------------------- Version / Update
 async function remoteVersion() {
-  try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); return (await r.json()).version; } catch { return null; }
+  try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(8000) }); return (await r.json()).version; } catch { return null; }
 }
 // GitHub Pages schickt max-age=600: ohne cache:'reload' kämen JS-Dateien bis zu 10 Minuten
 // aus dem Browser-Cache, die alte Version bliebe aktiv und der Hinweis käme endlos wieder.
 async function forceReload() {
+  const spin = on => document.querySelector('.gear.refresh')?.classList.toggle('spin', on);
+  spin(true);
+  // Ohne Netz nichts löschen: Der Offline-Speicher wäre weg und die App bliebe bis zum nächsten Empfang leer.
+  if (!await remoteVersion()) { spin(false); return toast('Kein Internet. Die App läuft weiter mit der gespeicherten Version.'); }
   toast('Lade neu…');
-  document.querySelector('.gear.refresh')?.classList.add('spin');
   try {
-    if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
-    if ('caches' in window) for (const k of await caches.keys()) if (!k.startsWith('tts-')) await caches.delete(k);
+    if ('serviceWorker' in navigator) await (await navigator.serviceWorker.getRegistration())?.unregister();
+    if ('caches' in window) for (const k of await caches.keys()) if (k.startsWith('training-')) await caches.delete(k); // unter lee11lee.github.io liegen auch andere Apps
     const files = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest',
       ...[...document.querySelectorAll('script[type=module][src]')].map(s => s.getAttribute('src')),
       ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(location.origin) && /\.(js|css)(\?|$)/.test(u))];
@@ -1261,7 +1320,9 @@ async function forceReload() {
 // Beim Start prüfen, ob auf GitHub eine neuere Version liegt, und dann einen Hinweis zeigen.
 // Schutz gegen Schleifen: hat ein Neuladen für dieselbe Version schon nichts gebracht,
 // wird der Hinweis höchstens alle 10 Minuten wieder gezeigt (dann ist GitHub sicher fertig).
-remoteVersion().then(v => {
+let updChecked = 0;
+function checkUpdate() { updChecked = Date.now(); remoteVersion().then(v => {
+  if (document.querySelector('.toast.upd')) return;
   if (!v || v === APP_VERSION) { localStorage.removeItem('updTry'); return; }
   document.querySelector('.gear.refresh')?.classList.add('has-update');
   let last = null; try { last = JSON.parse(localStorage.getItem('updTry') || 'null'); } catch { }
@@ -1270,11 +1331,16 @@ remoteVersion().then(v => {
     return;
   }
   const bar = document.createElement('div');
-  bar.className = 'toast'; bar.style.cursor = 'pointer';
+  bar.className = 'toast upd'; bar.style.cursor = 'pointer';
   bar.textContent = `Neue Version ${v} verfügbar – tippen zum Aktualisieren`;
   bar.onclick = () => { localStorage.setItem('updTry', JSON.stringify({ v, t: Date.now() })); forceReload(); };
   document.body.appendChild(bar);
-});
+}); }
+checkUpdate();
+// Die App bleibt oft tagelang offen: beim Zurückkommen höchstens stündlich nachsehen, nie im Training.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !session && Date.now() - updChecked > 3600e3) checkUpdate(); });
+store.onStorageFull(() => toast('Speicher voll! Bitte jetzt unter Einstellungen → Sicherung sichern.'));
+navigator.storage?.persist?.().catch(() => { }); // bittet den Browser, die Daten nicht von sich aus aufzuräumen
 render();
 if (tab === 'chat') { chatDown(); document.fonts?.ready.then(chatDown); }
 setTimeout(autoPhotos, 3000);

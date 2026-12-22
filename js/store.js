@@ -1,5 +1,5 @@
 // Zustand in localStorage. Alles bleibt auf dem Gerät.
-import { EXERCISES, MERGED } from './exercises.js';
+import { EXERCISES, MERGED, MUSCLES, PATTERNS, GROUPS } from './exercises.js';
 
 const KEY = 'fitnessapp.v1';
 
@@ -32,25 +32,89 @@ function defaultState() {
   };
 }
 
+// ---------------------------------------------------------------- Prüfung
+// Alles, was von außen kommt (Sicherungsdatei, Antworten von Gemini, alte Versionen), wird beim Laden in Form gebracht:
+// richtige Typen, sinnvolle Grenzen, keine Links mit Code. So kann eine kaputte Datei die App nicht lahmlegen.
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const obj = v => (isObj(v) ? v : {});
+const list = v => (Array.isArray(v) ? v : []);
+const str = (v, max = 4000) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '').slice(0, max);
+const lines = v => list(v).map(x => str(x)).filter(Boolean);
+const okId = v => typeof v === 'string' && /^[\w-]{1,64}$/.test(v);
+export function num(v, def, min, max) {
+  const n = typeof v === 'string' ? parseFloat(v.replace(',', '.')) : v;
+  return typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
+}
+// Sätze, Wiederholungen, Gewicht und Pause einer Übung
+export const cleanSets = d => ({
+  sets: Math.round(num(d?.sets, 3, 1, 30)), reps: str(d?.reps, 40) || '10', weight: num(d?.weight, 0, 0, 1000), rest: Math.round(num(d?.rest, 90, 0, 3600)),
+});
+export function ytId(url) {
+  const m = String(url || '').match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/);
+  return m ? m[1] : null;
+}
+// Nur echte Webadressen, sonst ''. „youtu.be/…“ ohne https:// wird ergänzt.
+export function cleanUrl(v) {
+  let s = str(v, 2000).trim();
+  if (s && !/^[a-z][a-z\d+.-]*:/i.test(s) && ytId(s)) s = 'https://' + s;
+  try { return /^https?:$/.test(new URL(s).protocol) ? s : ''; } catch { return ''; }
+}
+export function cleanExercise(ex) {
+  const muscles = v => list(v).filter(m => Object.hasOwn(MUSCLES, m));
+  return {
+    ...ex, custom: true, name: str(ex.name, 120) || 'Ohne Namen', en: str(ex.en, 120), equipment: str(ex.equipment, 200), level: str(ex.level, 40),
+    pattern: typeof ex.pattern === 'string' && Object.hasOwn(PATTERNS, ex.pattern) ? ex.pattern : null, primary: muscles(ex.primary), secondary: muscles(ex.secondary),
+    groups: list(ex.groups).filter(g => Object.hasOwn(GROUPS, g)), tense: str(ex.tense), back: str(ex.back), why: str(ex.why), setup: str(ex.setup), audio: str(ex.audio),
+    steps: lines(ex.steps), cues: lines(ex.cues), mistakes: lines(ex.mistakes),
+    imageUrl: cleanUrl(ex.imageUrl), video: cleanUrl(ex.video), photo: typeof ex.photo === 'string' && /^[\w-]+$/.test(ex.photo) ? ex.photo : null, defaults: cleanSets(ex.defaults),
+  };
+}
+function clean(s) {
+  s = { ...obj(s) };
+  const days = obj(s.days);
+  s.days = Object.fromEntries(DAYS.filter(d => isObj(days[d.key])).map(({ key }) => [key, {
+    title: str(days[key].title, 80) || 'Ruhetag',
+    items: list(days[key].items).filter(it => okId(it?.exId)).map(it => ({ ...it, uid: okId(it.uid) ? it.uid : uid(), ...cleanSets(it), note: str(it.note, 500) })),
+  }]));
+  s.custom = list(s.custom).filter(ex => okId(ex?.id)).map(cleanExercise);
+  s.favs = [...new Set(list(s.favs).filter(okId))];
+  s.log = list(s.log).filter(l => okId(l?.exId) && /^\d{4}-\d\d-\d\d$/.test(l.date)).map(l => ({ ...l, reps: str(l.reps, 40), weight: num(l.weight, 0, 0, 1000) }));
+  s.videos = Object.fromEntries(Object.entries(obj(s.videos)).map(([id, u]) => [id, cleanUrl(u)]).filter(([id, u]) => okId(id) && u));
+  if (s.clips) s.clips = Object.fromEntries(Object.entries(obj(s.clips)).filter(([id, c]) => okId(id) && /^[\w-]{11}$/.test(c?.v) && (c.fail || (Number.isFinite(c.s) && Number.isFinite(c.e)))));
+  s.spoken = Object.fromEntries(Object.entries(obj(s.spoken)).map(([d, ids]) => [d, list(ids).filter(okId)]));
+  s.profile = Object.fromEntries(Object.entries(obj(s.profile)).map(([k, v]) => [k, str(v, 1000)]));
+  s.settings = { ...obj(s.settings) };
+  for (const k of ['apiKey', 'geminiKey', 'geminiModel', 'geminiVoice', 'provider']) if (k in s.settings) s.settings[k] = str(s.settings[k], 300);
+  if (s.settings.siriTopic && !okId(s.settings.siriTopic)) delete s.settings.siriTopic;
+  s.chat = list(s.chat).filter(m => m?.role && Array.isArray(m.content));
+  s.gchat = list(s.gchat).filter(m => m?.role && Array.isArray(m.parts));
+  return s;
+}
+
 let state = load();
 const listeners = new Set();
 
 function load() {
+  let raw = null;
   try {
-    const raw = localStorage.getItem(KEY);
+    raw = localStorage.getItem(KEY);
     if (!raw) return defaultState();
     return merge(JSON.parse(raw));
-  } catch {
+  } catch (e) {
+    console.error(e);
+    // Nicht lesbar: beiseitelegen statt beim nächsten Speichern zu überschreiben.
+    try { if (raw) localStorage.setItem(KEY + '.defekt', raw); } catch { }
     return defaultState();
   }
 }
 
 // Fehlende Felder mit Standardwerten auffüllen (auch für ältere Sicherungen).
 function merge(s) {
+  s = clean(s);
   const d = defaultState();
   // Alter Beispielplan (bis v1.2) wird entfernt, solange er unverändert ist.
   const sample = { mo: 'goblet_squat,db_bench,db_row,rdl,plank', mi: 'bulgarian,db_ohp,lat_pulldown,hip_thrust,pallof', fr: 'leg_press,incline_db,cable_row,leg_curl,face_pull,dead_bug' };
-  if (s.days && Object.entries(s.days).every(([k, v]) => (v.items || []).map(i => i.exId).join(',') === (sample[k] || ''))) s.days = d.days;
+  if (Object.entries(s.days).every(([k, v]) => (v.items || []).map(i => i.exId).join(',') === (sample[k] || ''))) s.days = d.days;
   return adopt({ ...d, ...s, days: { ...d.days, ...s.days }, profile: { ...d.profile, ...s.profile }, settings: { ...d.settings, ...s.settings } });
 }
 // Eigene Übungen, die es jetzt eingebaut gibt, zusammenführen: alle Verweise auf die eingebaute umschreiben.
@@ -68,9 +132,28 @@ function adopt(s) {
 }
 
 export function get() { return state; }
+// Speicher voll (iOS gibt nur wenige MB): zuerst alte Chat-Nachrichten kürzen. Reicht das nicht, warnt die App,
+// statt mitten im Training stehen zu bleiben.
+let onFull = () => { };
+export function onStorageFull(fn) { onFull = fn; }
 export function save() {
-  localStorage.setItem(KEY, JSON.stringify(state));
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch (e) {
+    console.error(e);
+    freeSpace();
+  }
   listeners.forEach(fn => fn(state));
+}
+export function freeSpace() {
+  state.chat = recentChat(state.chat, 10); state.gchat = recentChat(state.gchat, 10);
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { onFull(); }
+}
+// Die letzten n Nachrichten eines Chats, beginnend mit einer echten Frage (nie mitten in einem Werkzeugaufruf).
+export function recentChat(chat, n) {
+  const isQuestion = m => m.role === 'user' && !(m.parts || m.content).some(p => p.functionResponse || p.type === 'tool_result');
+  let from = Math.max(0, chat.length - n);
+  while (from > 0 && !isQuestion(chat[from])) from--;
+  return chat.slice(from);
 }
 export function update(fn) { fn(state); save(); }
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
@@ -92,7 +175,7 @@ export function makeBackup(appVersion, withKeys) {
 export function parseBackup(text) {
   const raw = JSON.parse(text);
   const data = raw?.type === BACKUP_TAG ? raw.data : raw;
-  if (!data || typeof data !== 'object' || !data.days || typeof data.days !== 'object') throw new Error('Keine Sicherung dieser App');
+  if (!isObj(data) || !isObj(data.days)) throw new Error('Keine Sicherung dieser App');
   const items = Object.values(data.days).reduce((n, d) => n + (d?.items?.length || 0), 0);
   return {
     data, createdAt: raw?.createdAt || null, appVersion: raw?.appVersion || null,
