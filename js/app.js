@@ -15,6 +15,7 @@ import * as voice from './voice.js';
 import { fillPhotos } from './photos.js';
 import * as siri from './siri.js';
 import * as share from './share.js';
+import { search, sections } from './find.js';
 
 const $view = document.getElementById('view');
 const $modal = document.getElementById('modal');
@@ -40,8 +41,8 @@ const favFirst = list => [...list.filter(e => isFav(e.id)), ...list.filter(e => 
 const weightTxt = w => (Number(w) ? `${fmt(Number(w))} kg` : 'Körpergewicht');
 
 let tab = location.hash.slice(1) || 'plan';
-let libFilter = { q: '', muscle: '', group: '' };
-let pickGroup = '';
+let libFilter = { q: '', muscle: '', group: '', sub: '' };
+let pickGroup = '', pickSub = '';
 let session = null;      // laufendes Training
 let pendingProposal = null;
 let streamingText = '';
@@ -155,22 +156,30 @@ function editItemModal(dayKey, itemUid) {
 
 function pickerModal(dayKey, swapUid) {
   openModal(swapUid ? 'Übung tauschen' : 'Übung hinzufügen', `
-    <label class="search"><span>Suche</span><input id="pick-q" placeholder="Name oder Muskel" autocomplete="off"></label>
+    <label class="search"><span>Suche</span><input id="pick-q" type="search" placeholder="Name, Muskel oder Gerät" autocomplete="off" autocorrect="off" spellcheck="false"></label>
     <div class="chips groups" id="pick-groups"></div>
+    <div class="chips subs" id="pick-subs"></div>
     <button style="width:100%" data-action="new-custom" data-day="${dayKey}">+ Eigene Übung anlegen</button>
     <div id="pick-list" style="margin-top:8px"></div>`);
   const list = () => {
-    const q = document.getElementById('pick-q').value.toLowerCase();
-    document.getElementById('pick-list').innerHTML = sorted(allExercises(), pickGroup)
-      .filter(e => inGroup(e, pickGroup) && (!q || (e.name + ' ' + (e.primary || []).map(m => MUSCLES[m]).join(' ')).toLowerCase().includes(q)))
-      .map(e => `<div class="ex-row" data-action="pick" data-day="${dayKey}" data-id="${e.id}" data-swap="${swapUid || ''}">
+    const { note, parts } = findExercises({ q: document.getElementById('pick-q').value, muscle: '', group: pickGroup, sub: pickSub });
+    const row = e => `<div class="ex-row" data-action="pick" data-day="${dayKey}" data-id="${e.id}" data-swap="${swapUid || ''}">
         <img src="${thumb(e)}" loading="lazy"><div class="grow"><div class="name">${esc(e.name)}${isFav(e.id) ? ' <span style="color:var(--accent)">★</span>' : ''}</div>
-        <div class="meta">${(e.primary || []).map(m => MUSCLES[m]).join(', ')}</div></div></div>`).join('');
+        <div class="meta">${(e.primary || []).map(m => MUSCLES[m]).join(', ')}</div></div></div>`;
+    document.getElementById('pick-list').innerHTML = (note ? `<p class="muted small">${note}</p>` : '')
+      + parts.map(p => `${p.name ? `<h3 class="lib-h">${esc(p.name)}</h3>` : ''}${p.list.map(row).join('')}`).join('')
+      + (parts.some(p => p.list.length) ? '' : '<p class="empty">Keine Übung gefunden.</p>');
   };
-  const groups = () => { document.getElementById('pick-groups').innerHTML = groupChips('data-pick-group', pickGroup); };
+  const chips = () => {
+    document.getElementById('pick-groups').innerHTML = groupChips('data-pick-group', pickGroup);
+    const subs = document.getElementById('pick-subs');
+    subs.hidden = !pickGroup;
+    subs.innerHTML = pickGroup ? subChips('data-pick-sub', pickGroup, pickSub) : '';
+  };
   document.getElementById('pick-q').addEventListener('input', list);
-  document.getElementById('pick-groups').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pickGroup = b.dataset.pickGroup; groups(); list(); } });
-  groups(); list();
+  document.getElementById('pick-groups').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pickGroup = b.dataset.pickGroup; pickSub = ''; chips(); list(); } });
+  document.getElementById('pick-subs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pickSub = b.dataset.pickSub; const x = e.currentTarget.scrollLeft; chips(); e.currentTarget.scrollLeft = x; list(); } });
+  chips(); list();
 }
 
 function addToDay(dayKey, exId) {
@@ -183,21 +192,48 @@ const inGroup = (e, g) => !g || groupsOf(e).includes(g);
 // Favoriten zuerst, danach Übungen, deren Hauptgruppe die gewählte ist (sonst stünde Yoga vor Surf)
 const sorted = (list, g) => favFirst(g ? [...list].sort((a, b) => (groupsOf(b)[0] === g) - (groupsOf(a)[0] === g)) : list);
 const groupChips = (attr, cur) => [['', 'Alle'], ...Object.entries(GROUPS)].map(([k, v]) => `<button class="${cur === k ? 'on' : ''}" ${attr}="${k}">${esc(v)}</button>`).join('');
+const groupLabel = k => GROUPS[k];
+// Gefilterte Übungen als Abschnitte [{ name, list }]. Gesucht wird erst in der Auswahl, sonst in allen Übungen.
+function findExercises({ q, muscle, group, sub }) {
+  const all = allExercises();
+  const secs = group ? sections(sorted(all, group), group) : [];
+  const cur = secs.find(x => x.key === sub);
+  const base = (cur ? cur.list : sorted(all, group).filter(e => inGroup(e, group)))
+    .filter(e => !muscle || (muscle === 'fav' ? isFav(e.id) : (e.primary || []).includes(muscle)));
+  if (q.trim()) {
+    const r = search(base, q, isFav);
+    if ((r.loose || !r.list.length) && base.length < all.length) {
+      const wide = search(all, q, isFav);
+      if (wide.list.length && !wide.loose) return { note: 'In dieser Auswahl nichts gefunden, das sind Treffer aus allen Übungen.', parts: [{ list: wide.list }] };
+    }
+    return { note: r.note, parts: [{ list: r.list }] };
+  }
+  if (group && !cur && !muscle) return { note: '', parts: secs };
+  return { note: '', parts: [{ list: base }] };
+}
+const subChips = (attr, group, cur) => [{ key: '', name: `Alles aus ${groupLabel(group)}` }, ...sections(allExercises(), group)]
+  .map(x => `<button class="${cur === x.key ? 'on' : ''}" ${attr}="${x.key}">${esc(x.name)}${x.list ? ` · ${x.list.length}` : ''}</button>`).join('');
+
 function renderLibrary() {
-  const q = libFilter.q.toLowerCase();
-  const list = sorted(allExercises(), libFilter.group).filter(e =>
-    inGroup(e, libFilter.group) &&
-    (!libFilter.muscle || (libFilter.muscle === 'fav' ? isFav(e.id) : (e.primary || []).includes(libFilter.muscle))) &&
-    (!q || (e.name + ' ' + (e.equipment || '')).toLowerCase().includes(q)));
   $view.innerHTML = `
-    <label class="search"><span>Suche</span><input id="lib-q" placeholder="Übung oder Gerät" value="${esc(libFilter.q)}"></label>
+    <label class="search"><span>Suche</span><input id="lib-q" type="search" placeholder="z. B. Brust Kurzhantel, ohne Geräte" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(libFilter.q)}"></label>
     <div class="chips groups">${groupChips('data-action="lib-g" data-g', libFilter.group)}</div>
-    <div class="chips">
-      <button class="${!libFilter.muscle ? 'on' : ''}" data-action="lib-m" data-m="">Alle Muskeln</button>
+    <div class="chips subs">
+      ${libFilter.group ? '' : `<button class="${!libFilter.muscle ? 'on' : ''}" data-action="lib-m" data-m="">Alle Muskeln</button>`}
       <button class="${libFilter.muscle === 'fav' ? 'on' : ''}" data-action="lib-m" data-m="fav">★ Favoriten · ${get().favs.length}</button>
-      ${Object.entries(MUSCLES).map(([k, v]) => `<button class="${libFilter.muscle === k ? 'on' : ''}" data-action="lib-m" data-m="${k}">${esc(v.split(' (')[0])}</button>`).join('')}
+      ${libFilter.group ? subChips('data-action="lib-s" data-s', libFilter.group, libFilter.muscle === 'fav' ? null : libFilter.sub)
+        : Object.entries(MUSCLES).map(([k, v]) => `<button class="${libFilter.muscle === k ? 'on' : ''}" data-action="lib-m" data-m="${k}">${esc(v.split(' (')[0])}</button>`).join('')}
     </div>
-    <div class="lib-grid">${list.map(e => `
+    <div id="lib-list"></div>
+    <button style="margin-top:14px;width:100%" data-action="new-custom">+ Eigene Übung anlegen</button>`;
+  const inp = document.getElementById('lib-q');
+  inp.addEventListener('input', () => { libFilter.q = inp.value; renderLibraryList(); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+  renderLibraryList();
+}
+function renderLibraryList() {
+  const { note, parts } = findExercises(libFilter);
+  const card = e => `
       <div class="lib-item" data-action="detail" data-id="${e.id}">
         <img src="${thumb(e)}" loading="lazy" alt="">
         <div class="foot">
@@ -205,11 +241,10 @@ function renderLibrary() {
           <div class="s">${(e.primary || []).map(m => MUSCLES[m]?.split(' (')[0]).join(', ')}</div>
           <button class="fav-btn ${isFav(e.id) ? 'on' : ''}" data-action="fav" data-id="${e.id}" aria-label="Favorit" aria-pressed="${isFav(e.id)}">${isFav(e.id) ? '★' : '☆'}</button>
         </div>
-      </div>`).join('')}</div>
-    ${list.length ? '' : `<p class="empty">${libFilter.muscle === 'fav' ? 'Noch keine Favoriten. Tippe auf den Stern bei einer Übung.' : 'Keine Übung gefunden.'}</p>`}
-    <button style="margin-top:14px;width:100%" data-action="new-custom">+ Eigene Übung anlegen</button>`;
-  const inp = document.getElementById('lib-q');
-  inp.addEventListener('input', () => { libFilter.q = inp.value; const pos = inp.selectionStart; renderLibrary(); const n = document.getElementById('lib-q'); n.focus(); n.setSelectionRange(pos, pos); });
+      </div>`;
+  document.getElementById('lib-list').innerHTML = (note ? `<p class="muted small">${note}</p>` : '')
+    + parts.map(p => `${p.name ? `<h3 class="lib-h">${esc(p.name)}</h3>` : ''}<div class="lib-grid">${p.list.map(card).join('')}</div>`).join('')
+    + (parts.some(p => p.list.length) ? '' : `<p class="empty">${libFilter.muscle === 'fav' && !libFilter.q.trim() ? 'Noch keine Favoriten. Tippe auf den Stern bei einer Übung.' : 'Keine Übung gefunden.'}</p>`);
 }
 
 let mediaView = { id: null, v: null }; // v: vom Nutzer gewählte Ansicht der offenen Übung ('img' | '3d')
@@ -1033,15 +1068,22 @@ document.addEventListener('click', e => {
         detailModal(d.id);
         modalScroll(sc);
       } else if (tab === 'library' && libFilter.muscle !== 'fav') { // nur Stern umschalten, Liste nicht neu sortieren (sonst springt die Seite)
-        el.classList.toggle('on', on); el.textContent = on ? '★' : '☆';
+        for (const b of $view.querySelectorAll(`.fav-btn[data-id="${CSS.escape(d.id)}"]`)) { b.classList.toggle('on', on); b.textContent = on ? '★' : '☆'; b.setAttribute('aria-pressed', on); } // steht evtl. in mehreren Abschnitten
         const chip = $view.querySelector('[data-m="fav"]'); if (chip) chip.textContent = `★ Favoriten · ${get().favs.length}`;
       } else { const y = window.scrollY; render(); window.scrollTo(0, y); }
       toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
       break;
     }
     case 'clear-plan': if (confirm('Alle Übungen aus dem Wochenplan entfernen? Favoriten und Verlauf bleiben.')) { update(s => { for (const k in s.days) s.days[k] = { title: 'Ruhetag', items: [] }; }); render(); } break;
-    case 'lib-g': libFilter.group = d.g; renderLibrary(); break;
-    case 'lib-m': libFilter.muscle = d.m; renderLibrary(); break;
+    case 'lib-g': libFilter = { ...libFilter, group: d.g, sub: '', muscle: libFilter.muscle === 'fav' && d.g ? 'fav' : '' }; renderLibrary(); break;
+    case 'lib-m': case 'lib-s': {
+      const x = el.parentElement.scrollLeft;
+      if (a === 'lib-s') Object.assign(libFilter, { sub: d.s, muscle: '' });
+      else Object.assign(libFilter, { muscle: d.m === 'fav' && libFilter.muscle === 'fav' ? '' : d.m, sub: '' });
+      renderLibrary();
+      $view.querySelector('.chips.subs').scrollLeft = x; // Leiste nicht zurückspringen lassen
+      break;
+    }
     case 'speak': audio.unlock(); { const ex = exById(d.id); audio.speak(introText(ex)); } break;
     case 'add-from-detail': addFromDetailModal(d.id); break;
     case 'drop-photo': e.preventDefault(); update(s => { const x = s.custom.find(x => x.id === d.id); if (x) x.photo = null; }); detailModal(d.id); toast('Foto entfernt'); autoPhotos(); break;

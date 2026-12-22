@@ -1040,7 +1040,19 @@ export const EXERCISES = [
 ];
 
 // Eigene Übungen ohne feste Gruppe werden am Namen erkannt.
+// Zusätzliche Gruppen: Eine Übung steht überall, wo man sie suchen würde. Die eigene Hauptgruppe bleibt die erste.
+const ALSO_IN = {};
+for (const [g, list] of Object.entries({
+  strength: 'surf_squat_jump surf_skater surf_cossack surf_sl_rdl surf_russian_twist surf_hollow surf_mountain_climber surf_band_pull surf_band_er surf_ytw surf_scap_pushup yoga_boat',
+  surf: 'pushup pullup side_plank open_book',
+  mobility: 'surf_band_er surf_ytw surf_scap_pushup yoga_downdog yoga_cobra yoga_child yoga_cat_cow yoga_camel yoga_triangle yoga_low_lunge yoga_pigeon yoga_happy_baby yoga_forward_fold yoga_seated_fold',
+})) for (const id of list.split(' ')) (ALSO_IN[id] ||= []).push(g);
+
 export function groupsOf(ex) {
+  const own = ownGroups(ex), more = ALSO_IN[ex.id];
+  return more ? [...new Set([...own, ...more])] : own;
+}
+function ownGroups(ex) {
   if (ex.groups?.length) return ex.groups;
   if (ex.id.startsWith('achilles_')) return ['mobility'];
   if (!ex.custom) return ['strength'];
