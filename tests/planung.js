@@ -146,7 +146,8 @@ const T = {
     await p.fill('#lib-q', 'rudern'); ok('Suche ohne Favoriten-Abschnitt', !/FAVORITEN ·|ALLE ANDEREN/i.test(await p.innerText('#lib-list'))); ok('keine Fehler (Favoriten)', !pe(a).length, pe(a).join()); await a.done();
   },
   async schnell() {
-    const a = await L.open({ state: L.st() }), p = a.page; await p.click('[data-tab=library]'); await p.locator('.lib-item[data-id=leg_curl]').scrollIntoViewIfNeeded(); const y = await p.evaluate(() => scrollY);
+    const a = await L.open({ state: L.st() }), p = a.page; await p.click('[data-tab=library]'); const zeile = p.locator('.lib-item[data-id=leg_curl]'); await zeile.scrollIntoViewIfNeeded();
+    await p.evaluate(() => document.fonts.ready); await zeile.scrollIntoViewIfNeeded(); const y = await p.evaluate(() => scrollY); // erst messen, wenn die Schriften da sind, sonst rutscht die Liste noch
     await p.click('.lib-item[data-id=leg_curl] .add-btn'); ok('+ fragt nur nach dem Tag', (await p.locator('[data-action=pick]').count()) === 7); await p.click('[data-action=pick][data-day=so]'); let s = await S(p); ok('+ fügt hinzu, Liste bleibt stehen', s.days.so.items.at(-1).exId === 'leg_curl' && Math.abs(await p.evaluate(() => scrollY) - y) < 3, `${y} ${await p.evaluate(() => scrollY)}`); await shot(p, 'schnell'); const n = s.days.so.items.length;
     await p.click('.toast.undo button'); ok('+ rückgängig', (await S(p)).days.so.items.length === n - 1); await p.evaluate(() => scrollTo(0, 0));
     await p.click('[data-g=sport]'); await shot(p, 'sportliste'); await p.click('[data-action=sport-day][data-id=swim]'); await p.click('[data-action=pick-sport][data-day=mi]'); await p.click('[data-action=save-sport]'); s = await S(p); ok('Sport von der Übungsseite', s.days.mi.sport[0]?.id === 'swim' && await p.isVisible('[data-action=sport-day]'));
