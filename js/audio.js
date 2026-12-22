@@ -97,23 +97,23 @@ function wavUrl(seconds, beeps) {
   return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
 }
 
-// Pausen-Timer als Audio: 3-2-1-Pieps am Ende. Läuft weiter, wenn das iPhone gesperrt ist.
-export function startRestAudio(seconds) {
+// Pausen- und Haltetimer als Audio: Pieptöne zu festen Zeiten. Läuft weiter, wenn das iPhone gesperrt ist.
+export function startRestAudio(seconds, beeps = [BEEP(Math.max(1, seconds))]) {
   if (!get().settings.bgTimer || !player) return;
   const s = Math.max(1, seconds);
   const old = player.src;
-  player.src = wavUrl(s + 0.4, [BEEP(s)]); // nur ein kurzer Piepton am Ende der Pause
+  player.src = wavUrl(s + 0.6, beeps); // in der Pause nur ein kurzer Piepton am Ende
   player.play().catch(() => {});
   if (old.startsWith('blob:')) URL.revokeObjectURL(old);
 }
 export function stopRestAudio() { if (player) player.pause(); }
 
-const BEEP = at => ({ at, dur: 0.22, freq: 990 });
+export const BEEP = (at, freq = 990, dur = 0.22) => ({ at, dur, freq });
 // Kurzer Piepton (Pausenende). Im Musik-Modus über den Stimmen-Player, damit Spotify weiterläuft.
-export function beep() {
+export function beep(freq, dur) {
   const p = mixMusic() || !player ? voicePlayer : player;
   if (!p || (p === voicePlayer && !voicePlayer.paused)) return; // nicht in eine laufende Ansage piepen
-  p.src = wavUrl(0.3, [BEEP(0.02)]);
+  p.src = wavUrl(0.5, [BEEP(0.02, freq, dur)]);
   beepUntil = Date.now() + 400;
   p.play().catch(() => {});
 }

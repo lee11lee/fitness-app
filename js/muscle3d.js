@@ -381,15 +381,15 @@ export function makeView({ mn, mx, pts }, mo) {
   };
 }
 
-// In der Übungsansicht einhängen. el enthält .m3d-stage, .m3d-phase und die Knöpfe.
-export async function mount3d(el, ex, onFail, alive = () => true) {
+// Einhängen: el enthält .m3d-stage und in der Übungsansicht .m3d-phase und die Knöpfe.
+// idle: Funktion, die sagt, ob die Figur gerade stillstehen soll (Training). Damit gibt es weder Knöpfe noch Drehen und höchstens 30 Bilder je Sekunde.
+export async function mount3d(el, ex, onFail, alive = () => true, idle = null) {
   const mo = motionFor(ex);
   if (!mo) return null;
   const stage = el.querySelector('.m3d-stage'), phase = el.querySelector('.m3d-phase');
-  stage.innerHTML = '<div class="m3d-hint">Lädt …</div>';
   const model = await loadModel();
   if (!el.isConnected || !alive()) return null;
-  stage.innerHTML = '<div class="m3d-hint">Ziehen zum Drehen</div>';
+  stage.innerHTML = idle ? '' : '<div class="m3d-hint">Ziehen zum Drehen</div>';
   const R = new T.WebGLRenderer({ antialias: true });
   R.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   R.setClearColor(0x2c2c30);
@@ -422,11 +422,13 @@ export async function mount3d(el, ex, onFail, alive = () => true) {
   function frame(now) {
     if (stopped) return;
     if (!el.isConnected) { dispose(); return; }
-    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    const still = idle?.();
+    if (idle && now - last < (still ? 480 : 30)) { requestAnimationFrame(frame); return; }
+    const dt = still ? 0 : Math.min(0.1, (now - last) / 1000); last = now;
     if (el.classList.contains('off') || el.closest('[hidden]')) { requestAnimationFrame(frame); return; } // umgeschaltet: nicht rechnen
     if (playing) tt = (tt + dt * speed / mo.keys.reduce((a, k) => a + k.d, 0)) % 1;
     const st = sc.pose(tt);
-    if (st.label !== lastLabel) { lastLabel = st.label; phase.textContent = st.label; }
+    if (st.label !== lastLabel) { lastLabel = st.label; if (phase) phase.textContent = st.label; }
     place();
     R.render(sc.scene, cam);
     if (shaderError) { dispose(); onFail?.('Shader'); return; }
@@ -436,6 +438,7 @@ export async function mount3d(el, ex, onFail, alive = () => true) {
     stopped = true; ro.disconnect(); sc.dispose(); R.dispose(); R.forceContextLoss?.(); R.domElement.remove();
   }
   requestAnimationFrame(frame);
+  if (idle) return { dispose };
   // Knöpfe im Bild: Pause, Tempo (reihum), Erklärung ein und aus
   const pb = el.querySelector('[data-m3d-play]'), sb = el.querySelector('[data-m3d-speed]'), ib = el.querySelector('[data-m3d-info]'), info = el.querySelector('.m3d-info');
   const SPEEDS = [[0.25, '¼×'], [0.5, '½×'], [1, '1×']];
