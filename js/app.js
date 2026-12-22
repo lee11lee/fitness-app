@@ -191,7 +191,15 @@ function renderLibrary() {
   inp.addEventListener('input', () => { libFilter.q = inp.value; const pos = inp.selectionStart; renderLibrary(); const n = document.getElementById('lib-q'); n.focus(); n.setSelectionRange(pos, pos); });
 }
 
-let mediaView = { id: null, v: '3d' };
+let mediaView = { id: null, v: null }; // v: vom Nutzer gewählte Ansicht der offenen Übung ('img' | '3d')
+// 3D-Modell (3 MB) erst laden, wenn es zu sehen ist.
+function mountModel(box, ex) {
+  if (box.dataset.mounted) return;
+  box.dataset.mounted = '1';
+  import('./muscle3d.js').then(m => m.mount3d(box, ex)).then(c => { box.ctl = c; })
+    .catch(e => { console.warn(e); box.innerHTML = '<p class="muted small" style="padding:10px">Das 3D-Muskelmodell läuft auf diesem Gerät nicht.</p>'; });
+}
+
 function detailModal(id) {
   const ex = exById(id);
   const imgs = imgUrls(ex);
@@ -200,9 +208,16 @@ function detailModal(id) {
   const clip = vId && navigator.onLine !== false ? videos.clipFor(ex.id, vId) : null;
   const clipFail = vId && !clip ? videos.clipFailure(ex.id, vId) : null;
   const mo = MOTIONS3D[ex.id];
-  if (mediaView.id !== ex.id) mediaView = { id: ex.id, v: '3d' }; // jede Übung startet mit dem 3D-Modell
+  if (mediaView.id !== ex.id) mediaView = { id: ex.id, v: null };
   const hasAlt = !!(clip || imgs.length > 1 || ownImgUrls(ex).length);
-  const view3d = mediaView.v === '3d' || !hasAlt;
+  // Regel: Gibt es einen Videoausschnitt, startet die Übung damit. Sonst mit dem 3D-Modell, ohne Modell mit Fotos.
+  const view3d = !!mo && (!hasAlt || (mediaView.v ? mediaView.v === '3d' : !clip));
+  // Warum (noch) kein Ausschnitt läuft
+  const noClip = !vId || clip ? ''
+    : videos.isFindingClip(ex.id) ? 'Gemini sucht den passenden Videoausschnitt, das kann bis zu einer Minute dauern …'
+    : clipFail ? `Kein Videoausschnitt: ${esc(clipFail)} <a href="#" data-action="redo-clip" data-id="${ex.id}">Nochmal versuchen</a>`
+    : !get().settings.geminiKey ? 'Mit Gemini-Schlüssel läuft hier ein Ausschnitt aus dem Video.'
+    : videos.quotaPaused() ? 'Das Gemini-Kontingent ist gerade aufgebraucht, der Videoausschnitt kommt später.' : '';
   openModal(ex.name, `<div data-detail="${esc(ex.id)}"></div>
     ${mo ? `<div class="m3d${view3d ? '' : ' off'}">
       <div class="m3d-stage"></div>
@@ -210,20 +225,17 @@ function detailModal(id) {
       <div class="m3d-ctrl">
         <button class="small" data-m3d-play>Pause</button>
         <div class="seg">${[[0.25, '¼×'], [0.5, '½×'], [1, '1×']].map(([v, t]) => `<button class="small${v === 0.5 ? ' on' : ''}" data-m3d-speed="${v}">${t}</button>`).join('')}</div>
-        ${hasAlt ? `<div class="seg media-switch"><button class="small${view3d ? ' on' : ''}" data-action="media-view" data-v="3d">3D</button><button class="small${view3d ? '' : ' on'}" data-action="media-view" data-v="img">${clip ? 'Video' : 'Fotos'}</button></div>` : ''}
       </div>
     </div>` : ''}
     <div class="media-alt"${mo && view3d ? ' hidden' : ''}>
     ${clip ? `<div class="ex-imgs anim loop ex-clip" data-clip="${clip.v}" data-s="${clip.s}" data-e="${clip.e}"><span class="badge">Video</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}<div class="clip-slot"></div></div>
     <p class="note" style="margin:6px 0 0">Ausschnitt aus dem Video unten (${clip.s}–${clip.e} s), stumm in Schleife. Antippen zum Anhalten. <a href="#" data-action="redo-clip" data-id="${ex.id}">Passt nicht? Anderen Ausschnitt suchen</a></p>`
     : imgs.length > 1 ? `<div class="ex-imgs anim loop" data-action="loop-toggle"><span class="badge">Bewegung</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
-    <p class="note" style="margin:6px 0 0">${videos.isFindingClip(ex.id) ? 'Gemini sucht den passenden Ausschnitt im Video, das kann bis zu einer Minute dauern …'
-      : clipFail ? `Kein Videoausschnitt: ${esc(clipFail)} <a href="#" data-action="redo-clip" data-id="${ex.id}">Nochmal versuchen</a>`
-      : vId && get().settings.geminiKey && videos.quotaPaused() ? 'Start- und Endposition im Wechsel. Das Gemini-Kontingent ist gerade aufgebraucht, der Videoausschnitt kommt später.'
-      : vId && !get().settings.geminiKey ? 'Start- und Endposition im Wechsel. Mit Gemini-Schlüssel läuft hier ein Ausschnitt aus dem Video.'
-      : 'Start- und Endposition im Wechsel. Antippen zum Anhalten.'}</p>`
+    <p class="note" style="margin:6px 0 0">Start- und Endposition im Wechsel. ${noClip || 'Antippen zum Anhalten.'}</p>`
     : ownImgUrls(ex).length ? `<div class="ex-imgs anim"><img src="${imgs[0]}" alt=""></div>` : ''}
     </div>
+    ${mo && hasAlt ? `<div class="media-switch"><button class="${view3d ? '' : 'on'}" data-action="media-view" data-v="img">${clip ? 'Video' : 'Fotos'}</button><button class="${view3d ? 'on' : ''}" data-action="media-view" data-v="3d">3D-Modell</button></div>
+    ${noClip ? `<p class="note clip-note"${view3d ? '' : ' hidden'}>${noClip}</p>` : ''}` : ''}
     ${ex.equipment || ex.level || ex.pattern ? `<div class="facts">
       ${ex.equipment ? `<div><div class="pl">Gerät</div><div class="pv">${esc(ex.equipment)}</div></div>` : ''}
       ${ex.level ? `<div><div class="pl">Niveau</div><div class="pv">${esc(ex.level)}</div></div>` : ''}
@@ -258,8 +270,7 @@ function detailModal(id) {
     <p class="muted small">Körperkarte: js-rich-body-highlighter (MIT-Lizenz).${mo ? ' 3D-Muskelmodell: BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan (vereinfacht und animiert).' : ''}</p>`);
   initBodyMap($modal);
   const m3d = $modal.querySelector('.m3d');
-  if (m3d) import('./muscle3d.js').then(m => m.mount3d(m3d, ex)).then(c => { m3d.ctl = c; })
-    .catch(e => { console.warn(e); m3d.innerHTML = '<p class="muted small" style="padding:10px">Das 3D-Muskelmodell läuft auf diesem Gerät nicht.</p>'; });
+  if (m3d && view3d) mountModel(m3d, ex);
   videos.mountPlayers($modal);
   videos.mountClips($modal);
   if (vId && !clip && videos.canFindClip(ex.id, vId)) {
@@ -905,8 +916,9 @@ document.addEventListener('click', e => {
       const box = el.closest('.modal') || $modal;
       box.querySelectorAll('[data-action=media-view]').forEach(b => b.classList.toggle('on', b === el));
       const m = box.querySelector('.m3d'), alt = box.querySelector('.media-alt');
-      if (m) m.classList.toggle('off', d.v !== '3d');
+      if (m) { m.classList.toggle('off', d.v !== '3d'); if (d.v === '3d') mountModel(m, exById(mediaView.id)); }
       if (alt) alt.hidden = d.v === '3d';
+      const note = box.querySelector('.clip-note'); if (note) note.hidden = d.v !== '3d';
       break;
     }
     case 'loop-toggle': { el.classList.toggle('paused'); const b = el.querySelector('.badge'); if (b) b.textContent = el.classList.contains('paused') ? 'Angehalten' : 'Bewegung'; break; }
