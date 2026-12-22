@@ -174,7 +174,7 @@ function renderPlan() {
       ${old ? '' : warmupRow(day, d.key)}
       ${day.sport.map(a => sportRow(a, d.key, isToday, old)).join('')}
       ${items}
-      ${!day.items.length && day.sport.length && !day.warmup.length && !old ? `<div class="day-foot"><button data-action="warmup-add" data-day="${d.key}">+ Aufwärmen</button></div>` : ''}
+      ${!day.items.length && day.sport.length && !day.warmup.length && !old ? `<div class="day-foot"><button data-action="warmup-add" data-day="${d.key}">+ Aufwärmen</button><button data-action="move-day" data-day="${d.key}" data-n="${store.week()}">Verschieben</button></div>` : ''}
       ${day.items.length && !old ? `<div class="day-foot">
         <button data-action="add-ex" data-day="${d.key}">+ Übung</button>
         ${day.warmup.length ? '' : `<button data-action="warmup-add" data-day="${d.key}">+ Aufwärmen</button>`}
@@ -1612,6 +1612,8 @@ document.addEventListener('click', e => {
     case 'copy-week': store.copyWeek(); render(); toast('Kopiert. Jetzt kannst du die Woche anpassen.'); break;
     case 'plan-coach': planWithCoach(); break;
     case 'day-more': dayMoreModal(d.day); break;
+    case 'move-day': moveDayModal(d.day, +d.n); break;
+    case 'move-to': moveDay(d.day, d.to, +d.n); break;
     case 'clear-day': clearDay(d.day); break;
     case 'plan-show': { const p = PLANS.find(p => p.id === d.id); planPreview({ name: p.name, about: p.about, days: planDays(p) }); break; }
     case 'plan-open': { const code = planlink.planCode(v('plan-link')); if (code) openPlanLink(code); else toast('Das ist kein Plan-Link'); break; }
@@ -1929,9 +1931,30 @@ function removeFromDay(dayKey, list, itemUid) {
 function dayMoreModal(dayKey) {
   const day = store.weekDays()[dayKey], n = day.items.length;
   openModal(`${DAYS.find(d => d.key === dayKey).name}: ${day.title}`, `<div class="btn-list"><button data-action="copy-day" data-day="${dayKey}">Auf einen anderen Tag kopieren<span class="chev" style="margin-left:auto">›</span></button>
+    <button data-action="move-day" data-day="${dayKey}" data-n="${store.week()}">Auf einen anderen Tag verschieben<span class="chev" style="margin-left:auto">›</span></button>
     ${store.dayDate(dayKey) === today() ? `<button data-action="short" data-day="${dayKey}">Heute wenig Zeit<span class="x">nur das Wichtigste</span></button>` : ''}
     <button class="danger" data-action="clear-day" data-day="${dayKey}">Tag leeren<span class="x">${n} ${n === 1 ? 'Übung' : 'Übungen'}${day.warmup.length ? ' und Aufwärmen' : ''}</span></button></div>
     <p class="note">Beim Leeren bleiben ${day.sport.length ? 'der Sport an diesem Tag und ' : ''}deine bisher abgehakten Sätze.</p>`);
+}
+// Ganzen Tag verschieben: Übungen, Sport und Aufwärmen. Belegte Tage tauschen, damit nichts verloren geht. n: Woche des Ziels
+function moveDayModal(dayKey, n) {
+  const start = store.weekStart(n), days = store.weekDays(start), own = store.dayDate(dayKey);
+  const free = DAYS.filter(d => { const date = store.dayDate(d.key, start); return date !== own && !store.isPast(date); });
+  openModal(`${DAYS.find(d => d.key === dayKey).name} verschieben`, `<div class="chips week-pick">${WEEK_NAMES.map((w, i) => `<button class="${i === n ? 'on' : ''}" data-action="move-day" data-day="${dayKey}" data-n="${i}">${w}</button>`).join('')}</div>
+    ${free.length ? `<div class="btn-list">${free.map(d => { const day = days[d.key], full = day.items.length || day.sport.length; return `<button data-action="move-to" data-day="${dayKey}" data-to="${d.key}" data-n="${n}"><span class="d">${d.short}</span> <span class="dt">${shortDate(store.dayDate(d.key, start))}</span> ${esc(full && day.title === 'Ruhetag' ? 'Sport' : day.title)}<span class="x">${full ? 'tauscht' : 'frei'}</span></button>`; }).join('')}</div>` : '<p class="empty">In dieser Woche ist kein Tag mehr übrig.</p>'}
+    <p class="note">Übungen, Sport und Aufwärmen ziehen zusammen um. Steht am anderen Tag schon etwas, tauschen die beiden Tage.</p>`);
+}
+function moveDay(dayKey, toKey, n) {
+  if (!store.week() && session?.day === dayKey || !n && session?.day === toKey) { toast('An dem Tag läuft gerade ein Training'); return; }
+  const from = { start: store.weekStart(), key: dayKey }, to = { start: store.weekStart(n), key: toKey }, stay = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
+  const swapped = store.hasPlan({ x: store.weekDays(to.start)[toKey] });
+  store.swapDays(from, to); closeModal();
+  if (n === store.week()) store.fold([toKey], false);
+  stay();
+  undoToast(`${swapped ? 'Getauscht mit' : 'Verschoben auf'} ${DAYS.find(d => d.key === toKey).name}, ${shortDate(store.dayDate(toKey, to.start))}`, () => {
+    if (session && [from, to].some(x => x.start === store.weekStart(0) && x.key === session.day)) return toast('An dem Tag läuft gerade ein Training');
+    store.swapDays(from, to); stay();
+  });
 }
 // Alle Übungen und das Aufwärmen eines Tages entfernen
 function clearDay(dayKey) {

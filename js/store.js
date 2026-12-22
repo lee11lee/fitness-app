@@ -233,6 +233,12 @@ export function copyWeek(start = weekStart()) {
   update(() => { for (const { key } of DAYS) { const d = copy[key]; to[key] = { title: d.title, warmup: d.warmup, sport: d.sport.map(a => ({ ...a, uid: uid() })), items: d.items.map(it => ({ ...planned(it), uid: uid() })) }; } });
 }
 
+// Zwei Tage tauschen ihren ganzen Inhalt, auch über Wochen hinweg. Ist einer leer, ist das ein Verschieben. a, b: { start, key }
+export function swapDays(a, b) {
+  const da = weekDays(a.start), db = weekDays(b.start), clear = d => ({ ...d, short: undefined, items: d.items.map(planned) }); // „nur heute“-Änderungen ziehen nicht mit
+  update(() => { [da[a.key], db[b.key]] = [clear(db[b.key]), clear(da[a.key])]; });
+}
+
 // Ersetzt den Plan einer Woche (Startplan, Link, Coach, leeren). Sport bleibt stehen, der alte Plan lässt sich zurückholen.
 export function setPlan(days, label, start = weekStart()) {
   const to = weekDays(start);
