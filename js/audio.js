@@ -13,6 +13,16 @@ export function onSpeakingChange(fn) { speakingListeners.add(fn); }
 const setSpeaking = on => speakingListeners.forEach(fn => fn(on));
 export let lastTtsError = '';
 
+export const SPEECH_RATES = [1, 1.1, 1.25, 1.5, 1.75, 2];
+// Tempo erst beim Abspielen: gespeicherte Ansagen passen zu jedem Tempo, das kostet kein Kontingent.
+// Beim Laden springt playbackRate auf defaultPlaybackRate zurück, deshalb beide setzen. Pieptöne laufen mit 1.
+function loadVoice(url, rate = 1) {
+  voicePlayer.preservesPitch = voicePlayer.webkitPreservesPitch = true; // schneller, aber nicht höher
+  voicePlayer.defaultPlaybackRate = rate;
+  voicePlayer.src = url;
+  voicePlayer.playbackRate = rate;
+}
+
 // Spricht den Text mit der Gemini-Stimme (Audiodatei, mischt sich mit Musik).
 export async function speak(text) {
   if (!text) return;
@@ -26,7 +36,7 @@ export async function speak(text) {
       return await new Promise(resolve => {
         const done = () => { voicePlayer.onpause = voicePlayer.onended = voicePlayer.onerror = null; URL.revokeObjectURL(url); setSpeaking(false); resolve(); };
         voicePlayer.onpause = voicePlayer.onended = voicePlayer.onerror = done;
-        voicePlayer.src = url;
+        loadVoice(url, get().settings.speechRate || 1);
         setSpeaking(true);
         voicePlayer.play().catch(done);
       });
@@ -113,7 +123,8 @@ export const BEEP = (at, freq = 990, dur = 0.22) => ({ at, dur, freq });
 export function beep(freq, dur) {
   const p = mixMusic() || !player ? voicePlayer : player;
   if (!p || (p === voicePlayer && !voicePlayer.paused)) return; // nicht in eine laufende Ansage piepen
-  p.src = wavUrl(0.5, [BEEP(0.02, freq, dur)]);
+  const url = wavUrl(0.5, [BEEP(0.02, freq, dur)]);
+  if (p === voicePlayer) loadVoice(url); else p.src = url;
   beepUntil = Date.now() + 400;
   p.play().catch(() => {});
 }
@@ -121,7 +132,7 @@ let beepUntil = 0;
 // Zwei kurze, tiefere Töne: Satz per Siri angekommen (klingt anders als das Pausenende).
 export function confirmTone() {
   if (!voicePlayer?.paused) return;
-  voicePlayer.src = wavUrl(0.35, [{ at: 0.02, dur: 0.09, freq: 520 }, { at: 0.16, dur: 0.12, freq: 780 }]);
+  loadVoice(wavUrl(0.35, [{ at: 0.02, dur: 0.09, freq: 520 }, { at: 0.16, dur: 0.12, freq: 780 }]));
   voicePlayer.play().catch(() => {});
 }
 
