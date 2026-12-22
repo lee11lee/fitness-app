@@ -327,8 +327,57 @@ export async function geminiRequest(key, models, body, onText, onModel, { onRest
 const QUOTA_MSG = 'Das kostenlose Gemini-Kontingent ist gerade aufgebraucht. Die App versucht es später automatisch nochmal.';
 const QUOTA_KEY = 'fitnessapp.geminiQuota';
 function noteQuota() { try { localStorage.setItem(QUOTA_KEY, String(Date.now())); } catch { } }
-export function quotaPaused() {
-  try { return Date.now() - (+localStorage.getItem(QUOTA_KEY) || 0) < 15 * 60e3; } catch { return false; }
+export function quotaPaused() { return Date.now() < quotaPausedUntil(); }
+// Zeitpunkt, bis zu dem die Hintergrund-Aufgaben pausieren (0 = keine Pause gemerkt).
+export function quotaPausedUntil() {
+  try { const t = +localStorage.getItem(QUOTA_KEY) || 0; return t && t + 15 * 60e3; } catch { return 0; }
+}
+
+// Fragt die Modelle der App mit je einer winzigen Anfrage und meldet, ob noch Kontingent da ist.
+// Google verrät den Reststand nicht, nur ob eine Anfrage durchgeht und welches Limit sie sonst stoppt.
+// Ergebnis je Modell: { model, state: 'ok' | 'day' | 'minute' | 'none' | 'error', until, text }
+export async function checkQuota(key) {
+  const models = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
+  const list = await Promise.all(models.map(m => probe(key, m)));
+  // Geht eines der Modelle, dürfen Bilder- und Videosuche sofort weiterlaufen.
+  if (list.some(r => r.state === 'ok')) { try { localStorage.removeItem(QUOTA_KEY); } catch { } }
+  else if (list.some(r => ['day', 'minute'].includes(r.state))) noteQuota();
+  return list;
+}
+async function probe(key, model) {
+  let res;
+  try {
+    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'ok' }] }], generationConfig: { maxOutputTokens: 16 } }),
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch (e) { return { model, state: 'error', text: e?.name === 'TimeoutError' ? 'antwortet nicht' : 'keine Verbindung' }; }
+  if (res.ok) return { model, state: 'ok' };
+  let err = {};
+  try { const j = await res.json(); err = (Array.isArray(j) ? j[0] : j).error || {}; } catch { }
+  if (res.status !== 429) {
+    const bad = [401, 403].includes(res.status) || /API key/i.test(err.message || '');
+    return { model, state: 'error', text: bad ? 'Schlüssel ungültig oder ohne Zugriff' : res.status >= 500 ? 'Google ist gerade überlastet' : `Fehler ${res.status}` };
+  }
+  return { model, ...readQuota(err) };
+}
+// Liest aus der 429-Antwort, ob das Tages- oder das Minutenlimit voll ist und wann es weitergeht.
+function readQuota(err) {
+  const details = err.details || [];
+  const hits = details.flatMap(d => d.violations || []);
+  if (hits.some(h => String(h.quotaValue) === '0')) return { state: 'none' };
+  const wait = parseFloat(details.find(d => d.retryDelay)?.retryDelay) || 0;
+  // Beim Tageslimit nennt Google oft nur wenige Sekunden. Neu gefüllt wird aber erst um Mitternacht in Kalifornien.
+  if (hits.some(h => /PerDay/i.test(h.quotaId || ''))) return { state: 'day', until: nextPacificMidnight() };
+  return { state: 'minute', until: Date.now() + (wait || 60) * 1000 };
+}
+function nextPacificMidnight() {
+  const day = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(t);
+  const quarter = 15 * 60e3, now = Date.now();
+  let t = Math.ceil(now / quarter) * quarter;
+  while (day(t) === day(now)) t += quarter;
+  return t;
 }
 
 // Ein einzelner Versuch. Fehler tragen: fatal (nicht wiederholen), timeout, status, noStream.

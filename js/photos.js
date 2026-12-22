@@ -76,8 +76,9 @@ async function searchGemini(onDone) {
 }
 
 // Füllt alle fehlenden Bilder auf. onDone(id) nach jeder fertigen Übung. Holt nach Fehlern von selbst nach.
-export async function fillPhotos(onDone) {
+export async function fillPhotos(onDone, { now = false } = {}) { // now: Wartezeit nach einem Fehler überspringen
   if (running) return;
+  if (now) failedAt = 0;
   running = true;
   try {
     await matchLocal(onDone);

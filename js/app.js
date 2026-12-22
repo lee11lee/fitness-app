@@ -284,12 +284,12 @@ function searchVideo(ex, replace = false) {
 }
 
 // Eigene Übungen ohne Bild bekommen im Hintergrund ein Foto, sonst ein Video (dessen Vorschaubild dann als Bild dient).
-function autoPhotos() {
+function autoPhotos(opt) {
   if (chatBusy) return;
   fillPhotos(id => {
     if ($modal.querySelector(`[data-detail="${CSS.escape(id)}"]`)) { const sc = modalScroll(); detailModal(id); modalScroll(sc); }
     if ((tab === 'plan' || tab === 'library') && !document.activeElement?.matches('input, textarea, select')) render();
-  });
+  }, opt);
 }
 // Die App bleibt auf dem iPhone oft tagelang offen: beim Zurückkommen nachholen, was fehlt.
 document.addEventListener('visibilitychange', () => { if (!document.hidden) autoPhotos(); });
@@ -728,6 +728,26 @@ async function sendChat(text, retry = false) {
 }
 
 // ---------------------------------------------------------------- Einstellungen
+// „in 40 Sekunden“, „in 12 Minuten“, „morgen um 02:00 Uhr (in etwa 6 Stunden)“, in der Zeitzone des Geräts.
+function whenText(t) {
+  const sec = Math.max(1, Math.ceil((t - Date.now()) / 1000));
+  if (sec < 90) return `in ${sec} Sekunden`;
+  if (sec < 3600) return `in ${Math.ceil(sec / 60)} Minuten`;
+  const d = new Date(t), h = Math.round(sec / 3600);
+  return `${d.toDateString() === new Date().toDateString() ? 'heute' : 'morgen'} um ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr (in etwa ${h} ${h === 1 ? 'Stunde' : 'Stunden'})`;
+}
+function quotaPauseText() {
+  if (!chat.quotaPaused()) return '';
+  return `<p class="muted">Das Kontingent war zuletzt voll. Die Bilder- und Videosuche versucht es ${whenText(chat.quotaPausedUntil())} wieder.</p>`;
+}
+function quotaText(list) {
+  const ok = list.filter(r => r.state === 'ok'), full = list.filter(r => r.until);
+  const head = ok.length ? 'Gemini hat noch Kontingent. Fehlende Bilder werden jetzt gesucht.'
+    : full.length ? `Kontingent aufgebraucht. Weiter geht es ${whenText(Math.min(...full.map(r => r.until)))}.`
+    : 'Das Kontingent lässt sich gerade nicht prüfen.';
+  const state = r => ({ ok: 'frei', day: 'Tageslimit erreicht', minute: 'zu viele Anfragen pro Minute', none: 'im kostenlosen Kontingent nicht enthalten' }[r.state] || r.text);
+  return `<p><b>${head}</b></p><p class="muted">${list.map(r => `${/lite/.test(r.model) ? 'Flash Lite' : 'Flash'}: ${esc(state(r))}`).join('<br>')}</p>`;
+}
 function settingsModal() {
   const s = get();
   openModal('Einstellungen', `
@@ -758,6 +778,8 @@ function settingsModal() {
     <p class="muted small">Kostenlos unter aistudio.google.com → „Get API key" → „Create API key". Hinweis: Im kostenlosen Kontingent darf Google die Chats zur Verbesserung seiner Modelle verwenden.</p>
     <label class="f"><span>Gemini-Modell</span><input id="s-gmodel" list="gmodels" value="${esc(s.settings.geminiModel)}"><datalist id="gmodels"></datalist></label>
     <button style="width:100%" data-action="test-gemini">Gemini-Verbindung testen</button> <p id="gtest" class="small"></p>
+    <button style="width:100%" data-action="check-quota">Gemini-Kontingent prüfen</button>
+    <div id="gquota" class="small" aria-live="polite">${quotaPauseText()}</div>
     <label class="f"><span>Anthropic API-Schlüssel (für Claude)</span><input id="s-key" class="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" value="${esc(s.settings.apiKey)}" placeholder="sk-ant-…"></label>
     <p class="muted small">Schlüssel bleiben nur auf diesem Gerät und gehen direkt an den jeweiligen Anbieter.</p>
 
@@ -992,6 +1014,16 @@ document.addEventListener('click', e => {
       Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), geminiVoice: v('s-gvoice'), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
     }); audio.applyAudioSession(); closeModal(); render(); toast('Gespeichert'); break;
     case 'export': exportBackup(); break;
+    case 'check-quota': {
+      const out = document.getElementById('gquota'), key = v('s-gkey').trim();
+      if (!key) { out.innerHTML = '<p>Trage zuerst deinen Gemini-Schlüssel ein.</p>'; break; }
+      el.disabled = true; out.innerHTML = '<p>prüfe…</p>';
+      chat.checkQuota(key).then(list => {
+        out.innerHTML = quotaText(list);
+        if (list.some(r => r.state === 'ok')) autoPhotos({ now: true });
+      }).finally(() => { el.disabled = false; });
+      break;
+    }
     case 'test-gemini': {
       const out = document.getElementById('gtest');
       out.textContent = ' teste…';
