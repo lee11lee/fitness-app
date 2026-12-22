@@ -132,7 +132,7 @@ details { border: 1px dashed var(--hair-strong); padding: 11px 12px; margin: 12p
 details summary { font: 600 15px/1.2 var(--cond); text-transform: uppercase; letter-spacing: .03em; color: var(--accent); cursor: pointer; list-style: none; }
 details summary::-webkit-details-marker { display: none; }
 details summary::after { content: " +"; }
-details[open] summary::after { content: " –"; }
+details[open] > summary::after { content: " –"; }
 
 /* Pills / Chips */
 .pill { display: inline-block; padding: 3px 7px; font: 600 10.5px/1.2 var(--semi); letter-spacing: .12em; text-transform: uppercase; border: 1px solid var(--hair-strong); color: var(--ink-dim); margin: 2px 4px 2px 0; }
@@ -402,6 +402,11 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: calc(100
 .anat-side .label.dim { margin-top: 14px; }
 .anat-side .pill { cursor: pointer; background: none; }
 .anat-side .pill.sel { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.more { margin-top: 24px; }
+.more > details { border-style: solid; margin: -1px 0 0; }
+.more > details > summary { padding: 6px 0; }
+.more > details[open] > summary { margin-bottom: 8px; }
+.more > details > summary .small { font: 500 13px 'Barlow', sans-serif; text-transform: none; letter-spacing: 0; margin-left: 6px; }
 .anat-list details { border-style: solid; border-color: var(--hair); margin: -1px 0 0; }
 .anat-list details[open] summary { margin-bottom: 8px; }
 .anat-list summary .small { font: 500 12px 'Barlow', sans-serif; text-transform: none; letter-spacing: 0; margin-left: 6px; }

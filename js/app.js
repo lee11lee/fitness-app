@@ -448,8 +448,21 @@ function safetyHtml(ex) {
   return `<h3>Körperspannung und Rücken</h3><dl class="safety"><dt>Anspannen</dt><dd>${esc(s.tense)}</dd><dt>Rücken</dt><dd>${esc(s.back)}</dd></dl>`;
 }
 
+// Kacheln mit kurzen Angaben; leere Einträge fallen weg
+function facts(list) {
+  const l = list.filter(Boolean);
+  return l.length ? `<div class="facts">${l.map(([k, v]) => `<div><div class="pl">${k}</div><div class="pv">${v}</div></div>`).join('')}</div>` : '';
+}
+
+// Detailseite: oben, was man zum Trainieren braucht. Alles zum Nachschlagen klappt darunter auf.
+// Offene Abschnitte bleiben offen, wenn die Seite neu aufgebaut wird (z. B. Video gefunden).
+let detailOpen = { id: null, keys: new Set() };
+const section = (key, title, hint, html) => `<details data-sec="${key}"${detailOpen.keys.has(key) ? ' open' : ''}><summary>${title}${hint ? ` <span class="muted small">${esc(hint)}</span>` : ''}</summary>${html}</details>`;
+
 function detailModal(id) {
   const ex = exById(id);
+  if (detailOpen.id !== id) detailOpen = { id, keys: new Set() };
+  const trained = store.history(ex.id).length;
   const imgs = imgUrls(ex);
   const vid = videoLink(ex);
   const vId = ytId(vid);
@@ -487,40 +500,42 @@ function detailModal(id) {
     </div>
     ${mo && hasAlt ? `<div class="media-switch"><button class="${view3d ? '' : 'on'}" data-action="media-view" data-v="img">${clip ? 'Video' : 'Fotos'}</button><button class="${view3d ? 'on' : ''}" data-action="media-view" data-v="3d">3D-Modell</button></div>
     ${noClip ? `<p class="note clip-note"${view3d ? '' : ' hidden'}>${noClip}</p>` : ''}` : ''}
-    ${ex.equipment || ex.level || ex.pattern ? `<div class="facts">
-      ${ex.equipment ? `<div><div class="pl">Gerät</div><div class="pv">${esc(ex.equipment)}</div></div>` : ''}
-      ${ex.level ? `<div><div class="pl">Niveau</div><div class="pv">${esc(ex.level)}</div></div>` : ''}
-      ${ex.pattern ? `<div><div class="pl">Muster</div><div class="pv">${esc(PATTERNS[ex.pattern]?.name)}</div></div>` : ''}
-    </div>` : ''}
-    ${anatomyHtml(ex)}
-
     <div class="actions">
       <button class="primary" data-action="add-from-detail" data-id="${ex.id}">+ Zum Plan</button>
       <button data-action="fav" data-id="${ex.id}" data-detail="1">${isFav(ex.id) ? '★ Favorit' : '☆ Favorit'}</button>
-      <a class="btn yt" href="${esc(vid || youtubeSearchUrl(ex))}" target="_blank" rel="noopener">YouTube${vid ? '' : ' (Suche)'}</a>
-      <button data-action="speak" data-id="${ex.id}">Anhören</button>
-      ${store.history(ex.id).length ? `<button class="wide" data-action="history" data-id="${ex.id}">Verlauf · ${store.history(ex.id).length} × trainiert</button>` : ''}
+      <button${trained ? '' : ' class="wide"'} data-action="speak" data-id="${ex.id}">Anhören</button>
+      ${trained ? `<button data-action="history" data-id="${ex.id}">Verlauf · ${trained} ×</button>` : ''}
     </div>
-    ${!vId && videos.isSearching(ex.id) ? '<p class="note" data-video-wait>Suche passendes Video …</p>' : ''}
-    ${vId ? `<div class="video"><div data-yt="${vId}"></div></div>
-    ${videos.canSearch() ? `<button class="small" data-action="other-video" data-id="${ex.id}" ${videos.isSearching(ex.id) ? 'disabled' : ''}>${videos.isSearching(ex.id) ? 'Suche läuft …' : 'Anderes Video suchen'}</button>` : ''}` : ''}
-    ${!vId && !videos.canSearch() ? '<p class="muted small">Mit Gemini-Schlüssel in den Einstellungen sucht die App automatisch ein passendes Video.</p>' : ''}
+    ${facts([ex.defaults && ['Empfehlung', `${esc(ex.defaults.sets)} × ${esc(ex.defaults.reps)}`], ex.defaults && ['Pause', `${esc(ex.defaults.rest)}<span class="unit"> s</span>`], ex.equipment && ['Gerät', esc(ex.equipment)]])}
+    ${ex.byCoach ? '<p class="muted small">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : ''}
 
     ${safetyHtml(ex)}
     ${ex.setup ? `<h3>Ausgangsposition</h3><p>${esc(ex.setup)}</p>` : ''}
     ${ex.steps?.length ? `<h3>Ausführung</h3><ol class="steps">${ex.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
     ${ex.cues?.length ? `<h3>Darauf achten</h3><ul class="ticks">${ex.cues.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
     ${ex.mistakes?.length ? `<h3>Häufige Fehler</h3><ul class="ticks bad">${ex.mistakes.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
-    ${ex.defaults ? `<div class="facts"><div><div class="pl">Start-Empfehlung</div><div class="pv big">${esc(ex.defaults.sets)} × ${esc(ex.defaults.reps)}</div></div><div><div class="pl">Pause</div><div class="pv big">${esc(ex.defaults.rest)}<span class="unit"> s</span></div></div></div>` : ''}
 
-    <h3>Eigenes Video</h3>
-    <div class="row" style="gap:0"><input id="vid-url" class="grow" style="border-right:0" placeholder="YouTube-Link einfügen" value="${esc(get().videos[ex.id] || '')}">
-    <button style="align-self:stretch" data-action="save-video" data-id="${ex.id}">Speichern</button></div>
-    <p class="muted small">Ein gespeicherter Link wird hier direkt eingebettet. Leer speichern stellt das Standardvideo wieder her. Videos starten mit doppelter Geschwindigkeit (im Player änderbar).</p>
-    ${ex.custom ? `<div class="btn-row" style="margin-top:14px"><button data-action="edit-custom" data-id="${ex.id}">Bearbeiten</button><button class="danger" data-action="del-custom" data-id="${ex.id}">Löschen</button></div>` : ''}
-    ${ex.custom && ex.photo && !ex.imageUrl ? `<p class="muted small" style="margin-top:16px">Foto automatisch zugeordnet, aus free-exercise-db (Public Domain). <a href="#" data-action="drop-photo" data-id="${ex.id}">Foto passt nicht</a></p>` : ''}
-    ${ex.custom ? (ex.byCoach ? '<p class="muted small" style="margin-top:16px">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : '') : ex.img.startsWith('3d/') ? '' : '<p class="muted small" style="margin-top:16px">Bilder: free-exercise-db (Public Domain).</p>'}
-    <p class="muted small">Körperkarte: js-rich-body-highlighter (MIT-Lizenz).${mo ? ' 3D-Muskelmodell: BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan (vereinfacht und animiert).' : ''}</p>`);
+    <h3>Video</h3>
+    ${!vId && videos.isSearching(ex.id) ? '<p class="note" data-video-wait>Suche passendes Video …</p>' : ''}
+    ${vId ? `<div class="video"><div data-yt="${vId}"></div></div>` : ''}
+    ${!vId && !videos.canSearch() ? '<p class="muted small">Mit Gemini-Schlüssel in den Einstellungen sucht die App automatisch ein passendes Video.</p>' : ''}
+    <div class="btn-row"><a class="btn yt" href="${esc(vid || youtubeSearchUrl(ex))}" target="_blank" rel="noopener">${vid ? 'In YouTube öffnen' : 'Auf YouTube suchen'}</a></div>
+
+    <div class="more">
+    ${section('muskeln', 'Muskeln', (ex.primary || []).filter(m => MUSCLES[m]).map(m => MUSCLES[m].split(' (')[0]).join(', '), `${anatomyHtml(ex)}
+      ${facts([ex.level && ['Niveau', esc(ex.level)], ex.pattern && ['Muster', esc(PATTERNS[ex.pattern]?.name)]])}`)}
+    ${section('video', 'Video ändern', '', `
+      <div class="row" style="gap:0"><input id="vid-url" class="grow" style="border-right:0" placeholder="YouTube-Link einfügen" value="${esc(get().videos[ex.id] || '')}">
+      <button style="align-self:stretch" data-action="save-video" data-id="${ex.id}">Speichern</button></div>
+      <p class="muted small">Ein gespeicherter Link wird hier direkt eingebettet. Leer speichern stellt das Standardvideo wieder her. Videos starten mit doppelter Geschwindigkeit (im Player änderbar).</p>
+      ${vId && videos.canSearch() ? `<button class="small" data-action="other-video" data-id="${ex.id}" ${videos.isSearching(ex.id) ? 'disabled' : ''}>${videos.isSearching(ex.id) ? 'Suche läuft …' : 'Anderes Video suchen'}</button>` : ''}`)}
+    ${section('quellen', 'Bildquellen', '', `
+      ${ex.custom && ex.photo && !ex.imageUrl ? `<p class="muted small">Foto automatisch zugeordnet, aus free-exercise-db (Public Domain). <a href="#" data-action="drop-photo" data-id="${ex.id}">Foto passt nicht</a></p>` : ''}
+      ${ex.custom || ex.img.startsWith('3d/') ? '' : '<p class="muted small">Bilder: free-exercise-db (Public Domain).</p>'}
+      <p class="muted small">Körperkarte: js-rich-body-highlighter (MIT-Lizenz).${mo ? ' 3D-Muskelmodell: BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan (vereinfacht und animiert).' : ''}</p>`)}
+    </div>
+    ${ex.custom ? `<div class="btn-row" style="margin-top:14px"><button data-action="edit-custom" data-id="${ex.id}">Bearbeiten</button><button class="danger" data-action="del-custom" data-id="${ex.id}">Löschen</button></div>` : ''}`);
+  $modal.querySelectorAll('.more > details').forEach(d => d.addEventListener('toggle', () => { d.open ? detailOpen.keys.add(d.dataset.sec) : detailOpen.keys.delete(d.dataset.sec); }));
   initBodyMap($modal);
   const m3d = $modal.querySelector('.m3d');
   if (running) { running.classList.remove('off'); m3d.replaceWith(running); } else if (m3d && view3d) mountModel(m3d, ex);

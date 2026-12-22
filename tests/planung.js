@@ -101,6 +101,14 @@ const T = {
     const pr = (await S(p)).profile; ok('Profil gespeichert', pr.days === '3 Tage' && pr.age === '31' && pr.weight === '72.5' && !pr.height && pr.pains === 'Unterer Rücken, Schulter' && pr.goal === 'Stärker werden' && pr.level === 'Mittel', JSON.stringify(pr)); ok('kein Überstand', await wide(p) <= 0);
     await p.click('.modal .big[data-action=close]'); await p.click('[data-tab=chat]'); await p.fill('#chat-in', 'Hallo'); await p.click('[data-action=chat-send]'); await p.waitForTimeout(500); ok('Coach kennt die Angaben', /Alter: 31/.test(body) && /72.5 kg/.test(body) && /Unterer Rücken, Schulter. nur links/.test(body) && !/Größe/.test(body)); ok('keine Fehler (Profil)', !pe(a).length, pe(a).join()); await a.done();
   },
+  async detailseite() { // oben das Wichtige, Nachschlagen zum Aufklappen
+    const a = await L.open({ state: L.st() }), p = a.page; await p.click('[data-tab=library]'); await p.click('.lib-item[data-id=goblet_squat]'); await p.waitForTimeout(300);
+    const y = await p.evaluate(() => ['.m3d', '.actions', '.facts', '.safety', '.steps', '.ticks.bad', '.video', '.more'].map(q => Math.round(document.querySelector('.modal ' + q).getBoundingClientRect().top)));
+    ok('Reihenfolge der Detailseite', y.every((v, i) => !i || v > y[i - 1]), y.join()); ok('Knöpfe ohne Scrollen sichtbar', y[1] < await p.evaluate(() => innerHeight), y[1]);
+    ok('Muskeln zu', !(await p.isVisible('.modal .anat'))); await p.click('[data-sec=muskeln] > summary'); ok('Muskeln auf', await p.isVisible('.modal .anat'));
+    await p.click('.modal [data-action=anat-m] >> nth=0'); ok('Muskel zeigt Ursprung', await p.isVisible('.modal .anat-part')); await p.click('.modal [data-action=fav]'); await p.waitForTimeout(100); ok('bleibt offen', await p.isVisible('.modal .anat')); await shot(p, 'detail');
+    await p.click('[data-action=close]'); await p.click('.lib-item[data-id=pullup]'); ok('andere Übung beginnt zu', !(await p.isVisible('.modal .anat'))); ok('keine Fehler (Detail)', !pe(a).length, pe(a).join()); await a.done();
+  },
   async favoriten() {
     const a = await L.open({ state: L.st() }), p = a.page; ok('Plan ohne Favoriten', !/FAVORITEN/i.test(await p.innerText('main')));
     await p.click('[data-tab=library]'); await shot(p, 'favoriten'); ok('Favoriten oben bei den Übungen, nicht doppelt', /^Favoriten · 2/i.test((await p.innerText('.lib-h >> nth=0')).trim()) && (await p.locator('.lib-item[data-id=pullup]').count()) === 1 && (await p.locator('.lib-item').first().getAttribute('data-id')) === 'pullup');
