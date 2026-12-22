@@ -129,7 +129,7 @@ export function setNowPlaying(title, subtitle) {
   if (!('mediaSession' in navigator)) return;
   navigator.mediaSession.metadata = new MediaMetadata({
     title, artist: subtitle, album: 'Trainingsplan',
-    artwork: [{ src: 'icons/symbol-512.png', sizes: '512x512', type: 'image/png' }],
+    artwork: [{ src: 'icons/ruecken-512.png', sizes: '512x512', type: 'image/png' }],
   });
 }
 
