@@ -134,7 +134,7 @@ function renderPlan() {
       const ex = exById(it.exId);
       if (!ex) return '';
       const mate = partner(day.items, i), up = suggestion(it);
-      return `<div class="ex-row ${mate < 0 ? '' : mate > i ? 'ss ss-a' : 'ss ss-b'}" data-uid="${it.uid}" data-swipe="items" data-day="${d.key}">
+      return `<div class="ex-row ${mate < 0 ? '' : mate > i ? 'ss ss-a' : 'ss ss-b'}" data-kind="${kindOf(ex)}" data-uid="${it.uid}" data-swipe="items" data-day="${d.key}">
         <img src="${thumb(ex)}" alt="" loading="lazy" data-action="detail" data-id="${ex.id}">
         <div class="grow" data-action="edit-item" data-day="${d.key}" data-uid="${it.uid}">
           <div class="name">${esc(ex.name)}</div>${it.swap ? `<div class="meta swap">Nur heute statt ${esc(exById(it.swap.exId)?.name || 'der geplanten Übung')}</div>` : ''}
@@ -253,7 +253,7 @@ function welcomeModal() {
 }
 function sportRow(a, dayKey, isToday) {
   const done = isToday && store.sportDone(a);
-  return `<div class="ex-row sport-row" data-swipe="sport" data-day="${dayKey}" data-uid="${a.uid}"><div class="grow" data-action="edit-sport" data-day="${dayKey}" data-uid="${a.uid}">
+  return `<div class="ex-row sport-row" data-kind="sport" data-swipe="sport" data-day="${dayKey}" data-uid="${a.uid}"><div class="grow" data-action="edit-sport" data-day="${dayKey}" data-uid="${a.uid}">
       <div class="name">${esc(sports.sportName(a.id))}</div><div class="meta"><span class="n">${a.min} Min</span> · ${sports.LEVELS[a.level]}</div></div>
     ${isToday ? `<button class="small ${done ? 'on' : ''}" data-action="sport-done" data-day="${dayKey}" data-uid="${a.uid}" aria-pressed="${done}">${done ? '✓ Gemacht' : 'Abhaken'}</button>` : ''}</div>`;
 }
@@ -370,7 +370,7 @@ function addToDay(dayKey, exId) {
 const inGroup = (e, g) => !g || groupsOf(e).includes(g);
 // Favoriten zuerst, danach Übungen, deren Hauptgruppe die gewählte ist (sonst stünde Yoga vor Surf)
 const sorted = (list, g) => favFirst(g ? [...list].sort((a, b) => (groupsOf(b)[0] === g) - (groupsOf(a)[0] === g)) : list);
-// Hauptgruppe einer Übung, bestimmt die Farbe der Karte (Farben: --kind in style.css)
+// Hauptgruppe einer Übung, bestimmt die Farbe der Karte und der Zeile im Plan (Farben: --kind in style.css)
 const kindOf = e => groupsOf(e)[0];
 const groupChips = (attr, cur, colors = false) => [['', 'Alle'], ...Object.entries(GROUPS)].map(([k, v]) => `<button class="${cur === k ? 'on' : ''}" ${attr}="${k}">${colors && k ? `<i class="kind-dot" data-kind="${k}"></i>` : ''}${esc(v)}</button>`).join('');
 const groupLabel = k => GROUPS[k];
@@ -400,7 +400,7 @@ const subChips = (attr, group, cur) => [{ key: '', name: `Alles aus ${groupLabel
 function renderLibrary() {
   $view.innerHTML = `
     <label class="search"><span>Suche</span><input id="lib-q" type="search" placeholder="z. B. Brust Kurzhantel, ohne Geräte" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(libFilter.q)}"></label>
-    <div class="chips groups">${groupChips('data-action="lib-g" data-g', libFilter.group, true).replace(/(?=<button[^>]*data-g="mobility")/, `<button class="${libFilter.group === 'sport' ? 'on' : ''}" data-action="lib-g" data-g="sport">Sport</button>`)}</div>
+    <div class="chips groups">${groupChips('data-action="lib-g" data-g', libFilter.group, true).replace(/(?=<button[^>]*data-g="mobility")/, `<button class="${libFilter.group === 'sport' ? 'on' : ''}" data-action="lib-g" data-g="sport"><i class="kind-dot" data-kind="sport"></i>Sport</button>`)}</div>
     <div class="chips subs" ${libFilter.group === 'sport' ? 'hidden' : ''}>
       ${libFilter.group ? '' : `<button class="${!libFilter.muscle ? 'on' : ''}" data-action="lib-m" data-m="">Alle Muskeln</button>`}
       <button class="${libFilter.muscle === 'fav' ? 'on' : ''}" data-action="lib-m" data-m="fav">★ Favoriten · ${get().favs.length}</button>
@@ -418,7 +418,7 @@ function renderLibrary() {
 function sportRows(q) {
   const t = q.trim().toLowerCase();
   const list = sports.allSports().filter(x => !t || `${x.name} ${x.also} sport`.toLowerCase().includes(t));
-  return list.map(x => `<div class="ex-row sport-row" data-action="sport-day" data-id="${x.id}"><div class="grow"><div class="name">${esc(x.name)}</div>
+  return list.map(x => `<div class="ex-row sport-row" data-kind="sport" data-action="sport-day" data-id="${x.id}"><div class="grow"><div class="name">${esc(x.name)}</div>
     <div class="meta">${Object.entries(x.load).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => esc(MUSCLES[m].split(' (')[0])).join(', ')}</div></div><button aria-label="${esc(x.name)} zu einem Tag hinzufügen">+</button></div>`).join('');
 }
 function renderLibraryList() {

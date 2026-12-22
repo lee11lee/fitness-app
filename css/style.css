@@ -162,7 +162,9 @@ details[open] > summary::after { content: " –"; }
 .day-head input { border-color: transparent; font: 600 17px/1.1 var(--cond); text-transform: uppercase; padding: 3px 4px; }
 .day-head input:focus { border-color: var(--hair-strong); }
 .day-head .cnt { font: 600 10px/1 var(--semi); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); white-space: nowrap; }
-.day .ex-row { padding: 6px 0 6px 38px; border-top: 0; }
+.day .ex-row { margin: 4px 0 0 38px; padding: 0; gap: 8px; min-height: 46px; border-top: 0; }
+.day .ex-row img { width: 56px; height: auto; align-self: stretch; } .day .ex-row .grow { padding: 5px 0; }
+.ex-row[data-kind]:not(.pressed) { background: var(--kind); }
 .day-state { display: flex; align-items: center; gap: 8px; margin: 4px 0 4px 38px; padding: 0 10px; border: 1px solid var(--hair); font: 600 14px/1.2 var(--semi); }
 .day.done .day-state { border-color: var(--accent); color: var(--accent); }
 .day-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0 0; }
@@ -182,11 +184,12 @@ details[open] > summary::after { content: " –"; }
 
 /* Übungen */
 .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 6px; }
-/* Übungsart = Hauptgruppe: --kind tönt den Textblock der Karte, --dot ist dieselbe Farbe heller für die Auswahl oben */
-[data-kind=strength] { --kind: oklch(.31 .029 75); --dot: oklch(.66 .052 75); }
-[data-kind=yoga] { --kind: oklch(.31 .032 305); --dot: oklch(.66 .058 305); }
-[data-kind=surf] { --kind: oklch(.31 .032 225); --dot: oklch(.66 .058 225); }
-[data-kind=mobility] { --kind: oklch(.31 .032 150); --dot: oklch(.66 .058 150); }
+/* Übungsart = Hauptgruppe, dazu Sport: --kind tönt den Textblock der Karte und die Zeile im Plan, --dot ist dieselbe Farbe heller für die Auswahl oben */
+[data-kind=strength] { --kind: oklch(.285 .018 75); --dot: oklch(.64 .04 75); }
+[data-kind=yoga] { --kind: oklch(.285 .022 305); --dot: oklch(.64 .046 305); }
+[data-kind=surf] { --kind: oklch(.285 .02 225); --dot: oklch(.64 .046 225); }
+[data-kind=mobility] { --kind: oklch(.285 .02 150); --dot: oklch(.64 .046 150); }
+[data-kind=sport] { --kind: oklch(.285 .024 8); --dot: oklch(.64 .06 8); }
 .kind-dot { flex: none; width: 9px; height: 9px; background: var(--dot); }
 .chips button.on .kind-dot { outline: 1px solid var(--on-accent); }
 .lib-item { border: 1px solid var(--hair); background: var(--kind, var(--surface)); overflow: hidden; cursor: pointer; display: flex; flex-direction: column; }
@@ -316,8 +319,8 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .warm-row { display: flex; width: calc(100% - 38px); margin: 4px 0 4px 38px; justify-content: flex-start; padding: 8px 10px; border: 1px dashed var(--hair-strong); font: 500 13px/1.2 'Barlow', sans-serif; letter-spacing: 0; text-transform: none; color: var(--ink-dim); }
 .warm-row b { font: 600 15px/1.1 var(--cond); text-transform: uppercase; } .warm-row .chev { margin-left: auto; }
 .prep { padding: 10px 0; } .prep.on .name, .prep.on img { opacity: .5; } .prep button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); } .prep button { min-width: 64px; padding: 9px 10px; }
-.day .ex-row.ss { position: relative; } .day .ex-row.ss::before { content: ""; position: absolute; left: 28px; width: 5px; border: 1px solid var(--accent); border-right: 0; }
-.day .ex-row.ss-a::before { top: 50%; bottom: 0; border-bottom: 0; } .day .ex-row.ss-b::before { top: 0; bottom: 50%; border-top: 0; }
+.day .ex-row.ss { position: relative; } .day .ex-row.ss::before { content: ""; position: absolute; left: -10px; width: 5px; border: 1px solid var(--accent); border-right: 0; }
+.day .ex-row.ss-a::before { top: 50%; bottom: -4px; border-bottom: 0; } .day .ex-row.ss-b::before { top: 0; bottom: 50%; border-top: 0; }
 .wo-fig { margin-top: 12px; cursor: pointer; } .wo-fig .m3d-stage { height: min(27vh, 230px); min-height: 170px; pointer-events: none; }
 .m3d-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .feel { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; flex-wrap: wrap; } .feel .small { flex: 1 0 100%; } .feel button { flex: 1; min-height: 44px; }
@@ -327,7 +330,7 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .short-list button { align-items: flex-start; text-align: left; } .short-list .d { flex: 0 0 64px; }
 .ss-note { color: var(--accent); margin: 4px 0 0; }
 .up { color: var(--ok); white-space: nowrap; } .up-box { border-color: var(--ok); }
-.ex-row .grip { flex: none; padding: 12px 6px 12px 10px; margin: -6px 0; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.ex-row .grip { flex: none; padding: 12px 6px 12px 4px; margin: -6px 0; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .grip svg { pointer-events: none; }
 .ex-row.drag { position: relative; z-index: 5; background: var(--surface-2); outline: 1px solid var(--accent); } body.sorting { -webkit-user-select: none; user-select: none; }
 .plan-foot { display: flex; flex-wrap: wrap; gap: 6px; } .plan-foot button { flex: 1 1 auto; }
@@ -355,7 +358,8 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .cal .sp::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 14px; height: 3px; margin-left: -7px; background: var(--ink); } .cal .tr.sp::after { background: var(--on-accent); }
 .cal-key i { display: inline-block; width: 10px; height: 10px; margin: 0 5px 0 10px; } .cal-key i:first-child { margin-left: 0; } .cal-key .tr { background: var(--accent); } .cal-key .sp { height: 3px; width: 14px; vertical-align: 3px; background: var(--ink); }
 .rev-ex { padding: 7px 0; border-top: 1px solid var(--hair); cursor: pointer; } .rev-ex b { display: block; font: 600 16px/1.2 var(--cond); text-transform: uppercase; }
-.sport-row .name::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--accent); vertical-align: 1px; }
+.sport-row .name::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--dot); vertical-align: 1px; }
+.sport-row { margin-top: 4px; padding: 7px 8px 7px 10px; border-top: 0; } .day .sport-row { padding: 0 8px 0 10px; }
 .sport-row button { flex: none; padding: 7px 10px; } .sport-row button.on { color: var(--accent); border-color: var(--accent); }
 .muscle-pick { display: flex; flex-wrap: wrap; gap: 6px; } .muscle-pick label { position: relative; } .muscle-pick input { position: absolute; inset: 0; opacity: 0; }
 .muscle-pick span { display: block; padding: 9px 11px; border: 1px solid var(--hair-strong); font: 600 13.5px/1 var(--semi); } .muscle-pick input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
