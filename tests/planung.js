@@ -101,6 +101,16 @@ const T = {
     await spaeter(5); s = await S(p); ok('Lange weg: leer, aber nichts gelöscht', !s.days.mo.items.length && Object.values(s.weeks).filter(w => Object.values(w).some(d => d.items.length)).length === 3); ok('Ältere Woche als Vorlage', /WOCHE AB .* KOPIEREN/i.test(await p.innerText('main')));
     await p.click('[data-action=plan-coach]'); ok('Coach ohne Schlüssel: Nachricht liegt bereit', /gemeinsam die Woche/.test(await p.inputValue('#chat-in'))); ok('keine Fehler (Wochen)', !pe(a).length && await wide(p) <= 0, pe(a).join()); await a.done();
   },
+  async verschieben() {
+    const st = L.st(); st.days.mi.sport = [{ uid: 'sp', id: 'swim', min: 30, level: 1 }]; st.days.mi.warmup = ['open_book']; st.days.fr = { title: 'Beine', items: [L.it('rdl', 'x')] };
+    const a = await L.open({ state: st }), p = a.page, ids = d => d.items.map(i => i.uid).join(''), open = async () => { await p.click('[data-action=day-more][data-day=mi]'); await p.click('[data-action=move-day]'); };
+    await open(); ok('Nur Tage ab heute zur Wahl', (await p.locator('[data-action=move-to]').count()) === 4); await shot(p, 'verschieben'); await p.click('[data-to=do]'); let s = await S(p);
+    ok('Tag verschoben, mit Sport und Aufwärmen', ids(s.days.do) === 'abc' && s.days.do.sport.length === 1 && s.days.do.warmup.length === 1 && s.days.do.title === 'Ganzkörper' && !s.days.mi.items.length && !s.days.mi.sport.length && s.days.mi.title === 'Ruhetag');
+    await p.click('.toast.undo button'); s = await S(p); ok('Verschieben rückgängig', ids(s.days.mi) === 'abc' && !s.days.do.items.length);
+    await open(); await p.click('[data-to=fr]'); s = await S(p); ok('Belegter Tag tauscht', ids(s.days.fr) === 'abc' && ids(s.days.mi) === 'x' && s.days.mi.title === 'Beine');
+    await open(); await p.click('.week-pick [data-n="1"]'); ok('Nächste Woche: alle Tage', (await p.locator('[data-action=move-to]').count()) === 7); await p.click('[data-to=mo]'); s = await S(p); ok('In die nächste Woche verschoben', ids(Object.values(s.weeks)[0].mo) === 'x' && !s.days.mi.items.length);
+    ok('keine Fehler (Verschieben)', !pe(a).length && await wide(p) <= 0, pe(a).join()); await a.done();
+  },
   async sortieren() {
     const st = L.st(); st.days[L.tk].items.push(L.it('pushup', 'd')); // Hoher Bildschirm: Am Rand scrollt die Liste mit, dann hinge das Ergebnis vom Tempo des Rechners ab
     const a = await L.open({ state: st, ctx: { viewport: { width: 390, height: 1400 } } }), p = a.page; const order = async () => (await S(p)).days[L.tk].items.map(i => i.uid).join('');
