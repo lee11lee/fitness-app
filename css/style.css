@@ -158,6 +158,8 @@ details[open] summary::after { content: " –"; }
 .day-head input:focus { border-color: var(--hair-strong); }
 .day-head .cnt { font: 600 10px/1 var(--semi); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); white-space: nowrap; }
 .day .ex-row { padding: 6px 0 6px 38px; border-top: 0; }
+.day-state { display: flex; align-items: center; gap: 8px; margin: 4px 0 4px 38px; padding: 0 10px; border: 1px solid var(--hair); font: 600 14px/1.2 var(--semi); }
+.day.done .day-state { border-color: var(--accent); color: var(--accent); }
 .day-foot { display: flex; align-items: center; gap: 6px; padding: 4px 0 0 38px; }
 .day-foot button { padding: 6px 10px; font-size: 13.5px; }
 .day-foot .grow { display: none; }

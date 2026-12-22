@@ -137,6 +137,12 @@ export function dayProgress(dayKey) {
   }
   return { done, sets: done.reduce((a, b) => a + b, 0), total: items.reduce((n, _, i) => n + max(i), 0) };
 }
+// Heutige Sätze eines Plantags löschen. Alte Einträge ohne Tagesangabe gehören dazu, wenn die Übung im Plan steht.
+export function resetToday(dayKey) {
+  const ids = new Set(state.days[dayKey].items.map(it => it.exId));
+  const gone = new Set(setsToday().filter(l => (l.day ? l.day === dayKey : ids.has(l.exId))));
+  update(s => { s.log = s.log.filter(l => !gone.has(l)); });
+}
 export function lastLog(exId) {
   for (let i = state.log.length - 1; i >= 0; i--) if (state.log[i].exId === exId) return state.log[i];
   return null;
