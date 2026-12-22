@@ -1,6 +1,8 @@
-import { MUSCLES, PATTERNS, imgUrls as ownImgUrls, youtubeSearchUrl } from './exercises.js';
+import { MUSCLES, PATTERNS, GROUPS, groupsOf, imgUrls as ownImgUrls, youtubeSearchUrl } from './exercises.js';
 import { anatomyHtml, initBodyMap, handleBodyMapAction } from './bodymap.js';
 import { motionFor } from './motions3d-coach.js';
+import './motions3d-flow.js';
+import { safetyFor } from './safety.js';
 import * as store from './store.js';
 import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, setsToday, dayProgress, resetToday, uid, isFav, toggleFav } from './store.js';
 import { analyze, fmt, planAsText } from './analysis.js';
@@ -31,7 +33,8 @@ const favFirst = list => [...list.filter(e => isFav(e.id)), ...list.filter(e => 
 const weightTxt = w => (Number(w) ? `${fmt(Number(w))} kg` : 'Körpergewicht');
 
 let tab = location.hash.slice(1) || 'plan';
-let libFilter = { q: '', muscle: '' };
+let libFilter = { q: '', muscle: '', group: '' };
+let pickGroup = '';
 let session = null;      // laufendes Training
 let pendingProposal = null;
 let streamingText = '';
@@ -146,18 +149,21 @@ function editItemModal(dayKey, itemUid) {
 function pickerModal(dayKey, swapUid) {
   openModal(swapUid ? 'Übung tauschen' : 'Übung hinzufügen', `
     <label class="search"><span>Suche</span><input id="pick-q" placeholder="Name oder Muskel" autocomplete="off"></label>
+    <div class="chips groups" id="pick-groups"></div>
     <button style="width:100%" data-action="new-custom" data-day="${dayKey}">+ Eigene Übung anlegen</button>
     <div id="pick-list" style="margin-top:8px"></div>`);
   const list = () => {
     const q = document.getElementById('pick-q').value.toLowerCase();
-    document.getElementById('pick-list').innerHTML = favFirst(allExercises())
-      .filter(e => !q || (e.name + ' ' + (e.primary || []).map(m => MUSCLES[m]).join(' ')).toLowerCase().includes(q))
+    document.getElementById('pick-list').innerHTML = sorted(allExercises(), pickGroup)
+      .filter(e => inGroup(e, pickGroup) && (!q || (e.name + ' ' + (e.primary || []).map(m => MUSCLES[m]).join(' ')).toLowerCase().includes(q)))
       .map(e => `<div class="ex-row" data-action="pick" data-day="${dayKey}" data-id="${e.id}" data-swap="${swapUid || ''}">
         <img src="${thumb(e)}" loading="lazy"><div class="grow"><div class="name">${esc(e.name)}${isFav(e.id) ? ' <span style="color:var(--accent)">★</span>' : ''}</div>
         <div class="meta">${(e.primary || []).map(m => MUSCLES[m]).join(', ')}</div></div></div>`).join('');
   };
+  const groups = () => { document.getElementById('pick-groups').innerHTML = groupChips('data-pick-group', pickGroup); };
   document.getElementById('pick-q').addEventListener('input', list);
-  list();
+  document.getElementById('pick-groups').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pickGroup = b.dataset.pickGroup; groups(); list(); } });
+  groups(); list();
 }
 
 function addToDay(dayKey, exId) {
@@ -166,15 +172,21 @@ function addToDay(dayKey, exId) {
 }
 
 // ---------------------------------------------------------------- Übungen
+const inGroup = (e, g) => !g || groupsOf(e).includes(g);
+// Favoriten zuerst, danach Übungen, deren Hauptgruppe die gewählte ist (sonst stünde Yoga vor Surf)
+const sorted = (list, g) => favFirst(g ? [...list].sort((a, b) => (groupsOf(b)[0] === g) - (groupsOf(a)[0] === g)) : list);
+const groupChips = (attr, cur) => [['', 'Alle'], ...Object.entries(GROUPS)].map(([k, v]) => `<button class="${cur === k ? 'on' : ''}" ${attr}="${k}">${esc(v)}</button>`).join('');
 function renderLibrary() {
   const q = libFilter.q.toLowerCase();
-  const list = favFirst(allExercises()).filter(e =>
+  const list = sorted(allExercises(), libFilter.group).filter(e =>
+    inGroup(e, libFilter.group) &&
     (!libFilter.muscle || (libFilter.muscle === 'fav' ? isFav(e.id) : (e.primary || []).includes(libFilter.muscle))) &&
     (!q || (e.name + ' ' + (e.equipment || '')).toLowerCase().includes(q)));
   $view.innerHTML = `
     <label class="search"><span>Suche</span><input id="lib-q" placeholder="Übung oder Gerät" value="${esc(libFilter.q)}"></label>
+    <div class="chips groups">${groupChips('data-action="lib-g" data-g', libFilter.group)}</div>
     <div class="chips">
-      <button class="${!libFilter.muscle ? 'on' : ''}" data-action="lib-m" data-m="">Alle</button>
+      <button class="${!libFilter.muscle ? 'on' : ''}" data-action="lib-m" data-m="">Alle Muskeln</button>
       <button class="${libFilter.muscle === 'fav' ? 'on' : ''}" data-action="lib-m" data-m="fav">★ Favoriten · ${get().favs.length}</button>
       ${Object.entries(MUSCLES).map(([k, v]) => `<button class="${libFilter.muscle === k ? 'on' : ''}" data-action="lib-m" data-m="${k}">${esc(v.split(' (')[0])}</button>`).join('')}
     </div>
@@ -198,6 +210,12 @@ function mountModel(box, ex) {
   box.dataset.mounted = '1';
   import('./muscle3d.js').then(m => m.mount3d(box, ex)).then(c => { box.ctl = c; })
     .catch(e => { console.warn(e); box.innerHTML = '<p class="muted small" style="padding:10px">Das 3D-Muskelmodell läuft auf diesem Gerät nicht.</p>'; });
+}
+
+// Was anspannen, wie den Rücken halten: steht bei jeder Übung vor der Ausführung
+function safetyHtml(ex) {
+  const s = safetyFor(ex);
+  return `<h3>Körperspannung und Rücken</h3><dl class="safety"><dt>Anspannen</dt><dd>${esc(s.tense)}</dd><dt>Rücken</dt><dd>${esc(s.back)}</dd></dl>`;
 }
 
 function detailModal(id) {
@@ -254,6 +272,7 @@ function detailModal(id) {
     ${videos.canSearch() ? `<button class="small" data-action="other-video" data-id="${ex.id}" ${videos.isSearching(ex.id) ? 'disabled' : ''}>${videos.isSearching(ex.id) ? 'Suche läuft …' : 'Anderes Video suchen'}</button>` : ''}` : ''}
     ${!vId && !videos.canSearch() ? '<p class="muted small">Mit Gemini-Schlüssel in den Einstellungen sucht die App automatisch ein passendes Video.</p>' : ''}
 
+    ${safetyHtml(ex)}
     ${ex.setup ? `<h3>Ausgangsposition</h3><p>${esc(ex.setup)}</p>` : ''}
     ${ex.steps?.length ? `<h3>Ausführung</h3><ol class="steps">${ex.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
     ${ex.cues?.length ? `<h3>Darauf achten</h3><ul class="ticks">${ex.cues.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
@@ -266,7 +285,7 @@ function detailModal(id) {
     <p class="muted small">Ein gespeicherter Link wird hier direkt eingebettet. Leer speichern stellt das Standardvideo wieder her. Videos starten mit doppelter Geschwindigkeit (im Player änderbar).</p>
     ${ex.custom ? `<div class="btn-row" style="margin-top:14px"><button data-action="edit-custom" data-id="${ex.id}">Bearbeiten</button><button class="danger" data-action="del-custom" data-id="${ex.id}">Löschen</button></div>` : ''}
     ${ex.custom && ex.photo && !ex.imageUrl ? `<p class="muted small" style="margin-top:16px">Foto automatisch zugeordnet, aus free-exercise-db (Public Domain). <a href="#" data-action="drop-photo" data-id="${ex.id}">Foto passt nicht</a></p>` : ''}
-    ${ex.custom ? (ex.byCoach ? '<p class="muted small" style="margin-top:16px">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : '') : '<p class="muted small" style="margin-top:16px">Bilder: free-exercise-db (Public Domain).</p>'}
+    ${ex.custom ? (ex.byCoach ? '<p class="muted small" style="margin-top:16px">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : '') : ex.img.startsWith('3d/') ? '' : '<p class="muted small" style="margin-top:16px">Bilder: free-exercise-db (Public Domain).</p>'}
     <p class="muted small">Körperkarte: js-rich-body-highlighter (MIT-Lizenz).${mo ? ' 3D-Muskelmodell: BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan (vereinfacht und animiert).' : ''}</p>`);
   initBodyMap($modal);
   const m3d = $modal.querySelector('.m3d');
@@ -317,6 +336,9 @@ function customModal(id, dayKey) {
     <label class="f"><span>Ausrüstung</span><input id="c-eq" value="${esc(ex.equipment)}"></label>
     <label class="f"><span>Hauptmuskeln</span><select id="c-prim" multiple size="6">${Object.entries(MUSCLES).map(([k, v]) => `<option value="${k}" ${ex.primary.includes(k) ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
     <label class="f"><span>Bewegungsmuster</span><select id="c-pat"><option value="">– keins –</option>${Object.entries(PATTERNS).map(([k, v]) => `<option value="${k}" ${ex.pattern === k ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
+    <label class="f"><span>Untergruppe</span><select id="c-group"><option value="">Automatisch am Namen erkennen</option>${Object.entries(GROUPS).map(([k, v]) => `<option value="${k}" ${ex.groups?.[0] === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+    <label class="f"><span>Was anspannen? (leer = automatisch)</span><textarea id="c-tense" rows="2" placeholder="z. B. Bauch und Gesäß fest anspannen.">${esc(ex.tense || '')}</textarea></label>
+    <label class="f"><span>Wie den Rücken halten? (leer = automatisch)</span><textarea id="c-back" rows="2" placeholder="z. B. Rücken gerade, kein Hohlkreuz.">${esc(ex.back || '')}</textarea></label>
     <label class="f"><span>Ausgangsposition</span><textarea id="c-setup" rows="2">${esc(ex.setup)}</textarea></label>
     <label class="f"><span>Warum so? (welcher Muskel zieht wohin)</span><textarea id="c-why" rows="2" placeholder="z. B. Der Bizeps setzt an der Speiche an, darum Handfläche nach oben drehen.">${esc(ex.why || '')}</textarea></label>
     <label class="f"><span>Ausführung (ein Schritt pro Zeile)</span><textarea id="c-steps" rows="4">${esc(ex.steps.join('\n'))}</textarea></label>
@@ -520,11 +542,14 @@ const spokenReps = r => String(r).replace(/(\d+)\s*-\s*(\d+)/, '$1 bis $2').repl
 function guideText(ex) {
   if (ex.audio) { // eigene Ansagetexte beginnen oft mit dem Namen: den nicht doppelt sagen
     const m = /^([^.!?]{1,40})[.!?]\s+/.exec(ex.audio);
-    return m && ex.name.toLowerCase().includes(m[1].trim().toLowerCase()) ? ex.audio.slice(m[0].length) : ex.audio;
+    return `${m && ex.name.toLowerCase().includes(m[1].trim().toLowerCase()) ? ex.audio.slice(m[0].length) : ex.audio} ${safetyText(ex)}`;
   }
-  return `${ex.setup || ''} ${ex.cues?.length ? 'Achte darauf: ' + ex.cues.slice(0, 2).join(' ') : ''}`.trim();
+  return `${ex.setup || ''} ${ex.cues?.length ? 'Achte darauf: ' + ex.cues.slice(0, 2).join(' ') : ''} ${safetyText(ex)}`.trim();
 }
-function introText(ex) { return ex.audio || `${ex.name}. ${guideText(ex)}`; }
+// Gesprochen nur der jeweils erste Satz, damit die Ansage kurz bleibt
+const firstSentence = t => (/^.*?[.!?](?=\s|$)/.exec(t) || [t])[0];
+function safetyText(ex) { const s = safetyFor(ex); return `${firstSentence(s.tense)} ${firstSentence(s.back)}`; }
+function introText(ex) { return `${ex.name}. ${guideText(ex)}`; }
 
 // at: wann der Satz fertig war (per Siri evtl. etwas früher als jetzt)
 function setDone(at = Date.now()) {
@@ -976,6 +1001,7 @@ document.addEventListener('click', e => {
       break;
     }
     case 'clear-plan': if (confirm('Alle Übungen aus dem Wochenplan entfernen? Favoriten und Verlauf bleiben.')) { update(s => { for (const k in s.days) s.days[k] = { title: 'Ruhetag', items: [] }; }); render(); } break;
+    case 'lib-g': libFilter.group = d.g; renderLibrary(); break;
     case 'lib-m': libFilter.muscle = d.m; renderLibrary(); break;
     case 'speak': audio.unlock(); { const ex = exById(d.id); audio.speak(introText(ex)); } break;
     case 'add-from-detail': addFromDetailModal(d.id); break;
@@ -990,11 +1016,14 @@ document.addEventListener('click', e => {
       const name = document.getElementById('c-name').value.trim();
       if (!name) return toast('Name fehlt');
       const lines = id => document.getElementById(id).value.split('\n').map(x => x.trim()).filter(Boolean);
+      const group = document.getElementById('c-group').value;
       const ex = {
         ...(old || {}), id: d.id || 'c_' + uid(), custom: true, name,
         equipment: document.getElementById('c-eq').value, level: old?.level || '',
         primary: [...document.getElementById('c-prim').selectedOptions].map(o => o.value), secondary: old?.secondary || [],
         pattern: document.getElementById('c-pat').value || null,
+        groups: group && group === old?.groups?.[0] ? old.groups : group ? [group] : [],
+        tense: document.getElementById('c-tense').value.trim(), back: document.getElementById('c-back').value.trim(),
         why: document.getElementById('c-why').value.trim(), setup: document.getElementById('c-setup').value, steps: lines('c-steps'), cues: lines('c-cues'), mistakes: old?.mistakes || [],
         audio: document.getElementById('c-audio').value, imageUrl: document.getElementById('c-img').value.trim(), video: document.getElementById('c-vid').value.trim(),
         photo: old?.name === name ? old.photo : null, // neuer Name: neu zuordnen
@@ -1061,6 +1090,8 @@ function no3dText() {
   const list = no3d().map((ex, i) => [
     `${i + 1}. ${ex.name}${ex.en ? ` (${ex.en})` : ''}`,
     ex.equipment && `Ausrüstung: ${ex.equipment}`,
+    `Anspannen: ${safetyFor(ex).tense}`,
+    `Rücken: ${safetyFor(ex).back}`,
     ex.setup && `Ausgangsposition: ${ex.setup}`,
     ex.steps?.length && `Ablauf: ${ex.steps.join(' ')}`,
     ex.video && `Video: ${ex.video}`,

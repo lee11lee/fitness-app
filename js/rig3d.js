@@ -200,6 +200,13 @@ export function lerpPose(a, b, t) {
   }
   return t < 0.5 ? a : b;
 }
+// Fehlende Angaben ausfüllen, sonst übernimmt der Übergang den Wert der anderen Haltung
+const O3 = [0, 0, 0];
+const fill = p => {
+  const o = { ...p, root: { p: O3, r: O3, ...p.root }, spine: p.spine || O3, neck: p.neck || O3 };
+  if (p.arm) o.arm = Object.fromEntries(Object.entries(p.arm).map(([sd, a]) => [sd, { f: 'w', shrug: 0, pro: 0, ...a }]));
+  return o;
+};
 export const ease = x => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 // Bewegung: keys = [{ d: Dauer s, label, pose }], wiederholt; Zeit t in [0,1). Während d geht es von der vorigen Haltung in pose dieses Schrittes.
 export function sample(motion, t) {
@@ -207,7 +214,7 @@ export function sample(motion, t) {
   let x = (t % 1) * tot;
   for (let i = 0; i < ks.length; i++) {
     const k = ks[i], p = ks[(i + ks.length - 1) % ks.length];
-    if (x <= k.d) return { pose: lerpPose(p.pose, k.pose, ease(x / k.d)), label: k.label, effort: k.effort ?? 0.5 };
+    if (x <= k.d) return { pose: lerpPose(fill(p.pose), fill(k.pose), ease(x / k.d)), label: k.label, effort: k.effort ?? 0.5 };
     x -= k.d;
   }
   return { pose: ks[0].pose, label: ks[0].label };

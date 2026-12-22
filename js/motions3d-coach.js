@@ -4,7 +4,8 @@ import { MOTIONS3D, PEL, AN, GH, HIP, place, onBall, FOOT, STAND } from './motio
 
 const X_ = [1, 0, 0], Y_ = [0, 1, 0], Z_ = [0, 0, 1];
 const KN = [0, -66, 416]; // Knie im Stand
-const C = {};
+export const COACH3D = {};
+const C = COACH3D;
 
 // ---------- Seitenlage auf der rechten Seite (Kopf nach −x, Gesicht nach −y) ----------
 const SIDE = [0, -90, 0];
@@ -307,8 +308,11 @@ const NAMES = [
 
 // Bewegung zu einer Übung: eingebaute über die ID, eigene über den Namen. null = kein 3D-Modell.
 export function motionFor(ex) {
-  if (MOTIONS3D[ex.id]) return MOTIONS3D[ex.id];
+  return MOTIONS3D[ex.id] || C[motionKey(ex)] || null;
+}
+// Name der Bewegung in COACH3D, die zum Übungsnamen passt
+export function motionKey(ex) {
   const names = [ex.en, ex.name].filter(Boolean).map(s => s.toLowerCase());
   const hit = NAMES.find(([re]) => names.some(n => re.test(n)));
-  return hit ? C[hit[1]] : null;
+  return hit ? hit[1] : null;
 }

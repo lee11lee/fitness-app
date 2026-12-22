@@ -142,6 +142,7 @@ details[open] summary::after { content: " –"; }
 .chips::-webkit-scrollbar { display: none; }
 .chips button { white-space: nowrap; padding: 6px 10px; font: 600 13.5px/1 var(--semi); letter-spacing: .02em; text-transform: none; flex: none; }
 .chips button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chips.groups { margin-bottom: 8px; }
 .search { display: flex; align-items: center; gap: 10px; border: 1px dashed var(--hair-strong); padding: 0 12px; margin-bottom: 10px; }
 .search span { font: 600 10.5px/1 var(--semi); letter-spacing: .18em; text-transform: uppercase; color: var(--ink-dim); }
 .search input { border: 0; padding: 9px 0; }
@@ -237,6 +238,9 @@ details[open] summary::after { content: " –"; }
 .facts > div.fill .pv { color: var(--on-accent); }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 12px 0; }
 .actions .wide { grid-column: 1 / -1; }
+dl.safety { margin: 6px 0 12px; border: 1px solid var(--accent); padding: 2px 12px 10px; }
+dl.safety dt { font: 600 10.5px/1.2 var(--semi); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); margin-top: 10px; }
+dl.safety dd { margin: 3px 0 0; }
 ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 6px 0; }
 ol.steps li { counter-increment: s; position: relative; padding: 8px 0 8px 34px; border-bottom: 1px solid var(--hair); }
 ol.steps li:last-child { border-bottom: 0; }
