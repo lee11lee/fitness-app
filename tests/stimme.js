@@ -1,7 +1,7 @@
-// Sprechtempo der Gemini-Stimme: Einstellung, Abspieltempo, kein neuer Abruf, Pieptöne normal schnell
+// Gemini-Stimme: Sprechtempo (Einstellung, kein neuer Abruf, Pieptöne normal schnell) und Ansagen im Voraus
 const L=require('./lib');let bad=0;const ok=(n,c,x='')=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',n,c?'':x)};
 const S=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('fitnessapp.v1')));
-(async()=>{const a=await L.open({state:L.st({settings:{geminiKey:'test',bgTimer:false,welcomed:true}}),net:true}),p=a.page;let calls=0;
+const tempo=async()=>{const a=await L.open({state:L.st({settings:{geminiKey:'test',bgTimer:false,welcomed:true}}),net:true}),p=a.page;let calls=0;
 const pcm=Buffer.alloc(24000*2*2);for(let i=0;i<48000;i++)pcm.writeInt16LE(Math.round(8000*Math.sin(i/20)),i*2); // 2 s Ton
 await a.c.route(u=>!u.hostname.includes('localhost'),r=>{if(!/tts/.test(r.request().url()+r.request().postData()))return r.abort();calls++;return r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({audio:{mimeType:'audio/l16;rate=24000',data:pcm.toString('base64')}})})});
 await p.evaluate(()=>{window.plays=[];const o=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){const x={t:performance.now()};plays.push(x);this.addEventListener('playing',()=>{x.t=performance.now();x.rate=this.playbackRate;x.pitch=this.preservesPitch},{once:true});this.addEventListener('ended',()=>{x.ms=performance.now()-x.t},{once:true});return o.call(this)}});
@@ -16,4 +16,15 @@ await p.evaluate(()=>import('./js/audio.js').then(m=>m.speak('Satz 2, 8 Wiederho
 await p.reload();await p.waitForTimeout(500);await p.click('[data-action=settings]');ok('nach Neustart noch da',await p.inputValue('#s-rate')==='2');
 await p.evaluate(()=>{const k='fitnessapp.v1',s=JSON.parse(localStorage.getItem(k));s.settings.speechRate='quatsch';localStorage.setItem(k,JSON.stringify(s))});await p.reload();await p.waitForTimeout(500);await p.click('[data-action=settings]');ok('kaputter Wert: Normal',await p.inputValue('#s-rate')==='1');
 const e=a.errs.filter(e=>/^PE|Content Security/.test(e)&&!/Access is denied/.test(e));ok('keine Fehler',!e.length,e.join());
-await a.done();console.log(bad?bad+' FEHLER':'ALLES OK');process.exit(bad?1:0)})();
+await a.done()};
+// Ansagen sind fertig, bevor sie gebraucht werden, und keine wird doppelt angefragt
+const voraus=async()=>{const st=L.st({settings:{geminiKey:'test',bgTimer:false,audioIntro:true,welcomed:true}});st.days[L.tk].items=[L.it('goblet_squat','a',1,'8',20),L.it('db_row','c',2,'10',18)];
+const a=await L.open({state:st,net:true}),p=a.page,asked=[],data=Buffer.alloc(4800,1).toString('base64');
+await a.c.route(u=>!u.hostname.includes('localhost'),async r=>{const b=r.request().postData()||'';if(!/tts/.test(r.request().url()+b))return r.abort();asked.push(JSON.parse(b).input?.[0].content[0].text);await new Promise(f=>setTimeout(f,300));return r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({audio:{mimeType:'audio/l16;rate=24000',data}})}).catch(()=>{})});
+await p.click('[data-tab=workout]');await p.waitForTimeout(150);ok('erste Ansage schon vor dem Start',asked.length===1&&/^Jetzt: .*20 Kilo/.test(asked[0]),JSON.stringify(asked));
+await p.click(`[data-action=start][data-day=${L.tk}]`);await p.waitForTimeout(2500);const jetzt=asked.filter(t=>/^Jetzt/.test(t));ok('je Übung eine Fassung, nichts doppelt',jetzt.length===2&&new Set(asked).size===asked.length,JSON.stringify(asked));
+await p.evaluate(()=>{const o=HTMLMediaElement.prototype.play;window.n=0;HTMLMediaElement.prototype.play=function(){n++;return o.call(this)}});
+await p.click('[data-action=set-done]');await p.waitForTimeout(600);await p.click('[data-action=rest-skip]');await p.waitForTimeout(600);
+await p.fill('#wo-weight','22');await p.click('[data-action=set-done]');await p.waitForTimeout(600);let k=asked.length;await p.click('[data-action=rest-skip]');await p.waitForTimeout(500);ok('nach der Pause kein Warten auf Gemini',asked.length===k,JSON.stringify(asked.slice(k)));
+ok('nie doppelt',new Set(asked).size===asked.length,JSON.stringify(asked));const e=a.errs.filter(e=>/^PE|Content Security/.test(e)&&!/Access is denied/.test(e));ok('keine Fehler (voraus)',!e.length,e.join());await a.done()};
+(async()=>{for(const f of [tempo,voraus])await f().catch(e=>{bad++;console.log('FAIL',e.message.slice(0,500))});console.log(bad?bad+' FEHLER':'ALLES OK');process.exit(bad?1:0)})();

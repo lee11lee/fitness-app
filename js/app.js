@@ -740,6 +740,7 @@ function renderWorkout() {
   syncSession();
   $meta.textContent = headerMeta();
   if (!session) {
+    prefetchFirst();
     const tk = todayKey();
     const s = get();
     const partial = DAYS.filter(d => isPartial(d.key));
@@ -996,8 +997,9 @@ async function startWorkout(dayKey, restart = false) {
   audio.keepAwake(true);
   go('workout');
   if (!session) return;
-  if (!session.restEnd && !session.prep) await announce(true);
-  audio.prefetchSpeech(workoutTexts(dayKey)); // restliche Ansagen im Hintergrund vorbereiten
+  const texts = workoutTexts(dayKey); // vor announce(), das die Anleitung schon als gehört vermerkt
+  if (!session.restEnd && !session.prep) announce(true);
+  audio.prefetchSpeech(texts); // restliche Ansagen im Hintergrund vorbereiten, ohne das Ende der ersten abzuwarten
 }
 
 // Alle Ansagen eines Trainingstags (für das Vorab-Erzeugen der Gemini-Stimme).
@@ -1007,14 +1009,34 @@ function workoutTexts(dayKey) {
   for (const [i, it] of items.entries()) {
     const ex = exById(it.exId);
     if (!ex) continue;
-    out.push(exerciseText(ex, it, Number(it.weight), true), exerciseText(ex, it, Number(it.weight), false));
+    out.push(newExerciseText(it)); // nur die Fassung, die heute auch drankommt: spart Kontingent
     const pair = partner(items, i) >= 0;
     if (pair) out.push(`${ex.name}.`);
     if (it.warm) out.push(setText(1, it));
     for (let n = 2; n <= Number(it.sets) && !pair; n++) out.push(setText(n, it));
   }
-  out.push('Training geschafft. Stark!');
+  out.push(DONE_TEXT);
   return out;
+}
+const DONE_TEXT = 'Training geschafft. Stark!';
+const guideDue = ex => get().settings.audioIntro && !(get().spoken[today()] || []).includes(ex.id);
+function newExerciseText(it) {
+  const ex = exById(it.exId);
+  return exerciseText(ex, it, Number(session?.weights[it.uid] ?? it.weight), guideDue(ex));
+}
+// Die Ansage nach der Pause, mit dem gerade benutzten Gewicht: wird während der Pause erzeugt und kommt dann sofort.
+function upcomingText() {
+  const items = todayItems(session.day), i = nextStep();
+  if (i < 0) return DONE_TEXT;
+  if (i === session.idx) return setText(session.set + 1, items[i]);
+  return partner(items, i) >= 0 && doneSets(i) ? `${exById(items[i].exId).name}.` : newExerciseText(items[i]);
+}
+// Erste Ansage von heute schon beim Öffnen des Trainings-Reiters holen, bevor auf den Tag getippt wird.
+function prefetchFirst() {
+  const day = todayKey();
+  if (dayProgress(day).sets) return;
+  const it = todayItems(day).find(x => exById(x.exId) && Number(x.sets));
+  if (it) audio.prefetchSpeech([newExerciseText(it)]);
 }
 
 // Nächste Übung nach idx, die heute noch offene Sätze hat (-1 = keine mehr).
@@ -1066,11 +1088,9 @@ async function announce(newExercise) {
   audio.setNowPlaying(ex.name, `Satz ${session.set}/${it.sets} · ${it.reps}${/\d$/.test(it.reps) ? ' Wdh.' : ''}`);
   if (!newExercise) return audio.speak(setText(session.set, it));
   if (partner(day.items, session.idx) >= 0 && doneSets(session.idx)) return audio.speak(`${ex.name}.`); // Wechsel im Supersatz: nur der Name
-  const s = get();
-  const d = today();
-  const withGuide = s.settings.audioIntro && !(s.spoken[d] || []).includes(ex.id);
-  if (withGuide) update(st => { st.spoken = { [d]: [...(st.spoken[d] || []), ex.id] }; });
-  await audio.speak(exerciseText(ex, it, Number(session.weights[it.uid] ?? it.weight), withGuide));
+  const text = newExerciseText(it), d = today();
+  if (guideDue(ex)) update(st => { st.spoken = { [d]: [...(st.spoken[d] || []), ex.id] }; });
+  await audio.speak(text);
 }
 const setText = (n, it) => `Satz ${n}, ${spokenReps(it.reps)}.`;
 function exerciseText(ex, it, w, withGuide) {
@@ -1122,6 +1142,7 @@ function setDone(at = Date.now()) {
   session.restTotal = sameRound ? 0 : Number(it.rest) || 0;
   session.restEnd = at + session.restTotal * 1000;
   if (session.restEnd > Date.now()) audio.startRestAudio(Math.ceil((session.restEnd - Date.now()) / 1000));
+  audio.prefetchSpeech([upcomingText()]);
   persistSession();
   renderWorkout();
 }
@@ -1217,7 +1238,7 @@ function finishWorkout() {
   finished = session;
   session = null; persistSession();
   audio.stopRestAudio(); audio.keepAwake(false);
-  audio.speak('Training geschafft. Stark!');
+  audio.speak(DONE_TEXT);
   finishView();
 }
 function finishView() {
