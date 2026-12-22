@@ -32,14 +32,7 @@ html { min-height: calc(100lvh + 1px); }
    die Kopfzeile fixiert und der Inhalt mit --hdr-h (per JS gemessen) nach unten versetzt. Das Dokument
    scrollt normal, so nutzt die App die volle Bildschirmhöhe (100dvh ist in iOS-Web-Apps zu kurz). */
 body { padding-top: var(--hdr-h, calc(64px + var(--safe-t))); padding-bottom: calc(64px + var(--safe-b)); }
-/* Farbpaletten (Einstellungen > Darstellung): dunkelgrauer Grund, warme oder kühle Schrift, ein Akzent. */
-:root[data-theme="salbei"] { --bg: #1D2021; --ink: #DEE4DF; --accent: #9CB9A0; }
-:root[data-theme="terrakotta"] { --bg: #211F1E; --ink: #EEE4DA; --accent: #D27E59; }
-:root[data-theme="eis"] { --bg: #1A1D22; --ink: #DCE3EC; --accent: #8FB5DC; }
-:root[data-theme="champagner"] { --bg: #202020; --ink: #F1EEE7; --accent: #E2D1AC; }
-:root[data-theme="petrol"] { --bg: #1B1F1F; --ink: #DFE7E5; --accent: #56A8A4; }
-:root[data-theme="rose"] { --bg: #211E20; --ink: #EFE6E8; --accent: #D99CA3; }
-:root[data-theme="limette"] { --bg: #1C1D1B; --ink: #E6E8E1; --accent: #C3DE62; }
+/* Farben: Graphit & Messing (dunkelgrauer Grund, warme Schrift, ein Akzent). */
 :root { --pad-x: max(16px, calc((100% - 728px) / 2)); --gap-b: 0px; }
 /* iOS 27 (Home-Bildschirm-App, black-translucent): Der Layout-Bereich ist um die Statusleisten-Höhe
    zu kurz (innerHeight 793 statt 852), gezeichnet wird aber ab Bildschirmoberkante. Fixierte Elemente
@@ -205,7 +198,7 @@ details[open] summary::after { content: " –"; }
    iOS 27 trifft in fixierten Scroll-Fenstern Eingabefelder und Auswahllisten oft nicht. */
 @media (max-width: 799px) {
   body.modal-open { padding-top: 0; padding-bottom: 0; }
-  body.modal-open > header.top, body.modal-open > main, body.modal-open > nav.tabs, body.modal-open > #speak-stop { display: none; }
+  body.modal-open > header.top, body.modal-open > main, body.modal-open.tab-chat > main, body.modal-open > nav.tabs, body.modal-open > #speak-stop { display: none; }
   body.modal-open .modal-bg { position: static; display: block; min-height: 100lvh; }
   body.modal-open .modal { height: auto; overflow: visible; margin: 0 auto; }
 }
@@ -368,11 +361,6 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: calc(100
 @media (prefers-reduced-motion: reduce) { .bm-view { transition: opacity .2s; transform: none !important; filter: none !important; } }
 
 /* Farbauswahl */
-.swatches { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
-.swatch { flex-direction: column; gap: 6px; padding: 8px 4px; font: 600 10px/1.1 var(--semi); letter-spacing: .08em; }
-.swatch { background: var(--sw-bg) !important; color: var(--sw-ink) !important; }
-.swatch i { display: block; width: 100%; height: 22px; background: linear-gradient(90deg, var(--sw-acc) 0 55%, var(--sw-ink) 55% 100%); }
-.swatch.on { border-color: var(--ink); outline: 1px solid var(--ink); }
 .wo-ex .ex-imgs.anim img { max-height: 34vh; object-fit: cover; }
 
 /* 3D-Bewegung in der Übungsansicht */
