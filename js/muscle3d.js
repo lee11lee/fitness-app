@@ -3,6 +3,7 @@
 // Jeder Eckpunkt hängt mit bis zu vier Gewichten an Knochen des Skeletts (rig3d.js); die Haltung kommt aus motions3d.js.
 import { braceFor } from './safety.js';
 import * as T from './vendor/three.min.js';
+import { unpack } from './modell.js';
 import { makeRig, sample, prepare } from './rig3d.js';
 import { MOTIONS3D } from './motions3d.js';
 import { motionFor } from './motions3d-coach.js';
@@ -15,48 +16,20 @@ let modelP = null;
 // Modell einmal laden und die Geometrien für alle späteren Ansichten aufheben
 export function loadModel() {
   if (!modelP) modelP = (async () => {
-    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 25000); // hängende Verbindung abbrechen
-    const get = async (f, type) => { const r = await fetch(new URL(f, BASE), { signal: stop.signal }); if (!r.ok) throw new Error(f + ': ' + r.status); return type === 'json' ? r.json() : r.arrayBuffer(); };
-    // Dateien liegen im Offline-Speicher: Passt eine geänderte Datei nicht mehr zum älteren Code, bekommt sie einen neuen Namen
-    // Testseiten können die Daten direkt mitgeben (globalThis.MUSCLE_DATA = { meta, buf, sb })
-    const pre = globalThis.MUSCLE_DATA;
-    const [meta, buf, sb, hb, bm, bb, cv] = pre ? [pre.meta, pre.buf, pre.sb, pre.hb, pre.bm, pre.bb, pre.cv] : await Promise.all([get('muscles.json', 'json'), get('muscles.bin'), get('muscles-skin.bin'), get('hand2.bin'), get('bones.json', 'json'), get('bones.bin'), get('cav.bin')]);
-    clearTimeout(timer);
-    const bones = [...meta.bones, 'fore2_L', 'fore2_R', ...HALF.flatMap(([b]) => [`${b}_L`, `${b}_R`])];
-    const nv = meta.parts.reduce((a, p) => a + p.nv, 0);
-    const Q = new Int16Array(buf, 0, nv * 3), IDX = new Uint16Array(buf, nv * 6);
-    const SI = new Uint8Array(sb, 0, nv * 4), SW = new Uint8Array(sb, nv * 4, nv * 4);
-    const parts = [];
-    let vo = 0, io = 0;
-    for (const p of meta.parts) {
-      const at = { vo, io }; vo += p.nv; io += p.ni;
-      if (['fascia', 'bone', 'skin'].includes(p.g)) continue; // Knochen und Haut kommen aus bones.bin und hand2.bin
-      const pos = new Float32Array(p.nv * 3);
-      for (let i = 0; i < p.nv * 3; i++) pos[i] = Q[at.vo * 3 + i] * meta.scale;
-      const g = new T.BufferGeometry();
-      g.setAttribute('position', new T.BufferAttribute(pos, 3));
-      let idx = IDX.slice(at.io, at.io + p.ni);
-      // Sehnen enden knapp über Handgelenk und Knöchel unter der Haut, sonst stechen sie bei abgeknicktem Gelenk heraus
-      const end = p.g === 'forearms' ? meta.joints.wr_L[2] + 26 : p.g === 'shin' || p.g === 'calves' ? meta.joints.an_L[2] + 30 : 0;
-      if (end) idx = idx.filter((_, i) => { const t = i - i % 3; return Math.min(pos[idx[t] * 3 + 2], pos[idx[t + 1] * 3 + 2], pos[idx[t + 2] * 3 + 2]) > end; });
-      g.setIndex(new T.BufferAttribute(idx, 1));
-      g.computeVertexNormals();
-      const si = new Float32Array(p.nv * 4), sw = new Float32Array(p.nv * 4);
-      for (let i = 0; i < p.nv * 4; i++) { si[i] = SI[at.vo * 4 + i]; sw[i] = SW[at.vo * 4 + i] / 255; }
-      twistWeights(bones, meta.joints, pos, si, sw);
-      g.setAttribute('sIdx', new T.BufferAttribute(si, 4));
-      g.setAttribute('sW', new T.BufferAttribute(sw, 4));
-      parts.push({ name: p.name, g: p.g, geo: g });
+    // Der Offline-Speicher prüft nur den Namen: Eine geänderte Figur bekommt einen neuen (tools/modell/bauen.mjs)
+    const r = await fetch(new URL('figur1.bin', BASE), { signal: AbortSignal.timeout(25000) }); // hängende Verbindung abbrechen
+    if (!r.ok) throw new Error('Figur: ' + r.status);
+    const { bones, joints, parts } = unpack(await r.arrayBuffer());
+    for (const p of parts) {
+      const g = p.geo = new T.BufferGeometry(), set = (n, a, k) => g.setAttribute(n, new T.BufferAttribute(a, k));
+      g.setIndex(new T.BufferAttribute(p.idx, 1));
+      // Hände haben drei Formen: locker, gestreckt, Faust
+      p.pos.forEach((a, k) => { set('position', a, 3); g.deleteAttribute('normal'); g.computeVertexNormals(); if (k) { set(['', 'pOpen', 'pFist'][k], a, 3); g.setAttribute(['', 'nOpen', 'nFist'][k], g.getAttribute('normal')); } else p.first = [g.getAttribute('position'), g.getAttribute('normal')]; });
+      g.setAttribute('position', p.first[0]); g.setAttribute('normal', p.first[1]);
+      set('sIdx', p.bone, 4); set('sW', p.weight, 4); set('cav', p.cav, 1);
     }
-    const extra = boneParts(bm, bb, bones, meta.joints);
-    const hands = ['L', 'R'].map(sd => ({ name: 'hand', g: 'skin', sd, geo: handGeo(hb, meta.joints, bones, sd) }));
-    parts.push(...extra, ...hands);
     fibres(parts);
-    // Schatten in den Vertiefungen, vorab berechnet (tools/modell/cav.mjs), ein Byte je Eckpunkt in der Reihenfolge von parts
-    let at = 0; const all = new Uint8Array(cv);
-    for (const { geo } of parts) { const n = geo.getAttribute('position').count; geo.setAttribute('cav', new T.BufferAttribute(Float32Array.from(all.subarray(at, at + n), x => x / 255), 1)); at += n; }
-    if (all.length && at !== all.length) console.warn('models/cav.bin passt nicht zum Modell');
-    return { meta, bones, parts, rig: makeRig(meta.joints) };
+    return { meta: { joints }, bones, parts, rig: makeRig(joints) };
   })().catch(e => { modelP = null; throw e; });
   return modelP;
 }
@@ -71,53 +44,6 @@ function halfBones(M, J) {
     hj.fromArray(J[`${j}_${sd}`]); hr.copy(hj).applyQuaternion(qa); hj.applyMatrix4(B).sub(hr);
     M[`${b}_${sd}`] = new T.Matrix4().compose(hj, qa, one);
   }
-}
-// Gewicht t (0 = a, 1 = b) auf a, Halbweg-Knochen und b verteilen
-function viaHalf(si, sw, v, a, half, b, t) {
-  const f = t < 0.5 ? t * 2 : t * 2 - 1;
-  si[v * 4] = t < 0.5 ? a : half; si[v * 4 + 1] = t < 0.5 ? half : b; sw[v * 4] = 1 - f; sw[v * 4 + 1] = f;
-}
-// Unterarm-Muskeln: Drehung nimmt vom Ellbogen (fore) über die Mitte (fing) zum Handgelenk (fore2) zu
-function twistWeights(bones, J, pos, si, sw) {
-  for (const sd of ['L', 'R']) {
-    const id = n => bones.indexOf(`${n}_${sd}`), F = [id('fore'), id('fing'), id('hand')], out = [id('fore'), id('fing'), id('fore2')];
-    const z0 = J[`el_${sd}`][2] - 40, z1 = J[`wr_${sd}`][2] + 10;
-    for (let v = 0; v < pos.length / 3; v++) {
-      let w = 0, keep = [];
-      for (let k = 0; k < 4; k++) { const x = sw[v * 4 + k]; if (!x) continue; if (F.includes(si[v * 4 + k])) w += x; else keep.push([si[v * 4 + k], x]); }
-      if (!w) continue;
-      const s = Math.max(0, Math.min(1, (z0 - pos[v * 3 + 2]) / (z0 - z1))) * 2, i = s < 1 ? 0 : 1, f = s - i;
-      keep = [...keep.sort((a, b) => b[1] - a[1]).slice(0, 2), [out[i], w * (1 - f)], [out[i + 1], w * f]];
-      const sum = keep.reduce((a, x) => a + x[1], 0);
-      for (let k = 0; k < 4; k++) { si[v * 4 + k] = keep[k]?.[0] ?? 0; sw[v * 4 + k] = (keep[k]?.[1] ?? 0) / sum; }
-    }
-  }
-}
-// Knochen, Hals, Kopf, Füße und Achillessehne (models/bones.bin). Seitengleiche Teile liegen einmal in der Datei und werden gespiegelt.
-const PART = { footskin: 'skin', head: 'skin', tendon: 'tendon', throat: 'throat' }; // sonst Knochen
-function boneParts(list, buf, bones, J) {
-  const out = []; let o = 0;
-  for (const m of list) {
-    const P = new Int16Array(buf, o, m.nv * 3), I = new Uint16Array(buf, o + m.nv * 6, m.ni), W = new Uint8Array(buf, o + m.nv * 6 + m.ni * 2, m.nv * 3);
-    o += m.nv * 9 + m.ni * 2; o += o % 2;
-    for (const side of m.mirror ? [1, -1] : [1]) {
-      const pos = new Float32Array(P.length), si = new Float32Array(m.nv * 4), sw = new Float32Array(m.nv * 4); let idx = I.slice();
-      const map = bones.map(b => (side < 0 ? bones.indexOf(b.replace(/_L$/, '_R')) : bones.indexOf(b)));
-      for (let i = 0; i < P.length; i++) pos[i] = P[i] / 10 * (i % 3 ? 1 : side);
-      if (side < 0) for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; }
-      for (let i = 0; i < m.nv; i++) { const w = W[m.nv * 2 + i] / 255; si[i * 4] = map[W[i]]; si[i * 4 + 1] = map[W[m.nv + i]]; sw[i * 4] = 1 - w; sw[i * 4 + 1] = w; }
-      if (m.g === 'footskin' || m.g === 'tendon') { const h = bones.indexOf(side < 0 ? 'foot2_R' : 'foot2_L'); for (let i = 0; i < m.nv; i++) viaHalf(si, sw, i, map[W[i]], h, map[W[m.nv + i]], W[m.nv * 2 + i] / 255); }
-      if (m.g === 'limb') { // Speichen- und Ellenende am Handgelenk weglassen: Dort liegt die Haut dicht darüber
-        const end = v => /^fore/.test(bones[si[v * 4 + (sw[v * 4 + 1] > 0.5 ? 1 : 0)]]) && pos[v * 3 + 2] < J.wr_L[2] + 30, a = [];
-        for (let i = 0; i < idx.length; i += 3) if (!end(idx[i])) a.push(idx[i], idx[i + 1], idx[i + 2]);
-        idx = Uint16Array.from(a); twistWeights(bones, J, pos, si, sw);
-      }
-      const g = new T.BufferGeometry(); g.setIndex(new T.BufferAttribute(idx, 1)); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.computeVertexNormals();
-      g.setAttribute('sIdx', new T.BufferAttribute(si, 4)); g.setAttribute('sW', new T.BufferAttribute(sw, 4));
-      out.push({ name: m.g, g: PART[m.g] || 'bone', geo: g });
-    }
-  }
-  return out;
 }
 // Faserverlauf: Längsachse jedes Muskels (Hauptachse der Punktwolke). fib = Lage quer dazu, daraus zeichnet der Shader Stränge
 function fibres(parts) {
@@ -135,26 +61,6 @@ function fibres(parts) {
     geo.setAttribute('fib', new T.BufferAttribute(out, 3));
   }
 }
-// Hand mit Fingern (BodyParts3D-Haut, an den Fingerknochen gebeugt): locker, dazu die Formen „gestreckt“ und „Faust“
-function handGeo(hb, J, bones, sd) {
-  const [nv, ni] = new Uint32Array(hb, 0, 2), P = new Int16Array(hb, 8, nv * 9), idx = new Uint16Array(hb, 8 + nv * 18, ni).slice(), W = new Uint8Array(hb, 8 + nv * 18 + ni * 2, nv);
-  const m = sd === 'R' ? -1 : 1, wr = J.wr_L;
-  if (m < 0) for (let i = 0; i < ni; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; }
-  const g = new T.BufferGeometry(); g.setIndex(new T.BufferAttribute(idx, 1));
-  ['Rest', 'Open', 'Fist'].forEach((n, k) => {
-    const a = new Float32Array(nv * 3);
-    for (let v = 0; v < nv; v++) for (let c = 0; c < 3; c++) a[v * 3 + c] = (P[(k * nv + v) * 3 + c] / 100 + wr[c]) * (c ? 1 : m);
-    g.setAttribute('position', new T.BufferAttribute(a, 3)); g.computeVertexNormals();
-    if (k) { g.setAttribute('p' + n, g.getAttribute('position')); g.setAttribute('n' + n, g.getAttribute('normal')); } else { g.userData = { p: g.getAttribute('position'), n: g.getAttribute('normal') }; }
-    g.deleteAttribute('normal');
-  });
-  g.setAttribute('position', g.userData.p); g.setAttribute('normal', g.userData.n);
-  const si = new Float32Array(nv * 4), sw = new Float32Array(nv * 4), h = bones.indexOf('hand_' + sd), f = bones.indexOf('fore2_' + sd);
-  for (let v = 0; v < nv; v++) viaHalf(si, sw, v, h, bones.indexOf('hand2_' + sd), f, W[v] / 255);
-  g.setAttribute('sIdx', new T.BufferAttribute(si, 4)); g.setAttribute('sW', new T.BufferAttribute(sw, 4));
-  return g;
-}
-
 // Matte, elfenbeinfarbene Figur auf dunklem Grund, wie die Vorschaubilder (von Lee gewählt)
 const FS = `uniform vec3 uCol; varying vec3 vN; varying vec3 vP; varying vec3 vF; varying float vC;
 float hs(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); }

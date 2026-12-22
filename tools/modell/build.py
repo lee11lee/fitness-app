@@ -1,13 +1,13 @@
-# Baut models/bones.bin + bones.json (Knochen, Hals, Kopf, Füße, Achillessehne) und models/hand2.bin aus BodyParts3D.
+# Baut daten/bones.bin + bones.json (Knochen, Hals, Kopf, Füße, Achillessehne) und daten/hand.bin aus BodyParts3D.
 # Reihenfolge: hand1.py, hand2.py (Pfade oben in den Dateien anpassen, schreiben poses.npz), dann
-# python3 build.py <Klon von kevin-mattheus-moerman/bodyparts3d> <fitness-app> <Ordner mit poses.npz>, zuletzt node tools/modell/cav.mjs
+# python3 build.py <Klon von kevin-mattheus-moerman/bodyparts3d> <fitness-app> <Ordner mit poses.npz>, zuletzt node tools/modell/bauen.mjs
 import sys,json,numpy as np,trimesh,fast_simplification as fs
 R,APP,HAND=sys.argv[1:4]; D=R+'/assets/BodyParts3D_data/'
 N={}
 for l in open(D+'parts_list_e.txt',encoding='utf8',errors='ignore'):
     a=l.rstrip('\n').split('\t')
     if len(a)>1: N.setdefault(a[1],a[0])
-meta=json.load(open(APP+'/models/muscles.json')); J=meta['joints']; BN=meta['bones']
+meta=json.load(open(APP+'/tools/modell/daten/muscles.json')); J=meta['joints']; BN=meta['bones']
 def load(n):
     i=f'FMA{n}' if isinstance(n,int) else N.get(n,n); m=trimesh.load(D+f'stl/{i}.stl'); m.merge_vertices(); return np.asarray(m.vertices,np.float32),np.asarray(m.faces,np.int32)
 def simp(v,f,t,agg=5): return fs.simplify(v,f,target_reduction=1-t/len(f),agg=agg) if len(f)>t else (v,f)
@@ -86,7 +86,7 @@ for g,L in groups.items():
     out.append(dict(g=g,nv=o,ni=int(F.size),mirror=g not in('mid','throat','head')))
     x=np.round(V_*10).astype('<i2').tobytes()+F.astype('<u2').tobytes()+np.concatenate(A).tobytes()+np.concatenate(B).tobytes()+np.concatenate(W).tobytes()
     b+=x+b'\0'*(-len(x)%2); print(g,o,len(F))
-open(APP+'/models/bones.bin','wb').write(b); json.dump(out,open(APP+'/models/bones.json','w')); print(len(b)/1e3,'kB')
+open(APP+'/tools/modell/daten/bones.bin','wb').write(b); json.dump(out,open(APP+'/tools/modell/daten/bones.json','w')); print(len(b)/1e3,'kB')
 # ---- Hände
 z=np.load(HAND+'/poses.npz'); f=z['f']; wr=np.array(J['wr_L']); q=lambda X:np.round((X-wr)*100).astype('<i2').tobytes()
 S=[np.asarray(z[k],float) for k in ('rest','open','grip')]
@@ -99,4 +99,4 @@ S=[collar(X,wr[2]+22,CUT,.36,C) for X in S]
 w=np.clip((S[0][:,2]-(wr[2]-28))/58,0,1); w=np.round(w*w*(3-2*w)*255).astype(np.uint8)
 def write(p,S,f,w):
     w=w if len(w)%2==0 else np.append(w,0).astype(np.uint8); x=np.array([len(S[0]),f.size],'<u4').tobytes()+b''.join(q(X) for X in S)+f.astype('<u2').tobytes()+w.tobytes(); open(p,'wb').write(x); print(p,len(S[0]),len(f),len(x)/1e3,'kB')
-write(APP+'/models/hand2.bin',S,f,w)
+write(APP+'/tools/modell/daten/hand.bin',S,f,w)
