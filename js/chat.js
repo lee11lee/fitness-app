@@ -5,6 +5,7 @@ import { MUSCLES, PATTERNS, GROUPS } from './exercises.js';
 import { analyze, planAsText, fmt } from './analysis.js';
 import { profileText } from './profile.js';
 import { LEVELS, allSports, findSport, sportById, sportText, newSport } from './sports.js';
+import { FEEL } from './format.js';
 
 const MODEL = 'claude-opus-5-5';
 const MAX_ROUNDS = 12; // Werkzeug-Runden pro Nachricht (mehrere neue Übungen brauchen mehrere)
@@ -205,7 +206,7 @@ function systemPrompt() {
   const exList = allExercises().map(e => `${e.id}: ${e.name} (${e.equipment || ''}; Muster: ${e.pattern || '-'}; primär: ${(e.primary || []).join(', ')})`).join('\n');
   const muscleLines = a.muscles.map(m => `${m.name}: ${fmt(m.sets)} Sätze/Woche (Richtwert ~${m.target}) -> ${m.status}`).join('\n');
   const sportRecent = s.sportLog.slice(-15).map(l => `${l.date} ${sportText(l)}`).join('\n') || 'noch nichts abgehakt';
-  const recent = s.log.slice(-40).map(l => `${l.date} ${exById(l.exId)?.name || l.exId}: ${l.reps} ${l.unit || 'Wdh'} x ${l.weight} kg`).join('\n') || 'noch keine';
+  const recent = s.log.slice(-40).map(l => `${l.date} ${exById(l.exId)?.name || l.exId}: ${l.reps} ${l.unit || 'Wdh'} x ${l.weight} kg${l.feel ? ` (${FEEL[l.feel]})` : ''}`).join('\n') || 'noch keine';
   return `Du bist ein erfahrener, ehrlicher Personal Trainer und sprichst Deutsch (du-Form). Du hilfst, einen Trainingsplan für einen ausgewogenen Ganzkörperausgleich zu bewerten und zu verbessern.
 
 Antworte kurz und konkret, im Chat-Stil. Begründe Empfehlungen in einem Satz. Bei Schmerzen oder Verletzungen: zur Abklärung bei Ärztin, Arzt oder Physio raten, keine Diagnosen.

@@ -311,6 +311,13 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .prep { padding: 10px 0; } .prep.on .name, .prep.on img { opacity: .5; } .prep button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); } .prep button { min-width: 64px; padding: 9px 10px; }
 .day .ex-row.ss { position: relative; } .day .ex-row.ss::before { content: ""; position: absolute; left: 28px; width: 5px; border: 1px solid var(--accent); border-right: 0; }
 .day .ex-row.ss-a::before { top: 50%; bottom: 0; border-bottom: 0; } .day .ex-row.ss-b::before { top: 0; bottom: 50%; border-top: 0; }
+.wo-fig { margin-top: 12px; cursor: pointer; } .wo-fig .m3d-stage { height: min(27vh, 230px); min-height: 170px; pointer-events: none; }
+.m3d-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.feel { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; flex-wrap: wrap; } .feel .small { flex: 1 0 100%; } .feel button { flex: 1; min-height: 44px; }
+.feel + .primary { margin-top: 14px; }
+.feel button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn-row.tight { gap: 0; } .btn-row.tight .ghost { flex: 1 1 auto; padding-inline: 6px; }
+.short-list button { align-items: flex-start; text-align: left; } .short-list .d { flex: 0 0 64px; }
 .ss-note { color: var(--accent); margin: 4px 0 0; }
 .up { color: var(--ok); white-space: nowrap; } .up-box { border-color: var(--ok); }
 .ex-row .grip { flex: none; padding: 12px 6px 12px 10px; margin: -6px 0; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

@@ -15,15 +15,23 @@ function step(ex, w) {
   if (/kurzhantel|kettlebell/i.test(ex.equipment) && !/langhantel|kabel|maschine/i.test(ex.equipment)) return 2;
   return ['squat', 'hinge'].includes(ex.pattern) && w >= 60 ? 5 : 2.5;
 }
+// Antworten auf „Wie schwer war's?“: 'easy', 'hard' oder '' (gemischt, gut oder nichts angetippt)
+export function effort(sets) {
+  const rated = sets.filter(l => l.feel), hard = rated.filter(l => l.feel === 3).length;
+  if (hard && hard * 2 >= rated.length) return 'hard';
+  return rated.length * 2 >= sets.length && rated.length && rated.every(l => l.feel === 1) ? 'easy' : '';
+}
 // Letztes Mal in allen Sätzen das obere Ziel geschafft? Dann { weight } oder { reps } fürs nächste Mal, sonst null.
+// War es hart, bleibt alles gleich. War es leicht, reicht bei Gewichten schon das untere Ziel, und der Sprung darf doppelt so groß sein.
 export function suggestion(it) {
   const ex = exById(it.exId), last = lastTime(it.exId), m = /(\d+)(?:\s*[-–]\s*(\d+))?/.exec(it.reps);
   if (!ex || !last || !m || ex.stretch || groupsOf(ex).includes('mobility') || Date.now() - dateOf(last.date) > 35 * DAY) return null;
-  const unit = repsUnit(it.reps), top = Number(m[2] || m[1]);
-  if (last.sets.length < Number(it.sets) || last.sets.some(l => (l.unit || 'Wdh.') !== unit || !(parseFloat(l.reps) >= top))) return null;
-  const from = Math.min(...last.sets.map(l => Number(l.weight) || 0));
+  const unit = repsUnit(it.reps), top = Number(m[2] || m[1]), felt = effort(last.sets);
+  const from = Math.min(...last.sets.map(l => Number(l.weight) || 0)), got = n => last.sets.every(l => parseFloat(l.reps) >= n);
+  if (felt === 'hard' || last.sets.length < Number(it.sets) || last.sets.some(l => (l.unit || 'Wdh.') !== unit) || !got(felt === 'easy' && from ? Number(m[1]) : top)) return null;
   if (from) {
-    const weight = Math.round((from + step(ex, from)) * 100) / 100;
+    const one = step(ex, from), jump = felt === 'easy' && got(top) && one * 2 <= from * 0.15 ? one * 2 : one;
+    const weight = Math.round((from + jump) * 100) / 100;
     return Number(it.weight) < weight ? { weight } : null;
   }
   if (Number(it.weight) || unit === 'm' || top >= (unit === 'Sek.' ? 60 : 20)) return null;

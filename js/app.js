@@ -4,7 +4,7 @@ import { motionFor, motionKey } from './motions3d-coach.js';
 import './motions3d-flow.js';
 import { safetyFor, braceFor } from './safety.js';
 import * as store from './store.js';
-import { swapToday, unswap, partner, setPlan, DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, setsToday, dayProgress, resetToday, uid, isFav, toggleFav, cleanUrl } from './store.js';
+import { todayItems, shortSets, setShort, swapToday, unswap, partner, setPlan, DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, setsToday, dayProgress, resetToday, uid, isFav, toggleFav, cleanUrl } from './store.js';
 import { analyze, fmt, planAsText } from './analysis.js';
 import * as audio from './audio.js';
 import { installHaptics } from './haptics.js';
@@ -18,14 +18,15 @@ import * as share from './share.js';
 import * as sports from './sports.js';
 import * as offline from './offline.js';
 import { search, sections } from './find.js';
-import { esc, decimal, repsUnit, dateDe, setTxt, weightTxt } from './format.js';
+import { esc, decimal, repsUnit, dateDe, setTxt, weightTxt, FEEL } from './format.js';
 import { PLANS, planDays, planFor, startWeight } from './plans.js';
 import { suggestWarmup, warmAmount, warmMinutes, warmSets } from './warmup.js';
-import { suggestion } from './progress.js';
+import { suggestion, effort } from './progress.js';
 import { reviewHtml, shiftMonth } from './review.js';
 import * as planlink from './planlink.js';
 import { installSort } from './sort.js';
 import { alternatives, needOf } from './alternatives.js';
+import { minutes, shorten } from './short.js';
 import { profileHtml, bindProfile, profileSummary } from './profile.js';
 import { installSwipe } from './swipe.js';
 
@@ -440,7 +441,7 @@ function renderLibraryList() {
 }
 
 let mediaView = { id: null, v: null }; // v: vom Nutzer gewählte Ansicht der offenen Übung ('img' | '3d')
-// 3D-Modell (3 MB) erst laden, wenn es zu sehen ist.
+// 3D-Modell erst laden, wenn es zu sehen ist. Bis dahin steht das Vorschaubild da.
 function mountModel(box, ex) {
   if (box.dataset.mounted) return;
   const run = box.dataset.mounted = String(performance.now()), alive = () => box.dataset.mounted === run;
@@ -451,9 +452,30 @@ function mountModel(box, ex) {
     stage.innerHTML = '<div class="m3d-fail"><p>Das 3D-Modell konnte nicht geladen werden. Prüf kurz die Verbindung und versuch es noch einmal.</p><button class="small">Nochmal versuchen</button></div>';
     stage.querySelector('button').addEventListener('click', () => { delete box.dataset.mounted; mountModel(box, ex); });
   };
+  stage.innerHTML = `${poster(ex)}<div class="m3d-hint">Lädt …</div>`;
   const slow = setTimeout(() => fail('Zeitüberschreitung'), 30000);
   import('./muscle3d.js').then(m => m.mount3d(box, ex, fail, alive)).catch(fail).finally(() => clearTimeout(slow));
 }
+
+const poster = ex => `<img class="m3d-poster" src="${thumb(ex)}" alt="">`;
+// Figur im Training. Sie überlebt das Neuzeichnen der Seite (nach jedem Satz), in der Pause und unter offenen Fenstern steht sie still.
+let figure = null; // { id, el, off }
+function figureFor(ex) {
+  if (!motionFor(ex) || figure?.off === ex.id) return null;
+  if (figure?.id === ex.id && figure.el.isConnected) return figure.el;
+  const el = document.createElement('div'), me = figure = { id: ex.id, el };
+  el.className = 'm3d wo-fig';
+  Object.assign(el.dataset, { action: 'detail', id: ex.id });
+  el.innerHTML = `<div class="m3d-stage">${poster(ex)}</div>`;
+  const fail = e => { // ohne Netz oder 3D: wie früher die Fotos
+    console.warn('3D im Training', e);
+    if (figure === me) figure.off = ex.id;
+    if (el.isConnected) el.outerHTML = photoBox(ex);
+  };
+  setTimeout(() => import('./muscle3d.js').then(m => m.mount3d(el, ex, fail, () => figure === me, () => !!session?.restEnd || !!$modal.firstChild)).catch(fail));
+  return el;
+}
+const photoBox = ex => `<div class="ex-imgs anim" style="margin-top:12px" data-action="detail" data-id="${ex.id}">${imgTags(ex)}</div>`;
 
 // Farben im 3D-Modell. Muskeln, die zugleich trainiert werden, bleiben orange und werden so benannt.
 function colorKey(ex) {
@@ -683,30 +705,31 @@ const isDone = dayKey => { const p = dayProgress(dayKey); return p.sets > 0 && p
 // Zeile unter dem Tagestitel: heutiger Stand und Zurücksetzen.
 function dayBanner(dayKey) {
   const p = dayProgress(dayKey);
-  if (!p.sets) return '';
-  return `<div class="day-state"><span class="grow">${isDone(dayKey) ? '✓ Erledigt' : 'Angefangen'} · ${p.sets}/${p.total} Sätze</span>
+  const short = shortSets(dayKey) ? `<div class="day-state"><span class="grow">Heute kurz: ${p.total} Sätze, etwa ${minutes(todayItems(dayKey), {}, p.done)} Minuten</span><button class="ghost small muted" data-action="short-off" data-day="${dayKey}">Alles trainieren</button></div>` : '';
+  if (!p.sets) return short;
+  return `${short}<div class="day-state"><span class="grow">${isDone(dayKey) ? '✓ Erledigt' : 'Angefangen'} · ${p.sets}/${p.total} Sätze</span>
     <button class="ghost small muted" data-action="reset-day" data-day="${dayKey}">Zurücksetzen</button></div>`;
 }
 function dayStatus(dayKey) {
   const p = dayProgress(dayKey);
-  if (!p.sets) return `${get().days[dayKey].items.length} Übungen${dayKey === todayKey() ? ' · heute' : ''}`;
+  if (!p.sets) return `${todayItems(dayKey).filter(it => Number(it.sets)).length} Übungen${dayKey === todayKey() ? ' · heute' : ''}`;
   return p.sets < p.total ? `Weitermachen · ${p.sets}/${p.total} Sätze` : `✓ Erledigt · ${p.sets}/${p.total} Sätze`;
 }
 // Der Plan kann sich während des Trainings ändern (bearbeitet, vom Coach ersetzt, zurückgesetzt).
 // Hält die Sitzung an der richtigen Übung fest. false = kein Training (mehr).
 function syncSession() {
   if (!session) return false;
-  const items = get().days[session.day]?.items || [];
+  const items = get().days[session.day] ? todayItems(session.day) : [];
   const i = session.uid ? items.findIndex(it => it.uid === session.uid) : session.idx;
   const it = items[i];
-  if (it && exById(it.exId) && (!session.exId || session.exId === it.exId)) {
+  if (it && exById(it.exId) && Number(it.sets) && (!session.exId || session.exId === it.exId)) {
     Object.assign(session, { idx: i, uid: it.uid, exId: it.exId, set: Math.min(session.set, Number(it.sets) || 1) });
     return true;
   }
-  // Übung entfernt oder getauscht: dort weiter, wo noch etwas offen ist
+  // Übung entfernt, getauscht oder für heute gestrichen: dort weiter, wo noch etwas offen ist
   audio.stopRestAudio();
   session.restEnd = 0;
-  const next = it && exById(it.exId) ? i : nextOpen(-1);
+  const next = it && exById(it.exId) && Number(it.sets) ? i : nextOpen(-1);
   if (next < 0) { endSession(); return false; }
   openExercise(next); persistSession();
   return true;
@@ -730,12 +753,13 @@ function renderWorkout() {
       </div></details>`;
     return;
   }
-  const day = get().days[session.day];
+  const day = { ...get().days[session.day], items: todayItems(session.day) };
   if (session.prep && !day.warmup.some(exById)) session.prep = null; // inzwischen entfernt
   if (session.prep) { $view.innerHTML = prepHtml(day); return; }
   const it = day.items[session.idx];
   const ex = exById(it.exId);
-  const mate = partner(day.items, session.idx);
+  const pair = partner(day.items, session.idx), mate = pair >= 0 && Number(day.items[pair].sets) ? pair : -1;
+  const open = day.items.filter(x => Number(x.sets)), pos = open.indexOf(it), fig = figureFor(ex);
   const resting = session.restEnd && Date.now() < session.restEnd;
   const doneN = resting ? session.set : session.set - 1;
   const dots = Array.from({ length: it.sets }, (_, i) => `<i class="${i < doneN ? 'done' : i === doneN ? 'cur' : ''}"></i>`).join('');
@@ -744,13 +768,13 @@ function renderWorkout() {
   const prevWeight = session.weights[it.uid] ?? it.weight;
 
   $view.innerHTML = `
-    <div class="wo-top"><span class="grow">${esc(day.title)} · Übung ${session.idx + 1}/${day.items.length}</span>
-      <button data-action="wo-prev" ${session.idx === 0 ? 'disabled' : ''} aria-label="Vorherige Übung">‹</button>
+    <div class="wo-top"><span class="grow">${esc(day.title)} · Übung ${pos + 1}/${open.length}</span>
+      <button data-action="wo-prev" ${pos === 0 ? 'disabled' : ''} aria-label="Vorherige Übung">‹</button>
       <button data-action="wo-next" aria-label="Nächste Übung">›</button>
       <button class="danger" data-action="wo-stop">Beenden</button></div>
-    <div class="progress"><i style="width:${(session.idx / day.items.length) * 100}%"></i></div>
+    <div class="progress"><i style="width:${(pos / open.length) * 100}%"></i></div>
     <div class="wo-ex">
-      <div class="ex-imgs anim" style="margin-top:12px" data-action="detail" data-id="${ex.id}">${imgTags(ex)}</div>
+      ${fig ? '<div id="fig"></div>' : photoBox(ex)}
       <h2>${esc(ex.name)}</h2>
       ${it.swap ? `<p class="small ss-note">Nur heute statt ${esc(exById(it.swap.exId)?.name || 'der geplanten Übung')} · <a href="#" data-action="swap-back" data-uid="${it.uid}">Zurück</a></p>` : ''}
       ${mate >= 0 ? `<p class="small ss-note">Supersatz mit ${esc(exById(day.items[mate].exId)?.name || '')}</p>` : ''}
@@ -761,8 +785,8 @@ function renderWorkout() {
         <div class="progress"><i id="rest-bar" style="width:0%"></i></div>
         <p class="muted" style="text-align:center">${nextInfo}</p>
         <div class="btn-row"><button data-action="rest-add">+30 s</button><button class="primary" data-action="rest-skip">Weiter</button></div>
-        ${lastSetHtml()}
-      ` : session.warm ? warmSetHtml(it, prevWeight) : `
+        ${lastSetHtml(true)}
+      ` : session.hold ? holdHtml(it) : session.warm ? warmSetHtml(it, prevWeight) : `
         <div class="facts target">
           <div class="fill"><div class="pl">Satz</div><div class="pv big">${session.set}<span class="unit"> / ${esc(it.sets)}</span></div></div>
           <div><div class="pl">Ziel</div><div class="pv big">${esc(it.reps)}${/\d$/.test(it.reps) ? '<span class="unit"> Wdh.</span>' : ''}</div></div>
@@ -774,16 +798,99 @@ function renderWorkout() {
           <label class="f"><span>Geschafft (${repsUnit(it.reps)})</span><input id="wo-reps" inputmode="numeric" value="${firstNumber(it.reps)}"></label>
           <label class="f"><span>Gewicht (kg)</span><input id="wo-weight" inputmode="decimal" autocomplete="off" value="${fmt(decimal(prevWeight))}"></label>
         </div>
-        <button class="big primary" data-action="set-done">Satz fertig</button>
+        ${holdFor(it) ? `<button class="big primary" data-action="hold-start">Timer starten<span class="unit"> · ${esc(holdTxt(it))}</span></button><button style="width:100%;margin-top:8px" data-action="set-done">Satz fertig ohne Timer</button>` : '<button class="big primary" data-action="set-done">Satz fertig</button>'}
         ${siriButton()}
-        ${lastSetHtml()}
+        ${lastSetHtml(!session.restTotal)}
         <div class="btn-row">
           <button data-action="speak" data-id="${ex.id}">Anleitung</button>
           <a class="btn yt" href="${esc(videoLink(ex) || youtubeSearchUrl(ex))}" target="_blank" rel="noopener">Video</a>
         </div>
-        <button class="ghost" style="width:100%" data-action="alts">Gerät fehlt oder besetzt?</button>`}
+        <div class="btn-row tight"><button class="ghost" data-action="alts">Gerät fehlt oder besetzt?</button><button class="ghost" data-action="short" data-day="${session.day}">Wenig Zeit?</button></div>`}
     </div>`;
-  tickRest();
+  if (fig) document.getElementById('fig').replaceWith(fig);
+  tickRest(); tickHold();
+}
+
+// ---------------------------------------------------------------- Haltetimer
+// Für Übungen mit Sekunden: 5 Sekunden zum Einrichten, dann herunterzählen, bei „pro Seite“ mit Seitenwechsel. Am Ende zählt der Satz von selbst.
+const LEAD = 5, SWITCH = 5;
+function holdFor(it) {
+  if (repsUnit(it.reps) !== 'Sek.') return null;
+  const m = /(\d+)(?:\s*[-–]\s*(\d+))?/.exec(it.reps), secs = Math.min(1800, Number(m?.[2] || m?.[1]) || 0);
+  return secs ? { secs, min: m[2] ? Number(m[1]) : 0, sides: /seite|bein|arm/i.test(it.reps) ? 2 : 1 } : null;
+}
+const holdTxt = it => { const h = holdFor(it); return `${h.sides > 1 ? '2 × ' : ''}${h.secs} s`; };
+// Wo der Timer zum Zeitpunkt at steht: { side, left, held, phase: 'lead' | 'hold' | 'switch' | 'end' }
+function holdState(h, at = Date.now()) {
+  const t = (at - h.start) / 1000, second = h.secs + SWITCH;
+  if (t < 0) return { phase: 'lead', side: 1, left: -t, held: 0 };
+  if (t < h.secs) return { phase: 'hold', side: 1, left: h.secs - t, held: t };
+  if (h.sides === 1 || t >= second + h.secs) return { phase: 'end', side: h.sides, left: 0, held: h.secs };
+  if (t < second) return { phase: 'switch', side: 1, left: second - t, held: h.secs };
+  return { phase: 'hold', side: 2, left: second + h.secs - t, held: t - second };
+}
+const holdEnd = h => h.start + (h.sides * h.secs + (h.sides - 1) * SWITCH) * 1000;
+// Pieptöne ab Start des Timers: hoch = los, tief = unteres Ziel geschafft, lang = Ende
+function holdBeeps(h) {
+  return Array.from({ length: h.sides }, (_, i) => LEAD + i * (h.secs + SWITCH)).flatMap(t => [audio.BEEP(t), ...(h.min ? [audio.BEEP(t + h.min, 620)] : []), audio.BEEP(t + h.secs, 990, 0.45)]);
+}
+function startHold() {
+  if (!syncSession()) return renderWorkout();
+  const it = todayItems(session.day)[session.idx], h = holdFor(it);
+  if (!h || session.hold || session.restEnd) return;
+  session.weights[it.uid] = decimal(document.getElementById('wo-weight')?.value ?? session.weights[it.uid] ?? it.weight);
+  session.hold = { ...h, start: Date.now() + LEAD * 1000 };
+  audio.unlock(); audio.stopSpeaking();
+  audio.startRestAudio(LEAD + (holdEnd(session.hold) - session.hold.start) / 1000, holdBeeps(h));
+  persistSession(); renderWorkout();
+}
+function stopHold() { if (session?.hold) { session.hold = null; audio.stopRestAudio(); } }
+function holdHtml(it) {
+  const h = session.hold;
+  return `<span class="section-label" style="text-align:center;margin-top:18px" id="hold-label"></span>
+    <div class="timer" id="hold-n">--</div>
+    <div class="progress"><i id="hold-bar" style="width:0%"></i></div>
+    <p class="muted" style="text-align:center">Satz ${session.set} von ${esc(it.sets)} · ${esc(it.reps)}${h.min ? `<br>Tiefer Ton: ${h.min} s geschafft` : ''}</p>
+    <div class="btn-row"><button data-action="hold-stop">Abbrechen</button><button class="primary" data-action="set-done" id="hold-done">Fertig</button></div>
+    ${siriButton()}`;
+}
+let holdSeen = 0; // bis hierhin gepiept (nur ohne Audiodatei nötig)
+function tickHold() {
+  const h = session?.hold;
+  if (!h) return;
+  const now = Date.now(), s = holdState(h, now), $ = id => document.getElementById(id);
+  if (audio.mixMusic()) {
+    const zero = h.start - LEAD * 1000, due = holdBeeps(h).filter(b => zero + b.at * 1000 <= now && zero + b.at * 1000 > Math.max(holdSeen, now - 1000)).at(-1);
+    if (due) audio.beep(due.freq, due.dur);
+    holdSeen = now;
+  }
+  if (s.phase === 'end' && now > holdEnd(h) + 500) return setDone(holdEnd(h)); // der Schlusston darf ausklingen
+  if (!$('hold-n')) return;
+  const left = Math.ceil(s.left);
+  $('hold-n').textContent = s.phase === 'hold' ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : s.phase === 'end' ? '0:00' : left;
+  $('hold-label').textContent = s.phase === 'lead' ? 'Mach dich bereit' : s.phase === 'switch' ? 'Seite wechseln' : h.sides > 1 ? `Halten · Seite ${s.side} von 2` : 'Halten';
+  $('hold-bar').style.width = `${s.phase === 'hold' ? s.held / h.secs * 100 : s.phase === 'end' ? 100 : 0}%`;
+  $('hold-done').disabled = s.phase === 'lead';
+}
+
+// ---------------------------------------------------------------- Wenig Zeit
+function shortModal(dayKey) {
+  const { items } = get().days[dayKey], done = session?.day === dayKey && session.repeat ? items.map((_, i) => doneSets(i)) : dayProgress(dayKey).done;
+  const full = minutes(items, {}, done), seen = new Set();
+  const row = min => {
+    const sets = shorten(items, min, done), rest = items.filter((it, i) => sets[it.uid] > (done[i] || 0)), key = JSON.stringify(sets);
+    if (seen.has(key)) return ''; // zwei Zeiten, gleiches Ergebnis: die kürzere reicht
+    seen.add(key);
+    return `<button data-action="short-set" data-day="${dayKey}" data-min="${min}"><span class="d">${min}<span class="unit"> min</span></span><span class="grow small">${rest.map(it => `${sets[it.uid] - (done[items.indexOf(it)] || 0)} × ${esc(exById(it.exId).name)}`).join('<br>')}</span></button>`;
+  };
+  const rows = [15, 20, 30, 45, 60].filter(m => m < full - 2).map(row).join('');
+  openModal('Wie viel Zeit hast du?', `${rows ? `<p class="muted small">Die wichtigsten Übungen bleiben. ${done.some(Boolean) ? 'Alles, was noch offen ist, dauert' : 'Das ganze Training dauert'} etwa ${full} Minuten. Dein Plan ändert sich nicht, morgen steht wieder alles da.</p><div class="btn-list short-list">${rows}</div>` : `<p>Der Rest dauert nur noch etwa ${Math.max(1, full)} Minuten, kürzer geht es kaum.</p>`}
+    ${shortSets(dayKey) ? `<button style="width:100%;margin-top:10px" data-action="short-off" data-day="${dayKey}">Doch alles trainieren</button>` : ''}`);
+}
+function applyShort(dayKey, sets) {
+  setShort(dayKey, sets); closeModal();
+  if (session?.day === dayKey) { syncSession(); persistSession(); }
+  const y = window.scrollY; render(); window.scrollTo(0, tab === 'workout' ? 0 : y);
 }
 
 // Leichter Satz vor den Arbeitssätzen. Wird nicht gespeichert.
@@ -795,7 +902,7 @@ function warmSetHtml(it, weight) {
     <p class="muted small">Locker und sauber, das zählt noch nicht mit. Danach kommen ${it.sets} ${it.sets === 1 ? 'Satz' : 'Sätze'} mit ${weightTxt(weight)}.</p>
     <button class="big primary" data-action="set-done">Aufwärmsatz fertig</button>
     <button style="width:100%;margin-top:8px" data-action="warm-skip">Aufwärmsätze überspringen</button>
-    <button class="ghost" style="width:100%" data-action="alts">Gerät fehlt oder besetzt?</button>
+    <div class="btn-row tight"><button class="ghost" data-action="alts">Gerät fehlt oder besetzt?</button><button class="ghost" data-action="short" data-day="${session.day}">Wenig Zeit?</button></div>
     ${siriButton()}`;
 }
 // Steigerung anbieten, solange noch kein Satz gemacht ist
@@ -805,7 +912,8 @@ function lastTimeHtml(exId, up) {
   const last = store.lastTime(exId);
   if (!last) return '';
   const same = last.sets[Math.min(session.set, last.sets.length) - 1];
-  return `<div class="last-time ${up ? 'up-box' : ''}"><div class="grow" data-action="history" data-id="${exId}"><span class="pl">Letztes Mal · ${dateDe(last.date)}</span>${last.sets.map(l => `<span class="${l === same ? 'cur' : ''}">${esc(setTxt(l))}</span>`).join(' ')}${up ? `<br>Alles geschafft, heute <b class="up">${esc(upTxt(up))}</b>?` : ''}</div>
+  const felt = effort(last.sets), hint = up ? `${felt === 'easy' ? 'War leicht' : 'Alles geschafft'}, heute <b class="up">${esc(upTxt(up))}</b>?` : felt === 'hard' ? 'War hart, bleib heute dabei' : '';
+  return `<div class="last-time ${up ? 'up-box' : ''}"><div class="grow" data-action="history" data-id="${exId}"><span class="pl">Letztes Mal · ${dateDe(last.date)}</span>${last.sets.map(l => `<span class="${l === same ? 'cur' : ''}">${esc(setTxt(l))}</span>`).join(' ')}${hint && `<br>${hint}`}</div>
     ${up ? `<button data-action="up-take" data-w="${up.weight || ''}" data-r="${esc(up.reps || '')}">Steigern</button>` : `<button data-action="take-last" data-id="${same.id}">Übernehmen</button>`}</div>`;
 }
 // Zuletzt abgehakter Satz dieses Trainings, zum Korrigieren oder Zurücknehmen
@@ -814,10 +922,12 @@ function lastSet() {
   const s = session || finished, l = get().log.at(-1);
   return s && l && l.day === s.day && setsToday().includes(l) ? l : null;
 }
-function lastSetHtml() {
+// Wie schwer war's? Freiwillig: Ohne Antippen läuft alles von selbst weiter. Nochmal antippen nimmt die Antwort zurück.
+const feelRow = l => (exById(l.exId)?.stretch ? '' : `<div class="feel" data-id="${l.id}"><span class="small muted">Wie schwer war's?</span>${Object.entries(FEEL).map(([n, t]) => `<button data-action="feel" data-id="${l.id}" data-v="${n}" class="${l.feel === +n ? 'on' : ''}" aria-pressed="${l.feel === +n}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>`);
+function lastSetHtml(ask) {
   const l = lastSet();
   if (!l) return '';
-  return `<div class="last-set"><span class="grow">Zuletzt: ${esc(exById(l.exId)?.name || '')}, Satz&nbsp;${esc(l.set)}<br><b>${esc(setTxt(l))}</b></span>
+  return `${ask ? feelRow(l) : ''}<div class="last-set"><span class="grow">Zuletzt: ${esc(exById(l.exId)?.name || '')}, Satz&nbsp;${esc(l.set)}<br><b>${esc(setTxt(l))}</b></span>
     <button data-action="edit-set" data-id="${l.id}">Ändern</button><button data-action="undo-set" data-id="${l.id}">Rückgängig</button></div>`;
 }
 function historyModal(exId) {
@@ -834,7 +944,7 @@ function historyModal(exId) {
     ${days.slice(0, 60).map((d, i) => {
       const diff = days[i + 1] ? dayBest(d) - dayBest(days[i + 1]) : 0;
       return `<div class="hist"><div class="row"><b class="grow">${dateDe(d.date)}</b>${diff ? `<span class="${diff > 0 ? 'up' : 'muted'}">${diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))} ${top ? 'kg' : esc(unit)}</span>` : ''}</div>
-        <div class="hist-sets">${d.sets.map(l => `<button data-action="edit-set" data-id="${l.id}" data-back="1">${esc(setTxt(l))}</button>`).join('')}</div></div>`;
+        <div class="hist-sets">${d.sets.map(l => `<button data-action="edit-set" data-id="${l.id}" data-back="1">${esc(setTxt(l))}${l.feel ? ` <span class="muted">${FEEL[l.feel]}</span>` : ''}</button>`).join('')}</div></div>`;
     }).join('')}` : '<p class="empty">Noch keine Sätze.</p>'}`);
 }
 function editSetModal(id, back) {
@@ -843,6 +953,7 @@ function editSetModal(id, back) {
   openModal('Satz ändern', `<div class="lead">${esc(exById(l.exId)?.name || 'Übung')}</div><p class="muted small">${dateDe(l.date)} · Satz ${esc(l.set)}</p>
     <div class="inputs"><label class="f"><span>Geschafft (${esc(l.unit || 'Wdh.')})</span><input id="e-reps" inputmode="numeric" autocomplete="off" value="${esc(l.reps)}"></label>
       <label class="f"><span>Gewicht (kg)</span><input id="e-weight" inputmode="decimal" autocomplete="off" value="${fmt(Number(l.weight))}"></label></div>
+    ${feelRow(l)}
     <button class="primary big" data-action="save-set" data-id="${l.id}" data-back="${back ? 1 : ''}">Speichern</button>
     <div class="btn-row"><button class="danger" data-action="undo-set" data-id="${l.id}" data-back="${back ? 1 : ''}">Satz löschen</button></div>`);
 }
@@ -855,7 +966,7 @@ function undoSet(id) {
   if (wasLast && !session) { session = finished; finished = null; audio.keepAwake(true); }
   if (session?.counts?.[l.uid]) session.counts[l.uid]--;
   if (session?.day !== l.day) return;
-  const items = get().days[session.day].items, i = items.findIndex(it => it.uid === l.uid && it.exId === l.exId);
+  const items = todayItems(session.day), i = items.findIndex(it => it.uid === l.uid && it.exId === l.exId);
   if (i < 0 || (!wasLast && (i !== session.idx || session.repeat))) return;
   audio.stopRestAudio(); audio.stopSpeaking();
   session.restEnd = 0;
@@ -871,7 +982,7 @@ async function startWorkout(dayKey, restart = false) {
   audio.unlock(); // im Tap-Handler, damit iOS Audio erlaubt
   if (restart || session?.day !== dayKey) {
     const p = dayProgress(dayKey);
-    const items = get().days[dayKey].items;
+    const items = todayItems(dayKey);
     session = { day: dayKey, idx: 0, set: 1, restEnd: 0, restTotal: 0, weights: {}, counts: {}, warmed: {}, readyAt: Date.now(), repeat: restart || p.sets >= p.total };
     if ((!p.sets || session.repeat) && get().days[dayKey].warmup.some(exById)) session.prep = []; // abgehakte Aufwärmübungen
     if (!session.repeat) {
@@ -892,7 +1003,7 @@ async function startWorkout(dayKey, restart = false) {
 // Alle Ansagen eines Trainingstags (für das Vorab-Erzeugen der Gemini-Stimme).
 function workoutTexts(dayKey) {
   const out = [];
-  const items = get().days[dayKey].items;
+  const items = todayItems(dayKey);
   for (const [i, it] of items.entries()) {
     const ex = exById(it.exId);
     if (!ex) continue;
@@ -908,17 +1019,17 @@ function workoutTexts(dayKey) {
 
 // Nächste Übung nach idx, die heute noch offene Sätze hat (-1 = keine mehr).
 function nextOpen(idx) {
-  const items = get().days[session.day].items;
+  const items = todayItems(session.day);
   const { done } = dayProgress(session.day);
-  return items.findIndex((it, i) => i > idx && exById(it.exId) && (session.repeat || done[i] < Number(it.sets)));
+  return items.findIndex((it, i) => i > idx && exById(it.exId) && Number(it.sets) && (session.repeat || done[i] < Number(it.sets)));
 }
 // Heute (beim Wiederholen: in diesem Durchgang) erledigte Sätze einer Übung
 function doneSets(idx) {
-  return session.repeat ? session.counts?.[get().days[session.day].items[idx].uid] || 0 : dayProgress(session.day).done[idx];
+  return session.repeat ? session.counts?.[todayItems(session.day)[idx].uid] || 0 : dayProgress(session.day).done[idx];
 }
 // Was nach einem Satz der laufenden Übung kommt: gleiche Übung, Partner im Supersatz, nächste offene Übung oder -1.
 function nextStep() {
-  const items = get().days[session.day].items, i = session.idx, j = partner(items, i);
+  const items = todayItems(session.day), i = session.idx, j = partner(items, i);
   if (j >= 0 && exById(items[j].exId)) {
     const open = [i, j].filter(k => doneSets(k) < Number(items[k].sets)).sort((a, b) => doneSets(a) - doneSets(b) || a - b);
     if (open.length) return open[0];
@@ -927,7 +1038,8 @@ function nextStep() {
 }
 // Zur Übung wechseln, beim ersten offenen Satz (ist sie schon fertig: Satz 1).
 function openExercise(idx) {
-  const it = get().days[session.day].items[idx];
+  const it = todayItems(session.day)[idx];
+  stopHold();
   if (session.repeat && doneSets(idx) >= Number(it.sets)) session.counts[it.uid] = 0;
   const n = doneSets(idx);
   session.warm = !n && it.warm && !session.warmed?.[it.uid] ? 1 : 0;
@@ -992,8 +1104,13 @@ function setDone(at = Date.now()) {
   }
   const it = day.items[session.idx];
   if (session.warm) return warmDone(session.warm >= it.warm);
-  const reps = document.getElementById('wo-reps')?.value ?? firstNumber(it.reps);
-  const field = document.getElementById('wo-weight');
+  // Haltetimer: gezählt wird, was bis dahin gehalten wurde. Vor dem Start gibt es nichts zu zählen
+  const held = session.hold && Math.round(holdState(session.hold, at).held);
+  if (held === 0) return;
+  const auto = session.hold && at >= holdEnd(session.hold);
+  if (auto) session.hold = null; else stopHold();
+  const reps = held ? String(held) : document.getElementById('wo-reps')?.value ?? firstNumber(it.reps);
+  const field = !held && document.getElementById('wo-weight');
   const weight = field ? decimal(field.value) : Number(session.weights[it.uid] ?? it.weight);
   session.weights[it.uid] = weight;
   update(s => s.log.push({ id: uid(), date: today(), day: session.day, uid: it.uid, exId: it.exId, set: session.set, reps, weight, ...(repsUnit(it.reps) !== 'Wdh.' && { unit: repsUnit(it.reps) }) }));
@@ -1024,7 +1141,7 @@ function endRest(skipped = false) {
 }
 
 function warmDone(all) {
-  const it = get().days[session.day].items[session.idx];
+  const it = todayItems(session.day)[session.idx];
   if (all) { session.warm = 0; session.warmed = { ...session.warmed, [it.uid]: true }; } else session.warm++;
   session.readyAt = Date.now();
   persistSession(); renderWorkout();
@@ -1044,9 +1161,9 @@ function tickRest() {
   if (b) b.style.width = `${100 - (left / (session.restTotal || 1)) * 100}%`;
   if (left <= 0) endRest();
 }
-setInterval(tickRest, 250); // auch in anderen Reitern, sonst fehlen Piepton und Ansage am Pausenende
+setInterval(() => { tickRest(); tickHold(); }, 250); // auch in anderen Reitern, sonst fehlen Piepton und Ansage am Pausenende
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && session) { audio.keepAwake(true); tickRest(); }
+  if (document.visibilityState === 'visible' && session) { audio.keepAwake(true); tickRest(); tickHold(); }
 });
 
 // ---------------------------------------------------------------- Satz per Siri
@@ -1064,7 +1181,7 @@ function siriSetDone(at) {
   if (tab !== 'workout') go('workout'); else tickRest(); // tickRest beendet eine inzwischen abgelaufene Pause
   if (!session) return;
   // In der Pause gesagt, doppelt gesagt oder schon von Hand abgehakt: nicht nochmal zählen.
-  if (session.restEnd || at + 2000 < session.readyAt) return;
+  if (session.restEnd || at + 2000 < session.readyAt || (session.hold && at < session.hold.start + 1000)) return;
   setDone(Date.now() - at < 5000 ? Date.now() : at);
   toast('Satz per Siri abgehakt');
   if (session?.restEnd) setTimeout(audio.confirmTone, 700); // Siri kurz ausreden lassen
@@ -1107,7 +1224,7 @@ function finishView() {
   const day = get().days[finished.day], n = setsToday().length;
   $meta.textContent = headerMeta();
   $view.innerHTML = `<div class="empty"><span class="section-label">Training geschafft</span><div class="done-n">${n}</div><div class="label dim" style="margin:6px 0 18px">Sätze heute</div><h2 style="margin:0 0 18px">${esc(day.title)}</h2>
-    <button class="primary big" data-action="go" data-tab="plan">Zum Plan</button><button style="width:100%;margin-top:8px" data-action="rev-on">Wochenrückblick</button></div>${lastSetHtml()}`;
+    <button class="primary big" data-action="go" data-tab="plan">Zum Plan</button><button style="width:100%;margin-top:8px" data-action="rev-on">Wochenrückblick</button></div>${lastSetHtml(true)}`;
 }
 
 // ---------------------------------------------------------------- Chat
@@ -1521,6 +1638,21 @@ document.addEventListener('click', e => {
     }); closeModal(); render(); break;
     case 'swap-item': pickerModal(d.day, d.uid); break;
     case 'alts': altModal(session.day, session.uid); break;
+    case 'hold-start': startHold(); break;
+    case 'hold-stop': stopHold(); persistSession(); renderWorkout(); break;
+    case 'feel': {
+      const l = get().log.find(x => x.id === d.id), n = +d.v;
+      if (!l) break;
+      update(() => { l.feel = l.feel === n ? undefined : n; });
+      document.querySelectorAll(`.feel[data-id="${l.id}"] button`).forEach(b => { const on = +b.dataset.v === l.feel; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      break;
+    }
+    case 'short': shortModal(d.day); break;
+    case 'short-set': {
+      const { items } = get().days[d.day], done = session?.day === d.day && session.repeat ? items.map((_, i) => doneSets(i)) : dayProgress(d.day).done;
+      applyShort(d.day, shorten(items, +d.min, done)); toast(`Heute gekürzt auf etwa ${d.min} Minuten`); break;
+    }
+    case 'short-off': applyShort(d.day, null); toast('Wieder das ganze Training'); break;
     case 'swap-today': case 'swap-back': {
       if (d.action === 'swap-back') unswap(d.uid);
       else swapToday(d.day, d.uid, d.id, Number(lastLog(d.id)?.weight ?? startWeight(exById(d.id))) || 0);
@@ -1660,8 +1792,14 @@ document.addEventListener('click', e => {
     case 'offline-load': offline.preload(APP_VERSION); break;
     case 'rest-skip': if (session?.restEnd) endRest(true); break;
     case 'rest-add': if (!session?.restEnd) break; session.restEnd += 30000; session.restTotal += 30; audio.startRestAudio(Math.ceil((session.restEnd - Date.now()) / 1000)); persistSession(); tickRest(); break;
-    case 'wo-next': if (!syncSession()) { renderWorkout(); break; } audio.stopRestAudio(); session.restEnd = 0; if (session.idx < get().days[session.day].items.length - 1) { openExercise(session.idx + 1); persistSession(); renderWorkout(); announce(true); } else finishWorkout(); break;
-    case 'wo-prev': if (!syncSession()) { renderWorkout(); break; } audio.stopRestAudio(); session.restEnd = 0; openExercise(Math.max(0, session.idx - 1)); persistSession(); renderWorkout(); announce(true); break;
+    case 'wo-next': case 'wo-prev': {
+      if (!syncSession()) { renderWorkout(); break; }
+      const items = todayItems(session.day), ok = i => Number(items[i].sets) && exById(items[i].exId), next = d.action === 'wo-next';
+      let i = session.idx; do i += next ? 1 : -1; while (items[i] && !ok(i)); // für heute gestrichene Übungen überspringen
+      stopHold(); audio.stopRestAudio(); session.restEnd = 0;
+      if (!items[i]) { if (next) finishWorkout(); else renderWorkout(); break; }
+      openExercise(i); persistSession(); renderWorkout(); announce(true); break;
+    }
     case 'wo-stop': if (confirm('Training beenden? Bisherige Sätze bleiben gespeichert, du kannst heute dort weitermachen.')) { endSession(); renderWorkout(); } break;
     // Chat
     case 'chat-send': sendChat(); break;
@@ -1726,6 +1864,7 @@ function removeFromDay(dayKey, list, itemUid) {
 function dayMoreModal(dayKey) {
   const day = get().days[dayKey], n = day.items.length;
   openModal(`${DAYS.find(d => d.key === dayKey).name}: ${day.title}`, `<div class="btn-list"><button data-action="copy-day" data-day="${dayKey}">Auf einen anderen Tag kopieren<span class="chev" style="margin-left:auto">›</span></button>
+    ${dayKey === todayKey() ? `<button data-action="short" data-day="${dayKey}">Heute wenig Zeit<span class="x">nur das Wichtigste</span></button>` : ''}
     <button class="danger" data-action="clear-day" data-day="${dayKey}">Tag leeren<span class="x">${n} ${n === 1 ? 'Übung' : 'Übungen'}${day.warmup.length ? ' und Aufwärmen' : ''}</span></button></div>
     <p class="note">Beim Leeren bleiben ${day.sport.length ? 'der Sport an diesem Tag und ' : ''}deine bisher abgehakten Sätze.</p>`);
 }
