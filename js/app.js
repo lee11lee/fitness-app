@@ -740,6 +740,7 @@ function renderWorkout() {
   syncSession();
   $meta.textContent = headerMeta();
   if (!session) {
+    prefetchFirst();
     const tk = todayKey();
     const s = get();
     const partial = DAYS.filter(d => isPartial(d.key));
@@ -996,8 +997,9 @@ async function startWorkout(dayKey, restart = false) {
   audio.keepAwake(true);
   go('workout');
   if (!session) return;
-  if (!session.restEnd && !session.prep) await announce(true);
-  audio.prefetchSpeech(workoutTexts(dayKey)); // restliche Ansagen im Hintergrund vorbereiten
+  const texts = workoutTexts(dayKey); // vor announce(), das die Anleitung schon als gehört vermerkt
+  if (!session.restEnd && !session.prep) announce(true);
+  audio.prefetchSpeech(texts); // restliche Ansagen im Hintergrund vorbereiten, ohne das Ende der ersten abzuwarten
 }
 
 // Alle Ansagen eines Trainingstags (für das Vorab-Erzeugen der Gemini-Stimme).
@@ -1007,14 +1009,34 @@ function workoutTexts(dayKey) {
   for (const [i, it] of items.entries()) {
     const ex = exById(it.exId);
     if (!ex) continue;
-    out.push(exerciseText(ex, it, Number(it.weight), true), exerciseText(ex, it, Number(it.weight), false));
+    out.push(newExerciseText(it)); // nur die Fassung, die heute auch drankommt: spart Kontingent
     const pair = partner(items, i) >= 0;
     if (pair) out.push(`${ex.name}.`);
     if (it.warm) out.push(setText(1, it));
     for (let n = 2; n <= Number(it.sets) && !pair; n++) out.push(setText(n, it));
   }
-  out.push('Training geschafft. Stark!');
+  out.push(DONE_TEXT);
   return out;
+}
+const DONE_TEXT = 'Training geschafft. Stark!';
+const guideDue = ex => get().settings.audioIntro && !(get().spoken[today()] || []).includes(ex.id);
+function newExerciseText(it) {
+  const ex = exById(it.exId);
+  return exerciseText(ex, it, Number(session?.weights[it.uid] ?? it.weight), guideDue(ex));
+}
+// Die Ansage nach der Pause, mit dem gerade benutzten Gewicht: wird während der Pause erzeugt und kommt dann sofort.
+function upcomingText() {
+  const items = todayItems(session.day), i = nextStep();
+  if (i < 0) return DONE_TEXT;
+  if (i === session.idx) return setText(session.set + 1, items[i]);
+  return partner(items, i) >= 0 && doneSets(i) ? `${exById(items[i].exId).name}.` : newExerciseText(items[i]);
+}
+// Erste Ansage von heute schon beim Öffnen des Trainings-Reiters holen, bevor auf den Tag getippt wird.
+function prefetchFirst() {
+  const day = todayKey();
+  if (dayProgress(day).sets) return;
+  const it = todayItems(day).find(x => exById(x.exId) && Number(x.sets));
+  if (it) audio.prefetchSpeech([newExerciseText(it)]);
 }
 
 // Nächste Übung nach idx, die heute noch offene Sätze hat (-1 = keine mehr).
@@ -1066,11 +1088,9 @@ async function announce(newExercise) {
   audio.setNowPlaying(ex.name, `Satz ${session.set}/${it.sets} · ${it.reps}${/\d$/.test(it.reps) ? ' Wdh.' : ''}`);
   if (!newExercise) return audio.speak(setText(session.set, it));
   if (partner(day.items, session.idx) >= 0 && doneSets(session.idx)) return audio.speak(`${ex.name}.`); // Wechsel im Supersatz: nur der Name
-  const s = get();
-  const d = today();
-  const withGuide = s.settings.audioIntro && !(s.spoken[d] || []).includes(ex.id);
-  if (withGuide) update(st => { st.spoken = { [d]: [...(st.spoken[d] || []), ex.id] }; });
-  await audio.speak(exerciseText(ex, it, Number(session.weights[it.uid] ?? it.weight), withGuide));
+  const text = newExerciseText(it), d = today();
+  if (guideDue(ex)) update(st => { st.spoken = { [d]: [...(st.spoken[d] || []), ex.id] }; });
+  await audio.speak(text);
 }
 const setText = (n, it) => `Satz ${n}, ${spokenReps(it.reps)}.`;
 function exerciseText(ex, it, w, withGuide) {
@@ -1122,6 +1142,7 @@ function setDone(at = Date.now()) {
   session.restTotal = sameRound ? 0 : Number(it.rest) || 0;
   session.restEnd = at + session.restTotal * 1000;
   if (session.restEnd > Date.now()) audio.startRestAudio(Math.ceil((session.restEnd - Date.now()) / 1000));
+  audio.prefetchSpeech([upcomingText()]);
   persistSession();
   renderWorkout();
 }
@@ -1217,7 +1238,7 @@ function finishWorkout() {
   finished = session;
   session = null; persistSession();
   audio.stopRestAudio(); audio.keepAwake(false);
-  audio.speak('Training geschafft. Stark!');
+  audio.speak(DONE_TEXT);
   finishView();
 }
 function finishView() {
@@ -1377,6 +1398,7 @@ function settingsModal(sec) {
     <label class="toggle"><input type="checkbox" id="s-wake" ${s.settings.wakeLock ? 'checked' : ''}> Bildschirm während des Trainings anlassen</label>
     <label class="toggle"><input type="checkbox" id="s-intro" ${s.settings.audioIntro ? 'checked' : ''}> Anleitung beim ersten Satz einer Übung am Tag vorlesen</label>
     <label class="f"><span>Stimme</span><select id="s-gvoice">${audio.GEMINI_VOICES.map(([k, l]) => `<option value="${k}" ${k === (s.settings.geminiVoice || 'Kore') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="f"><span>Sprechtempo</span><select id="s-rate">${audio.SPEECH_RATES.map(r => `<option value="${r}" ${r === (s.settings.speechRate || 1) ? 'selected' : ''}>${r === 1 ? 'Normal' : `${String(r).replace('.', ',')}× so schnell`}</option>`).join('')}</select></label>
     <p class="muted small">Die Ansagen macht Gemini mit deinem Schlüssel (unten bei Coach). Jede wird einmal erzeugt und dann gespeichert, beim ersten Mal brauchst du Internet. Ohne Schlüssel oder bei leerem Kontingent bleiben sie stumm, der Piepton kommt trotzdem. <span id="tts-err"></span></p>
     <button style="width:100%" data-action="test-voice">Stimme testen</button>
 
@@ -1434,9 +1456,9 @@ function settingsModal(sec) {
 `);
   if (sec) document.getElementById(sec)?.scrollIntoView();
   remoteVersion().then(v => { const el = document.getElementById('ver-remote'); if (el && v) el.textContent = v === APP_VERSION ? '(aktuell)' : `(neu verfügbar: ${v})`; });
-  for (const id of ['s-intro', 's-mix', 's-wake', 's-gvoice', 's-gkey', 's-key', 's-gmodel', 's-prov'])
+  for (const id of ['s-intro', 's-mix', 's-wake', 's-gvoice', 's-rate', 's-gkey', 's-key', 's-gmodel', 's-prov'])
     document.getElementById(id).addEventListener('change', () => { saveSettings(); render(); toast('Gespeichert'); });
-  for (const id of ['s-gvoice']) document.getElementById(id).addEventListener('change', () => document.querySelector('[data-action="test-voice"]').click());
+  for (const id of ['s-gvoice', 's-rate']) document.getElementById(id).addEventListener('change', () => document.querySelector('[data-action="test-voice"]').click());
   document.getElementById('import').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     let b;
@@ -1953,7 +1975,7 @@ async function exportBackup() {
 
 function saveSettings() {
   update(s => {
-    Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), geminiVoice: v('s-gvoice'), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
+    Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), geminiVoice: v('s-gvoice'), speechRate: Number(v('s-rate')), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
   });
   audio.applyAudioSession();
 }

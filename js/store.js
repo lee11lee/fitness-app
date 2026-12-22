@@ -28,7 +28,7 @@ function defaultState() {
     log: [],               // { date, day, uid, exId, set, reps, weight } (day/uid erst ab v1.22.0)
     spoken: {},            // 'YYYY-MM-DD' -> [exId] (Audio-Intro schon gehört)
     profile: { goal: 'Muskeln aufbauen; Fit und gesund bleiben', level: 'Einsteiger bis Mittel', equipment: 'Fitnessstudio', target: '', days: '', minutes: '', age: '', sex: '', height: '', weight: '', work: '', pains: '', limits: '' }, // Auswahl in js/profile.js
-    settings: { provider: 'gemini', apiKey: '', geminiKey: '', geminiModel: 'gemini-flash-latest', geminiVoice: 'Kore', audioIntro: true, bgTimer: true, wakeLock: true, welcomed: false },
+    settings: { provider: 'gemini', apiKey: '', geminiKey: '', geminiModel: 'gemini-flash-latest', geminiVoice: 'Kore', speechRate: 1, audioIntro: true, bgTimer: true, wakeLock: true, welcomed: false },
     chat: [],
     gchat: [],
   };
@@ -110,6 +110,7 @@ function clean(s) {
   s.profile = Object.fromEntries(Object.entries(obj(s.profile)).map(([k, v]) => [k, OLD_PROFILE[v] || str(v, 2000)]));
   s.settings = { ...obj(s.settings) };
   for (const k of ['apiKey', 'geminiKey', 'geminiModel', 'geminiVoice', 'provider']) if (k in s.settings) s.settings[k] = str(s.settings[k], 300);
+  if ('speechRate' in s.settings) s.settings.speechRate = num(s.settings.speechRate, 1, 1, 2);
   if (s.settings.siriTopic && !okId(s.settings.siriTopic)) delete s.settings.siriTopic;
   s.chat = list(s.chat).filter(m => m?.role && Array.isArray(m.content));
   s.gchat = list(s.gchat).filter(m => m?.role && Array.isArray(m.parts));

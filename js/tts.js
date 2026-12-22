@@ -125,17 +125,21 @@ async function generate(text) {
 }
 
 // Liefert eine abspielbare Blob-URL (aus dem Cache oder frisch erzeugt). Wirft bei Fehler.
+// Wird dieselbe Ansage gerade schon vorbereitet, wartet der Aufruf darauf, statt sie ein zweites Mal anzufragen.
+const pending = new Map();
 export async function audioFor(text) {
   const key = await cacheKey(text);
+  if (!pending.has(key)) pending.set(key, fetchAudio(key, text).finally(() => pending.delete(key)));
+  return URL.createObjectURL(await pending.get(key));
+}
+async function fetchAudio(key, text) {
   const cache = 'caches' in window ? await caches.open(CACHE) : null;
-  let res = cache && await cache.match(key);
-  if (!res) {
-    if (Date.now() < blockedUntil) throw new Error('Gemini-Kontingent für Sprache aufgebraucht');
-    const blob = await generate(text);
-    if (cache) await cache.put(key, new Response(blob, { headers: { 'Content-Type': 'audio/wav' } }));
-    return URL.createObjectURL(blob);
-  }
-  return URL.createObjectURL(await res.blob());
+  const res = cache && await cache.match(key);
+  if (res) return res.blob();
+  if (Date.now() < blockedUntil) throw new Error('Gemini-Kontingent für Sprache aufgebraucht');
+  const blob = await generate(text);
+  if (cache) await cache.put(key, new Response(blob, { headers: { 'Content-Type': 'audio/wav' } }));
+  return blob;
 }
 
 // Ansagen im Voraus erzeugen (nacheinander, bricht beim ersten Fehler ab).
