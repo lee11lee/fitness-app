@@ -198,10 +198,12 @@ function renderLibrary() {
     </div>
     <div class="lib-grid">${list.map(e => `
       <div class="lib-item" data-action="detail" data-id="${e.id}">
-        <div class="fav-wrap"><img src="${thumb(e)}" loading="lazy" alt="">
-        <button class="fav-btn ${isFav(e.id) ? 'on' : ''}" data-action="fav" data-id="${e.id}" aria-label="Favorit">${isFav(e.id) ? '★' : '☆'}</button></div>
-        <div class="t">${esc(e.name)}</div>
-        <div class="s">${(e.primary || []).map(m => MUSCLES[m]?.split(' (')[0]).join(', ')}</div>
+        <img src="${thumb(e)}" loading="lazy" alt="">
+        <div class="foot">
+          <div class="t">${esc(e.name)}</div>
+          <div class="s">${(e.primary || []).map(m => MUSCLES[m]?.split(' (')[0]).join(', ')}</div>
+          <button class="fav-btn ${isFav(e.id) ? 'on' : ''}" data-action="fav" data-id="${e.id}" aria-label="Favorit" aria-pressed="${isFav(e.id)}">${isFav(e.id) ? '★' : '☆'}</button>
+        </div>
       </div>`).join('')}</div>
     ${list.length ? '' : `<p class="empty">${libFilter.muscle === 'fav' ? 'Noch keine Favoriten. Tippe auf den Stern bei einer Übung.' : 'Keine Übung gefunden.'}</p>`}
     <button style="margin-top:14px;width:100%" data-action="new-custom">+ Eigene Übung anlegen</button>`;
