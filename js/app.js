@@ -25,6 +25,7 @@ import { suggestion } from './progress.js';
 import { reviewHtml, shiftMonth } from './review.js';
 import * as planlink from './planlink.js';
 import { installSort } from './sort.js';
+import { installSwipe } from './swipe.js';
 
 const $view = document.getElementById('view');
 const $modal = document.getElementById('modal');
@@ -76,6 +77,18 @@ function toast(msg) {
   setTimeout(() => t.remove(), 2200);
 }
 
+// Hinweis mit „Rückgängig“, bleibt länger stehen. Es gibt immer nur einen.
+function undoToast(msg, undo) {
+  document.querySelector('.toast.undo')?.remove();
+  const t = document.createElement('div');
+  t.className = 'toast undo'; t.setAttribute('role', 'status');
+  const text = document.createElement('span'), b = document.createElement('button');
+  text.textContent = msg; b.textContent = 'Rückgängig';
+  b.onclick = () => { t.remove(); undo(); };
+  t.append(text, b); document.body.appendChild(t);
+  setTimeout(() => t.remove(), 7000);
+}
+
 // ---------------------------------------------------------------- YouTube
 const ytId = videos.ytId;
 const autoVideoTried = new Set(); // pro Sitzung nur einmal automatisch suchen
@@ -119,7 +132,7 @@ function renderPlan() {
       const ex = exById(it.exId);
       if (!ex) return '';
       const mate = partner(day.items, i), up = suggestion(it);
-      return `<div class="ex-row ${mate < 0 ? '' : mate > i ? 'ss ss-a' : 'ss ss-b'}" data-uid="${it.uid}">
+      return `<div class="ex-row ${mate < 0 ? '' : mate > i ? 'ss ss-a' : 'ss ss-b'}" data-uid="${it.uid}" data-swipe="items" data-day="${d.key}">
         <img src="${thumb(ex)}" alt="" loading="lazy" data-action="detail" data-id="${ex.id}">
         <div class="grow" data-action="edit-item" data-day="${d.key}" data-uid="${it.uid}">
           <div class="name">${esc(ex.name)}</div>
@@ -149,7 +162,7 @@ function renderPlan() {
         <button class="primary" data-action="start" data-day="${d.key}">${isPartial(d.key) ? 'Weitermachen' : isDone(d.key) ? 'Nochmal trainieren' : 'Starten'}</button>
       </div>` : ''}
     </div>`;
-  }).join('') + `<p class="note">Tippe auf eine Übung, um Sätze, Wiederholungen und Gewicht zu ändern. Tippe aufs Bild für die Anleitung. Am Griff rechts ziehst du Übungen in eine andere Reihenfolge.</p>
+  }).join('') + `<p class="note">Tippe auf eine Übung, um Sätze, Wiederholungen und Gewicht zu ändern. Tippe aufs Bild für die Anleitung. Am Griff rechts ziehst du Übungen in eine andere Reihenfolge, nach links gewischt verschwinden sie vom Tag.</p>
     <div class="plan-foot"><button data-action="plans">Startpläne</button>${DAYS.some(d => s.days[d.key].items.length) ? '<button data-action="share-plan">Plan teilen</button><button class="danger" data-action="clear-plan">Plan leeren</button>' : ''}</div>`;
 }
 function undoPlanHtml() {
@@ -235,7 +248,7 @@ function welcomeModal() {
 }
 function sportRow(a, dayKey, isToday) {
   const done = isToday && store.sportDone(a);
-  return `<div class="ex-row sport-row"><div class="grow" data-action="edit-sport" data-day="${dayKey}" data-uid="${a.uid}">
+  return `<div class="ex-row sport-row" data-swipe="sport" data-day="${dayKey}" data-uid="${a.uid}"><div class="grow" data-action="edit-sport" data-day="${dayKey}" data-uid="${a.uid}">
       <div class="name">${esc(sports.sportName(a.id))}</div><div class="meta"><span class="n">${a.min} Min</span> · ${sports.LEVELS[a.level]}</div></div>
     ${isToday ? `<button class="small ${done ? 'on' : ''}" data-action="sport-done" data-day="${dayKey}" data-uid="${a.uid}" aria-pressed="${done}">${done ? '✓ Gemacht' : 'Abhaken'}</button>` : ''}</div>`;
 }
@@ -1436,7 +1449,7 @@ document.addEventListener('click', e => {
       if (box && box.checked !== was) { if (box.checked) it.ss = items.find(x => x.uid === box.dataset.mate).ss = uid(); else delete it.ss; }
     }); closeModal(); render(); break;
     case 'swap-item': pickerModal(d.day, d.uid); break;
-    case 'del-item': update(s => { s.days[d.day].items = s.days[d.day].items.filter(x => x.uid !== d.uid); if (!s.days[d.day].items.length) s.days[d.day].title = 'Ruhetag'; }); closeModal(); render(); break;
+    case 'del-item': closeModal(); removeFromDay(d.day, 'items', d.uid); break;
     case 'copy-day': openModal('Tag kopieren nach…', '<div class="btn-list">' + DAYS.filter(x => x.key !== d.day).map(x => `<button data-action="copy-to" data-from="${d.day}" data-to="${x.key}"><span class="d">${x.short}</span> ${esc(get().days[x.key].title)}</button>`).join('') + '</div><p class="note">Der Zieltag wird ersetzt.</p>'); break;
     case 'copy-to': if (get().days[d.to].items.length && !confirm(`${DAYS.find(x => x.key === d.to).name} hat schon ${get().days[d.to].items.length} Übungen. Ersetzen?`)) break; update(s => { const src = s.days[d.from]; s.days[d.to] = { ...s.days[d.to], title: src.title, warmup: [...src.warmup], items: src.items.map(it => ({ ...it, uid: uid() })) }; }); closeModal(); render(); break;
     case 'start': startWorkout(d.day); break;
@@ -1534,7 +1547,7 @@ document.addEventListener('click', e => {
       closeModal(); render(); toast(`${sports.sportName(d.id)} · ${DAYS.find(x => x.key === d.day).name}`);
       break;
     }
-    case 'del-sport': update(s => { s.days[d.day].sport = s.days[d.day].sport.filter(x => x.uid !== d.uid); }); closeModal(); render(); break;
+    case 'del-sport': closeModal(); removeFromDay(d.day, 'sport', d.uid); break;
     case 'del-own-sport': if (confirm('Sportart löschen? Sie verschwindet auch aus dem Plan.')) { update(s => { s.sports = s.sports.filter(x => x.id !== d.id); for (const k in s.days) s.days[k].sport = s.days[k].sport.filter(x => x.id !== d.id); }); closeModal(); render(); } break;
     case 'sport-done': { const a = get().days[d.day].sport.find(x => x.uid === d.uid); if (a) { store.toggleSportDone(a); const y = window.scrollY; render(); window.scrollTo(0, y); } break; }
     case 'history': historyModal(d.id); break;
@@ -1614,6 +1627,20 @@ async function sharePlan(personal) {
   if (navigator.share) { try { await navigator.share({ title: 'Mein Trainingsplan', text: 'Mein Trainingsplan zum Übernehmen:', url }); closeModal(); return; } catch (e) { if (e?.name === 'AbortError') return; } }
   navigator.clipboard.writeText(url).then(() => { closeModal(); toast('Link kopiert'); }, () => prompt('Link kopieren:', url));
 }
+// Übung oder Sport von einem Tag nehmen. list: 'items' oder 'sport'
+function removeFromDay(dayKey, list, itemUid) {
+  const day = get().days[dayKey], i = day[list].findIndex(x => x.uid === itemUid), title = day.title;
+  if (i < 0) return render();
+  const [gone] = day[list].slice(i, i + 1), stay = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
+  update(() => { day[list].splice(i, 1); if (list === 'items' && !day.items.length) day.title = 'Ruhetag'; });
+  stay();
+  undoToast(`${list === 'sport' ? sports.sportName(gone.id) : exById(gone.exId)?.name || 'Übung'} entfernt`, () => {
+    const now = get().days[dayKey]; // der Plan kann inzwischen ein anderer sein
+    update(() => { if (!now[list].some(x => x.uid === gone.uid)) now[list].splice(i, 0, gone); if (now.title === 'Ruhetag') now.title = title; });
+    stay();
+  });
+}
+installSwipe($view, row => removeFromDay(row.dataset.day, row.dataset.swipe, row.dataset.uid));
 // Übungen im Plan per Griff sortieren
 installSort($view, (dayKey, from, to) => {
   update(s => { const list = s.days[dayKey].items; list.splice(to, 0, ...list.splice(from, 1)); });

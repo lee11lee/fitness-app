@@ -77,6 +77,20 @@ const T = {
     await p.mouse.move(...g[0]); await p.mouse.down(); await p.mouse.move(g[0][0], g[1][1], { steps: 4 }); await p.mouse.move(g[2][0], g[2][1] + 6, { steps: 6 }); await shot(p, 'ziehen'); await p.mouse.up(); ok('Nach unten ziehen', await order() === 'bcad', await order());
     await p.waitForTimeout(100); const h = await p.locator('.grip').evaluateAll(x => x.map(e => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })); await p.mouse.move(...h[3]); await p.mouse.down(); await p.mouse.move(h[0][0], h[0][1] - 40, { steps: 8 }); await p.mouse.up(); ok('Ganz nach oben ziehen', await order() === 'dbca', await order()); await p.click('.grip >> nth=1'); ok('Antippen ändert nichts', await order() === 'dbca' && !(await p.locator('.modal').count())); ok('keine Fehler (Sortieren)', !pe(a).length, pe(a).join()); await a.done();
   },
+  async wischen() {
+    const st = L.st(); st.days[L.tk].sport = [{ uid: 'sp', id: 'boulder', min: 60, level: 2 }]; const a = await L.open({ state: st }), p = a.page, day = async () => (await S(p)).days[L.tk], ids = async () => (await day()).items.map(i => i.uid).join('');
+    // Echte Touch-Ereignisse, damit auch das Scrollen des Browsers mitspielt
+    const c = await a.c.newCDPSession(p), touch = (type, x, y) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const swipe = async (sel, dx, dy, wait = 25, pic) => { await p.locator(sel).scrollIntoViewIfNeeded(); const b = await p.locator(sel).boundingBox(), x = b.x + b.width * 0.7, y = b.y + b.height / 2; await touch('touchStart', x, y); for (let i = 1; i <= 8; i++) { await touch('touchMove', x + dx * i / 8, y + dy * i / 8); await p.waitForTimeout(wait); } if (pic) await shot(p, pic); await touch('touchEnd'); await p.waitForTimeout(350); };
+    const row = u => `.ex-row[data-swipe][data-uid=${u}]`;
+    await swipe(row('b'), -60, 0, 60); ok('Kurz gewischt: bleibt, öffnet nichts', await ids() === 'abc' && !(await p.locator('.modal').count()) && !(await p.locator('.swiping').count()));
+    await swipe(row('b'), -220, 5, 25, 'wischen'); ok('Weit gewischt: entfernt', await ids() === 'ac' && !(await p.locator('.modal').count()), await ids()); await shot(p, 'gewischt');
+    await p.click('.toast.undo button'); ok('Rückgängig an alter Stelle', await ids() === 'abc');
+    const y0 = await p.evaluate(() => { scrollTo(0, 0); return scrollY; }); await swipe(row('a'), -20, -200); ok('Senkrecht scrollt, entfernt nichts', await ids() === 'abc' && await p.evaluate(() => scrollY) > y0);
+    await swipe(row('sp'), -220, 0); ok('Sport wegwischen', !(await day()).sport.length); await p.click('.toast.undo button'); ok('Sport zurück', (await day()).sport.length === 1);
+    for (const u of 'abc') await swipe(row(u), -220, 0); ok('Tag leer', (await day()).title === 'Ruhetag' && (await p.locator('.toast.undo').count()) === 1); await p.click('.toast.undo button'); ok('Letzte zurück mit Titel', await ids() === 'c' && (await day()).title === 'Ganzkörper');
+    await p.click(`${row('c')} [data-action=edit-item]`); ok('Antippen öffnet weiter', await p.isVisible('#f-sets')); await p.click('[data-action=del-item]'); ok('Entfernen im Fenster auch mit Rückgängig', await p.isVisible('.toast.undo')); ok('keine Fehler (Wischen)', !pe(a).length, pe(a).join()); await a.done();
+  },
   async android() {
     const a = await L.open({ state: L.st(), ctx: { ...require('playwright').devices['Pixel 7'], deviceScaleFactor: 1 } }), p = a.page;
     await p.click('[data-action=settings]'); const t = await p.innerText('.modal'); ok('Android ohne iPhone und Siri', !/iPhone|Siri|iCloud/.test(t), t.match(/.*(iPhone|Siri|iCloud).*/)?.[0]); if (SHOT) await p.screenshot({ path: SHOT + '/einstellungen.png', fullPage: true });
