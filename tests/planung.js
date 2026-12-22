@@ -72,15 +72,34 @@ const T = {
     await p.click('[data-action=rev-month] >> nth=0'); await p.click('[data-action=rev-month] >> nth=0'); await p.click('[data-action=rev-month] >> nth=1'); ok('Monate blättern', !pe(a).length && await wide(p) <= 0, pe(a).join()); await p.click('[data-action=rev-off]'); ok('zurück zum Plan-Check', await p.isVisible('.score-plate')); await a.done();
   },
   async zuklappen() {
-    const st = L.st(), other = L.tk === 'mo' ? 'di' : 'mo'; st.days[other] = { title: 'Beine', items: [L.it('goblet_squat', 'x')] };
+    const st = L.st(), other = 'fr'; st.days[other] = { title: 'Beine', items: [L.it('goblet_squat', 'x')] };
     const a = await L.open({ state: st }), p = a.page, rows = () => p.locator('.day .ex-row').count(), one = k => p.click(`.fold[data-day=${k}]`);
     ok('Offen am Anfang', await rows() === 4); await one(other); ok('Tag zu', await rows() === 3 && await p.locator('.day.folded .kind-dot').count() === 1); await shot(p, 'zugeklappt');
     await p.reload(); ok('Bleibt nach Neustart zu', await L.bis(async () => await rows() === 3));
     await p.click('[data-action=fold-all]'); ok('Alle zu', await rows() === 0 && !(await p.locator('.day-foot').count())); await p.click(`.dname[data-day=${other}]`); ok('Tag auf', await rows() === 1);
     // Der heutige Tag geht am nächsten Morgen, also mit altem Datum, von selbst wieder auf
-    await p.evaluate(k => { const s = JSON.parse(localStorage.getItem('fitnessapp.v1')); s.folded = { [k]: '2020-01-01' }; localStorage.setItem('fitnessapp.v1', JSON.stringify(s)); }, L.tk); await p.reload(); ok('Heute ist wieder offen', await L.bis(async () => await rows() === 4));
+    await p.evaluate(k => { const s = JSON.parse(localStorage.getItem('fitnessapp.v1')); s.folded = { [k]: '2020-01-01' }; localStorage.setItem('fitnessapp.v1', JSON.stringify(s)); }, iso(0)); await p.reload(); ok('Heute ist wieder offen', await L.bis(async () => await rows() === 4));
     await one(other); await p.click('[data-tab=library]'); await p.click('.add-btn >> nth=0'); await p.click(`.modal [data-day=${other}]`); await p.click('[data-tab=plan]').catch(() => { }); ok('Neue Übung klappt den Tag auf', await L.bis(async () => await rows() === 5));
     ok('keine Fehler (Zuklappen)', !pe(a).length && await wide(p) <= 0, pe(a).join()); await a.done();
+  },
+  async wochen() {
+    const st = L.st(); st.days.mo = { title: 'Montag', items: [L.it('goblet_squat', 'm')], sport: [{ uid: 'sp', id: 'swim', min: 30, level: 1 }] }; st.log = [{ id: 'x', date: iso(2), day: 'mo', uid: 'm', exId: 'goblet_squat', set: 1, reps: '10', weight: 20 }];
+    const a = await L.open({ state: st }), p = a.page, rows = () => p.locator('.day .ex-row').count(), vor = '[aria-label="Woche vor"]', zurueck = '[aria-label="Woche zurück"]', now = await S(p);
+    ok('Vergangener Tag ist zu und zeigt Geschafftes', await rows() === 3 && /✓ 1 SATZ/i.test(await p.innerText('.day.folded'))); await p.click('.fold[data-day=mo]'); ok('Vergangenen Tag öffnen', await rows() === 5);
+    ok('Kein Zurück ohne frühere Woche', await p.isDisabled(zurueck));
+    await p.click(vor); ok('Nächste Woche leer, ohne Starten', await rows() === 0 && await p.isVisible('[data-action=plan-coach]') && !(await p.locator('[data-action=start]').count())); await shot(p, 'woche-leer');
+    await p.click('[data-action=copy-week]'); ok('Vorwoche kopiert', await rows() === 5, await rows()); await shot(p, 'woche-kopiert');
+    await p.click('[data-action=edit-item] >> nth=0'); await p.fill('#f-sets', '7'); await p.click('[data-action=save-item]'); let s = await S(p); const mon = Object.keys(s.weeks)[0];
+    ok('Ändern gilt nur für diese Woche', s.weeks[mon].mo.items[0].sets === 7 && s.days.mo.items[0].sets === 3 && s.weeks[mon].mo.items[0].uid !== 'm', JSON.stringify(s.weeks[mon].mo.items[0]));
+    await p.click('[data-action=clear-plan]'); s = await S(p); ok('Leeren lässt die laufende Woche stehen', !s.weeks[mon][L.tk].items.length && s.days[L.tk].items.length === 3); await p.click('[data-action=undo-plan]'); s = await S(p); ok('Zurückholen', s.weeks[mon][L.tk].items.length === 3);
+    await p.click(vor); ok('Weiter als zwei Wochen geht nicht', await p.isDisabled(vor)); await p.click('[data-tab=workout]'); await p.click('[data-tab=plan]'); ok('Nach Tabwechsel wieder diese Woche', /DIESE WOCHE/i.test(await p.innerText('.week-bar')));
+    await p.click('[data-tab=library]'); await p.click('.add-btn >> nth=0'); await p.click('.week-pick [data-n="2"]'); await p.click('.modal [data-day=so]'); s = await S(p); ok('Übung für übernächste Woche', Object.values(s.weeks).some(w => w.so.items.length === 1) && !s.days.so.items.length);
+    // Sieben Tage später: der vorbereitete Plan rückt nach, die alte Woche bleibt
+    const spaeter = async n => { await p.evaluate(n => { const s = JSON.parse(localStorage.getItem('fitnessapp.v1')), back = k => { const d = new Date(k + 'T12:00'); d.setDate(d.getDate() - 7 * n); return d.toLocaleDateString('sv'); }; s.weekOf = back(s.weekOf); s.weeks = Object.fromEntries(Object.entries(s.weeks).map(([k, w]) => [back(k), w])); localStorage.setItem('fitnessapp.v1', JSON.stringify(s)); }, n); await p.click('[data-tab=plan]'); await p.reload(); await p.waitForSelector('.week-bar'); };
+    await spaeter(1); s = await S(p); ok('Montag: vorbereitete Woche rückt nach', s.days.mo.items[0].sets === 7 && Object.values(s.weeks).some(w => w.mo.items[0]?.uid === 'm'));
+    await p.click(zurueck); ok('Zurückblättern, nur ansehen', /LETZTE WOCHE/i.test(await p.innerText('.week-bar')) && !(await p.locator('.day-foot, .grip, .add, [data-swipe]').count())); await shot(p, 'woche-frueher');
+    await spaeter(5); s = await S(p); ok('Lange weg: leer, aber nichts gelöscht', !s.days.mo.items.length && Object.values(s.weeks).filter(w => Object.values(w).some(d => d.items.length)).length === 3); ok('Ältere Woche als Vorlage', /WOCHE AB .* KOPIEREN/i.test(await p.innerText('main')));
+    await p.click('[data-action=plan-coach]'); ok('Coach ohne Schlüssel: Nachricht liegt bereit', /gemeinsam die Woche/.test(await p.inputValue('#chat-in'))); ok('keine Fehler (Wochen)', !pe(a).length && await wide(p) <= 0, pe(a).join()); await a.done();
   },
   async sortieren() {
     const st = L.st(); st.days[L.tk].items.push(L.it('pushup', 'd')); // Hoher Bildschirm: Am Rand scrollt die Liste mit, dann hinge das Ergebnis vom Tempo des Rechners ab

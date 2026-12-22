@@ -5,6 +5,7 @@ Persönlicher Wochenplan als Web-App (PWA), läuft komplett im Browser und koste
 ## Funktionen
 - **Übungsbibliothek** mit 90 Übungen: Bilder, Ausgangsposition, Schritt-für-Schritt-Ausführung, „Darauf achten", häufige Fehler, YouTube-Link (Suche oder eigener eingebetteter Link). Eigene Übungen anlegbar.
 - **Wochenplan** Mo–So mit Sätzen, Wiederholungen, Gewicht, Pause und Notiz pro Übung.
+- **Wochen einzeln planen**: unten zwischen früheren, dieser und den nächsten zwei Wochen blättern. Eine leere Woche plant der Coach mit dir, oder du kopierst die Vorwoche. Am Montag rückt der vorbereitete Plan nach, frühere Wochen bleiben gespeichert.
 - **Balance-Check**: Sätze pro Muskelgruppe und Woche, Bewegungsmuster (Kniebeuge, Hinge, einbeinig, Drücken/Ziehen horizontal und vertikal, Core), Drücken-vs-Ziehen- und Vorder-vs-Rückseite-Verhältnis, Vorschläge mit einem Tipp zum Hinzufügen.
 - **Sport im Wochenplan**: Bouldern, Schwimmen, Laufen und mehr oder eine eigene Sportart mit Dauer und Intensität eintragen. Die Belastung ist grob geschätzt (`js/sports.js`), zählt im Balance-Check mit, zeigt passende Ausgleichsübungen, und der Coach plant drumherum.
 - **Training-Modus**: Satz für Satz, Gewicht/Wdh. eintragen, Pausen-Timer. Beim ersten Satz einer Übung am Tag wird vorgelesen, wie man sich hinstellt und worauf man achten muss.
