@@ -1,7 +1,8 @@
 // Findet automatisch ein passendes YouTube-Anleitungsvideo für Übungen ohne Video
 // (eigene Übungen, Coach-Übungen). Nutzt Gemini mit Google-Suche (kostenloser AI-Studio-Schlüssel)
 // und prüft jeden Treffer über das Vorschaubild, damit keine erfundenen Links gespeichert werden.
-import { get, update } from './store.js';
+import { get, update, allExercises } from './store.js';
+import { CLIPS } from './clips.js';
 import { channelText } from './channels.js';
 import { geminiRequest, quotaPaused } from './chat.js';
 
@@ -132,9 +133,15 @@ export function mountPlayers(root) {
 // der Ausschnitt läuft dann stumm in Schleife im eingebetteten Player. Nichts wird heruntergeladen.
 const clipRunning = new Map();
 
+const MIN_CLIP = 8, MAX_CLIP = 25; // Sekunden: mehrere Wiederholungen statt eines kurzen Moments (Lees Wunsch)
+const valid = (c, vId) => !!c && c.v === vId && c.e > c.s;
+
+// Reihenfolge: selbst neu gesuchter Ausschnitt, fest hinterlegter (js/clips.js), von Gemini gefundener.
 export function clipFor(exId, vId) {
-  const c = get().clips?.[exId];
-  return c && c.v === vId && c.e > c.s ? c : null;
+  const c = get().clips?.[exId], own = valid(c, vId) ? c : null;
+  if (own?.own) return own;
+  if (CLIPS[vId]) return { v: vId, s: CLIPS[vId][0], e: CLIPS[vId][1], fixed: true };
+  return own && { ...own, e: Math.max(own.e, own.s + MIN_CLIP) }; // bis v1.37.0 waren viele nur 3 Sekunden lang
 }
 // Fehlversuche nicht ständig wiederholen (kostet Kontingent): frühestens nach 12 Stunden erneut.
 function recentlyFailed(exId, vId) {
@@ -147,11 +154,24 @@ export const canFindClip = (exId, vId) => autoAllowed() && !clipFor(exId, vId) &
 function clipPrompt(ex, avoid) {
   const name = ex.en ? `${ex.name} (englisch: ${ex.en})` : ex.name;
   return `Das Video ist eine Anleitung zur Übung "${name}". Finde den Abschnitt, in dem die Übung selbst am deutlichsten vorgeführt wird: ` +
-    'eine Person macht 1 bis 3 saubere Wiederholungen, gut sichtbar, möglichst ohne Texttafeln, Schnitte, Zeitlupe oder Nahaufnahmen von Gesicht oder Händen. ' +
-    'Der Abschnitt soll 3 bis 8 Sekunden lang sein und genau am Anfang einer Wiederholung beginnen. ' +
-    'Antworte NUR mit Start und Ende in Sekunden ab Videobeginn, als ganze Zahlen im Format START-ENDE, zum Beispiel 42-48. ' +
+    'eine Person macht mindestens 2 bis 4 vollständige Wiederholungen am Stück, gut sichtbar, möglichst ohne Texttafeln, Schnitte, Zeitlupe oder Nahaufnahmen von Gesicht oder Händen. ' +
+    'Bei Halteübungen und Dehnungen: vom Einnehmen der Position bis zum ruhigen Halten. ' +
+    'Der Abschnitt soll 10 bis 20 Sekunden lang sein, nie kürzer als 8, und genau am Anfang einer Wiederholung beginnen. ' +
+    'Antworte NUR mit Start und Ende ab Videobeginn im Format MM:SS-MM:SS, zum Beispiel 01:42-01:56. ' +
     'Wenn das Video die Übung gar nicht vorführt, antworte nur mit KEINE.' +
-    (avoid ? ` Der Abschnitt ${avoid.s}-${avoid.e} war nicht gut, nimm einen anderen.` : '');
+    (avoid ? ` Der Abschnitt ${mmss(avoid.s)}-${mmss(avoid.e)} war nicht gut, nimm einen anderen.` : '');
+}
+const mmss = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.round(t % 60)).padStart(2, '0')}`;
+
+// Liest „01:42-01:56“, auch Sekunden wie „102-116“.
+export function parseRange(text) {
+  const T = '(?:(\\d+):)?(\\d+(?:[.,]\\d+)?)';
+  const m = text.match(new RegExp(`${T}\\s*(?:[-–—]|bis)\\s*${T}`));
+  if (!m) return null;
+  const sec = (min, x) => (Number(min) || 0) * 60 + parseFloat(x.replace(',', '.'));
+  const s = Math.max(0, Math.floor(sec(m[1], m[2]))), e = Math.ceil(sec(m[3], m[4]));
+  if (!(e > s) || e - s > 90) return null;
+  return { s, e: Math.min(Math.max(e, s + MIN_CLIP), s + MAX_CLIP) };
 }
 
 export function findClip(ex, vId, avoid = null) {
@@ -162,24 +182,63 @@ export function findClip(ex, vId, avoid = null) {
     generationConfig: { temperature: avoid ? 0.7 : 0 },
   });
   let text = '';
+  // Ein vorhandener Ausschnitt bleibt bei Fehlern erhalten. final: Gemini hat das Video gesehen, nochmal fragen bringt nichts.
+  const fail = f => update(st => { st.clips = st.clips || {}; const c = st.clips[ex.id]; st.clips[ex.id] = valid(c, vId) ? { ...c, ...(f.final && { q: 2 }) } : { v: vId, fail: Date.now(), ...f }; });
   const p = geminiRequest(key, MODELS, body, t => { text += t; }, () => {}).then(() => {
-    const m = text.match(/(\d+(?:[.,]\d+)?)\s*[-–]\s*(\d+(?:[.,]\d+)?)/);
-    let s = m ? parseFloat(m[1].replace(',', '.')) : NaN, e = m ? parseFloat(m[2].replace(',', '.')) : NaN;
-    if (!(e > s) || e - s > 15) {
-      const why = /KEINE/i.test(text) ? 'Gemini findet im Video keine Vorführung der Übung.' : 'Gemini hat keine Zeitangabe geliefert' + (text.trim() ? ` („${text.trim().slice(0, 60)}“).` : '.');
-      update(st => { st.clips = st.clips || {}; st.clips[ex.id] = { v: vId, fail: Date.now(), why }; });
+    const r = parseRange(text);
+    if (!r) {
+      const none = /KEINE/i.test(text);
+      fail({ final: none, why: none ? 'Gemini findet im Video keine Vorführung der Übung.' : 'Gemini hat keine Zeitangabe geliefert' + (text.trim() ? ` („${text.trim().slice(0, 60)}“).` : '.') });
       return null;
     }
-    if (e - s < 2) e = s + 3;
-    const clip = { v: vId, s: Math.max(0, Math.round(s)), e: Math.round(e) };
+    const clip = { v: vId, ...r, q: 2, ...(avoid && { own: true }) }; // q 2: mit der Vorgabe „mehrere Wiederholungen“ gesucht
     update(st => { st.clips = st.clips || {}; st.clips[ex.id] = clip; });
     return clip;
-  }).catch(err => { update(st => { st.clips = st.clips || {}; st.clips[ex.id] = { v: vId, fail: Date.now(), why: String(err?.message || err).slice(0, 160), quota: !!err?.quota }; }); throw err; })
+  }).catch(err => { fail({ why: String(err?.message || err).slice(0, 160), quota: !!err?.quota }); throw err; })
     .finally(() => clipRunning.delete(ex.id));
   clipRunning.set(ex.id, p);
   return p;
 }
 export const isFindingClip = id => clipRunning.has(id);
+
+// Alle fehlenden Ausschnitte nacheinander suchen, damit beim Öffnen einer Übung niemand warten muss.
+// Fertige bleiben gespeichert: Nach einem Abbruch (Kontingent, App geschlossen) geht es dort weiter.
+let batch = null; // { done, total }
+const videoOf = ex => ytId(get().videos[ex.id] || ex.video);
+export const clipsMissing = () => allExercises().filter(ex => {
+  const v = videoOf(ex), c = get().clips?.[ex.id];
+  return v && !CLIPS[v] && !(c?.v === v && (c.q || c.own || c.final));
+});
+export const clipsReady = () => allExercises().filter(ex => clipFor(ex.id, videoOf(ex))).length;
+export const batchState = () => batch;
+export function stopBatch() { if (batch) batch.stop = true; }
+export async function findAllClips(onProgress) {
+  if (batch) return null;
+  const queue = clipsMissing();
+  const run = batch = { done: 0, total: queue.length, stop: false };
+  let error = null, lock = null, failed = 0;
+  try { lock = await navigator.wakeLock?.request('screen'); } catch { }
+  onProgress();
+  const worker = async () => {
+    for (let ex; !run.stop && (ex = queue.shift());) {
+      try { await findClip(ex, videoOf(ex)); failed = 0; }
+      catch (err) { error = err; if (err?.quota || ++failed >= 4) run.stop = true; }
+      run.done++;
+      onProgress();
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  lock?.release().catch(() => { });
+  batch = null;
+  onProgress();
+  return { error, left: clipsMissing().length };
+}
+// Gefundene Stellen je Video, zum festen Hinterlegen in js/clips.js.
+export function clipsText(appVersion) {
+  const clips = {};
+  for (const ex of allExercises()) { const v = videoOf(ex), c = get().clips?.[ex.id]; if (valid(c, v) && (c.q || c.own)) clips[v] = [c.s, c.e]; }
+  return Object.keys(clips).length ? JSON.stringify({ type: 'fitnessapp-ausschnitte', appVersion, clips }) : '';
+}
 
 // Ersetzt <div data-clip="ID" data-s data-e> durch einen stummen Player ohne Bedienelemente, der den
 // Ausschnitt endlos wiederholt. Bis er läuft (oder offline) bleiben die Fotos darunter sichtbar.
