@@ -879,7 +879,9 @@ function settingsModal() {
     try { b = store.parseBackup(await f.text()); } catch { return toast('Datei ist keine gültige Sicherung'); }
     const m = b.summary;
     const when = b.createdAt ? ` vom ${new Date(b.createdAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}` : '';
-    if (!confirm(`Sicherung${when} einspielen?\n\n${m.items} Übungen im Plan, ${m.favs} Favoriten, ${m.custom} eigene Übungen, ${m.log} Sätze im Verlauf.\n\nDeine aktuellen Daten auf diesem Gerät werden dabei ersetzt.${m.keys ? '' : ' Deine API-Schlüssel bleiben erhalten.'}`)) return;
+    if (!confirm(`Sicherung${when} einspielen?\n\n${m.items} Übungen im Plan, ${m.favs} Favoriten, ${m.custom} eigene Übungen, ${m.log} Sätze im Verlauf.\n\nDeine aktuellen Daten auf diesem Gerät werden dabei ersetzt${session ? ' und das laufende Training beendet' : ''}.${m.keys ? '' : ' Deine API-Schlüssel bleiben erhalten.'}`)) return;
+    // Ein laufendes Training passt nicht mehr zum eingespielten Plan, also beenden (die Sätze stehen im Verlauf).
+    if (session) { session = null; persistSession(); audio.stopRestAudio(); audio.stopSpeaking(); audio.keepAwake(false); }
     store.restoreBackup(b.data); closeModal(); render(); toast('Wiederhergestellt');
   });
 }
