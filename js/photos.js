@@ -5,7 +5,7 @@
 import { get, update } from './store.js';
 import { geminiRequest, quotaPaused } from './chat.js';
 import { findVideo, videoExists, ytId } from './videos.js';
-import { knownVideo, photoByName } from './photomatch.js';
+import { REPLACED, knownVideo, photoByName } from './photomatch.js';
 
 const MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
 const RETRY_VIDEO = 24 * 3600e3; // nichts gefunden: am nächsten Tag nochmal suchen
@@ -42,6 +42,10 @@ async function matchPhotos(list) {
 
 // Alles, was ohne Gemini geht (auch ohne Schlüssel und bei leerem Kontingent).
 async function matchLocal(onDone) {
+  for (const ex of get().custom) {
+    const neu = REPLACED[ytId(ex.video)];
+    if (neu) { patch(ex.id, { video: 'https://www.youtube.com/watch?v=' + neu, videoOk: neu }); onDone(ex.id); }
+  }
   // Vom Coach erfundene Video-Links zeigen nur ein graues Bild: prüfen und entfernen.
   for (const ex of get().custom.filter(e => e.byCoach && ytId(e.video) && e.videoOk !== ytId(e.video))) {
     const id = ytId(ex.video), ok = await videoExists(id);

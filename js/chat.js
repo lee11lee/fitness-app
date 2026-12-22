@@ -81,7 +81,6 @@ const NEW_EX_TOOL = {
       audio: { type: 'string', description: 'Kurze gesprochene Anleitung (3-4 Sätze) für den ersten Satz: Hinstellen und worauf achten. Beginnt mit dem Namen.' },
       saetze: { type: 'integer' }, wdh: { type: 'string' }, gewicht: { type: 'number' }, pause: { type: 'integer' },
       favorit: { type: 'boolean', description: 'true, wenn der Nutzer die Übung in seinen Favoriten haben möchte. favorit_setzen ist dann nicht mehr nötig.' },
-      youtube_link: { type: 'string', description: 'Nur angeben, wenn du dir bei einem konkreten Video-Link sicher bist, sonst weglassen.' },
     },
     required: ['name', 'name_englisch', 'ausruestung', 'niveau', 'muster', 'hauptmuskeln', 'hilfsmuskeln', 'warum', 'ausgangsposition', 'schritte', 'darauf_achten', 'haeufige_fehler', 'audio', 'saetze', 'wdh', 'gewicht', 'pause'],
   },
@@ -128,7 +127,7 @@ function execTool(name, a, onProposal) {
       pattern: PATTERNS[a.muster] ? a.muster : null,
       primary: arr(a.hauptmuskeln, m => MUSCLES[m]), secondary: arr(a.hilfsmuskeln, m => MUSCLES[m]),
       why: a.warum || '', setup: a.ausgangsposition || '', steps: arr(a.schritte), cues: arr(a.darauf_achten), mistakes: arr(a.haeufige_fehler),
-      audio: a.audio || '', imageUrl: '', video: /youtu/.test(a.youtube_link || '') ? a.youtube_link : '',
+      audio: a.audio || '', imageUrl: '', video: '' /* sucht die App, bevorzugt auf Lees Kanälen */,
       defaults: { sets: a.saetze || 3, reps: String(a.wdh || '10'), weight: Number(a.gewicht) || 0, rest: a.pause || 90 },
     };
     update(s => { s.custom.push(ex); if (a.favorit) s.favs.push(ex.id); });

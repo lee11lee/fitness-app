@@ -2,6 +2,7 @@
 // (eigene Übungen, Coach-Übungen). Nutzt Gemini mit Google-Suche (kostenloser AI-Studio-Schlüssel)
 // und prüft jeden Treffer über das Vorschaubild, damit keine erfundenen Links gespeichert werden.
 import { get, update } from './store.js';
+import { channelText } from './channels.js';
 import { geminiRequest, quotaPaused } from './chat.js';
 
 const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
@@ -33,8 +34,8 @@ function prompt(ex, exclude) {
   return `Suche mit der Google-Suche auf YouTube ein gutes Anleitungsvideo zur Kraftübung "${name}"` +
     (ex.equipment ? `, Ausrüstung: ${ex.equipment}` : '') + '.\n' +
     'Anforderungen: zeigt genau diese Übung mit sauberer Technik und erklärt die Ausführung, ' +
-    'am liebsten von einem dieser Kanäle: Squat University (@squatuniversity), MTMT (@mtmtgym), gravitycoach (@gravitycoachTV); ' +
-    'wenn dort nichts Passendes ist, von anderen bekannten Trainern oder Physiotherapeuten. Deutsch oder Englisch, eher kurz (unter 10 Minuten), ' +
+    `Suche zuerst auf diesen Kanälen und nimm ein Video von dort, wenn es passt: ${channelText}. ` +
+    'Nur wenn dort nichts Passendes ist, von anderen bekannten Trainern oder Physiotherapeuten. Deutsch oder Englisch, eher kurz (unter 10 Minuten), ' +
     'kein Short, kein komplettes Workout.\n' +
     (exclude.length ? `Nicht diese Videos: ${exclude.map(id => 'https://www.youtube.com/watch?v=' + id).join(', ')}\n` : '') +
     'Antworte nur mit bis zu drei vollständigen YouTube-Links (https://www.youtube.com/watch?v=...), der beste zuerst, ein Link pro Zeile.';
