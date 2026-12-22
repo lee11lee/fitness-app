@@ -1,5 +1,6 @@
 import { MUSCLES, PATTERNS, imgUrls as ownImgUrls, youtubeSearchUrl } from './exercises.js';
 import { anatomyHtml, initBodyMap, handleBodyMapAction } from './bodymap.js';
+import { MOTIONS3D } from './motions3d.js';
 import * as store from './store.js';
 import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, setsToday, dayProgress, uid, isFav, toggleFav } from './store.js';
 import { analyze, fmt, planAsText } from './analysis.js';
@@ -190,6 +191,7 @@ function renderLibrary() {
   inp.addEventListener('input', () => { libFilter.q = inp.value; const pos = inp.selectionStart; renderLibrary(); const n = document.getElementById('lib-q'); n.focus(); n.setSelectionRange(pos, pos); });
 }
 
+let mediaView = { id: null, v: '3d' };
 function detailModal(id) {
   const ex = exById(id);
   const imgs = imgUrls(ex);
@@ -197,7 +199,21 @@ function detailModal(id) {
   const vId = ytId(vid);
   const clip = vId && navigator.onLine !== false ? videos.clipFor(ex.id, vId) : null;
   const clipFail = vId && !clip ? videos.clipFailure(ex.id, vId) : null;
+  const mo = MOTIONS3D[ex.id];
+  if (mediaView.id !== ex.id) mediaView = { id: ex.id, v: '3d' }; // jede Übung startet mit dem 3D-Modell
+  const hasAlt = !!(clip || imgs.length > 1 || ownImgUrls(ex).length);
+  const view3d = mediaView.v === '3d' || !hasAlt;
   openModal(ex.name, `<div data-detail="${esc(ex.id)}"></div>
+    ${mo ? `<div class="m3d${view3d ? '' : ' off'}">
+      <div class="m3d-stage"></div>
+      <div class="m3d-phase"></div>
+      <div class="m3d-ctrl">
+        <button class="small" data-m3d-play>Pause</button>
+        <div class="seg">${[[0.25, '¼×'], [0.5, '½×'], [1, '1×']].map(([v, t]) => `<button class="small${v === 0.5 ? ' on' : ''}" data-m3d-speed="${v}">${t}</button>`).join('')}</div>
+        ${hasAlt ? `<div class="seg media-switch"><button class="small${view3d ? ' on' : ''}" data-action="media-view" data-v="3d">3D</button><button class="small${view3d ? '' : ' on'}" data-action="media-view" data-v="img">${clip ? 'Video' : 'Fotos'}</button></div>` : ''}
+      </div>
+    </div>` : ''}
+    <div class="media-alt"${mo && view3d ? ' hidden' : ''}>
     ${clip ? `<div class="ex-imgs anim loop ex-clip" data-clip="${clip.v}" data-s="${clip.s}" data-e="${clip.e}"><span class="badge">Video</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}<div class="clip-slot"></div></div>
     <p class="note" style="margin:6px 0 0">Ausschnitt aus dem Video unten (${clip.s}–${clip.e} s), stumm in Schleife. Antippen zum Anhalten. <a href="#" data-action="redo-clip" data-id="${ex.id}">Passt nicht? Anderen Ausschnitt suchen</a></p>`
     : imgs.length > 1 ? `<div class="ex-imgs anim loop" data-action="loop-toggle"><span class="badge">Bewegung</span>${imgs.map(u => `<img src="${u}" alt="">`).join('')}</div>
@@ -207,6 +223,7 @@ function detailModal(id) {
       : vId && !get().settings.geminiKey ? 'Start- und Endposition im Wechsel. Mit Gemini-Schlüssel läuft hier ein Ausschnitt aus dem Video.'
       : 'Start- und Endposition im Wechsel. Antippen zum Anhalten.'}</p>`
     : ownImgUrls(ex).length ? `<div class="ex-imgs anim"><img src="${imgs[0]}" alt=""></div>` : ''}
+    </div>
     ${ex.equipment || ex.level || ex.pattern ? `<div class="facts">
       ${ex.equipment ? `<div><div class="pl">Gerät</div><div class="pv">${esc(ex.equipment)}</div></div>` : ''}
       ${ex.level ? `<div><div class="pl">Niveau</div><div class="pv">${esc(ex.level)}</div></div>` : ''}
@@ -238,8 +255,11 @@ function detailModal(id) {
     ${ex.custom ? `<div class="btn-row" style="margin-top:14px"><button data-action="edit-custom" data-id="${ex.id}">Bearbeiten</button><button class="danger" data-action="del-custom" data-id="${ex.id}">Löschen</button></div>` : ''}
     ${ex.custom && ex.photo && !ex.imageUrl ? `<p class="muted small" style="margin-top:16px">Foto automatisch zugeordnet, aus free-exercise-db (Public Domain). <a href="#" data-action="drop-photo" data-id="${ex.id}">Foto passt nicht</a></p>` : ''}
     ${ex.custom ? (ex.byCoach ? '<p class="muted small" style="margin-top:16px">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : '') : '<p class="muted small" style="margin-top:16px">Bilder: free-exercise-db (Public Domain).</p>'}
-    <p class="muted small">Körperkarte: js-rich-body-highlighter (MIT-Lizenz).</p>`);
+    <p class="muted small">Körperkarte: js-rich-body-highlighter (MIT-Lizenz).${mo ? ' 3D-Muskelmodell: BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan (vereinfacht und animiert).' : ''}</p>`);
   initBodyMap($modal);
+  const m3d = $modal.querySelector('.m3d');
+  if (m3d) import('./muscle3d.js').then(m => m.mount3d(m3d, ex)).then(c => { m3d.ctl = c; })
+    .catch(e => { console.warn(e); m3d.innerHTML = '<p class="muted small" style="padding:10px">Das 3D-Muskelmodell läuft auf diesem Gerät nicht.</p>'; });
   videos.mountPlayers($modal);
   videos.mountClips($modal);
   if (vId && !clip && videos.canFindClip(ex.id, vId)) {
@@ -799,6 +819,7 @@ function openModal(title, html) {
   } else document.body.style.overflow = 'hidden';
 }
 function closeModal() {
+  mediaView.id = null;
   const was = document.body.classList.contains('modal-open');
   $modal.innerHTML = ''; document.body.style.overflow = ''; document.body.classList.remove('modal-open');
   siri.stop(); siriSync();
@@ -875,6 +896,15 @@ document.addEventListener('click', e => {
       const refresh = () => { if ($modal.querySelector(`[data-detail="${CSS.escape(d.id)}"]`)) { const sc = modalScroll(); detailModal(d.id); modalScroll(sc); } };
       videos.findClip(ex, vId, old).then(c => { if (!c) toast('Keinen anderen Ausschnitt gefunden'); refresh(); }, err => { toast('Ausschnitt: ' + (err?.message || err).slice(0, 120)); refresh(); });
       refresh();
+      break;
+    }
+    case 'media-view': {
+      mediaView.v = d.v;
+      const box = el.closest('.modal') || $modal;
+      box.querySelectorAll('[data-action=media-view]').forEach(b => b.classList.toggle('on', b === el));
+      const m = box.querySelector('.m3d'), alt = box.querySelector('.media-alt');
+      if (m) m.classList.toggle('off', d.v !== '3d');
+      if (alt) alt.hidden = d.v === '3d';
       break;
     }
     case 'loop-toggle': { el.classList.toggle('paused'); const b = el.querySelector('.badge'); if (b) b.textContent = el.classList.contains('paused') ? 'Angehalten' : 'Bewegung'; break; }
