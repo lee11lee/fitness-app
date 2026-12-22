@@ -72,7 +72,6 @@ function go(t) {
   if (t === 'chat') chatDown(); else window.scrollTo(0, 0);
 }
 function render() {
-  applyTheme();
   document.body.classList.toggle('tab-chat', tab === 'chat');
   $title.textContent = TITLES[tab] || '';
   $meta.textContent = headerMeta();
@@ -721,10 +720,6 @@ async function sendChat(text, retry = false) {
 function settingsModal() {
   const s = get();
   openModal('Einstellungen', `
-    <h3>Darstellung</h3>
-    <div class="swatches">${THEMES.map(([k, name, bg, ink, acc]) => `<button class="swatch ${themeKey() === k ? 'on' : ''}" data-action="theme" data-t="${k}" style="--sw-bg:${bg};--sw-ink:${ink};--sw-acc:${acc}"><i></i>${esc(name)}</button>`).join('')}</div>
-    <p class="note">Wird sofort übernommen.</p>
-
     <h3>Profil (für den Coach)</h3>
     <label class="f"><span>Ziel</span><input id="p-goal" value="${esc(s.profile.goal)}"></label>
     <label class="f"><span>Niveau</span><input id="p-level" value="${esc(s.profile.level)}"></label>
@@ -771,8 +766,7 @@ function settingsModal() {
     <div class="row"><span class="grow">Version <b>${APP_VERSION}</b> <span id="ver-remote" class="muted small"></span></span>
     <button data-action="force-reload">Neu laden</button></div>
     <p class="muted small">Lädt alle App-Dateien frisch von GitHub. Dein Plan, Verlauf und deine Schlüssel bleiben erhalten.</p>
-    <details class="small"><summary>Diagnose (Bildschirm)</summary><pre id="diag" class="note" style="white-space:pre-wrap;margin:8px 0 0"></pre></details>`);
-  document.getElementById('diag').textContent = screenDiag();
+`);
   remoteVersion().then(v => { const el = document.getElementById('ver-remote'); if (el && v) el.textContent = v === APP_VERSION ? '(aktuell)' : `(neu verfügbar: ${v})`; });
   // Schlüssel und Coach-Einstellungen sofort speichern, nicht erst über „Speichern“ ganz unten.
   for (const id of ['s-gkey', 's-key', 's-gmodel', 's-prov']) document.getElementById(id).addEventListener('change', () => {
@@ -790,23 +784,6 @@ function settingsModal() {
     if (!confirm(`Sicherung${when} einspielen?\n\n${m.items} Übungen im Plan, ${m.favs} Favoriten, ${m.custom} eigene Übungen, ${m.log} Sätze im Verlauf.\n\nDeine aktuellen Daten auf diesem Gerät werden dabei ersetzt.${m.keys ? '' : ' Deine API-Schlüssel bleiben erhalten.'}`)) return;
     store.restoreBackup(b.data); closeModal(); render(); toast('Wiederhergestellt');
   });
-}
-
-// Messwerte für Layout-Probleme auf dem iPhone (Höhe, Ränder). Wird nur in den Einstellungen angezeigt.
-function screenDiag() {
-  const probe = css => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;visibility:hidden;' + css; document.body.appendChild(d); const h = d.getBoundingClientRect().height; d.remove(); return Math.round(h); };
-  const nav = document.querySelector('nav.tabs')?.getBoundingClientRect();
-  const hdr = document.querySelector('header.top')?.getBoundingClientRect();
-  return [
-    `innerHeight ${innerHeight} · outerHeight ${outerHeight} · screen ${screen.width}×${screen.height}`,
-    `visualViewport ${Math.round(visualViewport?.height || 0)} (offsetTop ${Math.round(visualViewport?.offsetTop || 0)}) · clientHeight ${document.documentElement.clientHeight}`,
-    `100vh ${probe('height:100vh')} · 100svh ${probe('height:100svh')} · 100dvh ${probe('height:100dvh')} · 100lvh ${probe('height:100lvh')}`,
-    `safe oben ${probe('height:env(safe-area-inset-top)')} · unten ${probe('height:env(safe-area-inset-bottom)')} · Ausgleich unten ${probe('height:var(--gap-b)')}`,
-    `Kopf ${Math.round(hdr?.top)}–${Math.round(hdr?.bottom)} · Tabs ${Math.round(nav?.top)}–${Math.round(nav?.bottom)}`,
-    `standalone ${navigator.standalone} · display-mode standalone ${matchMedia('(display-mode: standalone)').matches} · dpr ${devicePixelRatio}`,
-    `statusbar ${document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]')?.content || '-'} · theme ${document.querySelector('meta[name=theme-color]')?.content}`,
-    navigator.userAgent,
-  ].join('\n');
 }
 
 // ---------------------------------------------------------------- Modal
@@ -843,14 +820,6 @@ document.addEventListener('change', e => {
 // Haptik bei jedem Tipp, und eine schwebende Taste, um eine laufende Ansage abzubrechen.
 installHaptics();
 
-// Farbvariante
-const THEMES = [['messing', 'Graphit & Messing', '#1C1C1E', '#E9E3D7', '#C8A468'], ['salbei', 'Schiefer & Salbei', '#1D2021', '#DEE4DF', '#9CB9A0'], ['terrakotta', 'Anthrazit & Terrakotta', '#211F1E', '#EEE4DA', '#D27E59'], ['eis', 'Tinte & Eisblau', '#1A1D22', '#DCE3EC', '#8FB5DC'], ['champagner', 'Basalt & Champagner', '#202020', '#F1EEE7', '#E2D1AC'], ['petrol', 'Kohle & Petrol', '#1B1F1F', '#DFE7E5', '#56A8A4'], ['rose', 'Rauch & Rosé', '#211E20', '#EFE6E8', '#D99CA3'], ['limette', 'Grafit & Limette', '#1C1D1B', '#E6E8E1', '#C3DE62']];
-function themeKey() { const t = get().settings.theme; return THEMES.some(x => x[0] === t) ? t : THEMES[0][0]; }
-function applyTheme() {
-  const t = themeKey();
-  if (t === THEMES[0][0]) delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
-}
-applyTheme();
 
 // Höhe der fixierten Kopfzeile messen, damit der Inhalt direkt darunter beginnt.
 { const hdr = document.querySelector('header.top'); const nav = document.querySelector('nav.tabs'); // Höhe 0 = gerade ausgeblendet (Fenster offen), alten Wert behalten
@@ -1003,7 +972,6 @@ document.addEventListener('click', e => {
     // Einstellungen
     case 'test-voice': audio.unlock(); update(s => { Object.assign(s.settings, { geminiVoice: v('s-gvoice'), geminiKey: v('s-gkey').trim() }); });
       audio.speak('Hallo! So klingt deine Trainingsstimme. Füße hüftbreit, Bauch fest.').then(() => { const e = document.getElementById('tts-err'); if (e) e.textContent = audio.lastTtsError ? `Achtung: Gemini-Stimme ging nicht (${audio.lastTtsError}).` : ''; }); break;
-    case 'theme': update(s => { s.settings.theme = d.t; }); applyTheme(); document.querySelectorAll('.swatch').forEach(b => b.classList.toggle('on', b.dataset.t === d.t)); break;
     case 'save-settings': update(s => {
       s.profile = { goal: v('p-goal'), level: v('p-level'), equipment: v('p-eq'), limits: v('p-lim') };
       Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), geminiVoice: v('s-gvoice'), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
