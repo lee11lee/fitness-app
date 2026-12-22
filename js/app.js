@@ -2,7 +2,7 @@ import { MUSCLES, PATTERNS, imgUrls as ownImgUrls, youtubeSearchUrl } from './ex
 import { anatomyHtml, initBodyMap, handleBodyMapAction } from './bodymap.js';
 import { MOTIONS3D } from './motions3d.js';
 import * as store from './store.js';
-import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, setsToday, dayProgress, uid, isFav, toggleFav } from './store.js';
+import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, setsToday, dayProgress, resetToday, uid, isFav, toggleFav } from './store.js';
 import { analyze, fmt, planAsText } from './analysis.js';
 import * as audio from './audio.js';
 import { installHaptics } from './haptics.js';
@@ -101,19 +101,20 @@ function renderPlan() {
       </div>`;
     }).join('');
     const sets = day.items.reduce((n, it) => n + (Number(it.sets) || 0), 0);
-    return `<div class="day ${d.key === tk ? 'today' : ''} ${day.items.length ? '' : 'rest'}">
+    return `<div class="day ${d.key === tk ? 'today' : ''} ${isDone(d.key) ? 'done' : ''} ${day.items.length ? '' : 'rest'}">
       <div class="day-head">
         <span class="dname">${d.short}</span>
         <input class="grow" value="${esc(day.title)}" data-action="day-title" data-day="${d.key}" aria-label="Titel ${d.name}">
         ${d.key === tk ? '<span class="pill fill">Heute</span>' : (day.items.length ? `<span class="cnt">${day.items.length} Üb · ${sets} Sätze</span>` : '')}
         ${day.items.length ? '' : `<button class="add" data-action="add-ex" data-day="${d.key}" aria-label="Übung hinzufügen">+ Übung</button>`}
       </div>
+      ${dayBanner(d.key)}
       ${items}
       ${day.items.length ? `<div class="day-foot">
         <button data-action="add-ex" data-day="${d.key}">+ Übung</button>
         <button data-action="copy-day" data-day="${d.key}">Kopieren</button>
         <span class="grow"></span>
-        <button class="primary" data-action="start" data-day="${d.key}">${isPartial(d.key) ? 'Weitermachen' : 'Starten'}</button>
+        <button class="primary" data-action="start" data-day="${d.key}">${isPartial(d.key) ? 'Weitermachen' : isDone(d.key) ? 'Nochmal trainieren' : 'Starten'}</button>
       </div>` : ''}
     </div>`;
   }).join('') + `<p class="note">Tippe auf eine Übung, um Sätze, Wiederholungen und Gewicht zu ändern. Tippe aufs Bild für die Anleitung.</p>
@@ -356,10 +357,18 @@ function addFromDetailModal(id) {
 
 // ---------------------------------------------------------------- Training
 const isPartial = dayKey => { const p = dayProgress(dayKey); return p.sets > 0 && p.sets < p.total; };
+const isDone = dayKey => { const p = dayProgress(dayKey); return p.sets > 0 && p.sets >= p.total; };
+// Zeile unter dem Tagestitel: heutiger Stand und Zurücksetzen.
+function dayBanner(dayKey) {
+  const p = dayProgress(dayKey);
+  if (!p.sets) return '';
+  return `<div class="day-state"><span class="grow">${isDone(dayKey) ? '✓ Erledigt' : 'Angefangen'} · ${p.sets}/${p.total} Sätze</span>
+    <button class="ghost small muted" data-action="reset-day" data-day="${dayKey}">Zurücksetzen</button></div>`;
+}
 function dayStatus(dayKey) {
   const p = dayProgress(dayKey);
   if (!p.sets) return `${get().days[dayKey].items.length} Übungen${dayKey === todayKey() ? ' · heute' : ''}`;
-  return p.sets < p.total ? `Weitermachen · ${p.sets}/${p.total} Sätze` : 'Heute geschafft';
+  return p.sets < p.total ? `Weitermachen · ${p.sets}/${p.total} Sätze` : `✓ Erledigt · ${p.sets}/${p.total} Sätze`;
 }
 function renderWorkout() {
   if (!session) {
@@ -906,6 +915,10 @@ document.addEventListener('click', e => {
     case 'copy-day': openModal('Tag kopieren nach…', '<div class="btn-list">' + DAYS.filter(x => x.key !== d.day).map(x => `<button data-action="copy-to" data-from="${d.day}" data-to="${x.key}"><span class="d">${x.short}</span> ${esc(get().days[x.key].title)}</button>`).join('') + '</div><p class="note">Der Zieltag wird ersetzt.</p>'); break;
     case 'copy-to': update(s => { const src = s.days[d.from]; s.days[d.to] = { title: src.title, items: src.items.map(it => ({ ...it, uid: uid() })) }; }); closeModal(); render(); break;
     case 'start': startWorkout(d.day); break;
+    case 'reset-day':
+      if (!confirm('Heutige Sätze für diesen Tag löschen? Das lässt sich nicht rückgängig machen.')) break;
+      if (session?.day === d.day) { session = null; persistSession(); audio.stopRestAudio(); audio.stopSpeaking(); audio.keepAwake(false); }
+      resetToday(d.day); render(); toast('Zurückgesetzt'); break;
     case 'restart': if (confirm('Von vorne beginnen? Bisherige Sätze bleiben gespeichert.')) startWorkout(d.day, true); break;
     case 'fav': {
       toggleFav(d.id);
