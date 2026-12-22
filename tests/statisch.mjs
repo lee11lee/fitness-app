@@ -1,0 +1,25 @@
+// Ohne Browser: Versionen gleich, Offline-Liste vollständig, Verweise auf Übungen gültig
+import fs from 'node:fs';
+import { execSync } from 'node:child_process';
+const root = new URL('../', import.meta.url), read = f => fs.readFileSync(new URL(f, root), 'utf8');
+globalThis.localStorage = { getItem() { }, setItem() { } };
+let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, c ? '' : x); };
+const js = fs.readdirSync(new URL('js/', root)).filter(f => f.endsWith('.js'));
+const broken = [...js.map(f => 'js/' + f), 'sw.js'].filter(f => { try { execSync(`node --check "${new URL(f, root).pathname}"`, { stdio: 'pipe' }); } catch { return true; } });
+ok('Syntax', !broken.length, broken.join());
+const { APP_VERSION } = await import('../js/version.js');
+ok('version.js = version.json', JSON.parse(read('version.json')).version === APP_VERSION);
+const core = [...read('sw.js').match(/const CORE = \[(.*?)\];/s)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+const missing = js.filter(f => !core.includes('js/' + f)), gone = core.filter(f => f !== './' && !fs.existsSync(new URL(f, root)));
+ok('Offline-Liste vollständig', !missing.length && !gone.length, `fehlt: ${missing} / gibt es nicht: ${gone}`);
+const { exById, allExercises } = await import('../js/store.js'), { MUSCLES } = await import('../js/exercises.js'), { safetyFor } = await import('../js/safety.js');
+const { PLANS } = await import('../js/plans.js'), { SPORTS } = await import('../js/sports.js'), { warmAmount, POOL } = await import('../js/warmup.js');
+const refs = [...PLANS.flatMap(p => Object.values(p.days).flatMap(d => d[1].map(x => x[0]))), ...SPORTS.flatMap(s => s.help), ...POOL.map(p => p.id)];
+ok('Übungen in Startplänen, Sport und Aufwärmen', refs.every(exById), refs.filter(id => !exById(id)).join());
+const ms = [...SPORTS.flatMap(s => Object.keys(s.load)), ...POOL.flatMap(p => Object.keys(p.for)), ...allExercises().flatMap(e => [...e.primary, ...(e.secondary || [])])];
+ok('Muskelnamen', ms.every(m => MUSCLES[m]), ms.filter(m => !MUSCLES[m]).join());
+const plain = allExercises().filter(e => /^Bauch rundum leicht anspannen und weiter/.test(safetyFor(e).tense));
+ok('Anspannen und Rücken bei jeder Übung', !plain.length, plain.map(e => e.id).join());
+const noImg = allExercises().filter(e => !fs.existsSync(new URL(`img/thumb/${e.id}.jpg`, root)));
+ok('Vorschaubild bei jeder Übung', !noImg.length, noImg.map(e => e.id).join());
+process.exit(bad ? 1 : 0);
