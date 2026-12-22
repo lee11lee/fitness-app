@@ -1,11 +1,12 @@
 // Chat mit Claude über den Trainingsplan. Der API-Schlüssel bleibt nur auf diesem Gerät (localStorage)
 // und wird direkt an api.anthropic.com geschickt.
-import { get, update, DAYS, allExercises, exById, uid, isFav } from './store.js';
+import { get, update, DAYS, allExercises, exById, uid, isFav, cleanExercise, cleanSets, recentChat } from './store.js';
 import { MUSCLES, PATTERNS, GROUPS } from './exercises.js';
 import { analyze, planAsText, fmt } from './analysis.js';
 
 const MODEL = 'claude-opus-5-5';
 const MAX_ROUNDS = 12; // Werkzeug-Runden pro Nachricht (mehrere neue Übungen brauchen mehrere)
+const CONTEXT = 40;    // so viele Nachrichten gehen als Verlauf mit, ältere kosten nur Kontingent
 const TOO_MANY = 'Der Coach hat sehr viele Schritte gebraucht und wurde angehalten.';
 let clientPromise = null;
 
@@ -13,7 +14,8 @@ async function client() {
   const key = get().settings.apiKey;
   if (!key) throw new Error('Kein API-Schlüssel hinterlegt. Trage ihn unter Einstellungen ein.');
   if (!clientPromise || clientPromise.key !== key) {
-    const p = import('https://esm.sh/@anthropic-ai/sdk@latest').then(m => new m.default({ apiKey: key, dangerouslyAllowBrowser: true }));
+    // Liegt fest in der App statt auf einem fremden Server: Code von dort könnte sonst die Schlüssel lesen.
+    const p = import('./vendor/anthropic-1.24.0.min.js').then(m => new m.default({ apiKey: key, dangerouslyAllowBrowser: true }));
     p.key = key;
     clientPromise = p;
   }
@@ -113,7 +115,7 @@ function execTool(name, a, onProposal) {
     if (!a.tage) return { ok: false, text: 'Ungültiger Plan, Feld tage fehlt.' };
     const days = toPlan(a);
     const unknown = DAYS.flatMap(d => (a.tage[d.key]?.uebungen || []).map(u => u.id)).filter(id => !exById(id));
-    onProposal({ summary: a.zusammenfassung, days });
+    onProposal({ summary: String(a.zusammenfassung || ''), days });
     return { ok: true, text: 'Vorschlag wurde dem Nutzer mit einem Übernehmen-Button angezeigt. Er entscheidet selbst.' + (unknown.length ? ` Unbekannte IDs wurden weggelassen: ${unknown.join(', ')}` : '') };
   }
   if (name === NEW_EX_TOOL.name) {
@@ -124,7 +126,7 @@ function execTool(name, a, onProposal) {
       return { ok: true, text: `Gibt es schon, ID: ${existing.id}${a.favorit ? ', ist jetzt Favorit' : ''}` };
     }
     const arr = (x, f) => (Array.isArray(x) ? x : []).filter(f || Boolean);
-    const ex = {
+    const ex = cleanExercise({
       id: 'c_' + uid(), custom: true, byCoach: true, name: a.name, en: a.name_englisch || '',
       equipment: a.ausruestung || '', level: a.niveau || '',
       pattern: PATTERNS[a.muster] ? a.muster : null,
@@ -132,8 +134,8 @@ function execTool(name, a, onProposal) {
       groups: GROUPS[a.gruppe] ? [a.gruppe] : [], tense: a.anspannen || '', back: a.ruecken || '',
       why: a.warum || '', setup: a.ausgangsposition || '', steps: arr(a.schritte), cues: arr(a.darauf_achten), mistakes: arr(a.haeufige_fehler),
       audio: a.audio || '', imageUrl: '', video: '' /* sucht die App, bevorzugt auf Lees Kanälen */,
-      defaults: { sets: a.saetze || 3, reps: String(a.wdh || '10'), weight: Number(a.gewicht) || 0, rest: a.pause || 90 },
-    };
+      defaults: { sets: a.saetze, reps: a.wdh, weight: a.gewicht, rest: a.pause },
+    });
     update(s => { s.custom.push(ex); if (a.favorit) s.favs.push(ex.id); });
     return { ok: true, text: `Angelegt mit ID: ${ex.id}${a.favorit ? ', ist jetzt Favorit' : ''}`, info: `Neue Übung angelegt: ${ex.name}` };
   }
@@ -160,7 +162,7 @@ function systemPrompt() {
   const a = analyze(s.days);
   const exList = allExercises().map(e => `${e.id}: ${e.name} (${e.equipment || ''}; Muster: ${e.pattern || '-'}; primär: ${(e.primary || []).join(', ')})`).join('\n');
   const muscleLines = a.muscles.map(m => `${m.name}: ${fmt(m.sets)} Sätze/Woche (Richtwert ~${m.target}) -> ${m.status}`).join('\n');
-  const recent = s.log.slice(-40).map(l => `${l.date} ${exById(l.exId)?.name || l.exId}: ${l.reps} Wdh x ${l.weight} kg`).join('\n') || 'noch keine';
+  const recent = s.log.slice(-40).map(l => `${l.date} ${exById(l.exId)?.name || l.exId}: ${l.reps} ${l.unit || 'Wdh'} x ${l.weight} kg`).join('\n') || 'noch keine';
   return `Du bist ein erfahrener, ehrlicher Personal Trainer und sprichst Deutsch (du-Form). Du hilfst, einen Trainingsplan für einen ausgewogenen Ganzkörperausgleich zu bewerten und zu verbessern.
 
 Antworte kurz und konkret, im Chat-Stil. Begründe Empfehlungen in einem Satz. Bei Schmerzen oder Verletzungen: zur Abklärung bei Ärztin, Arzt oder Physio raten, keine Diagnosen.
@@ -197,10 +199,10 @@ export function toPlan(input) {
   const days = {};
   for (const d of DAYS) {
     const t = input.tage?.[d.key] || { titel: 'Ruhetag', uebungen: [] };
-    const items = (t.uebungen || []).filter(u => exById(u.id)).map(u => ({
-      uid: uid(), exId: u.id, sets: u.saetze || 3, reps: String(u.wdh ?? '10'), weight: Number(u.gewicht) || 0, rest: u.pause || 90, note: u.notiz || '',
+    const items = (Array.isArray(t.uebungen) ? t.uebungen : []).filter(u => exById(u?.id)).map(u => ({
+      uid: uid(), exId: u.id, ...cleanSets({ sets: u.saetze, reps: u.wdh, weight: u.gewicht, rest: u.pause }), note: String(u.notiz || ''),
     }));
-    days[d.key] = { title: items.length ? (t.titel || 'Training') : 'Ruhetag', items };
+    days[d.key] = { title: items.length ? String(t.titel || 'Training') : 'Ruhetag', items };
   }
   return days;
 }
@@ -220,7 +222,7 @@ async function sendClaude(text, { onText, onProposal, onStep, signal }) {
       fallbacks: 'default',
       system: systemPrompt(),
       tools: TOOLS,
-      messages: get().chat,
+      messages: recentChat(get().chat, CONTEXT),
     }, { signal });
     stream.on('text', t => onText(t));
     const msg = await stream.finalMessage();
@@ -252,7 +254,7 @@ async function sendGemini(text, { onText, onProposal, onStep, onRestart, signal 
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const body = JSON.stringify({
       systemInstruction: { parts: [{ text: systemPrompt() }] },
-      contents: geminiContents(get().gchat),
+      contents: geminiContents(recentChat(get().gchat, CONTEXT)),
       tools: geminiTools(),
     });
     const parts = await geminiRequest(st.geminiKey, chain, body, onText, m => { chain = [m]; }, { onRestart, signal });

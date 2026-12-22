@@ -1,7 +1,7 @@
 // Findet automatisch ein passendes YouTube-Anleitungsvideo für Übungen ohne Video
 // (eigene Übungen, Coach-Übungen). Nutzt Gemini mit Google-Suche (kostenloser AI-Studio-Schlüssel)
 // und prüft jeden Treffer über das Vorschaubild, damit keine erfundenen Links gespeichert werden.
-import { get, update, allExercises } from './store.js';
+import { get, update, allExercises, ytId } from './store.js';
 import { CLIPS } from './clips.js';
 import { channelText } from './channels.js';
 import { geminiRequest, quotaPaused } from './chat.js';
@@ -13,10 +13,7 @@ export const canSearch = () => !!get().settings.geminiKey;
 export { quotaPaused };
 export const autoAllowed = () => canSearch() && !quotaPaused() && navigator.onLine !== false;
 
-export function ytId(url) {
-  const m = String(url || '').match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);
-  return m ? m[1] : null;
-}
+export { ytId };
 
 // Gibt es das Video? YouTube liefert für unbekannte IDs ein 120 px breites Platzhalterbild.
 // true / false, oder null, wenn es sich gerade nicht prüfen lässt (offline, Zeitüberschreitung).
