@@ -17,12 +17,13 @@ export function ytId(url) {
 }
 
 // Gibt es das Video? YouTube liefert für unbekannte IDs ein 120 px breites Platzhalterbild.
-function exists(id) {
+// true / false, oder null, wenn es sich gerade nicht prüfen lässt (offline, Zeitüberschreitung).
+export function videoExists(id) {
   return new Promise(resolve => {
     const img = new Image();
-    const t = setTimeout(() => resolve(false), 8000);
+    const t = setTimeout(() => resolve(null), 8000);
     img.onload = () => { clearTimeout(t); resolve(img.naturalWidth > 120); };
-    img.onerror = () => { clearTimeout(t); resolve(false); };
+    img.onerror = () => { clearTimeout(t); resolve(null); };
     img.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
   });
 }
@@ -50,7 +51,7 @@ async function search(ex, exclude) {
   const ids = [...text.matchAll(/(?:youtu\.be\/|v=|embed\/)([\w-]{11})/g)].map(m => m[1]);
   for (const id of [...new Set(ids)]) {
     if (exclude.includes(id)) continue;
-    if (await exists(id)) return id;
+    if (await videoExists(id)) return id;
   }
   return null;
 }

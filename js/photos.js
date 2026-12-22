@@ -1,17 +1,23 @@
-// Ordnet eigenen Übungen (z. B. vom Coach angelegt) automatisch ein Foto aus der freien Sammlung
-// free-exercise-db zu. Gemini wählt aus der Namensliste, nur Namen aus der Liste werden angenommen.
-// Passt nichts, wird ein Video gesucht; sein Vorschaubild dient dann als Bild.
+// Gibt eigenen Übungen (z. B. vom Coach angelegt) automatisch ein Bild. Reihenfolge:
+// 1. ohne Gemini: gleicher Name in der freien Sammlung free-exercise-db oder geprüftes Video (js/photomatch.js)
+// 2. Gemini wählt ein Foto aus der Namensliste, nur Namen aus der Liste werden angenommen
+// 3. Gemini sucht ein Video. Bei Videos dient das Vorschaubild als Bild.
 import { get, update } from './store.js';
 import { geminiRequest, quotaPaused } from './chat.js';
-import { findVideo, ytId } from './videos.js';
+import { findVideo, videoExists, ytId } from './videos.js';
+import { knownVideo, photoByName } from './photomatch.js';
 
 const MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
+const RETRY_VIDEO = 24 * 3600e3; // nichts gefunden: am nächsten Tag nochmal suchen
+const RETRY_ERROR = 15 * 60e3;   // Fehler oder leeres Kontingent: nach 15 Minuten nochmal
 let running = false;
-let fails = 0; // pro Sitzung höchstens zwei Fehlversuche, sonst kostet es nur Kontingent
+let failedAt = 0;
+let timer = null;
 
 const hasVideo = ex => !!ytId(get().videos[ex.id] || ex.video);
-const needsPhoto = ex => !ex.imageUrl && !ex.photo && ex.photoFor !== ex.name; // photoFor: für diesen Namen schon gesucht
-const needsVideo = ex => !ex.imageUrl && !ex.photo && !hasVideo(ex) && ex.videoFor !== ex.name;
+const noPhoto = ex => !ex.imageUrl && !ex.photo;
+const needsPhoto = ex => noPhoto(ex) && ex.photoFor !== ex.name; // photoFor: für diesen Namen schon gesucht
+const needsVideo = ex => noPhoto(ex) && !hasVideo(ex) && !(ex.videoFor === ex.name && Date.now() - (ex.videoAt || 0) < RETRY_VIDEO);
 const patch = (id, o) => update(s => { const x = s.custom.find(x => x.id === id); if (x) Object.assign(x, o); });
 
 function prompt(list, ids) {
@@ -34,20 +40,60 @@ async function matchPhotos(list) {
   list.forEach((e, i) => patch(e.id, { photo: known.has(answer?.[i + 1]) ? answer[i + 1] : null, photoFor: e.name }));
 }
 
-// Füllt alle fehlenden Bilder auf. onDone(id) nach jeder fertigen Übung.
+// Alles, was ohne Gemini geht (auch ohne Schlüssel und bei leerem Kontingent).
+async function matchLocal(onDone) {
+  // Vom Coach erfundene Video-Links zeigen nur ein graues Bild: prüfen und entfernen.
+  for (const ex of get().custom.filter(e => e.byCoach && ytId(e.video) && e.videoOk !== ytId(e.video))) {
+    const id = ytId(ex.video), ok = await videoExists(id);
+    if (ok === true) patch(ex.id, { videoOk: id });
+    else if (ok === false) { patch(ex.id, { video: '' }); onDone(ex.id); }
+  }
+  const open = get().custom.filter(e => needsPhoto(e) || needsVideo(e));
+  if (!open.length) return;
+  const ids = (await import('./photodb.js')).default;
+  for (const ex of open) {
+    const photo = needsPhoto(ex) ? photoByName(ex, ids) : null;
+    const video = photo ? null : knownVideo(ex);
+    if (photo) patch(ex.id, { photo, photoFor: ex.name });
+    else if (video) patch(ex.id, { photo: null, photoFor: ex.name, ...(hasVideo(ex) ? {} : { video: 'https://www.youtube.com/watch?v=' + video, videoOk: video }) });
+    else continue;
+    onDone(ex.id);
+  }
+}
+
+async function searchGemini(onDone) {
+  const list = get().custom.filter(needsPhoto).slice(0, 25);
+  if (list.length) { await matchPhotos(list); list.forEach(e => onDone(e.id)); }
+  let err = null;
+  for (const ex of get().custom.filter(needsVideo)) {
+    try {
+      await findVideo(ex);
+      patch(ex.id, { videoFor: ex.name, videoAt: Date.now() });
+      onDone(ex.id);
+    } catch (e) { err = e; if (e?.quota) break; } // ein Fehler hält die anderen Übungen nicht auf
+  }
+  if (err) throw err;
+}
+
+// Füllt alle fehlenden Bilder auf. onDone(id) nach jeder fertigen Übung. Holt nach Fehlern von selbst nach.
 export async function fillPhotos(onDone) {
-  if (running || fails >= 2 || quotaPaused() || !get().settings.geminiKey || navigator.onLine === false) return;
+  if (running) return;
   running = true;
   try {
-    const list = get().custom.filter(needsPhoto).slice(0, 25);
-    if (list.length) { await matchPhotos(list); list.forEach(e => onDone(e.id)); }
-    for (const ex of get().custom.filter(needsVideo)) {
-      await findVideo(ex);
-      patch(ex.id, { videoFor: ex.name });
-      onDone(ex.id);
+    await matchLocal(onDone);
+    const open = get().custom.some(e => needsPhoto(e) || needsVideo(e));
+    if (open && get().settings.geminiKey && navigator.onLine !== false) {
+      if (quotaPaused() || Date.now() - failedAt < RETRY_ERROR) later(onDone);
+      else await searchGemini(onDone);
     }
   } catch (e) {
-    if (!e?.quota) fails++; // Kontingent leer zählt nicht als Fehler: nach der Pause wird es erneut versucht
+    failedAt = Date.now();
     console.warn('Bildersuche:', e);
+    later(onDone);
   } finally { running = false; }
+}
+
+function later(onDone) {
+  clearTimeout(timer);
+  timer = setTimeout(() => fillPhotos(onDone), RETRY_ERROR + 5000);
 }

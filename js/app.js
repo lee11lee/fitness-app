@@ -291,6 +291,8 @@ function autoPhotos() {
     if ((tab === 'plan' || tab === 'library') && !document.activeElement?.matches('input, textarea, select')) render();
   });
 }
+// Die App bleibt auf dem iPhone oft tagelang offen: beim Zurückkommen nachholen, was fehlt.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) autoPhotos(); });
 // Bild nicht ladbar (offline, gelöscht): Platzhalter statt kaputtem Symbol.
 document.addEventListener('error', e => {
   const t = e.target;
