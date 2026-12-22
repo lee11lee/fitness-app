@@ -87,15 +87,12 @@ function handGeo(hb, J, bones, sd) {
   return g;
 }
 
-// Tiefe Muskeln ohne Umriss (sie liegen unter anderen und würden sonst durchscheinen)
-const NO_OUTLINE = /serratus posterior|rhomboid|supraspinatus|levator|iliocostalis|longissimus|spinalis|splenius|subscap|coracobrachialis|brachialis|supinator|profundus|adductor magnus|vastus intermedius|soleus|gemell|obturator|piriformis|quadratus|pectineus|gluteus medius|gluteus minimus|teres minor/;
-// Heller Stil: weiches Studiolicht auf cremefarbenem Grund (von Lee gewählt)
-const FS = `uniform vec3 uCol; varying vec3 vN; varying vec3 vP; void main(){ vec3 n=normalize(vN), v=normalize(-vP), L=normalize(vec3(-.45,.7,.6));
- float k=max(dot(n,L),0.), f=max(dot(n,normalize(vec3(.7,.1,.5))),0.), up=n.y*.5+.5, r=pow(1.-max(dot(n,v),0.),3.);
- vec3 c=uCol*(mix(vec3(.36,.33,.30),vec3(.42,.43,.45),up)+.66*k+.20*f)+vec3(.20)*pow(max(dot(reflect(-L,n),v),0.),20.);
- c=mix(c,uCol*.45,r*.35); gl_FragColor=vec4(c,1.);}`;
+// Matte, elfenbeinfarbene Figur auf dunklem Grund, wie die Vorschaubilder (von Lee gewählt)
+const FS = `uniform vec3 uCol; varying vec3 vN; varying vec3 vP; void main(){ vec3 n=normalize(vN), v=normalize(-vP), L=normalize(vec3(-.42,.70,.58));
+ float k=clamp((dot(n,L)+.25)/1.25,0.,1.), e=1.-max(dot(n,v),0.);
+ vec3 c=uCol*(.36+.72*k+.10*(n.y*.5+.5))*(1.-.28*e*e*e)+.05*pow(k,8.); gl_FragColor=vec4(c,1.);}`;
 const BG_VS = 'varying vec2 u; void main(){ u=position.xy; gl_Position=vec4(position.xy*2.,1.,1.); }';
-const BG_FS = 'varying vec2 u; void main(){ gl_FragColor=vec4(mix(vec3(.953,.933,.898),vec3(.847,.812,.753),smoothstep(0.,.85,length(u+vec2(0.,.1)))),1.); }';
+const BG_FS = 'varying vec2 u; void main(){ gl_FragColor=vec4(mix(vec3(.227,.227,.243),vec3(.133,.133,.145),smoothstep(0.,.8,length(u+vec2(0.,.05)))),1.); }';
 // Bodenschatten: Körperteile und Geräte als Strecken (Anfang, Ende, Dicke). Je höher über dem Boden, desto weicher und schwächer.
 // Wird direkt im Boden gerechnet, ohne zusätzliche Zwischenbilder, damit es auch auf dem Handy flüssig bleibt.
 const NSEG = 26;
@@ -103,11 +100,11 @@ const SH_VS = 'varying vec2 w; void main(){ vec4 p=modelMatrix*vec4(position,1.)
 const SH_FS = `uniform vec4 uA[${NSEG}]; uniform vec4 uE[${NSEG}]; varying vec2 w;
 void main(){ float l=1.; for(int i=0;i<${NSEG};i++){ vec4 a=uA[i], e=uE[i]; if(a.w>0.){ vec2 d=e.xy-a.xy; float t=clamp(dot(w-a.xy,d)/max(dot(d,d),1.),0.,1.);
  float h=max(mix(a.z,e.z,t),0.), s=30.+a.w*.35+h*.28, x=max(length(w-a.xy-d*t)-a.w*.75,0.)/s; l*=1.-.62*exp(-x*x)/(1.+h/330.); } }
- gl_FragColor=vec4(.16,.12,.08,(1.-l)*.6); }`;
+ gl_FragColor=vec4(0.,0.,0.,(1.-l)*.7); }`;
 const PVS = `varying vec3 vN; varying vec3 vP; void main(){vN=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;}`;
 
 const OFF_ABS = -12;
-const COL = { hot: [1, 0.47, 0.09], soft: [0.90, 0.66, 0.46], tense: [0.22, 0.58, 0.78], base: [0.80, 0.80, 0.82], skin: [0.80, 0.80, 0.82] };
+const COL = { hot: [0.878, 0.412, 0.169], soft: [0.867, 0.69, 0.549], tense: [0.24, 0.56, 0.80], base: [0.863, 0.831, 0.78], skin: [0.863, 0.831, 0.78] };
 
 // Szene mit Körper und Geräten für eine Bewegung. Wird auch von Testseiten benutzt.
 export function buildScene(model, mo, { primary = [], secondary = [], brace = [] } = {}) {
@@ -118,18 +115,13 @@ export function buildScene(model, mo, { primary = [], secondary = [], brace = []
   const SK = `attribute vec4 sIdx; attribute vec4 sW; uniform mat4 uB[${NB}];
 mat4 skinM(){ return uB[int(sIdx.x)]*sW.x + uB[int(sIdx.y)]*sW.y + uB[int(sIdx.z)]*sW.z + uB[int(sIdx.w)]*sW.w; }`;
   const VS = SK + `varying vec3 vN; varying vec3 vP; void main(){ mat4 m=skinM(); vec4 wp=m*vec4(position,1.); vN=normalize(normalMatrix*mat3(m)*normal); vec4 p=viewMatrix*wp; vP=p.xyz; gl_Position=projectionMatrix*p; }`;
-  const OVS = SK + `uniform float uW; void main(){ mat4 m=skinM(); vec3 n=normalize(mat3(m)*normal); vec4 wp=m*vec4(position,1.)+vec4(n*uW,0.); gl_Position=projectionMatrix*viewMatrix*wp; }`;
   // Hände: zwischen locker, gestreckt und Faust überblenden
   const HND = `attribute vec3 pOpen; attribute vec3 nOpen; attribute vec3 pFist; attribute vec3 nFist; uniform vec3 uG;
 vec3 hP(){ return position+(pOpen-position)*uG.x+(pFist-position)*uG.y; } vec3 hN(){ return normal+(nOpen-normal)*uG.x+(nFist-normal)*uG.y; }`;
   const asHand = src => HND + src.replace(/vec4\(position,1\.\)/g, 'vec4(hP(),1.)').replace(/\*normal\)/g, '*hN())');
   const uG = { L: { value: new T.Vector3() }, R: { value: new T.Vector3() } };
-  const OFS = `void main(){ gl_FragColor=vec4(.24,.22,.21,1.); }`;
   const S = new T.Scene();
   const hot = new Set(primary), soft = new Set(secondary), tense = new Set(brace); // brace: zum Schutz anspannen
-  const outlineMat = { skin: null, mus: null };
-  const mkOutline = w => new T.ShaderMaterial({ vertexShader: OVS, fragmentShader: OFS, side: T.BackSide, uniforms: { uW: { value: w }, uB } });
-  outlineMat.skin = mkOutline(2.5); outlineMat.mus = mkOutline(1.2);
   const mats = {};
   const matFor = (key, col, off) => {
     const k = key + off;
@@ -145,14 +137,12 @@ vec3 hP(){ return position+(pOpen-position)*uG.x+(pFist-position)*uG.y; } vec3 h
     if (p.sd) {
       const u = { uB, uG: uG[p.sd] };
       const a = new T.ShaderMaterial({ vertexShader: asHand(VS), fragmentShader: FS, uniforms: { ...u, uCol: { value: new T.Color(...COL.skin) } } });
-      const b = new T.ShaderMaterial({ vertexShader: asHand(OVS), fragmentShader: OFS, side: T.BackSide, uniforms: { ...u, uW: { value: 1.2 } } });
-      for (const mt of [a, b]) { const m = new T.Mesh(p.geo, mt); m.frustumCulled = false; S.add(m); handMats.push(mt); }
+      const m = new T.Mesh(p.geo, a); m.frustumCulled = false; S.add(m); handMats.push(a);
       continue;
     }
     const key = p.g === 'skin' ? 'skin' : hot.has(p.g) ? 'hot' : tense.has(p.g) ? 'tense' : soft.has(p.g) ? 'soft' : 'base';
     const off = /trapezius|deltoid/.test(p.name) ? -1 : /latissimus/.test(p.name) ? 1 : /rectus abdominis/.test(p.name) ? OFF_ABS : 0; // gerader Bauch liegt im Modell unter der Sehnenplatte der seitlichen Bauchmuskeln
     const m = new T.Mesh(p.geo, matFor(key, COL[key], off)); m.frustumCulled = false; S.add(m);
-    if (!NO_OUTLINE.test(p.name)) { const o = new T.Mesh(p.geo, p.g === 'skin' ? outlineMat.skin : outlineMat.mus); o.frustumCulled = false; S.add(o); }
   }
   const floor = new T.Mesh(new T.PlaneGeometry(4000, 4000), new T.ShaderMaterial({ vertexShader: SH_VS, fragmentShader: SH_FS, transparent: true, depthWrite: false,
     uniforms: { uA: { value: new Float32Array(NSEG * 4) }, uE: { value: new Float32Array(NSEG * 4) } } }));
@@ -160,7 +150,7 @@ vec3 hP(){ return position+(pOpen-position)*uG.x+(pFist-position)*uG.y; } vec3 h
   const bg = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ vertexShader: BG_VS, fragmentShader: BG_FS, depthTest: false, depthWrite: false }));
   bg.renderOrder = -1; bg.frustumCulled = false; S.add(bg);
   const props = makeProps(S, mo.props || [], rig);
-  const disposables = [...Object.values(mats), outlineMat.skin, outlineMat.mus, ...handMats, floor.geometry, floor.material, bg.geometry, bg.material, ...props.disposables];
+  const disposables = [...Object.values(mats), ...handMats, floor.geometry, floor.material, bg.geometry, bg.material, ...props.disposables];
   // Strecken für den Bodenschatten: [Knochen, Gelenk, Knochen, Gelenk, Dicke]
   const LIMBS = [['head', 'hpiv', 'head', 'hpiv', 85], ['thorax', 'npiv', 'lumbar', 'lpiv', 130], ['lumbar', 'lpiv', 'pelvis', 'pelvis', 135]];
   for (const s of ['_L', '_R']) LIMBS.push([`hum${s}`, `gh${s}`, `hum${s}`, `el${s}`, 45], [`fore${s}`, `el${s}`, `hand${s}`, `wr${s}`, 32], [`femur${s}`, `hip${s}`, `femur${s}`, `kn${s}`, 70], [`tibia${s}`, `kn${s}`, `tibia${s}`, `an${s}`, 42]);
@@ -211,7 +201,7 @@ vec3 hP(){ return position+(pOpen-position)*uG.x+(pFist-position)*uG.y; } vec3 h
 // Geräte: Langhantel, Kurzhanteln, Kettlebell, Bank/Kasten, Stange, Kabelzug, Band
 function makeProps(S, list, rig) {
   const mat = c => new T.ShaderMaterial({ vertexShader: PVS, fragmentShader: FS, uniforms: { uCol: { value: new T.Color(...c) } } });
-  const steel = mat([0.74, 0.73, 0.72]), dark = mat([0.40, 0.40, 0.43]), pad = mat([0.56, 0.54, 0.52]), band = mat([0.80, 0.46, 0.18]);
+  const steel = mat([0.635, 0.616, 0.584]), dark = mat([0.412, 0.404, 0.416]), pad = mat([0.412, 0.404, 0.416]), band = mat([0.784, 0.643, 0.408]);
   const disposables = [steel, dark, pad, band];
   const cylG = new T.CylinderGeometry(1, 1, 1, 28), boxG = new T.BoxGeometry(1, 1, 1), sphG = new T.SphereGeometry(1, 24, 16);
   disposables.push(cylG, boxG, sphG);
@@ -226,7 +216,7 @@ function makeProps(S, list, rig) {
     m.material = new T.ShaderMaterial({ vertexShader: PVS, fragmentShader: 'uniform float uA; ' + FS.replace('vec4(c,1.)', 'vec4(c,uA)'), transparent: true, uniforms: { uCol: pad.uniforms.uCol, uA: { value: 1 } } });
     disposables.push(m.material);
     m.onBeforeRender = (r, s, cam, g, mt) => {
-      const k = Math.max(0, Math.min(1, n * (cam.position.y - face) / cam.position.distanceTo(m.position) / 0.12)), a = 0.16 + 0.84 * k * k * (3 - 2 * k);
+      const k = Math.max(0, Math.min(1, n * (cam.position.y - face) / cam.position.distanceTo(m.position) / 0.12)), a = 0.3 + 0.7 * k * k * (3 - 2 * k);
       if (mt.uniforms?.uA) mt.uniforms.uA.value = a; else mt.opacity = a;
       mt.depthWrite = a > 0.95;
     };
@@ -395,7 +385,7 @@ export async function mount3d(el, ex, onFail, alive = () => true) {
   stage.innerHTML = '<div class="m3d-hint">Ziehen zum Drehen</div>';
   const R = new T.WebGLRenderer({ antialias: true });
   R.setPixelRatio(Math.min(2, devicePixelRatio || 1));
-  R.setClearColor(0xe8e1d5);
+  R.setClearColor(0x2c2c30);
   stage.prepend(R.domElement);
   // Grafikfehler sichtbar machen, statt eine leere Fläche zu zeigen
   let shaderError = false, stopped = false;
