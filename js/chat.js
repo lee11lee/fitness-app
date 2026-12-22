@@ -3,6 +3,7 @@
 import { get, update, DAYS, allExercises, exById, uid, isFav, cleanExercise, cleanSets, cleanSport, recentChat } from './store.js';
 import { MUSCLES, PATTERNS, GROUPS } from './exercises.js';
 import { analyze, planAsText, fmt } from './analysis.js';
+import { profileText } from './profile.js';
 import { LEVELS, allSports, findSport, sportById, sportText, newSport } from './sports.js';
 
 const MODEL = 'claude-opus-5-5';
@@ -209,13 +210,10 @@ function systemPrompt() {
 
 Antworte kurz und konkret, im Chat-Stil. Begründe Empfehlungen in einem Satz. Bei Schmerzen oder Verletzungen: zur Abklärung bei Ärztin, Arzt oder Physio raten, keine Diagnosen.
 
-Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. Verwende nur Übungs-IDs aus der Liste unten.\nWenn eine passende Übung in der Liste fehlt oder der Nutzer eine neue möchte, lege sie mit uebung_anlegen an (vollständig und detailliert, auf Deutsch) und verwende danach die zurückgegebene ID. Favoriten setzt du mit favorit_setzen, wenn der Nutzer das möchte; bei neu angelegten Übungen direkt mit favorit: true in uebung_anlegen. Soll etwas favorisiert werden, das es nicht gibt, nimm die passende vorhandene Übung oder lege sie an. Bei jeder Übung, die du erklärst oder anlegst, nennst du immer, welche Muskeln man zum Schutz anspannt und wie man den Rücken hält. Sport neben dem Krafttraining steht im Wochenplan. Er bleibt bei plan_vorschlagen von selbst erhalten, schick ihn dort nicht mit. Plane Übungen als Ausgleich dazu: kräftige, was der Sport vernachlässigt, und spar bei Muskeln, die er schon stark belastet. Lege kein schweres Training für dieselben Muskeln auf den Tag davor. Erzählt der Nutzer von einem festen Sporttermin, trag ihn mit sport_eintragen ein; fehlen Tag oder Dauer, frag kurz nach. Gewichte: übernimm die bisherigen, wenn die Übung bleibt; bei neuen Übungen schätze vorsichtig für das Niveau.
+Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. Verwende nur Übungs-IDs aus der Liste unten.\nWenn eine passende Übung in der Liste fehlt oder der Nutzer eine neue möchte, lege sie mit uebung_anlegen an (vollständig und detailliert, auf Deutsch) und verwende danach die zurückgegebene ID. Favoriten setzt du mit favorit_setzen, wenn der Nutzer das möchte; bei neu angelegten Übungen direkt mit favorit: true in uebung_anlegen. Soll etwas favorisiert werden, das es nicht gibt, nimm die passende vorhandene Übung oder lege sie an. Bei jeder Übung, die du erklärst oder anlegst, nennst du immer, welche Muskeln man zum Schutz anspannt und wie man den Rücken hält. Richte dich nach dem Profil: Trainingstage und Zeit pro Training sind Grenzen für jeden Plan, das konkrete Ziel bestimmt die wichtigsten Übungen, Alter, Erfahrung und Beschwerden bestimmen Umfang, Startgewicht und Auswahl. Fehlt eine Angabe, die du wirklich brauchst, frag kurz nach, statt zu raten. Kommentiere Körpergewicht und Aussehen nicht ungefragt. Sport neben dem Krafttraining steht im Wochenplan. Er bleibt bei plan_vorschlagen von selbst erhalten, schick ihn dort nicht mit. Plane Übungen als Ausgleich dazu: kräftige, was der Sport vernachlässigt, und spar bei Muskeln, die er schon stark belastet. Lege kein schweres Training für dieselben Muskeln auf den Tag davor. Erzählt der Nutzer von einem festen Sporttermin, trag ihn mit sport_eintragen ein; fehlen Tag oder Dauer, frag kurz nach. Gewichte: übernimm die bisherigen, wenn die Übung bleibt; bei neuen Übungen schätze vorsichtig für das Niveau.
 
 ## Profil
-Ziel: ${s.profile.goal}
-Niveau: ${s.profile.level}
-Ausstattung: ${s.profile.equipment}
-Einschränkungen: ${s.profile.limits || 'keine angegeben'}
+${profileText()}
 
 ## Aktueller Wochenplan
 ${planAsText(s.days)}

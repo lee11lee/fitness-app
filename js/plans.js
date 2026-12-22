@@ -24,6 +24,15 @@ export const PLANS = [
     sa: ['Yoga: Beine und Balance', [['yoga_bridge', 2, '30-45 s', 15], ['yoga_triangle', 2, '30-45 s pro Seite', 15], ['yoga_tree', 2, '30-45 s pro Seite', 15], ['yoga_seated_fold', 2, '30-45 s', 15], ['yoga_happy_baby', 2, '30-45 s', 15]]] } },
 ];
 
+// Startplan passend zu den Angaben unter „Über dich“, null = zu wenig bekannt oder keiner passt
+export function planFor(p) {
+  if (p.goal === 'Beweglicher werden') return 'yogasurf';
+  if (/^Nur Körpergewicht/.test(p.equipment)) return 'home';
+  const days = parseInt(p.days);
+  if (p.equipment !== 'Fitnessstudio' || !days) return null;
+  return days >= 4 && /^(Mittel|Fortgeschritten)/.test(p.level) ? 'ul4' : days >= 3 ? 'gk3' : 'gk2';
+}
+
 // Vorsichtiges Startgewicht: etwa die Hälfte der üblichen Empfehlung, die Langhantelstange wiegt schon 20 kg
 export function startWeight(ex) {
   const w = Number(ex?.defaults?.weight) || 0;

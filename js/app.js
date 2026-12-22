@@ -19,12 +19,14 @@ import * as sports from './sports.js';
 import * as offline from './offline.js';
 import { search, sections } from './find.js';
 import { esc, decimal, repsUnit, dateDe, setTxt, weightTxt } from './format.js';
-import { PLANS, planDays } from './plans.js';
+import { PLANS, planDays, planFor } from './plans.js';
 import { suggestWarmup, warmAmount, warmMinutes, warmSets } from './warmup.js';
 import { suggestion } from './progress.js';
 import { reviewHtml, shiftMonth } from './review.js';
 import * as planlink from './planlink.js';
 import { installSort } from './sort.js';
+import { profileHtml, bindProfile, profileSummary } from './profile.js';
+import { installSwipe } from './swipe.js';
 
 const $view = document.getElementById('view');
 const $modal = document.getElementById('modal');
@@ -76,6 +78,18 @@ function toast(msg) {
   setTimeout(() => t.remove(), 2200);
 }
 
+// Hinweis mit „Rückgängig“, bleibt länger stehen. Es gibt immer nur einen.
+function undoToast(msg, undo) {
+  document.querySelector('.toast.undo')?.remove();
+  const t = document.createElement('div');
+  t.className = 'toast undo'; t.setAttribute('role', 'status');
+  const text = document.createElement('span'), b = document.createElement('button');
+  text.textContent = msg; b.textContent = 'Rückgängig';
+  b.onclick = () => { t.remove(); undo(); };
+  t.append(text, b); document.body.appendChild(t);
+  setTimeout(() => t.remove(), 7000);
+}
+
 // ---------------------------------------------------------------- YouTube
 const ytId = videos.ytId;
 const autoVideoTried = new Set(); // pro Sitzung nur einmal automatisch suchen
@@ -110,16 +124,14 @@ function render() {
 function renderPlan() {
   const s = get();
   const tk = todayKey();
-  const favs = s.favs.map(exById).filter(Boolean);
   const empty = !DAYS.some(d => s.days[d.key].items.length || s.days[d.key].sport.length);
-  $view.innerHTML = backupHtml() + undoPlanHtml() + (empty ? `<div class="intro"><div class="lead">Plan ist noch leer</div>Nimm einen fertigen Startplan und pass ihn an, oder füge an einem Tag selbst Übungen mit „+ Übung“ hinzu.<div class="btn-row"><button class="primary" data-action="plans">Startplan wählen</button></div></div>` : '') + (favs.length ? `<span class="section-label">Favoriten · ${favs.length}</span>
-      <div class="fav-strip">${favs.map(e => `<div data-action="detail" data-id="${e.id}"><img src="${thumb(e)}" alt=""><span>${esc(e.name)}</span></div>`).join('')}</div>` : '') + `<span class="section-label">Woche</span>` + DAYS.map(d => {
+  $view.innerHTML = backupHtml() + undoPlanHtml() + (empty ? `<div class="intro"><div class="lead">Plan ist noch leer</div>Nimm einen fertigen Startplan und pass ihn an, oder füge an einem Tag selbst Übungen mit „+ Übung“ hinzu.<div class="btn-row"><button class="primary" data-action="plans">Startplan wählen</button></div></div>` : '') + `<span class="section-label">Woche</span>` + DAYS.map(d => {
     const day = s.days[d.key];
     const items = day.items.map((it, i) => {
       const ex = exById(it.exId);
       if (!ex) return '';
       const mate = partner(day.items, i), up = suggestion(it);
-      return `<div class="ex-row ${mate < 0 ? '' : mate > i ? 'ss ss-a' : 'ss ss-b'}" data-uid="${it.uid}">
+      return `<div class="ex-row ${mate < 0 ? '' : mate > i ? 'ss ss-a' : 'ss ss-b'}" data-uid="${it.uid}" data-swipe="items" data-day="${d.key}">
         <img src="${thumb(ex)}" alt="" loading="lazy" data-action="detail" data-id="${ex.id}">
         <div class="grow" data-action="edit-item" data-day="${d.key}" data-uid="${it.uid}">
           <div class="name">${esc(ex.name)}</div>
@@ -144,12 +156,12 @@ function renderPlan() {
       ${day.items.length ? `<div class="day-foot">
         <button data-action="add-ex" data-day="${d.key}">+ Übung</button>
         ${day.warmup.length ? '' : `<button data-action="warmup-add" data-day="${d.key}">+ Aufwärmen</button>`}
-        <button data-action="copy-day" data-day="${d.key}">Kopieren</button>
+        <button data-action="day-more" data-day="${d.key}">Mehr</button>
         <span class="grow"></span>
         <button class="primary" data-action="start" data-day="${d.key}">${isPartial(d.key) ? 'Weitermachen' : isDone(d.key) ? 'Nochmal trainieren' : 'Starten'}</button>
       </div>` : ''}
     </div>`;
-  }).join('') + `<p class="note">Tippe auf eine Übung, um Sätze, Wiederholungen und Gewicht zu ändern. Tippe aufs Bild für die Anleitung. Am Griff rechts ziehst du Übungen in eine andere Reihenfolge.</p>
+  }).join('') + `<p class="note">Tippe auf eine Übung, um Sätze, Wiederholungen und Gewicht zu ändern. Tippe aufs Bild für die Anleitung. Am Griff rechts ziehst du Übungen in eine andere Reihenfolge, nach links gewischt verschwinden sie vom Tag.</p>
     <div class="plan-foot"><button data-action="plans">Startpläne</button>${DAYS.some(d => s.days[d.key].items.length) ? '<button data-action="share-plan">Plan teilen</button><button class="danger" data-action="clear-plan">Plan leeren</button>' : ''}</div>`;
 }
 function undoPlanHtml() {
@@ -190,8 +202,9 @@ const siriButton = () => (IOS ? `<button class="ghost small" id="siri-state" dat
 
 // ---------------------------------------------------------------- Startpläne und Plan per Link
 function plansModal() {
+  const fit = planFor(get().profile);
   openModal('Startpläne', `<p class="muted small">Zum Loslegen und Anpassen. Die Gewichte sind bewusst leicht angesetzt.</p>
-    <div class="btn-list plans">${PLANS.map(p => `<button data-action="plan-show" data-id="${p.id}"><span class="grow"><b>${esc(p.name)}</b><small>${esc(p.info)}</small></span><span class="chev">›</span></button>`).join('')}</div>
+    <div class="btn-list plans">${[...PLANS].sort((a, b) => (b.id === fit) - (a.id === fit)).map(p => `<button class="${p.id === fit ? 'on' : ''}" data-action="plan-show" data-id="${p.id}"><span class="grow">${p.id === fit ? '<em>Passt zu deinen Angaben</em>' : ''}<b>${esc(p.name)}</b><small>${esc(p.info)}</small></span><span class="chev">›</span></button>`).join('')}</div>
     <h3>Plan von jemand anderem</h3>
     <div class="row" style="gap:0"><input id="plan-link" class="grow" style="border-right:0" autocapitalize="off" autocorrect="off" autocomplete="off" placeholder="Link einfügen"><button style="align-self:stretch" data-action="plan-open">Öffnen</button></div>`);
 }
@@ -219,6 +232,8 @@ function sharePlanModal() {
     <button class="primary big" data-action="share-plan-go">Link teilen</button>`);
 }
 
+function profileModal(next, nextText) { openModal('Über dich', profileHtml(next, nextText)); bindProfile($modal.querySelector('.profile'), toast); }
+
 // ---------------------------------------------------------------- Begrüßung beim ersten Start
 let installPrompt = null; // Android/Chrome: Installieren direkt aus der App
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; const b = document.getElementById('inst-btn'); if (b) b.hidden = false; });
@@ -231,11 +246,11 @@ function welcomeModal() {
     ${INSTALLED ? '' : `<h3>Zuerst auf den Home-Bildschirm</h3><p>${IOS ? 'Tippe in Safari auf Teilen und dann auf „Zum Home-Bildschirm“ (Add to Home Screen). Mach das vor dem Eintragen: Die App auf dem Home-Bildschirm speichert getrennt von Safari.' : 'Tippe im Browser-Menü auf „App installieren“ oder „Zum Startbildschirm hinzufügen“. Dann startet sie wie eine normale App.'}</p>
       ${IOS ? '' : `<button id="inst-btn" style="width:100%" data-action="install" ${installPrompt ? '' : 'hidden'}>App installieren</button>`}`}
     <h3>Gut zu wissen</h3><p>Alles bleibt auf diesem Gerät, es gibt kein Konto. Mach ab und zu eine Sicherung in den Einstellungen. Die App ersetzt weder Arzt noch Trainer: Bei Schmerzen hör auf und lass es abklären.</p>
-    ${empty ? '<button class="primary big" data-action="welcome-done" data-next="plans">Startplan wählen</button><button style="width:100%;margin-top:8px" data-action="welcome-done">Selbst zusammenstellen</button><button class="ghost small" style="margin-top:8px" data-action="welcome-done" data-next="restore">Ich habe schon eine Sicherung</button>' : '<button class="primary big" data-action="welcome-done">Los geht’s</button>'}`);
+    ${empty ? '<h3>Willst du etwas über dich angeben?</h3><p>Ziel, Erfahrung, Ausstattung und Körper, alles freiwillig. Dann zeigt dir die App den passenden Startplan, und der Coach kennt dich. Später geht es auch, in den Einstellungen.</p><button class="primary big" data-action="welcome-done" data-next="profile">Angaben machen</button><button style="width:100%;margin-top:8px" data-action="welcome-done" data-next="plans">Direkt zu den Startplänen</button><button style="width:100%;margin-top:8px" data-action="welcome-done">Selbst zusammenstellen</button><button class="ghost small" style="margin-top:8px" data-action="welcome-done" data-next="restore">Ich habe schon eine Sicherung</button>' : '<button class="primary big" data-action="welcome-done">Los geht’s</button>'}`);
 }
 function sportRow(a, dayKey, isToday) {
   const done = isToday && store.sportDone(a);
-  return `<div class="ex-row sport-row"><div class="grow" data-action="edit-sport" data-day="${dayKey}" data-uid="${a.uid}">
+  return `<div class="ex-row sport-row" data-swipe="sport" data-day="${dayKey}" data-uid="${a.uid}"><div class="grow" data-action="edit-sport" data-day="${dayKey}" data-uid="${a.uid}">
       <div class="name">${esc(sports.sportName(a.id))}</div><div class="meta"><span class="n">${a.min} Min</span> · ${sports.LEVELS[a.level]}</div></div>
     ${isToday ? `<button class="small ${done ? 'on' : ''}" data-action="sport-done" data-day="${dayKey}" data-uid="${a.uid}" aria-pressed="${done}">${done ? '✓ Gemacht' : 'Abhaken'}</button>` : ''}</div>`;
 }
@@ -260,7 +275,7 @@ function newSportModal(dayKey) {
   openModal('Andere Sportart', `<label class="f"><span>Name</span><input id="sp-name" maxlength="60" placeholder="z. B. Kajak"></label>
     <span class="label">Welche Muskeln werden müde?</span>
     <div class="muscle-pick">${Object.entries(MUSCLES).map(([k, l]) => `<label><input type="checkbox" value="${k}"><span>${esc(l.split(' (')[0])}</span></label>`).join('')}</div>
-    <button class="primary big" style="margin-top:14px" data-action="save-own-sport" data-day="${dayKey}">Weiter</button>`);
+    <button class="primary big" style="margin-top:14px" data-action="save-own-sport" data-day="${dayKey || ''}">Weiter</button>`);
 }
 
 function backupHtml() {
@@ -352,6 +367,8 @@ function findExercises({ q, muscle, group, sub }) {
     return { note: r.note, parts: [{ list: r.list }] };
   }
   if (group && !cur && !muscle) return { note: '', parts: secs };
+  const favs = !group && !muscle ? get().favs.map(exById).filter(Boolean) : [];
+  if (favs.length) return { note: '', parts: [{ name: `Favoriten · ${favs.length}`, list: favs }, { name: 'Alle anderen', list: base.filter(e => !isFav(e.id)) }] };
   return { note: '', parts: [{ list: base }] };
 }
 const subChips = (attr, group, cur) => [{ key: '', name: `Alles aus ${groupLabel(group)}` }, ...sections(allExercises(), group)]
@@ -360,22 +377,33 @@ const subChips = (attr, group, cur) => [{ key: '', name: `Alles aus ${groupLabel
 function renderLibrary() {
   $view.innerHTML = `
     <label class="search"><span>Suche</span><input id="lib-q" type="search" placeholder="z. B. Brust Kurzhantel, ohne Geräte" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(libFilter.q)}"></label>
-    <div class="chips groups">${groupChips('data-action="lib-g" data-g', libFilter.group)}</div>
-    <div class="chips subs">
+    <div class="chips groups">${groupChips('data-action="lib-g" data-g', libFilter.group).replace(/(?=<button[^>]*data-g="mobility")/, `<button class="${libFilter.group === 'sport' ? 'on' : ''}" data-action="lib-g" data-g="sport">Sport</button>`)}</div>
+    <div class="chips subs" ${libFilter.group === 'sport' ? 'hidden' : ''}>
       ${libFilter.group ? '' : `<button class="${!libFilter.muscle ? 'on' : ''}" data-action="lib-m" data-m="">Alle Muskeln</button>`}
       <button class="${libFilter.muscle === 'fav' ? 'on' : ''}" data-action="lib-m" data-m="fav">★ Favoriten · ${get().favs.length}</button>
-      ${libFilter.group ? subChips('data-action="lib-s" data-s', libFilter.group, libFilter.muscle === 'fav' ? null : libFilter.sub)
+      ${libFilter.group === 'sport' ? '' : libFilter.group ? subChips('data-action="lib-s" data-s', libFilter.group, libFilter.muscle === 'fav' ? null : libFilter.sub)
         : Object.entries(MUSCLES).map(([k, v]) => `<button class="${libFilter.muscle === k ? 'on' : ''}" data-action="lib-m" data-m="${k}">${esc(v.split(' (')[0])}</button>`).join('')}
     </div>
     <div id="lib-list"></div>
-    <button style="margin-top:14px;width:100%" data-action="new-custom">+ Eigene Übung anlegen</button>`;
+    ${libFilter.group === 'sport' ? '<button style="margin-top:14px;width:100%" data-action="new-sport">+ Andere Sportart</button>' : '<button style="margin-top:14px;width:100%" data-action="new-custom">+ Eigene Übung anlegen</button>'}`;
   const inp = document.getElementById('lib-q');
   inp.addEventListener('input', () => { libFilter.q = inp.value; renderLibraryList(); });
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
   renderLibraryList();
 }
+// Sportarten für die Suche und die Auswahl „Sport“
+function sportRows(q) {
+  const t = q.trim().toLowerCase();
+  const list = sports.allSports().filter(x => !t || `${x.name} ${x.also} sport`.toLowerCase().includes(t));
+  return list.map(x => `<div class="ex-row sport-row" data-action="sport-day" data-id="${x.id}"><div class="grow"><div class="name">${esc(x.name)}</div>
+    <div class="meta">${Object.entries(x.load).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => esc(MUSCLES[m].split(' (')[0])).join(', ')}</div></div><button aria-label="${esc(x.name)} zu einem Tag hinzufügen">+</button></div>`).join('');
+}
 function renderLibraryList() {
-  const { note, parts } = findExercises(libFilter);
+  if (libFilter.group === 'sport') {
+    document.getElementById('lib-list').innerHTML = `<p class="muted small">Tippe auf einen Sport und wähle den Tag. Er zählt im Balance-Check mit, und der Coach plant den Ausgleich dazu.</p>${sportRows(libFilter.q) || '<p class="empty">Keine Sportart gefunden.</p>'}`;
+    return;
+  }
+  const { note, parts } = findExercises(libFilter), hits = libFilter.q.trim().length > 2 && !libFilter.group && !libFilter.muscle ? sportRows(libFilter.q) : '';
   const card = e => `
       <div class="lib-item" data-action="detail" data-id="${e.id}">
         <img src="${thumb(e)}" loading="lazy" alt="">
@@ -383,9 +411,10 @@ function renderLibraryList() {
           <div class="t">${esc(e.name)}</div>
           <div class="s">${(e.primary || []).map(m => MUSCLES[m]?.split(' (')[0]).join(', ')}</div>
           <button class="fav-btn ${isFav(e.id) ? 'on' : ''}" data-action="fav" data-id="${e.id}" aria-label="Favorit" aria-pressed="${isFav(e.id)}">${isFav(e.id) ? '★' : '☆'}</button>
+          <button class="add-btn" data-action="add-from-detail" data-id="${e.id}" aria-label="${esc(e.name)} zu einem Tag hinzufügen">+</button>
         </div>
       </div>`;
-  document.getElementById('lib-list').innerHTML = (note ? `<p class="muted small">${note}</p>` : '')
+  document.getElementById('lib-list').innerHTML = (hits ? `<h3 class="lib-h">Sport</h3>${hits}<h3 class="lib-h">Übungen</h3>` : '') + (note ? `<p class="muted small">${note}</p>` : '')
     + parts.map(p => `${p.name ? `<h3 class="lib-h">${esc(p.name)}</h3>` : ''}<div class="lib-grid">${p.list.map(card).join('')}</div>`).join('')
     + (parts.some(p => p.list.length) ? '' : `<p class="empty">${libFilter.muscle === 'fav' && !libFilter.q.trim() ? 'Noch keine Favoriten. Tippe auf den Stern bei einer Übung.' : 'Keine Übung gefunden.'}</p>`);
 }
@@ -596,10 +625,15 @@ function renderBalance() {
     <button class="big primary" data-action="ask-coach">Plan mit dem Coach besprechen</button>`;
 }
 
+function sportDayModal(id) {
+  openModal(`${sports.sportName(id)} hinzufügen`, `<span class="section-label">An welchem Tag?</span><div class="btn-list">
+    ${DAYS.map(d => `<button class="${d.key === todayKey() ? 'on' : ''}" data-action="pick-sport" data-day="${d.key}" data-id="${id}"><span class="d">${d.short}</span> ${esc(get().days[d.key].title)} <span class="x">${get().days[d.key].sport.map(a => esc(sports.sportName(a.id))).join(', ')}</span></button>`).join('')}</div>
+    <p class="note">Danach gibst du Dauer und Anstrengung an.</p>`);
+}
 function addFromDetailModal(id) {
   const ex = exById(id);
   openModal(`${ex.name} hinzufügen`, `<span class="section-label">An welchem Tag?</span><div class="btn-list">
-    ${DAYS.map(d => `<button data-action="pick" data-day="${d.key}" data-id="${id}" data-swap="">
+    ${DAYS.map(d => `<button class="${d.key === todayKey() ? 'on' : ''}" data-action="pick" data-day="${d.key}" data-id="${id}" data-swap="">
       <span class="d">${d.short}</span> ${esc(get().days[d.key].title)} <span class="x">${get().days[d.key].items.length} Übungen</span></button>`).join('')}</div>`);
 }
 
@@ -1060,7 +1094,7 @@ function renderChat() {
       : 'Für den Chat mit Claude brauchst du einen Anthropic-API-Schlüssel (console.anthropic.com → API Keys).'} Er wird nur auf diesem Gerät gespeichert.<br><button class="primary" style="margin-top:10px" data-action="settings" data-sec="set-key">Schlüssel eintragen</button></div>` : ''}
     ${hasMsgs && !chatBusy ? '<button class="ghost small muted chat-clear" data-action="chat-clear">Verlauf löschen</button>' : ''}
     ${noKey && !hasMsgs ? '<p class="muted small">Mit Schlüssel beantwortet der Coach Fragen zu deinem Plan, schlägt einen neuen vor, legt Übungen mit Anleitung an und trägt Sport ein. Alles andere in der App geht auch ohne.</p>' : ''}
-    ${hasMsgs || noKey ? '' : `<span class="section-label">Frag zum Beispiel</span><div class="quick">
+    ${hasMsgs || noKey ? '' : `<button style="width:100%;margin-bottom:12px" data-action="profile">Über dich: Ziele und Angaben für den Coach</button><span class="section-label">Frag zum Beispiel</span><div class="quick">
       <button data-action="quick" data-q="Macht mein Plan Sinn? Was würdest du verbessern?">Macht mein Plan Sinn?</button>
       <button data-action="quick" data-q="Welche Übungen fehlen mir für einen guten Ganzkörperausgleich? Schlag mir einen verbesserten Plan vor.">Was fehlt mir?</button>
       <button data-action="quick" data-q="Wie sollte ich Gewicht und Wiederholungen in den nächsten Wochen steigern?">Wie steigern?</button>
@@ -1195,11 +1229,9 @@ function settingsModal(sec) {
     <p class="muted small">Gibt es unter <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com</a> → „Get API key" → „Create API key". Er bleibt auf diesem Gerät. Im kostenlosen Kontingent darf Google die Chats zur Verbesserung seiner Modelle verwenden.</p>
     <button style="width:100%" data-action="test-gemini">Verbindung testen</button> <p id="gtest" class="small"></p>
 
-    <h3>Über dich (für den Coach)</h3>
-    <label class="f"><span>Ziel</span><input id="p-goal" value="${esc(s.profile.goal)}"></label>
-    <label class="f"><span>Niveau</span><input id="p-level" value="${esc(s.profile.level)}"></label>
-    <label class="f"><span>Ausstattung</span><input id="p-eq" value="${esc(s.profile.equipment)}"></label>
-    <label class="f"><span>Beschwerden / Einschränkungen</span><input id="p-lim" value="${esc(s.profile.limits)}" placeholder="z. B. Knie links empfindlich"></label>
+    <h3>Über dich</h3>
+    <p class="muted small">${esc(profileSummary())}</p>
+    <button style="width:100%" data-action="profile">Ziele, Training und Körper angeben</button>
 
     <h3 id="set-backup">Sicherung</h3>
     <p class="muted small">Plan, Favoriten, eigene Übungen, Videos, Verlauf und Chat liegen nur auf diesem Gerät. ${s.settings.lastBackup ? `Letzte Sicherung: <b>${new Date(s.settings.lastBackup).toLocaleDateString('de-DE')}</b>.` : '<b>Noch keine Sicherung.</b>'}</p>
@@ -1242,7 +1274,7 @@ function settingsModal(sec) {
 `);
   if (sec) document.getElementById(sec)?.scrollIntoView();
   remoteVersion().then(v => { const el = document.getElementById('ver-remote'); if (el && v) el.textContent = v === APP_VERSION ? '(aktuell)' : `(neu verfügbar: ${v})`; });
-  for (const id of ['p-goal', 'p-level', 'p-eq', 'p-lim', 's-intro', 's-mix', 's-wake', 's-gvoice', 's-gkey', 's-key', 's-gmodel', 's-prov'])
+  for (const id of ['s-intro', 's-mix', 's-wake', 's-gvoice', 's-gkey', 's-key', 's-gmodel', 's-prov'])
     document.getElementById(id).addEventListener('change', () => { saveSettings(); render(); toast('Gespeichert'); });
   for (const id of ['s-gvoice']) document.getElementById(id).addEventListener('change', () => document.querySelector('[data-action="test-voice"]').click());
   document.getElementById('import').addEventListener('change', async e => {
@@ -1304,7 +1336,7 @@ installHaptics();
 
 // Sichtbares Drück-Feedback: Element kurz einfärben, auch nach dem Loslassen noch einen Moment.
 document.addEventListener('pointerdown', e => {
-  const el = e.target.closest?.('button, .btn, .lib-item, .ex-row, .fav-strip > div');
+  const el = e.target.closest?.('button, .btn, .lib-item, .ex-row');
   if (!el) return;
   el.classList.add('pressed');
   const off = () => setTimeout(() => el.classList.remove('pressed'), 160);
@@ -1358,6 +1390,9 @@ document.addEventListener('click', e => {
     case 'settings': settingsModal(d.sec); break;
     case 'plans': plansModal(); break;
     case 'welcome': welcomeModal(); break;
+    case 'profile': profileModal(); break;
+    case 'day-more': dayMoreModal(d.day); break;
+    case 'clear-day': clearDay(d.day); break;
     case 'plan-show': { const p = PLANS.find(p => p.id === d.id); planPreview({ name: p.name, about: p.about, days: planDays(p) }); break; }
     case 'plan-open': { const code = planlink.planCode(v('plan-link')); if (code) openPlanLink(code); else toast('Das ist kein Plan-Link'); break; }
     case 'plan-copy': { const t = `${location.origin}${location.pathname}#plan=${offeredPlan.link}`; navigator.clipboard.writeText(t).then(() => toast('Link kopiert'), () => prompt('Link kopieren:', t)); break; }
@@ -1376,7 +1411,7 @@ document.addEventListener('click', e => {
     case 'share-plan-go': sharePlan(c('pl-own')); break;
     case 'install': installPrompt?.prompt(); installPrompt = null; el.hidden = true; break;
     case 'welcome-done': update(s => { s.settings.welcomed = true; }); if (!get().settings.lastBackup) store.backupLater(); // nicht gleich am ersten Tag erinnern
-      closeModal(); render(); if (d.next === 'plans') plansModal(); if (d.next === 'restore') settingsModal('set-backup'); break;
+      closeModal(); render(); if (d.next === 'plans') plansModal(); if (d.next === 'profile') profileModal('plans', 'Weiter zu den Startplänen'); if (d.next === 'restore') settingsModal('set-backup'); break;
     case 'warmup-add': case 'warmup-new': setWarmup(d.day, day => suggestWarmup(day)); if (a === 'warmup-add') toast('Aufwärmen passend zum Tag hinzugefügt'); else warmupModal(d.day); break;
     case 'warmup': warmupModal(d.day); break;
     case 'warmup-more': { const n = get().days[d.day].warmup.length; setWarmup(d.day, day => [...day.warmup, ...suggestWarmup(day, 1, day.warmup)]); if (get().days[d.day].warmup.length === n) toast('Mehr passende Übungen gibt es nicht'); { const y = modalScroll(); warmupModal(d.day); modalScroll(y); } break; }
@@ -1421,7 +1456,13 @@ document.addEventListener('click', e => {
     case 'pick': {
       if (d.swap) update(s => { const it = s.days[d.day].items.find(x => x.uid === d.swap); Object.assign(it, { ...newItem(d.id), uid: it.uid }); });
       else addToDay(d.day, d.id);
-      closeModal(); render(); toast(`${exById(d.id).name} · ${DAYS.find(x => x.key === d.day).name}`);
+      closeModal(); { const y = window.scrollY; if (tab !== 'library') render(); window.scrollTo(0, y); } // die Übungsliste bleibt, wie sie ist
+      const text = `${exById(d.id).name} · ${DAYS.find(x => x.key === d.day).name}`, added = get().days[d.day].items.at(-1).uid;
+      if (d.swap) toast(text);
+      else undoToast(text, () => {
+        update(s => { const day = s.days[d.day]; day.items = day.items.filter(x => x.uid !== added); if (!day.items.length) day.title = 'Ruhetag'; });
+        if (tab !== 'library') render();
+      });
       break;
     }
     case 'save-item': update(s => {
@@ -1436,7 +1477,7 @@ document.addEventListener('click', e => {
       if (box && box.checked !== was) { if (box.checked) it.ss = items.find(x => x.uid === box.dataset.mate).ss = uid(); else delete it.ss; }
     }); closeModal(); render(); break;
     case 'swap-item': pickerModal(d.day, d.uid); break;
-    case 'del-item': update(s => { s.days[d.day].items = s.days[d.day].items.filter(x => x.uid !== d.uid); if (!s.days[d.day].items.length) s.days[d.day].title = 'Ruhetag'; }); closeModal(); render(); break;
+    case 'del-item': closeModal(); removeFromDay(d.day, 'items', d.uid); break;
     case 'copy-day': openModal('Tag kopieren nach…', '<div class="btn-list">' + DAYS.filter(x => x.key !== d.day).map(x => `<button data-action="copy-to" data-from="${d.day}" data-to="${x.key}"><span class="d">${x.short}</span> ${esc(get().days[x.key].title)}</button>`).join('') + '</div><p class="note">Der Zieltag wird ersetzt.</p>'); break;
     case 'copy-to': if (get().days[d.to].items.length && !confirm(`${DAYS.find(x => x.key === d.to).name} hat schon ${get().days[d.to].items.length} Übungen. Ersetzen?`)) break; update(s => { const src = s.days[d.from]; s.days[d.to] = { ...s.days[d.to], title: src.title, warmup: [...src.warmup], items: src.items.map(it => ({ ...it, uid: uid() })) }; }); closeModal(); render(); break;
     case 'start': startWorkout(d.day); break;
@@ -1517,6 +1558,7 @@ document.addEventListener('click', e => {
     // Training
     case 'set-done': setDone(); break;
     case 'add-sport': sportPicker(d.day); break;
+    case 'sport-day': sportDayModal(d.id); break;
     case 'pick-sport': sportModal(d.day, d.id); break;
     case 'edit-sport': sportModal(d.day, null, d.uid); break;
     case 'new-sport': newSportModal(d.day); break;
@@ -1525,7 +1567,7 @@ document.addEventListener('click', e => {
       if (!name) { toast('Name fehlt'); break; }
       const known = sports.findSport(name), id = known?.id || 's_' + uid();
       if (!known) update(s => s.sports.push({ id, name, muscles }));
-      sportModal(d.day, id);
+      if (d.day) sportModal(d.day, id); else sportDayModal(id);
       break;
     }
     case 'save-sport': {
@@ -1534,7 +1576,7 @@ document.addEventListener('click', e => {
       closeModal(); render(); toast(`${sports.sportName(d.id)} · ${DAYS.find(x => x.key === d.day).name}`);
       break;
     }
-    case 'del-sport': update(s => { s.days[d.day].sport = s.days[d.day].sport.filter(x => x.uid !== d.uid); }); closeModal(); render(); break;
+    case 'del-sport': closeModal(); removeFromDay(d.day, 'sport', d.uid); break;
     case 'del-own-sport': if (confirm('Sportart löschen? Sie verschwindet auch aus dem Plan.')) { update(s => { s.sports = s.sports.filter(x => x.id !== d.id); for (const k in s.days) s.days[k].sport = s.days[k].sport.filter(x => x.id !== d.id); }); closeModal(); render(); } break;
     case 'sport-done': { const a = get().days[d.day].sport.find(x => x.uid === d.uid); if (a) { store.toggleSportDone(a); const y = window.scrollY; render(); window.scrollTo(0, y); } break; }
     case 'history': historyModal(d.id); break;
@@ -1614,6 +1656,37 @@ async function sharePlan(personal) {
   if (navigator.share) { try { await navigator.share({ title: 'Mein Trainingsplan', text: 'Mein Trainingsplan zum Übernehmen:', url }); closeModal(); return; } catch (e) { if (e?.name === 'AbortError') return; } }
   navigator.clipboard.writeText(url).then(() => { closeModal(); toast('Link kopiert'); }, () => prompt('Link kopieren:', url));
 }
+// Übung oder Sport von einem Tag nehmen. list: 'items' oder 'sport'
+function removeFromDay(dayKey, list, itemUid) {
+  const day = get().days[dayKey], i = day[list].findIndex(x => x.uid === itemUid), title = day.title;
+  if (i < 0) return render();
+  const [gone] = day[list].slice(i, i + 1), stay = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
+  update(() => { day[list].splice(i, 1); if (list === 'items' && !day.items.length) day.title = 'Ruhetag'; });
+  stay();
+  undoToast(`${list === 'sport' ? sports.sportName(gone.id) : exById(gone.exId)?.name || 'Übung'} entfernt`, () => {
+    const now = get().days[dayKey]; // der Plan kann inzwischen ein anderer sein
+    update(() => { if (!now[list].some(x => x.uid === gone.uid)) now[list].splice(i, 0, gone); if (now.title === 'Ruhetag') now.title = title; });
+    stay();
+  });
+}
+function dayMoreModal(dayKey) {
+  const day = get().days[dayKey], n = day.items.length;
+  openModal(`${DAYS.find(d => d.key === dayKey).name}: ${day.title}`, `<div class="btn-list"><button data-action="copy-day" data-day="${dayKey}">Auf einen anderen Tag kopieren<span class="chev" style="margin-left:auto">›</span></button>
+    <button class="danger" data-action="clear-day" data-day="${dayKey}">Tag leeren<span class="x">${n} ${n === 1 ? 'Übung' : 'Übungen'}${day.warmup.length ? ' und Aufwärmen' : ''}</span></button></div>
+    <p class="note">Beim Leeren bleiben ${day.sport.length ? 'der Sport an diesem Tag und ' : ''}deine bisher abgehakten Sätze.</p>`);
+}
+// Alle Übungen und das Aufwärmen eines Tages entfernen
+function clearDay(dayKey) {
+  if (session?.day === dayKey) { if (!confirm('An diesem Tag läuft gerade ein Training. Beenden und den Tag leeren?')) return; endSession(); }
+  const { title, items, warmup } = get().days[dayKey], put = v => { update(s => Object.assign(s.days[dayKey], v)); const y = window.scrollY; render(); window.scrollTo(0, y); };
+  closeModal();
+  put({ title: 'Ruhetag', items: [], warmup: [] });
+  undoToast(`${DAYS.find(d => d.key === dayKey).name} geleert`, () => {
+    if (get().days[dayKey].items.length && !confirm('An dem Tag stehen schon neue Übungen. Durch die alten ersetzen?')) return;
+    put({ title, items, warmup });
+  });
+}
+installSwipe($view, row => removeFromDay(row.dataset.day, row.dataset.swipe, row.dataset.uid));
 // Übungen im Plan per Griff sortieren
 installSort($view, (dayKey, from, to) => {
   update(s => { const list = s.days[dayKey].items; list.splice(to, 0, ...list.splice(from, 1)); });
@@ -1687,7 +1760,6 @@ async function exportBackup() {
 
 function saveSettings() {
   update(s => {
-    s.profile = { goal: v('p-goal'), level: v('p-level'), equipment: v('p-eq'), limits: v('p-lim') };
     Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), geminiVoice: v('s-gvoice'), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
   });
   audio.applyAudioSession();

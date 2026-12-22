@@ -20,9 +20,10 @@ export function installSort(root, onMove) {
       while (to > 0 && to <= from && mid < box[to - 1].top + box[to - 1].h / 2) to--;
       rows.forEach((r, i) => { r.style.transform = i === from ? `translateY(${dy}px)` : i > from && i <= to ? `translateY(${-box[from].h}px)` : i < from && i >= to ? `translateY(${box[from].h}px)` : ''; });
     };
-    // Am Rand mitscrollen, solange der Finger dort bleibt
+    // Am Rand mitscrollen, solange der Finger dort bleibt. Nur in die Richtung, in die gezogen wurde:
+    // Eine Zeile nah am Rand soll nicht schon beim Anfassen losrollen.
     const loop = () => {
-      const edge = 110, v = y < edge ? y - edge : y > innerHeight - edge ? y - innerHeight + edge : 0;
+      const edge = 110, moved = y - e.clientY, v = y < edge && moved < -20 ? y - edge : y > innerHeight - edge && moved > 20 ? y - innerHeight + edge : 0;
       if (v) { scrollBy(0, v / 8); place(); }
       frame = requestAnimationFrame(loop);
     };
