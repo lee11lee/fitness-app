@@ -1,6 +1,7 @@
 // 3D-Bewegungen für Übungen, die der Coach oder der Nutzer selbst anlegt. Sie haben keine feste ID und werden am Namen erkannt.
 // Aufbau und Maße wie in motions3d.js. Neue Bewegungen immer nachmessen (Auflage, Boden, Reichweite) und aus mehreren Winkeln ansehen.
 import { MOTIONS3D, PEL, AN, GH, HIP, place, onBall, FOOT, STAND } from './motions3d.js';
+import { EXTRA3D } from './motions3d-extra.js';
 
 const X_ = [1, 0, 0], Y_ = [0, 1, 0], Z_ = [0, 0, 1];
 const KN = [0, -66, 416]; // Knie im Stand
@@ -279,9 +280,19 @@ C.band_pulldown = {
 };
 
 for (const [k, mo] of Object.entries(C)) MOTIONS3D['coach_' + k] = mo;
+// Eingebaute Übungen mit einer Bewegung von oben (Übungs-ID = Schlüssel)
+for (const k of ['nordic_curl', 'dead_hang', 'bird_dog', 'tibialis_raise', 'open_book']) MOTIONS3D[k] = C[k];
+for (const [k, mo] of Object.entries(EXTRA3D)) MOTIONS3D[k] = C[k] = mo;
 
 // Name (deutsch oder englisch, klein geschrieben) → Bewegung. Der erste Treffer gilt. Varianten mit anderem Ablauf ausschließen.
 const NAMES = [
+  [/copenhagen/, 'copenhagen_plank'],
+  [/^(?!.*(stand|steh|foam|faszien|blackroll)).*(\bab.?(wheel|roller)|bauch.?rolle|roll.?out)/, 'ab_wheel'],
+  [/^(?!.*(cable|kabel|band|machine|maschine|seated|sitz|one|einarm)).*(reverse.?fl(y|ies)|rear.?delt.?fl(y|ies)|butterfly reverse)/, 'reverse_fly'],
+  [/^(?!.*(reverse|rear|one|single|einarm|hinter)).*((cable|kabel).*(\bfl(y|ies)|crossover|cross.?over|butterfly)|fl(y|ie)s? am kabel)/, 'cable_fly'],
+  [/^(?!.*(one|einarm|negativ|vs)).*\bchin.?ups?\b|klimm.*untergriff|untergriff.*klimm/, 'chinup'],
+  [/^(?!.*(dumbbell|kurzhantel|kettlebell|goblet)).*(front.?squat|front.?kniebeuge)/, 'front_squat'],
+  [/turkish|türkisch/, 'turkish_getup'],
   [/open.?books?\b|buch.?öffnen|side.?lying.*thoracic.*rotation/, 'open_book'],
   [/clam.?shell/, 'clamshell'],
   [/cat.?(and.?)?cow|katze.?(und.?)?kuh/, 'cat_cow'],

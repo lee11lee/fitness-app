@@ -1,11 +1,13 @@
 // Ganzkörper-Skelett für das Muskelmodell (BodyParts3D, Maße in mm, x = links, y = hinten, z = oben).
 // Pose-Beschreibung pro Schlüsselbild:
 //   root:  { p:[x,y,z] Verschiebung des Beckens, r:[rx,ry,rz] Grad }
+//          mit lever/tilt (siehe kneel() in motions3d-extra.js): Becken schwenkt am Oberschenkel um das aufliegende Knie
 //   spine: [Beugung, Seitneigung, Drehung] in Grad (Beugung > 0 = nach vorn)
 //   neck:  [Beugung, Seitneigung, Drehung]
 //   arm.L / arm.R: { t:[x,y,z] Ziel der Hand, f:'w'|'t'|'p' (Welt, Brustkorb, Becken), pole:[x,y,z] Ellbogenrichtung,
 //                    shrug (mm), pro (Schulterblatt vor: + / zurück: −, Grad), pron (Unterarmdrehung, Grad),
 //                    hang:[außen, vor/zurück] statt t: Arm hängt senkrecht unter der Schulter,
+//                    over:[seitlich, vor/zurück] statt t: Arm senkrecht nach oben über der Schulter (Gewicht über Kopf halten),
 //                    fist / open 0…1: Faust um eine Stange / gestreckte Finger (sonst locker),
 //                    flat 0…1 mit palm (Richtung Handrücken) und fdir (Fingerrichtung): Hand liegt flach auf, t = Punkt darunter,
 //                    loose: Hände halten nichts Gemeinsames (Kurzhanteln), bow: Hand geht trotz Griff im Bogen um die Schulter,
@@ -111,6 +113,7 @@ export function makeRig(J) {
         const H = S.clone().add(new T.Vector3(sp.hang[0], sp.hang[1], -(lenUa + lenFa - 4)));
         W = sp.t && sp.hw != null ? W.lerp(H, sp.hw) : H;
       }
+      if (sp.over) W = S.clone().add(new T.Vector3(sp.over[0], sp.over[1], lenUa + lenFa - 4));
       const P = W.clone();
       if (f) W.addScaledVector(V(sp.palm).normalize(), PALM_H * f).addScaledVector(V(sp.fdir).normalize(), -55 * f);
       return { W, P, pole, len };
@@ -203,7 +206,9 @@ export function makeRig(J) {
   function trunk(pose) {
     const r = pose.root || {}, qP = qEuler(r.r || [0, 0, 0]);
     // place(): fester Drehpunkt (z. B. Knie am Boden) bleibt auch zwischen zwei Haltungen genau an seinem Ort
-    const rp = r.rest ? V(r.world).sub(pel).sub(V(r.rest).sub(pel).applyQuaternion(qP)) : V(r.p || [0, 0, 0]);
+    const world = r.world && V(r.world);
+    if (r.lever) world.add(V(r.lever).applyQuaternion(qAxis(X, r.tilt * D)));
+    const rp = r.rest ? world.sub(pel).sub(V(r.rest).sub(pel).applyQuaternion(qP)) : V(r.p || [0, 0, 0]);
     const Mp = rigid(qP, pel, pel.clone().add(rp));
     const s = pose.spine || [0, 0, 0], n = pose.neck || [0, 0, 0];
     const seg = (M, piv, f, k) => M.clone().multiply(rigid(qEuler([f[0] * k, f[2] * k, -f[1] * k]), piv, piv));
