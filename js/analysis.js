@@ -1,6 +1,6 @@
 // Balance-Check: Wochensätze pro Muskelgruppe und abgedeckte Bewegungsmuster.
 import { MUSCLES, PATTERNS, EXERCISES } from './exercises.js';
-import { DAYS, exById, partner } from './store.js';
+import { planned, DAYS, exById, partner } from './store.js';
 import { weekLoad, sportText } from './sports.js';
 
 // Richtwerte für harte Sätze pro Woche (Einsteiger bis Mittel). Nur diese Muskeln zählen in der Bewertung, das Schienbein nicht. Kleine Muskeln brauchen weniger direkte Arbeit.
@@ -86,7 +86,7 @@ export function planAsText(days) {
     if (!day?.items?.length) { lines.push(`${d.name}: ${sport.length ? 'kein Krafttraining' : 'Ruhetag'}`, ...sport); continue; }
     lines.push(`${d.name}: ${day.title}`, ...sport);
     if (day.warmup?.length) lines.push(`  - Aufwärmen: ${day.warmup.map(id => exById(id)?.name).filter(Boolean).join(', ')}`);
-    for (const [i, it] of day.items.entries()) {
+    for (const [i, it] of day.items.map(planned).entries()) {
       const ex = exById(it.exId);
       lines.push(`  - ${ex?.name || it.exId}: ${it.sets} x ${it.reps}, ${it.weight ? it.weight + ' kg' : 'Körpergewicht'}, Pause ${it.rest}s${it.warm ? `, davor ${it.warm} Aufwärmsätze` : ''}${partner(day.items, i) === i + 1 ? ', Supersatz mit der nächsten Übung' : ''}${it.note ? ' (' + it.note + ')' : ''}`);
     }

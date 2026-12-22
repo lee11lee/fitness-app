@@ -4,7 +4,7 @@ import { motionFor, motionKey } from './motions3d-coach.js';
 import './motions3d-flow.js';
 import { safetyFor, braceFor } from './safety.js';
 import * as store from './store.js';
-import { partner, setPlan, DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, setsToday, dayProgress, resetToday, uid, isFav, toggleFav, cleanUrl } from './store.js';
+import { swapToday, unswap, partner, setPlan, DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, setsToday, dayProgress, resetToday, uid, isFav, toggleFav, cleanUrl } from './store.js';
 import { analyze, fmt, planAsText } from './analysis.js';
 import * as audio from './audio.js';
 import { installHaptics } from './haptics.js';
@@ -19,12 +19,13 @@ import * as sports from './sports.js';
 import * as offline from './offline.js';
 import { search, sections } from './find.js';
 import { esc, decimal, repsUnit, dateDe, setTxt, weightTxt } from './format.js';
-import { PLANS, planDays, planFor } from './plans.js';
+import { PLANS, planDays, planFor, startWeight } from './plans.js';
 import { suggestWarmup, warmAmount, warmMinutes, warmSets } from './warmup.js';
 import { suggestion } from './progress.js';
 import { reviewHtml, shiftMonth } from './review.js';
 import * as planlink from './planlink.js';
 import { installSort } from './sort.js';
+import { alternatives, needOf } from './alternatives.js';
 import { profileHtml, bindProfile, profileSummary } from './profile.js';
 import { installSwipe } from './swipe.js';
 
@@ -113,6 +114,7 @@ function go(t) {
   if (t === 'chat') chatDown(); else window.scrollTo(0, 0);
 }
 function render() {
+  store.unswap(); // gestern getauschte Übungen stehen heute wieder wie geplant da
   document.body.classList.toggle('tab-chat', tab === 'chat');
   $title.textContent = TITLES[tab] || '';
   $meta.textContent = headerMeta();
@@ -134,7 +136,7 @@ function renderPlan() {
       return `<div class="ex-row ${mate < 0 ? '' : mate > i ? 'ss ss-a' : 'ss ss-b'}" data-uid="${it.uid}" data-swipe="items" data-day="${d.key}">
         <img src="${thumb(ex)}" alt="" loading="lazy" data-action="detail" data-id="${ex.id}">
         <div class="grow" data-action="edit-item" data-day="${d.key}" data-uid="${it.uid}">
-          <div class="name">${esc(ex.name)}</div>
+          <div class="name">${esc(ex.name)}</div>${it.swap ? `<div class="meta swap">Nur heute statt ${esc(exById(it.swap.exId)?.name || 'der geplanten Übung')}</div>` : ''}
           <div class="meta"><span class="n">${esc(it.sets)} × ${esc(it.reps)}</span> · ${weightTxt(it.weight)} · ${mate > i ? 'ohne Pause weiter' : `Pause ${esc(it.rest)}s`}${it.warm ? ` · ${it.warm} Aufwärm${it.warm > 1 ? 'sätze' : 'satz'}` : ''}${it.note ? ' · ' + esc(it.note) : ''}${up ? ` <span class="up">↑ ${esc(upTxt(up))}</span>` : ''}</div>
         </div>
         ${day.items.length > 1 ? `<button class="ghost grip" data-day="${d.key}" data-i="${i}" aria-label="${esc(ex.name)} verschieben, Pfeiltasten oder ziehen"><svg viewBox="0 0 20 14" width="20" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 2h18M1 7h18M1 12h18"/></svg></button>` : ''}
@@ -311,6 +313,22 @@ function editItemModal(dayKey, itemUid) {
     </div>`);
 }
 
+const dayIds = dayKey => get().days[dayKey].items.map(x => x.exId);
+const altRow = (e, attrs) => `<div class="ex-row" data-id="${e.id}" ${attrs}><img src="${thumb(e)}" alt="" loading="lazy"><div class="grow"><div class="name">${esc(e.name)}</div><div class="meta">${esc(e.equipment || '')}</div></div><span class="chev">›</span></div>`;
+// Alternativen als Liste. attrs: was beim Antippen passiert
+function altHtml(id, skip, attrs) {
+  const { fits, others } = alternatives(id, skip);
+  if (!fits.length && !others.length) return '';
+  return fits.map(e => altRow(e, attrs)).join('') + (others.length ? `<h3 class="lib-h">Braucht andere Geräte</h3>${others.map(e => altRow(e, attrs)).join('')}` : '');
+}
+// Im Training: Gerät fehlt oder ist besetzt
+function altModal(dayKey, itemUid) {
+  const it = get().days[dayKey].items.find(x => x.uid === itemUid); if (!it) return;
+  const html = altHtml(it.exId, [...dayIds(dayKey), it.swap?.exId], `data-action="swap-today" data-day="${dayKey}" data-uid="${itemUid}"`);
+  openModal('Gerät fehlt?', `<p class="muted small">Ersatz für ${esc(exById(it.exId).name)}, nur für heute. Nächstes Mal steht wieder die geplante Übung da. Was schon geschafft ist, zählt.</p>
+    ${html || '<p class="empty">Dafür habe ich keinen guten Ersatz. Mit › geht es zur nächsten Übung.</p>'}
+    <p class="note">Sortiert nach gleichen Muskeln und gleicher Bewegung. Deine Ausstattung trägst du unter „Über dich“ ein.</p>`);
+}
 function pickerModal(dayKey, swapUid) {
   openModal(swapUid ? 'Übung tauschen' : 'Übung hinzufügen', `
     <label class="search"><span>Suche</span><input id="pick-q" type="search" placeholder="Name, Muskel oder Gerät" autocomplete="off" autocorrect="off" spellcheck="false"></label>
@@ -319,11 +337,13 @@ function pickerModal(dayKey, swapUid) {
     <button style="width:100%" data-action="new-custom" data-day="${dayKey}">+ Eigene Übung anlegen</button>
     ${swapUid ? '' : `<button style="width:100%;margin-top:6px" data-action="add-sport" data-day="${dayKey}">+ Sport eintragen (Bouldern, Schwimmen …)</button>`}
     <div id="pick-list" style="margin-top:8px"></div>`);
+  const cur = swapUid && get().days[dayKey].items.find(x => x.uid === swapUid)?.exId, alt = cur && alternatives(cur, dayIds(dayKey));
   const list = () => {
-    const { note, parts } = findExercises({ q: document.getElementById('pick-q').value, muscle: '', group: pickGroup, sub: pickSub });
+    const q = document.getElementById('pick-q').value, { note, parts } = findExercises({ q, muscle: '', group: pickGroup, sub: pickSub });
+    if (alt && !q.trim() && !pickGroup) parts.unshift(...[{ name: `Passt als Ersatz für ${exById(cur).name}`, list: alt.fits }, { name: 'Passt auch, braucht andere Geräte', list: alt.others }].filter(p => p.list.length), { name: 'Alle Übungen', list: [] });
     const row = e => `<div class="ex-row" data-action="pick" data-day="${dayKey}" data-id="${e.id}" data-swap="${swapUid || ''}">
         <img src="${thumb(e)}" loading="lazy"><div class="grow"><div class="name">${esc(e.name)}${isFav(e.id) ? ' <span style="color:var(--accent)">★</span>' : ''}</div>
-        <div class="meta">${(e.primary || []).map(m => MUSCLES[m]).join(', ')}</div></div></div>`;
+        <div class="meta">${(e.primary || []).map(m => MUSCLES[m]).join(', ')}${alt ? `<br>${esc(e.equipment || '')}` : ''}</div></div></div>`;
     document.getElementById('pick-list').innerHTML = (note ? `<p class="muted small">${note}</p>` : '')
       + parts.map(p => `${p.name ? `<h3 class="lib-h">${esc(p.name)}</h3>` : ''}${p.list.map(row).join('')}`).join('')
       + (parts.some(p => p.list.length) ? '' : '<p class="empty">Keine Übung gefunden.</p>');
@@ -462,7 +482,7 @@ const section = (key, title, hint, html) => `<details data-sec="${key}"${detailO
 function detailModal(id) {
   const ex = exById(id);
   if (detailOpen.id !== id) detailOpen = { id, keys: new Set() };
-  const trained = store.history(ex.id).length;
+  const trained = store.history(ex.id).length, alts = altHtml(ex.id, [], 'data-action="detail"');
   const imgs = imgUrls(ex);
   const vid = videoLink(ex);
   const vId = ytId(vid);
@@ -511,6 +531,7 @@ function detailModal(id) {
       ${trained ? `<button class="ic" data-action="history" data-id="${ex.id}" aria-label="Verlauf, ${trained} Sätze"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4v16h16M8 15l4-5 3 3 5-7"/></svg></button>` : ''}
     </div>
     ${facts([ex.defaults && ['Empfehlung', `${esc(ex.defaults.sets)} × ${esc(ex.defaults.reps)}`], ex.defaults && ['Pause', `${esc(ex.defaults.rest)}<span class="unit"> s</span>`], ex.equipment && ['Gerät', esc(ex.equipment)]])}
+    ${alts ? `<div class="more alts">${section('ersatz', needOf(ex)?.some(o => !o.length) ? 'Ähnliche Übungen' : 'Kein Gerät? Alternativen', '', alts)}</div>` : ''}
     ${ex.byCoach ? '<p class="muted small">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : ''}
 
     ${safetyHtml(ex)}
@@ -731,6 +752,7 @@ function renderWorkout() {
     <div class="wo-ex">
       <div class="ex-imgs anim" style="margin-top:12px" data-action="detail" data-id="${ex.id}">${imgTags(ex)}</div>
       <h2>${esc(ex.name)}</h2>
+      ${it.swap ? `<p class="small ss-note">Nur heute statt ${esc(exById(it.swap.exId)?.name || 'der geplanten Übung')} · <a href="#" data-action="swap-back" data-uid="${it.uid}">Zurück</a></p>` : ''}
       ${mate >= 0 ? `<p class="small ss-note">Supersatz mit ${esc(exById(day.items[mate].exId)?.name || '')}</p>` : ''}
       <div class="setdots">${dots}</div>
       ${resting ? `
@@ -758,7 +780,8 @@ function renderWorkout() {
         <div class="btn-row">
           <button data-action="speak" data-id="${ex.id}">Anleitung</button>
           <a class="btn yt" href="${esc(videoLink(ex) || youtubeSearchUrl(ex))}" target="_blank" rel="noopener">Video</a>
-        </div>`}
+        </div>
+        <button class="ghost" style="width:100%" data-action="alts">Gerät fehlt oder besetzt?</button>`}
     </div>`;
   tickRest();
 }
@@ -772,6 +795,7 @@ function warmSetHtml(it, weight) {
     <p class="muted small">Locker und sauber, das zählt noch nicht mit. Danach kommen ${it.sets} ${it.sets === 1 ? 'Satz' : 'Sätze'} mit ${weightTxt(weight)}.</p>
     <button class="big primary" data-action="set-done">Aufwärmsatz fertig</button>
     <button style="width:100%;margin-top:8px" data-action="warm-skip">Aufwärmsätze überspringen</button>
+    <button class="ghost" style="width:100%" data-action="alts">Gerät fehlt oder besetzt?</button>
     ${siriButton()}`;
 }
 // Steigerung anbieten, solange noch kein Satz gemacht ist
@@ -1473,7 +1497,7 @@ document.addEventListener('click', e => {
     case 'edit-item': editItemModal(d.day, d.uid); break;
     case 'add-ex': pickerModal(d.day); break;
     case 'pick': {
-      if (d.swap) update(s => { const it = s.days[d.day].items.find(x => x.uid === d.swap); Object.assign(it, { ...newItem(d.id), uid: it.uid }); });
+      if (d.swap) update(s => { const it = s.days[d.day].items.find(x => x.uid === d.swap); Object.assign(it, { ...newItem(d.id), uid: it.uid, swap: undefined }); });
       else addToDay(d.day, d.id);
       closeModal(); { const y = window.scrollY; if (tab !== 'library') render(); window.scrollTo(0, y); } // die Übungsliste bleibt, wie sie ist
       const text = `${exById(d.id).name} · ${DAYS.find(x => x.key === d.day).name}`, added = get().days[d.day].items.at(-1).uid;
@@ -1496,6 +1520,17 @@ document.addEventListener('click', e => {
       if (box && box.checked !== was) { if (box.checked) it.ss = items.find(x => x.uid === box.dataset.mate).ss = uid(); else delete it.ss; }
     }); closeModal(); render(); break;
     case 'swap-item': pickerModal(d.day, d.uid); break;
+    case 'alts': altModal(session.day, session.uid); break;
+    case 'swap-today': case 'swap-back': {
+      if (d.action === 'swap-back') unswap(d.uid);
+      else swapToday(d.day, d.uid, d.id, Number(lastLog(d.id)?.weight ?? startWeight(exById(d.id))) || 0);
+      closeModal();
+      if (session?.uid === d.uid) { // neue Übung von vorn, ohne Gewicht und Zähler der alten
+        delete session.weights[d.uid]; delete session.warmed?.[d.uid]; if (session.counts) delete session.counts[d.uid];
+        openExercise(session.idx); persistSession(); audio.stopSpeaking(); renderWorkout(); announce(true);
+      } else render();
+      break;
+    }
     case 'del-item': closeModal(); removeFromDay(d.day, 'items', d.uid); break;
     case 'copy-day': openModal('Tag kopieren nach…', '<div class="btn-list">' + DAYS.filter(x => x.key !== d.day).map(x => `<button data-action="copy-to" data-from="${d.day}" data-to="${x.key}"><span class="d">${x.short}</span> ${esc(get().days[x.key].title)}</button>`).join('') + '</div><p class="note">Der Zieltag wird ersetzt.</p>'); break;
     case 'copy-to': if (get().days[d.to].items.length && !confirm(`${DAYS.find(x => x.key === d.to).name} hat schon ${get().days[d.to].items.length} Übungen. Ersetzen?`)) break; update(s => { const src = s.days[d.from]; s.days[d.to] = { ...s.days[d.to], title: src.title, warmup: [...src.warmup], items: src.items.map(it => ({ ...it, uid: uid() })) }; }); closeModal(); render(); break;
