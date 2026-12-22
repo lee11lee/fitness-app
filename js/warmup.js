@@ -41,7 +41,7 @@ export function suggestWarmup(day, n = 4, have = [], avoid = []) {
   const need = dayMuscles(day), gear = get().profile.equipment || '';
   // Tag ganz ohne Geräte (zu Hause, Yoga): dann auch beim Aufwärmen keins verlangen
   const bare = day.items.length && day.items.every(it => /^(Körpergewicht|Matte|Wand|Stufe|Box)/.test(exById(it.exId)?.equipment || 'Matte'));
-  const gym = !bare && /studio|gym/i.test(gear), can = { band: gym || /band/i.test(gear), bar: gym || /klimmzug|stange/i.test(gear) };
+  const gym = !bare && /studio|gym/i.test(gear), can = { band: gym || /band|bänder/i.test(gear), bar: gym || /klimmzug|stange/i.test(gear) };
   // Was schon vorbereitet ist, zählt weniger: So deckt die Liste den ganzen Tag ab statt viermal dasselbe
   const cover = p => { for (const m in p.for) if (need[m]) need[m] *= 1 - Math.min(0.75, p.for[m] * 0.25); };
   const planned = new Set([...day.items.map(it => it.exId), ...have, ...avoid]);

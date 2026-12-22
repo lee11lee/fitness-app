@@ -443,11 +443,13 @@ export async function mount3d(el, ex, onFail, alive = () => true) {
     stopped = true; ro.disconnect(); sc.dispose(); R.dispose(); R.forceContextLoss?.(); R.domElement.remove();
   }
   requestAnimationFrame(frame);
-  el.querySelector('[data-m3d-play]')?.addEventListener('click', e => { playing = !playing; e.currentTarget.textContent = playing ? 'Pause' : 'Weiter'; });
-  el.querySelectorAll('[data-m3d-speed]').forEach(b => b.addEventListener('click', () => {
-    speed = Number(b.dataset.m3dSpeed); playing = true;
-    el.querySelectorAll('[data-m3d-speed]').forEach(x => x.classList.toggle('on', x === b));
-    const pb = el.querySelector('[data-m3d-play]'); if (pb) pb.textContent = 'Pause';
-  }));
-  return { dispose, seek(t) { tt = t; playing = false; const pb = el.querySelector('[data-m3d-play]'); if (pb) pb.textContent = 'Weiter'; } };
+  // Knöpfe im Bild: Pause, Tempo (reihum), Erklärung ein und aus
+  const pb = el.querySelector('[data-m3d-play]'), sb = el.querySelector('[data-m3d-speed]'), ib = el.querySelector('[data-m3d-info]'), info = el.querySelector('.m3d-info');
+  const SPEEDS = [[0.25, '¼×'], [0.5, '½×'], [1, '1×']];
+  const setPlaying = on => { playing = on; pb.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="${on ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : 'M8 5v14l11-7z'}"/></svg>`; pb.setAttribute('aria-label', on ? 'Pause' : 'Weiter'); };
+  setPlaying(true);
+  pb.onclick = () => setPlaying(!playing);
+  sb.onclick = () => { const [v, t] = SPEEDS[(SPEEDS.findIndex(x => x[0] === speed) + 1) % SPEEDS.length]; speed = v; sb.textContent = t; setPlaying(true); };
+  ib.onclick = () => { info.hidden = !info.hidden; ib.classList.toggle('on', !info.hidden); ib.setAttribute('aria-expanded', !info.hidden); };
+  return { dispose, seek(t) { tt = t; setPlaying(false); } };
 }
