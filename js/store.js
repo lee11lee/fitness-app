@@ -1,5 +1,5 @@
 // Zustand in localStorage. Alles bleibt auf dem Gerät.
-import { EXERCISES } from './exercises.js';
+import { EXERCISES, MERGED } from './exercises.js';
 
 const KEY = 'fitnessapp.v1';
 
@@ -51,7 +51,20 @@ function merge(s) {
   // Alter Beispielplan (bis v1.2) wird entfernt, solange er unverändert ist.
   const sample = { mo: 'goblet_squat,db_bench,db_row,rdl,plank', mi: 'bulgarian,db_ohp,lat_pulldown,hip_thrust,pallof', fr: 'leg_press,incline_db,cable_row,leg_curl,face_pull,dead_bug' };
   if (s.days && Object.entries(s.days).every(([k, v]) => (v.items || []).map(i => i.exId).join(',') === (sample[k] || ''))) s.days = d.days;
-  return { ...d, ...s, days: { ...d.days, ...s.days }, profile: { ...d.profile, ...s.profile }, settings: { ...d.settings, ...s.settings } };
+  return adopt({ ...d, ...s, days: { ...d.days, ...s.days }, profile: { ...d.profile, ...s.profile }, settings: { ...d.settings, ...s.settings } });
+}
+// Eigene Übungen, die es jetzt eingebaut gibt, zusammenführen: alle Verweise auf die eingebaute umschreiben.
+function adopt(s) {
+  if (!s.custom.some(ex => MERGED[ex.id])) return s;
+  const to = id => MERGED[id] || id;
+  for (const day of Object.values(s.days)) for (const it of day.items || []) it.exId = to(it.exId);
+  for (const l of s.log) l.exId = to(l.exId);
+  s.favs = [...new Set(s.favs.map(to))];
+  for (const d in s.spoken) s.spoken[d] = [...new Set(s.spoken[d].map(to))];
+  // Selbst gewähltes Video und Ausschnitt mitnehmen, wenn die eingebaute noch keins hat.
+  for (const map of [s.videos, s.clips]) for (const id in map) if (MERGED[id]) { map[to(id)] ??= map[id]; delete map[id]; }
+  s.custom = s.custom.filter(ex => !MERGED[ex.id]);
+  return s;
 }
 
 export function get() { return state; }
@@ -101,7 +114,7 @@ export function markBackup() { update(s => { s.settings.lastBackup = new Date().
 export const isFav = id => state.favs.includes(id);
 export function toggleFav(id) { update(s => { s.favs = s.favs.includes(id) ? s.favs.filter(x => x !== id) : [...s.favs, id]; }); }
 export function allExercises() { return [...EXERCISES, ...state.custom]; }
-export function exById(id) { return allExercises().find(e => e.id === id); }
+export function exById(id) { return allExercises().find(e => e.id === (MERGED[id] || id)); }
 export function newItem(exId) {
   const ex = exById(exId);
   return { uid: uid(), exId, sets: 3, reps: '10', weight: 0, rest: 90, ...(ex?.defaults || {}), note: '' };

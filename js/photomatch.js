@@ -5,7 +5,7 @@
 // Mit * markiert: von Lees Kanälen (js/channels.js). Für die anderen gab es dort kein passendes Video.
 // Alle IDs von Hand über das Vorschaubild geprüft und einbettbar (Dezember 2026).
 const KNOWN = [
-  [/open.?books?\b|buch.?öffnen|side.?lying.*thoracic.*rotation/, 'YMswmjk7Qj4'],
+  [/open.?books?\b|buch.?öffnen|side.?lying.*thoracic.*rotation/, 'TxNvQqcEV48'], // *
   [/(brust|pec|chest).*(dehn|stretch).*(rack|ständer)|(rack|ständer).*(brust|pec|chest).*(dehn|stretch)/, 'c709Ym6HWHc'],
   [/(brust|pec|chest).*(dehn|stretch).*(door|tür)|(door|tür).*(brust|pec|chest)?.*(dehn|stretch)/, 'CEQMx4zFwYs'],
   [/(seated|sitz).*\b(band|banded)\b.*(row\b|rudern)|\b(band|banded)\b.*(seated|sitz).*(row\b|rudern)|rudern.*sitz.*band/, 'LSkyinhmA8k'],
@@ -22,6 +22,8 @@ const KNOWN = [
   [/clam.?shell/, 'gFyIjunfbbg'],
   [/^(?!.*reverse).*nordic/, 'htyDuCI8cm8'], // *
   [/copenhagen/, '6OZA6IRF1rw'], // *
+  [/\bab.?(wheel|roller)|bauch.?rolle/, 'YgIf-8yklUA'], // *
+  [/turkish|türkisch/, 'jFK8FOiLa_M'], // *
   [/tibialis.*(raise|heben)/, 'VzIcGAgBiaM'],
   [/scap(ular|ula)?.?push.?up/, 'NKekqeudgWs'],
   [/\by.?-?.?t.?-?.?w\b/, 'QdGTI4Lshg4'],
@@ -45,6 +47,7 @@ const KNOWN = [
 
 // In v1.25.1 standen hier Videos anderer Kanäle, obwohl Lees Kanäle passende haben: schon gespeicherte austauschen.
 export const REPLACED = {
+  'YMswmjk7Qj4': 'TxNvQqcEV48',
   'xEDnlOxeJH4': 'NFZ_KomXVB8',
   '3-4pKUhkzoQ': 'htyDuCI8cm8',
   'aDsaGBnvDQo': '6OZA6IRF1rw',
