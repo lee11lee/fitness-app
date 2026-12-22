@@ -1,6 +1,6 @@
 import { MUSCLES, PATTERNS, GROUPS, groupsOf, imgUrls as ownImgUrls, youtubeSearchUrl } from './exercises.js';
 import { anatomyHtml, initBodyMap, handleBodyMapAction } from './bodymap.js';
-import { motionFor } from './motions3d-coach.js';
+import { motionFor, motionKey } from './motions3d-coach.js';
 import './motions3d-flow.js';
 import { safetyFor, braceFor } from './safety.js';
 import * as store from './store.js';
@@ -28,7 +28,13 @@ function imgUrls(ex) {
   const v = ytId(videoLink(ex));
   return v ? [`https://i.ytimg.com/vi/${v}/mqdefault.jpg`] : [];
 }
-const thumb = ex => imgUrls(ex)[0] || 'icons/icon-192.png';
+// Kleines Vorschaubild in Listen: einheitlich aus dem 3D-Modell gerendert (img/thumb/<id>.jpg, eigene Übungen coach_<Bewegung>.jpg).
+// Selbst eingetragene Bilder gehen vor. Ohne 3D-Bewegung bleibt das Foto oder das Vorschaubild des Videos.
+function thumb(ex) {
+  if (!ex.custom) return `img/thumb/${ex.id}.jpg`;
+  const mo = !ex.imageUrl && motionKey(ex);
+  return mo ? `img/thumb/coach_${mo}.jpg` : imgUrls(ex)[0] || 'icons/icon-192.png';
+}
 const favFirst = list => [...list.filter(e => isFav(e.id)), ...list.filter(e => !isFav(e.id))];
 const weightTxt = w => (Number(w) ? `${fmt(Number(w))} kg` : 'Körpergewicht');
 
