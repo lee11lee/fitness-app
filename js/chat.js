@@ -1,8 +1,9 @@
 // Chat mit Claude über den Trainingsplan. Der API-Schlüssel bleibt nur auf diesem Gerät (localStorage)
 // und wird direkt an api.anthropic.com geschickt.
-import { get, update, DAYS, allExercises, exById, uid, isFav, cleanExercise, cleanSets, recentChat } from './store.js';
+import { get, update, DAYS, allExercises, exById, uid, isFav, cleanExercise, cleanSets, cleanSport, recentChat } from './store.js';
 import { MUSCLES, PATTERNS, GROUPS } from './exercises.js';
 import { analyze, planAsText, fmt } from './analysis.js';
+import { LEVELS, allSports, findSport, sportById, sportText, newSport } from './sports.js';
 
 const MODEL = 'claude-opus-5-5';
 const MAX_ROUNDS = 12; // Werkzeug-Runden pro Nachricht (mehrere neue Übungen brauchen mehrere)
@@ -99,7 +100,22 @@ const FAV_TOOL = {
     required: ['id', 'favorit'],
   },
 };
-const TOOLS = [PLAN_TOOL, NEW_EX_TOOL, FAV_TOOL];
+const SPORT_TOOL = {
+  name: 'sport_eintragen',
+  description: 'Trägt einen Sport neben dem Krafttraining (z. B. Bouldern, Schwimmen) fest an einem Wochentag in den Plan ein, ändert ihn oder entfernt ihn (minuten 0). Nur nutzen, wenn der Nutzer sagt, dass er diesen Sport regelmäßig macht oder das ändern will. Kein Krafttraining, dafür ist plan_vorschlagen da.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      tag: { type: 'string', enum: DAYS.map(d => d.key) },
+      sport: { type: 'string', description: 'Name der Sportart auf Deutsch' },
+      minuten: { type: 'integer', description: 'Dauer, 0 = entfernen' },
+      intensitaet: { type: 'string', enum: Object.values(LEVELS) },
+      hauptmuskeln: { type: 'array', items: { type: 'string', enum: MUSCLE_KEYS }, description: 'Nur bei Sportarten, die nicht in der Liste stehen: die am stärksten belasteten Muskeln' },
+    },
+    required: ['tag', 'sport', 'minuten', 'intensitaet'],
+  },
+};
+const TOOLS = [PLAN_TOOL, NEW_EX_TOOL, FAV_TOOL, SPORT_TOOL];
 const geminiTools = () => [{ functionDeclarations: TOOLS.map(t => ({ name: t.name, description: t.description, parameters: t.input_schema })) }];
 
 // Unerwartete Argumente vom Modell dürfen den Chat nicht abbrechen: Fehler geht als Ergebnis zurück.
@@ -145,6 +161,28 @@ function execTool(name, a, onProposal) {
     update(s => { s.favs = s.favs.filter(x => x !== a.id); if (a.favorit) s.favs.push(a.id); });
     return { ok: true, text: 'Erledigt.' };
   }
+  if (name === SPORT_TOOL.name) {
+    const day = DAYS.find(d => d.key === a.tag), label = String(a.sport || '').trim().slice(0, 60);
+    if (!day || !label) return { ok: false, text: 'Tag oder Sport fehlt.' };
+    let sport = findSport(label);
+    const min = Number(a.minuten);
+    if (!(min > 0)) {
+      if (!sport || !get().days[day.key].sport.some(x => x.id === sport.id)) return { ok: false, text: `${label} steht am ${day.name} nicht im Plan.` };
+      update(s => { s.days[day.key].sport = s.days[day.key].sport.filter(x => x.id !== sport.id); });
+      return { ok: true, text: 'Entfernt.' };
+    }
+    if (!sport) {
+      const id = 's_' + uid();
+      update(s => { s.sports.push({ id, name: label, muscles: (Array.isArray(a.hauptmuskeln) ? a.hauptmuskeln : []).filter(m => MUSCLE_KEYS.includes(m)) }); });
+      sport = sportById(id);
+    }
+    const level = Number(Object.keys(LEVELS).find(k => LEVELS[k] === a.intensitaet)) || 2;
+    update(s => {
+      const list = s.days[day.key].sport, entry = cleanSport(newSport(sport.id, min, level)), i = list.findIndex(x => x.id === sport.id);
+      if (i >= 0) list[i] = { ...entry, uid: list[i].uid }; else list.push(entry);
+    });
+    return { ok: true, text: `Eingetragen: ${day.name}, ${sport.name}. Bezieh das ab jetzt in den Plan ein.` };
+  }
   return { ok: false, text: 'Unbekanntes Werkzeug' };
 }
 
@@ -154,6 +192,7 @@ function toolLabel(name, a) {
   if (name === PLAN_TOOL.name) return { plan: a.zusammenfassung || '' };
   if (name === NEW_EX_TOOL.name) return { info: `Neue Übung angelegt${a.favorit ? ' und favorisiert' : ''}: ${a.name || ''}`, exName: a.name };
   if (name === FAV_TOOL.name) return { info: `${a.favorit ? '⭐ Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt'}: ${exById(a.id)?.name || a.id}` };
+  if (name === SPORT_TOOL.name) return { info: `${Number(a.minuten) > 0 ? 'Sport eingetragen' : 'Sport entfernt'}: ${a.sport || ''}, ${DAYS.find(d => d.key === a.tag)?.name || ''}` };
   return { info: name };
 }
 
@@ -162,12 +201,13 @@ function systemPrompt() {
   const a = analyze(s.days);
   const exList = allExercises().map(e => `${e.id}: ${e.name} (${e.equipment || ''}; Muster: ${e.pattern || '-'}; primär: ${(e.primary || []).join(', ')})`).join('\n');
   const muscleLines = a.muscles.map(m => `${m.name}: ${fmt(m.sets)} Sätze/Woche (Richtwert ~${m.target}) -> ${m.status}`).join('\n');
+  const sportRecent = s.sportLog.slice(-15).map(l => `${l.date} ${sportText(l)}`).join('\n') || 'noch nichts abgehakt';
   const recent = s.log.slice(-40).map(l => `${l.date} ${exById(l.exId)?.name || l.exId}: ${l.reps} ${l.unit || 'Wdh'} x ${l.weight} kg`).join('\n') || 'noch keine';
   return `Du bist ein erfahrener, ehrlicher Personal Trainer und sprichst Deutsch (du-Form). Du hilfst, einen Trainingsplan für einen ausgewogenen Ganzkörperausgleich zu bewerten und zu verbessern.
 
 Antworte kurz und konkret, im Chat-Stil. Begründe Empfehlungen in einem Satz. Bei Schmerzen oder Verletzungen: zur Abklärung bei Ärztin, Arzt oder Physio raten, keine Diagnosen.
 
-Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. Verwende nur Übungs-IDs aus der Liste unten.\nWenn eine passende Übung in der Liste fehlt oder der Nutzer eine neue möchte, lege sie mit uebung_anlegen an (vollständig und detailliert, auf Deutsch) und verwende danach die zurückgegebene ID. Favoriten setzt du mit favorit_setzen, wenn der Nutzer das möchte; bei neu angelegten Übungen direkt mit favorit: true in uebung_anlegen. Soll etwas favorisiert werden, das es nicht gibt, nimm die passende vorhandene Übung oder lege sie an. Bei jeder Übung, die du erklärst oder anlegst, nennst du immer, welche Muskeln man zum Schutz anspannt und wie man den Rücken hält. Gewichte: übernimm die bisherigen, wenn die Übung bleibt; bei neuen Übungen schätze vorsichtig für das Niveau.
+Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. Verwende nur Übungs-IDs aus der Liste unten.\nWenn eine passende Übung in der Liste fehlt oder der Nutzer eine neue möchte, lege sie mit uebung_anlegen an (vollständig und detailliert, auf Deutsch) und verwende danach die zurückgegebene ID. Favoriten setzt du mit favorit_setzen, wenn der Nutzer das möchte; bei neu angelegten Übungen direkt mit favorit: true in uebung_anlegen. Soll etwas favorisiert werden, das es nicht gibt, nimm die passende vorhandene Übung oder lege sie an. Bei jeder Übung, die du erklärst oder anlegst, nennst du immer, welche Muskeln man zum Schutz anspannt und wie man den Rücken hält. Sport neben dem Krafttraining steht im Wochenplan. Er bleibt bei plan_vorschlagen von selbst erhalten, schick ihn dort nicht mit. Plane Übungen als Ausgleich dazu: kräftige, was der Sport vernachlässigt, und spar bei Muskeln, die er schon stark belastet. Lege kein schweres Training für dieselben Muskeln auf den Tag davor. Erzählt der Nutzer von einem festen Sporttermin, trag ihn mit sport_eintragen ein; fehlen Tag oder Dauer, frag kurz nach. Gewichte: übernimm die bisherigen, wenn die Übung bleibt; bei neuen Übungen schätze vorsichtig für das Niveau.
 
 ## Profil
 Ziel: ${s.profile.goal}
@@ -183,6 +223,12 @@ Trainingstage: ${a.trainingDays}, Sätze gesamt: ${a.totalSets}, Drücken ${a.pu
 Fehlende Bewegungsmuster: ${a.missingPatterns.join(', ') || 'keine'}
 ${muscleLines}
 Hinweise: ${a.warnings.join(' ') || 'keine'}
+
+## Sport neben dem Krafttraining
+Pro Woche: ${a.sport.count ? `${a.sport.count} Einheiten, ${a.sport.min} Minuten (${a.sport.sports.map(x => x.name).join(', ')}). Seine Belastung steckt grob geschätzt schon in den Muskelwerten oben.` : 'nichts eingetragen'}
+Bekannte Sportarten: ${allSports().map(x => x.name).join(', ')}
+Zuletzt gemacht:
+${sportRecent}
 
 ## Favoriten (Übungen, die der Nutzer mag)
 ${s.favs.map(id => exById(id)?.name).filter(Boolean).join(', ') || 'keine'}

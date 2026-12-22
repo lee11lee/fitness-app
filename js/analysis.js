@@ -1,6 +1,7 @@
 // Balance-Check: Wochensätze pro Muskelgruppe und abgedeckte Bewegungsmuster.
 import { MUSCLES, PATTERNS, EXERCISES } from './exercises.js';
 import { DAYS, exById } from './store.js';
+import { weekLoad, sportText } from './sports.js';
 
 // Richtwerte für harte Sätze pro Woche (Einsteiger bis Mittel). Nur diese Muskeln zählen in der Bewertung, das Schienbein nicht. Kleine Muskeln brauchen weniger direkte Arbeit.
 const TARGET = {
@@ -26,10 +27,13 @@ export function analyze(days) {
     }
   }
 
+  const sport = weekLoad(days); // geschätzt, zählt bei den Muskeln mit, aber nicht als Kraftsatz oder Bewegungsmuster
+  for (const m in sets) sets[m] += sport.sets[m];
+
   const muscles = Object.keys(TARGET).map(k => {
     const ratio = sets[k] / TARGET[k];
     const status = ratio < 0.4 ? 'missing' : ratio < 0.8 ? 'low' : ratio > 2.5 ? 'high' : 'ok';
-    return { key: k, name: MUSCLES[k], sets: sets[k], target: TARGET[k], ratio, status };
+    return { key: k, name: MUSCLES[k], sets: sets[k], sport: sport.sets[k], target: TARGET[k], ratio, status };
   });
 
   const missingPatterns = Object.keys(PATTERNS).filter(p => patterns[p] === 0 && p !== 'carry');
@@ -37,8 +41,9 @@ export function analyze(days) {
   const push = patterns.hpush + patterns.vpush;
   const pull = patterns.hpull + patterns.vpull;
   const warnings = [];
-  if (push > 0 && pull / push < 0.8) warnings.push(`Du drückst mehr als du ziehst (${push} Sätze Drücken vs. ${pull} Sätze Ziehen). Für gesunde Schultern und gute Haltung sollte Ziehen mindestens gleich viel sein.`);
-  if (sets.quads > 0 && sets.hamstrings / sets.quads < 0.6) warnings.push(`Die Oberschenkel-Rückseite bekommt deutlich weniger als die Vorderseite (${fmt(sets.hamstrings)} vs. ${fmt(sets.quads)} Sätze). Das ist ein typischer Grund für Knie- und Zerrungsprobleme.`);
+  if (push > 0 && (pull + sport.pull) / (push + sport.push) < 0.8) warnings.push(`Du drückst mehr als du ziehst (${fmt(push + sport.push)} Sätze Drücken vs. ${fmt(pull + sport.pull)} Sätze Ziehen). Für gesunde Schultern und gute Haltung sollte Ziehen mindestens gleich viel sein.`);
+  if (sport.pull >= 3 && push + sport.push < (pull + sport.pull) * 0.5) warnings.push(`Mit ${sport.sports.filter(s => s.pull).map(s => s.name).join(' und ')} ziehst du viel mehr als du drückst (etwa ${fmt(Math.round(pull + sport.pull))} zu ${fmt(Math.round(push + sport.push))} Sätze). Plane Drücken ein, zum Beispiel Liegestütze oder Schulterdrücken.`);
+  if (sets.quads > 0 && sets.hamstrings / sets.quads < 0.6) warnings.push(`Die Oberschenkel-Rückseite bekommt deutlich weniger als die Vorderseite (${fmt(Math.round(sets.hamstrings * 2) / 2)} vs. ${fmt(Math.round(sets.quads * 2) / 2)} Sätze). Das ist ein typischer Grund für Knie- und Zerrungsprobleme.`);
   if (sets.reardelt < 3 && push > 6) warnings.push('Die hintere Schulter wird kaum trainiert, obwohl du viel drückst. Face Pulls oder Band Pull-Aparts helfen gegen nach vorne gezogene Schultern.');
   if (trainingDays > 0 && trainingDays < 2) warnings.push('Mit nur einem Trainingstag pro Woche ist jeder Muskel nur einmal dran. Zwei bis vier Tage bringen deutlich mehr.');
 
@@ -49,13 +54,17 @@ export function analyze(days) {
   for (const m of muscles.filter(m => m.ratio < 0.6)) {
     if (suggestions.some(s => s.options.some(id => (exById(id)?.primary || []).includes(m.key)))) continue;
     const opts = EXERCISES.filter(e => !e.stretch && e.primary.includes(m.key)).slice(0, 4).map(e => e.id);
-    if (opts.length) suggestions.push({ type: 'muscle', key: m.key, title: m.name, why: `Nur ${fmt(m.sets)} von etwa ${m.target} empfohlenen Sätzen pro Woche.`, options: opts });
+    if (opts.length) suggestions.push({ type: 'muscle', key: m.key, title: m.name, why: `Nur ${fmt(Math.round(m.sets * 2) / 2)} von etwa ${m.target} empfohlenen Sätzen pro Woche.`, options: opts });
   }
+
+  // Ausgleich zum eigenen Sport: was davon noch nicht im Plan steht
+  const planned = new Set(DAYS.flatMap(d => (days[d.key]?.items || []).map(it => it.exId)));
+  const sportHelp = sport.sports.filter(s => s.help.length).map(s => ({ title: s.name, why: s.why, options: s.help.filter(id => exById(id) && !planned.has(id)).slice(0, 4) }));
 
   const okCount = muscles.filter(m => m.status === 'ok' || m.status === 'high').length;
   const score = Math.round(100 * (okCount / muscles.length) * 0.6 + 100 * (1 - missingPatterns.length / (Object.keys(PATTERNS).length - 1)) * 0.4);
 
-  return { sets, patterns, muscles, missingPatterns, warnings, suggestions, score, trainingDays, totalSets, push, pull };
+  return { sets, patterns, muscles, missingPatterns, warnings, suggestions, score, trainingDays, totalSets, push, pull, sport, sportHelp };
 }
 
 export function fmt(n) { return String(Math.round(n * 100) / 100).replace('.', ','); }
@@ -64,8 +73,9 @@ export function planAsText(days) {
   const lines = [];
   for (const d of DAYS) {
     const day = days[d.key];
-    if (!day?.items?.length) { lines.push(`${d.name}: Ruhetag`); continue; }
-    lines.push(`${d.name}: ${day.title}`);
+    const sport = (day?.sport || []).map(a => `  - Sport: ${sportText(a)}`);
+    if (!day?.items?.length) { lines.push(`${d.name}: ${sport.length ? 'kein Krafttraining' : 'Ruhetag'}`, ...sport); continue; }
+    lines.push(`${d.name}: ${day.title}`, ...sport);
     for (const it of day.items) {
       const ex = exById(it.exId);
       lines.push(`  - ${ex?.name || it.exId}: ${it.sets} x ${it.reps}, ${it.weight ? it.weight + ' kg' : 'Körpergewicht'}, Pause ${it.rest}s${it.note ? ' (' + it.note + ')' : ''}`);

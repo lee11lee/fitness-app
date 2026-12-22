@@ -310,6 +310,10 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .last-time button, .last-set button { flex: none; padding: 8px 10px; font-size: 14px; }
 .hist { border-top: 1px solid var(--hair); padding: 10px 0; } .hist .up { color: var(--accent); font-weight: 600; }
 .hist-sets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .hist-sets button { font: 500 14px/1 'Barlow', sans-serif; text-transform: none; padding: 9px 10px; }
+.sport-row .name::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--accent); vertical-align: 1px; }
+.sport-row button { flex: none; padding: 7px 10px; } .sport-row button.on { color: var(--accent); border-color: var(--accent); }
+.muscle-pick { display: flex; flex-wrap: wrap; gap: 6px; } .muscle-pick label { position: relative; } .muscle-pick input { position: absolute; inset: 0; opacity: 0; }
+.muscle-pick span { display: block; padding: 9px 11px; border: 1px solid var(--hair-strong); font: 600 13.5px/1 var(--semi); } .muscle-pick input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .timer { font: 700 108px/0.9 var(--cond); text-align: center; font-variant-numeric: tabular-nums; margin: 12px 0 10px; color: var(--ink); }
 .progress { height: 3px; background: var(--hair); position: relative; margin-top: 10px; }
 .progress > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); transition: width .25s linear; }
