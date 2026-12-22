@@ -390,7 +390,7 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: calc(100
 .m3d-key i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; }
 .m3d-key .k-hot { background: #e0692b; }
 .m3d-key .k-soft { background: #ddb08c; }
-.m3d-key .k-brace { background: #3d8fcc; }
+.m3d-key .k-brace { background: #5f86a3; }
 .m3d-ctrl { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; }
 .m3d-ctrl .seg { display: flex; }
 .m3d-ctrl .seg button + button { border-left: 0; }

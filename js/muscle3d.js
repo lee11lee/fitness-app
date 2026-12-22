@@ -104,7 +104,7 @@ void main(){ float l=1.; for(int i=0;i<${NSEG};i++){ vec4 a=uA[i], e=uE[i]; if(a
 const PVS = `varying vec3 vN; varying vec3 vP; void main(){vN=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;}`;
 
 const OFF_ABS = -12;
-const COL = { hot: [0.878, 0.412, 0.169], soft: [0.867, 0.69, 0.549], tense: [0.24, 0.56, 0.80], base: [0.863, 0.831, 0.78], skin: [0.863, 0.831, 0.78] };
+const COL = { hot: [0.878, 0.412, 0.169], soft: [0.867, 0.69, 0.549], tense: [0.373, 0.525, 0.639], base: [0.863, 0.831, 0.78], skin: [0.863, 0.831, 0.78] };
 
 // Szene mit Körper und Geräten für eine Bewegung. Wird auch von Testseiten benutzt.
 export function buildScene(model, mo, { primary = [], secondary = [], brace = [] } = {}) {
@@ -198,11 +198,12 @@ vec3 hP(){ return position+(pOpen-position)*uG.x+(pFist-position)*uG.y; } vec3 h
   return { scene: S, pose, bounds, dispose: () => disposables.forEach(d => d.dispose()) };
 }
 
+// Salbeigrün ist, was man greift oder bewegt (Griffe heller); Bänke, Kästen, Pfosten und Seile bleiben grau.
 // Geräte: Langhantel, Kurzhanteln, Kettlebell, Bauchroller, Bank/Kasten, Stange, Kabelzug, Band
 function makeProps(S, list, rig) {
   const mat = c => new T.ShaderMaterial({ vertexShader: PVS, fragmentShader: FS, uniforms: { uCol: { value: new T.Color(...c) } } });
-  const steel = mat([0.635, 0.616, 0.584]), dark = mat([0.412, 0.404, 0.416]), pad = mat([0.412, 0.404, 0.416]), band = mat([0.784, 0.643, 0.408]);
-  const disposables = [steel, dark, pad, band];
+  const steel = mat([0.635, 0.616, 0.584]), pad = mat([0.412, 0.404, 0.416]), gear = mat([0.553, 0.69, 0.541]), grip = mat([0.788, 0.839, 0.761]);
+  const disposables = [steel, pad, gear, grip];
   const cylG = new T.CylinderGeometry(1, 1, 1, 28), boxG = new T.BoxGeometry(1, 1, 1), sphG = new T.SphereGeometry(1, 24, 16);
   disposables.push(cylG, boxG, sphG);
   const Yax = new T.Vector3(0, 1, 0);
@@ -235,7 +236,7 @@ function makeProps(S, list, rig) {
       if (p.wall) seeThrough(m, p.c[1], p.size[1]);
       const hs = p.size.map(x => x / 2); ext.push(() => [V(p.c).add(V(hs)), V(p.c).sub(V(hs))]);
     } else if (p.k === 'goblet') { // eine Kurzhantel senkrecht mit beiden Händen
-      const h = add(cylG, steel), e = [add(cylG, dark), add(cylG, dark)];
+      const h = add(cylG, grip), e = [add(cylG, gear), add(cylG, gear)];
       ups.push(sol => {
         const c = sol.hands.L.clone().add(sol.hands.R).multiplyScalar(0.5);
         const ax = new T.Vector3(0, 0, 1).transformDirection(sol.M.thorax);
@@ -245,9 +246,10 @@ function makeProps(S, list, rig) {
         seg(e[1], top.clone().addScaledVector(ax, -290), top.clone().addScaledVector(ax, -220), p.r || 70);
       });
     } else if (p.k === 'bar') { // feste Stange von a nach b
-      const m = add(cylG, steel); seg(m, V(p.a), V(p.b), p.r || 16); ext.push(() => [V(p.a), V(p.b)]);
+      const post = p.a[2] !== p.b[2] || p.r >= 40; // Pfosten und Fußpolster greift man nicht
+      const m = add(cylG, post ? steel : gear); seg(m, V(p.a), V(p.b), p.r || 16); ext.push(() => [V(p.a), V(p.b)]);
     } else if (p.k === 'barbell') { // Langhantel in beiden Händen
-      const bar = add(cylG, steel), pl = [add(cylG, dark), add(cylG, dark)], plates = p.plates !== false;
+      const bar = add(cylG, grip), pl = [add(cylG, gear), add(cylG, gear)], plates = p.plates !== false;
       let last = [];
       ups.push(sol => {
         const a = sol.hands.L, b = sol.hands.R, dir = a.clone().sub(b).normalize(), c = a.clone().add(b).multiplyScalar(0.5);
@@ -259,7 +261,7 @@ function makeProps(S, list, rig) {
       ext.push(() => last);
     } else if (p.k === 'dumbbell') { // Kurzhantel in jeder (oder einer) Hand
       for (const sd of p.side ? [p.side] : ['L', 'R']) {
-        const h = add(cylG, steel), e = [add(cylG, dark), add(cylG, dark)];
+        const h = add(cylG, grip), e = [add(cylG, gear), add(cylG, gear)];
         ups.push(sol => {
           if (!sol.hands[sd]) return;
           const c = sol.hands[sd], ax = handAxis(sol, sd);
@@ -268,14 +270,14 @@ function makeProps(S, list, rig) {
         });
       }
     } else if (p.k === 'wheel') { // Bauchroller: Rad zwischen den Händen
-      const w = add(cylG, dark), h = add(cylG, steel);
+      const w = add(cylG, gear), h = add(cylG, grip);
       ups.push(sol => {
         const a = sol.hands.L, b = sol.hands.R, d = a.clone().sub(b).normalize(), c = a.clone().add(b).multiplyScalar(0.5);
         seg(w, c.clone().addScaledVector(d, -28), c.clone().addScaledVector(d, 28), p.r || 95);
         seg(h, a.clone().addScaledVector(d, 55), b.clone().addScaledVector(d, -55), 14);
       });
     } else if (p.k === 'kettlebell') { // Kettlebell mit beiden Händen (oder einer)
-      const bell = add(sphG, dark), hd = add(cylG, steel);
+      const bell = add(sphG, gear), hd = add(cylG, grip);
       ups.push(sol => {
         const hs = (p.side ? [p.side] : ['L', 'R']).map(s => sol.hands[s]).filter(Boolean);
         const c = hs.reduce((a, v) => a.add(v), new T.Vector3()).multiplyScalar(1 / hs.length);
@@ -288,9 +290,9 @@ function makeProps(S, list, rig) {
       });
     } else if (p.k === 'cable') { // Kabelzug: Seil vom Umlenkpunkt; mode 'bar' (Stange), 'mid' (Griff zwischen den Händen), 'rope' (Seil), 'grip' (ein Griff, mit side), sonst je Hand
       const sides = p.side ? [p.side] : ['L', 'R'];
-      const line = add(cylG, steel), l2 = add(cylG, steel), handle = add(cylG, dark), r1 = add(cylG, dark), r2 = add(cylG, dark);
+      const line = add(cylG, steel), l2 = add(cylG, steel), handle = add(cylG, gear), r1 = add(cylG, gear), r2 = add(cylG, gear);
       const an = V(p.anchor);
-      const pulley = add(sphG, dark); pulley.position.copy(an); pulley.scale.setScalar(45);
+      const pulley = add(sphG, pad); pulley.position.copy(an); pulley.scale.setScalar(45);
       ext.push(() => [an.clone().addScalar(60), an.clone().addScalar(-60)]);
       ups.push(sol => {
         const hs = sides.map(s => sol.hands[s]);
@@ -310,14 +312,14 @@ function makeProps(S, list, rig) {
         }
       });
     } else if (p.k === 'band') { // Widerstandsband zwischen den Händen, von der linken Hand zu anchor oder von jeder Hand zu anchors [links, rechts]
-      const m = add(cylG, band);
+      const m = add(cylG, gear);
       if (p.anchors) {
-        const m2 = add(cylG, band), [a, b] = p.anchors.map(V);
+        const m2 = add(cylG, gear), [a, b] = p.anchors.map(V);
         ups.push(sol => { seg(m, sol.hands.L, a, 9); seg(m2, sol.hands.R, b, 9); });
         ext.push(() => [a, b]);
       } else ups.push(sol => seg(m, sol.hands.L, p.anchor ? V(p.anchor) : sol.hands.R, 9));
     } else if (p.k === 'roller') { // Polster an den Unterschenkeln (Beinstrecker/-beuger), an Knöchel gebunden
-      const m = add(cylG, pad);
+      const m = add(cylG, gear);
       ups.push(sol => {
         const aL = sol.feet.L, aR = sol.feet.R; if (!aL || !aR) return;
         const tL = rig.J.kn.clone().applyMatrix4(sol.M.tibia_L);
@@ -327,7 +329,7 @@ function makeProps(S, list, rig) {
         seg(m, c.clone().setX(-260), c.clone().setX(260), 50);
       });
     } else if (p.k === 'platform') { // Fußplatte (Beinpresse), an den Füßen ausgerichtet
-      const m = add(boxG, pad);
+      const m = add(boxG, gear);
       ups.push(sol => {
         const a = sol.feet.L, b = sol.feet.R; if (!a || !b) return;
         const c = a.clone().add(b).multiplyScalar(0.5);
