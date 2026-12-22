@@ -6,7 +6,7 @@
 
 const RAD = Math.PI / 180;
 // Ruhepunkte des Modells (aufrecht stehend)
-const PEL = [0, -92.6, 820.5], AN = [0, -52.6, 53.7], GH = [0, -74, 1326.5], HIP = [0, -92.5, 820.5];
+export const PEL = [0, -92.6, 820.5], AN = [0, -52.6, 53.7], GH = [0, -74, 1326.5], HIP = [0, -92.5, 820.5];
 const BALL = [5, -132, -67]; // Fußballen relativ zum Sprunggelenk
 // Drehung wie Euler 'ZYX' in three.js (Rz·Ry·Rx)
 function rot(r, v) {
@@ -20,13 +20,13 @@ function rot(r, v) {
 const sub = (a, b) => a.map((x, i) => x - b[i]);
 const add = (a, b) => a.map((x, i) => x + b[i]);
 // Becken so legen, dass der Ruhepunkt rest nach der Drehung r am Weltpunkt world liegt
-const place = (r, rest, world) => ({ p: sub(sub(world, PEL), rot(r, sub(rest, PEL))), r });
+export const place = (r, rest, world) => ({ p: sub(sub(world, PEL), rot(r, sub(rest, PEL))), r });
 // Sprunggelenk für einen Fuß, dessen Ballen bei ball liegt und um th (Grad, + = Zehen nach unten) gekippt ist
 // (Zehen sind starr: beim Hochgehen etwas anheben, sonst stechen die Zehenspitzen in den Boden)
-const onBall = (ball, th, rz = 0) => ({ t: add(sub(ball, rot([th, 0, rz], BALL)), [0, 0, Math.max(0, th) * 0.65]), foot: [th, 0, rz] });
+export const onBall = (ball, th, rz = 0) => ({ t: add(sub(ball, rot([th, 0, rz], BALL)), [0, 0, Math.max(0, th) * 0.65]), foot: [th, 0, rz] });
 // Stehender Fuß, flach am Boden
-const FOOT = (x, y = -52, rz = 12, pole = [0.25, -1, 0]) => ({ t: [x, y, 54], foot: [0, 0, rz], pole });
-const STAND = (x = 105, rz = 10) => ({ L: FOOT(x, -52, rz) });
+export const FOOT = (x, y = -52, rz = 12, pole = [0.25, -1, 0]) => ({ t: [x, y, 54], foot: [0, 0, rz], pole });
+export const STAND = (x = 105, rz = 10) => ({ L: FOOT(x, -52, rz) });
 
 export const MOTIONS3D = {};
 const M = MOTIONS3D;
@@ -192,7 +192,7 @@ const leBody = place([-6, 0, 0], HIP, [0, -80, 560]);
 const leLeg = (deg) => { const a = deg * RAD; return { L: { t: [95, -490 - 362 * Math.sin(a), 545 - 362 * Math.cos(a)], footFollow: true, pole: [0, -0.4, 1] } }; };
 const leArm = { L: { t: [290, -60, 520], pole: [1, 0.3, 0] } };
 M.leg_ext = {
-  view: 80, el: 10, props: [{ k: 'box', box: [[-230, -480, 300], [230, 60, 410]] }, { k: 'slab', c: [0, 120, 850], size: [460, 80, 600], rx: -8 }, { k: 'roller', side: 'front' }],
+  view: 80, el: 10, props: [{ k: 'box', box: [[-230, -455, 280], [230, 60, 385]] }, { k: 'slab', c: [0, 120, 850], size: [460, 80, 600], rx: -8 }, { k: 'roller', side: 'front' }],
   keys: [
     { d: 0.5, label: 'Sitzen, Knie an der Sitzkante, Rücken an der Lehne', pose: { root: leBody, arm: leArm, leg: leLeg(5) } },
     { d: 1.0, label: 'Unterschenkel nach vorn strecken', pose: { root: leBody, arm: leArm, leg: leLeg(85) } },
