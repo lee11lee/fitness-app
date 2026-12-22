@@ -3,9 +3,13 @@ const ROOT=path.join(__dirname,'..');const T={'.html':'text/html','.js':'text/ja
 exports.serve=(port=0)=>new Promise(r=>{const s=http.createServer((q,a)=>{let p=decodeURIComponent(q.url.split('?')[0]).replace(/^\/fitness-app/,'');if(p.endsWith('/'))p+='index.html';if(s.delay)return setTimeout(go,s.delay);go();function go(){fs.readFile(path.join(ROOT,p),(e,b)=>{if(e){a.writeHead(404);return a.end()}a.writeHead(200,{'content-type':T[path.extname(p)]||'application/octet-stream'});a.end(b)})}});s.listen(port,()=>r(s))});
 exports.open=async(o={})=>{const s=o.server||await exports.serve();const b=await chromium.launch();const c=await b.newContext({...devices['iPhone 14'],...(o.scale?{}:{deviceScaleFactor:1}),serviceWorkers:o.sw?'allow':'block',locale:'de-DE',...(o.ctx||{})});
 const errs=[];const page=await c.newPage();page.on('pageerror',e=>errs.push('PE '+e.message.slice(0,200)));page.on('console',m=>{if(m.type()==='error')errs.push('C '+m.text().slice(0,200))});page.on('dialog',d=>{(page.dialogs||=[]).push(d.message());d.accept()});
+// Kurze Hinweise verschwinden nach 2 s, ihr Text bleibt hier stehen
+await page.addInitScript(()=>new MutationObserver(l=>{for(const m of l)for(const n of m.addedNodes)if(n.className==='toast')window.lastToast=n.textContent}).observe(document,{childList:true,subtree:true}));
 if(!o.net)await c.route(u=>!u.hostname.includes('localhost'),r=>r.abort());
 if(o.state)await page.addInitScript(st=>{if(!localStorage.getItem('fitnessapp.v1'))localStorage.setItem('fitnessapp.v1',JSON.stringify(st))},o.state);
 const url=`http://localhost:${s.address().port}/fitness-app/`;await page.goto(url+(o.hash||''));await page.waitForTimeout(500);return{b,c,page,errs,s,url,done:async()=>{await b.close();s.close()}}};
+// Wartet, bis eine Bedingung stimmt, höchstens 15 s. Statt fester Wartezeiten, denn die Rechner bei GitHub sind mal schnell, mal sehr langsam
+exports.bis=async f=>{for(const t=Date.now();;){try{if(await f())return true}catch{}if(Date.now()-t>15000)return false;await new Promise(r=>setTimeout(r,50))}};
 const it=(exId,uid,sets=3,reps='10',weight=0)=>({uid,exId,sets,reps,weight,rest:90,note:''});
 exports.it=it;const wd=['mo','di','mi','do','fr','sa','so'];exports.tk=wd[(new Date().getDay()+6)%7];
 exports.st=(o={})=>{const days={};for(const k of wd)days[k]={title:'Ruhetag',items:[]};days[exports.tk]={title:'Ganzkörper',items:[it('goblet_squat','a',2,'8-10',22.5),it('plank','b',2,'30 Sek'),it('db_row','c',2,'10 pro Seite',18)]};return{days,custom:[],favs:['pullup','plank'],videos:{},log:[],...o}};
