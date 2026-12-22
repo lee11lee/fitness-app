@@ -15,10 +15,12 @@ let modelP = null;
 // Modell einmal laden und die Geometrien für alle späteren Ansichten aufheben
 export function loadModel() {
   if (!modelP) modelP = (async () => {
-    const get = async (f, type) => { const r = await fetch(new URL(f, BASE)); if (!r.ok) throw new Error(f + ': ' + r.status); return type === 'json' ? r.json() : r.arrayBuffer(); };
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 25000); // hängende Verbindung abbrechen
+    const get = async (f, type) => { const r = await fetch(new URL(f, BASE), { signal: stop.signal }); if (!r.ok) throw new Error(f + ': ' + r.status); return type === 'json' ? r.json() : r.arrayBuffer(); };
     // Testseiten können die Daten direkt mitgeben (globalThis.MUSCLE_DATA = { meta, buf, sb })
     const pre = globalThis.MUSCLE_DATA;
     const [meta, buf, sb, hb] = pre ? [pre.meta, pre.buf, pre.sb, pre.hb] : await Promise.all([get('muscles.json', 'json'), get('muscles.bin'), get('muscles-skin.bin'), get('hand.bin')]);
+    clearTimeout(timer);
     const bones = [...meta.bones, 'fore2_L', 'fore2_R'];
     const nv = meta.parts.reduce((a, p) => a + p.nv, 0);
     const Q = new Int16Array(buf, 0, nv * 3), IDX = new Uint16Array(buf, nv * 6);
@@ -87,13 +89,25 @@ function handGeo(hb, J, bones, sd) {
 
 // Tiefe Muskeln ohne Umriss (sie liegen unter anderen und würden sonst durchscheinen)
 const NO_OUTLINE = /serratus posterior|rhomboid|supraspinatus|levator|iliocostalis|longissimus|spinalis|splenius|subscap|coracobrachialis|brachialis|supinator|profundus|adductor magnus|vastus intermedius|soleus|gemell|obturator|piriformis|quadratus|pectineus|gluteus medius|gluteus minimus|teres minor/;
-const FS = `uniform vec3 uCol; varying vec3 vN; varying vec3 vP; void main(){ vec3 n=normalize(vN); vec3 v=normalize(-vP); vec3 L=normalize(vec3(-.35,.55,.75));
- float key=max(dot(n,L),0.), fill=max(dot(n,normalize(vec3(.6,.2,.5))),0.), rim=pow(1.-max(dot(n,v),0.),2.5);
- vec3 c=uCol*(.30+.62*key+.16*fill)+vec3(.25)*pow(max(dot(reflect(-L,n),v),0.),16.); c=mix(c,uCol*.3,rim*.5); gl_FragColor=vec4(c,1.);}`;
+// Heller Stil: weiches Studiolicht auf cremefarbenem Grund (von Lee gewählt)
+const FS = `uniform vec3 uCol; varying vec3 vN; varying vec3 vP; void main(){ vec3 n=normalize(vN), v=normalize(-vP), L=normalize(vec3(-.45,.7,.6));
+ float k=max(dot(n,L),0.), f=max(dot(n,normalize(vec3(.7,.1,.5))),0.), up=n.y*.5+.5, r=pow(1.-max(dot(n,v),0.),3.);
+ vec3 c=uCol*(mix(vec3(.36,.33,.30),vec3(.42,.43,.45),up)+.66*k+.20*f)+vec3(.20)*pow(max(dot(reflect(-L,n),v),0.),20.);
+ c=mix(c,uCol*.45,r*.35); gl_FragColor=vec4(c,1.);}`;
+const BG_VS = 'varying vec2 u; void main(){ u=position.xy; gl_Position=vec4(position.xy*2.,1.,1.); }';
+const BG_FS = 'varying vec2 u; void main(){ gl_FragColor=vec4(mix(vec3(.953,.933,.898),vec3(.847,.812,.753),smoothstep(0.,.85,length(u+vec2(0.,.1)))),1.); }';
+// Bodenschatten: Körperteile und Geräte als Strecken (Anfang, Ende, Dicke). Je höher über dem Boden, desto weicher und schwächer.
+// Wird direkt im Boden gerechnet, ohne zusätzliche Zwischenbilder, damit es auch auf dem Handy flüssig bleibt.
+const NSEG = 26;
+const SH_VS = 'varying vec2 w; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xy; gl_Position=projectionMatrix*viewMatrix*p; }';
+const SH_FS = `uniform vec4 uA[${NSEG}]; uniform vec4 uE[${NSEG}]; varying vec2 w;
+void main(){ float l=1.; for(int i=0;i<${NSEG};i++){ vec4 a=uA[i], e=uE[i]; if(a.w>0.){ vec2 d=e.xy-a.xy; float t=clamp(dot(w-a.xy,d)/max(dot(d,d),1.),0.,1.);
+ float h=max(mix(a.z,e.z,t),0.), s=30.+a.w*.35+h*.28, x=max(length(w-a.xy-d*t)-a.w*.75,0.)/s; l*=1.-.62*exp(-x*x)/(1.+h/330.); } }
+ gl_FragColor=vec4(.16,.12,.08,(1.-l)*.6); }`;
 const PVS = `varying vec3 vN; varying vec3 vP; void main(){vN=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;}`;
 
 const OFF_ABS = -12;
-const COL = { hot: [0.94, 0.47, 0.13], soft: [0.85, 0.62, 0.45], tense: [0.25, 0.62, 0.78], base: [0.58, 0.59, 0.61], skin: [0.62, 0.63, 0.65] };
+const COL = { hot: [1, 0.47, 0.09], soft: [0.90, 0.66, 0.46], tense: [0.22, 0.58, 0.78], base: [0.80, 0.80, 0.82], skin: [0.80, 0.80, 0.82] };
 
 // Szene mit Körper und Geräten für eine Bewegung. Wird auch von Testseiten benutzt.
 export function buildScene(model, mo, { primary = [], secondary = [], brace = [] } = {}) {
@@ -110,7 +124,7 @@ mat4 skinM(){ return uB[int(sIdx.x)]*sW.x + uB[int(sIdx.y)]*sW.y + uB[int(sIdx.z
 vec3 hP(){ return position+(pOpen-position)*uG.x+(pFist-position)*uG.y; } vec3 hN(){ return normal+(nOpen-normal)*uG.x+(nFist-normal)*uG.y; }`;
   const asHand = src => HND + src.replace(/vec4\(position,1\.\)/g, 'vec4(hP(),1.)').replace(/\*normal\)/g, '*hN())');
   const uG = { L: { value: new T.Vector3() }, R: { value: new T.Vector3() } };
-  const OFS = `void main(){ gl_FragColor=vec4(.16,.16,.17,1.); }`;
+  const OFS = `void main(){ gl_FragColor=vec4(.24,.22,.21,1.); }`;
   const S = new T.Scene();
   const hot = new Set(primary), soft = new Set(secondary), tense = new Set(brace); // brace: zum Schutz anspannen
   const outlineMat = { skin: null, mus: null };
@@ -140,16 +154,34 @@ vec3 hP(){ return position+(pOpen-position)*uG.x+(pFist-position)*uG.y; } vec3 h
     const m = new T.Mesh(p.geo, matFor(key, COL[key], off)); m.frustumCulled = false; S.add(m);
     if (!NO_OUTLINE.test(p.name)) { const o = new T.Mesh(p.geo, p.g === 'skin' ? outlineMat.skin : outlineMat.mus); o.frustumCulled = false; S.add(o); }
   }
-  const floor = new T.Mesh(new T.PlaneGeometry(4000, 4000), new T.MeshBasicMaterial({ color: 0x252527 }));
+  const floor = new T.Mesh(new T.PlaneGeometry(4000, 4000), new T.ShaderMaterial({ vertexShader: SH_VS, fragmentShader: SH_FS, transparent: true, depthWrite: false,
+    uniforms: { uA: { value: new Float32Array(NSEG * 4) }, uE: { value: new Float32Array(NSEG * 4) } } }));
   floor.position.z = rig.FLOOR - 1; S.add(floor);
+  const bg = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ vertexShader: BG_VS, fragmentShader: BG_FS, depthTest: false, depthWrite: false }));
+  bg.renderOrder = -1; bg.frustumCulled = false; S.add(bg);
   const props = makeProps(S, mo.props || [], rig);
-  const disposables = [...Object.values(mats), outlineMat.skin, outlineMat.mus, ...handMats, floor.geometry, floor.material, ...props.disposables];
+  const disposables = [...Object.values(mats), outlineMat.skin, outlineMat.mus, ...handMats, floor.geometry, floor.material, bg.geometry, bg.material, ...props.disposables];
+  // Strecken für den Bodenschatten: [Knochen, Gelenk, Knochen, Gelenk, Dicke]
+  const LIMBS = [['head', 'hpiv', 'head', 'hpiv', 85], ['thorax', 'npiv', 'lumbar', 'lpiv', 130], ['lumbar', 'lpiv', 'pelvis', 'pelvis', 135]];
+  for (const s of ['_L', '_R']) LIMBS.push([`hum${s}`, `gh${s}`, `hum${s}`, `el${s}`, 45], [`fore${s}`, `el${s}`, `hand${s}`, `wr${s}`, 32], [`femur${s}`, `hip${s}`, `femur${s}`, `kn${s}`, 70], [`tibia${s}`, `kn${s}`, `tibia${s}`, `an${s}`, 42]);
+  const pt = new T.Vector3(), q0 = new T.Vector3();
+  function shadow(sol) {
+    const { uA, uE } = floor.material.uniforms, F = rig.FLOOR; let n = 0;
+    const put = (a, b, r) => { if (n >= NSEG) return; uA.value.set([a.x, a.y, a.z - F - r, r], n * 4); uE.value.set([b.x, b.y, b.z - F - r, r], 4 * n++); };
+    for (const [b1, k1, b2, k2, r] of LIMBS) put(pt.fromArray(meta.joints[k1]).applyMatrix4(sol.M[b1]), q0.fromArray(meta.joints[k2]).applyMatrix4(sol.M[b2]), r);
+    for (const s of ['_L', '_R']) { // Ferse bis Zehen
+      const an = meta.joints[`an${s}`]; if (!sol.M[`foot${s}`]) continue;
+      put(pt.set(an[0], an[1] + 35, 20).applyMatrix4(sol.M[`foot${s}`]), q0.set(an[0] * 1.15, an[1] - 160, 5).applyMatrix4(sol.M[`foot${s}`]), 38);
+    }
+    props.segments(put);
+    while (n < NSEG) uA.value[4 * n++ + 3] = 0;
+  }
   function pose(t) {
     const st = sample(mo, t);
     const sol = rig.solve(st.pose, bones);
     for (const sd of ['L', 'R']) if (sol.grasp[sd]) uG[sd].value.set(sol.grasp[sd].open * (1 - sol.grasp[sd].fist), sol.grasp[sd].fist, 0);
     bones.forEach((b, i) => uB.value[i].copy(sol.M[b]));
-    props.update(sol);
+    props.update(sol); shadow(sol);
     return { ...st, sol };
   }
   // Bereich, den Körper und Geräte über die ganze Bewegung einnehmen (für die Kamera)
@@ -179,15 +211,15 @@ vec3 hP(){ return position+(pOpen-position)*uG.x+(pFist-position)*uG.y; } vec3 h
 // Geräte: Langhantel, Kurzhanteln, Kettlebell, Bank/Kasten, Stange, Kabelzug, Band
 function makeProps(S, list, rig) {
   const mat = c => new T.ShaderMaterial({ vertexShader: PVS, fragmentShader: FS, uniforms: { uCol: { value: new T.Color(...c) } } });
-  const steel = mat([0.8, 0.78, 0.74]), dark = mat([0.32, 0.32, 0.34]), pad = mat([0.24, 0.24, 0.26]), band = mat([0.72, 0.42, 0.18]);
+  const steel = mat([0.74, 0.73, 0.72]), dark = mat([0.40, 0.40, 0.43]), pad = mat([0.56, 0.54, 0.52]), band = mat([0.80, 0.46, 0.18]);
   const disposables = [steel, dark, pad, band];
   const cylG = new T.CylinderGeometry(1, 1, 1, 28), boxG = new T.BoxGeometry(1, 1, 1), sphG = new T.SphereGeometry(1, 24, 16);
   disposables.push(cylG, boxG, sphG);
   const Yax = new T.Vector3(0, 1, 0);
   const seg = (m, a, b, r) => { const d = b.clone().sub(a), l = d.length(); m.position.copy(a).add(b).multiplyScalar(0.5); m.scale.set(r, Math.max(l, 0.01), r); if (l > 1e-6) m.quaternion.setFromUnitVectors(Yax, d.multiplyScalar(1 / l)); m.visible = true; };
-  const add = (g, m) => { const x = new T.Mesh(g, m); x.frustumCulled = false; S.add(x); return x; };
+  const add = (g, m) => { const x = new T.Mesh(g, m); x.frustumCulled = false; S.add(x); all.push(x); return x; };
   const V = a => new T.Vector3(a[0], a[1], a[2]);
-  const ups = [], ext = [];
+  const ups = [], ext = [], all = [];
   // Wand oder Rückenlehne: wird durchsichtig, sobald sie beim Drehen vor dem Körper steht
   const seeThrough = (m, y, thick) => {
     const n = y < -92 ? 1 : -1, face = y + n * thick / 2; // Seite, die zum Körper zeigt
@@ -305,6 +337,21 @@ function makeProps(S, list, rig) {
   }
   return {
     disposables,
+    // Geräte als Strecken für den Bodenschatten (Wände und dünne Seile nicht)
+    segments(put) {
+      const a = new T.Vector3(), b = new T.Vector3();
+      for (const m of all) {
+        if (!m.visible || m.material.transparent) continue;
+        const s = m.scale, cyl = m.geometry === cylG;
+        if (cyl && s.x < 9) continue;
+        m.updateWorldMatrix(true, false);
+        const along = cyl ? 'y' : s.x > s.y ? 'x' : 'y', half = cyl ? s.y / 2 : m.geometry === sphG ? 0 : Math.abs(s.x - s.y) / 2, r = cyl ? s.x : m.geometry === sphG ? s.x : Math.min(s.x, s.y) / 2;
+        a.set(0, 0, m.geometry === boxG ? -0.5 : 0); b.copy(a); const k = half / s[along]; a[along] = k; b[along] = -k;
+        a.applyMatrix4(m.matrixWorld); b.applyMatrix4(m.matrixWorld);
+        if (m.geometry === boxG) { a.z += r; b.z += r; } // put() rechnet ab Unterkante
+        put(a, b, r);
+      }
+    },
     update: sol => ups.forEach(u => u(sol)),
     extent: () => ext.flatMap(f => f()),
   };
@@ -338,18 +385,22 @@ export function makeView({ mn, mx, pts }, mo) {
 }
 
 // In der Übungsansicht einhängen. el enthält .m3d-stage, .m3d-phase und die Knöpfe.
-export async function mount3d(el, ex) {
+export async function mount3d(el, ex, onFail, alive = () => true) {
   const mo = motionFor(ex);
   if (!mo) return null;
   const stage = el.querySelector('.m3d-stage'), phase = el.querySelector('.m3d-phase');
   stage.innerHTML = '<div class="m3d-hint">Lädt …</div>';
   const model = await loadModel();
-  if (!el.isConnected) return null;
+  if (!el.isConnected || !alive()) return null;
   stage.innerHTML = '<div class="m3d-hint">Ziehen zum Drehen</div>';
   const R = new T.WebGLRenderer({ antialias: true });
   R.setPixelRatio(Math.min(2, devicePixelRatio || 1));
-  R.setClearColor(0x1c1c1e);
+  R.setClearColor(0xe8e1d5);
   stage.prepend(R.domElement);
+  // Grafikfehler sichtbar machen, statt eine leere Fläche zu zeigen
+  let shaderError = false, stopped = false;
+  R.debug.onShaderError = (gl, prog) => { console.warn('3D-Shader', gl.getProgramInfoLog(prog)); shaderError = true; };
+  R.domElement.addEventListener('webglcontextlost', () => { if (!stopped) { dispose(); onFail?.('Grafikkontext verloren'); } });
   const sc = buildScene(model, mo, { ...ex, brace: braceFor(ex).groups });
   const cam = new T.PerspectiveCamera(22, 1, 10, 40000);
   const view = makeView(sc.bounds(), mo);
@@ -371,7 +422,6 @@ export async function mount3d(el, ex) {
   const end = () => { drag = null; };
   stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
   let lastLabel = '';
-  let stopped = false;
   function frame(now) {
     if (stopped) return;
     if (!el.isConnected) { dispose(); return; }
@@ -382,6 +432,7 @@ export async function mount3d(el, ex) {
     if (st.label !== lastLabel) { lastLabel = st.label; phase.textContent = st.label; }
     place();
     R.render(sc.scene, cam);
+    if (shaderError) { dispose(); onFail?.('Shader'); return; }
     requestAnimationFrame(frame);
   }
   function dispose() {

@@ -207,9 +207,16 @@ let mediaView = { id: null, v: null }; // v: vom Nutzer gewählte Ansicht der of
 // 3D-Modell (3 MB) erst laden, wenn es zu sehen ist.
 function mountModel(box, ex) {
   if (box.dataset.mounted) return;
-  box.dataset.mounted = '1';
-  import('./muscle3d.js').then(m => m.mount3d(box, ex)).then(c => { box.ctl = c; })
-    .catch(e => { console.warn(e); box.innerHTML = '<p class="muted small" style="padding:10px">Das 3D-Muskelmodell läuft auf diesem Gerät nicht.</p>'; });
+  const run = box.dataset.mounted = String(performance.now()), alive = () => box.dataset.mounted === run;
+  const stage = box.querySelector('.m3d-stage');
+  const fail = e => { // nie stumm beim Laden stehen bleiben
+    if (!alive()) return;
+    console.warn('3D-Modell', e);
+    stage.innerHTML = '<div class="m3d-fail"><p>Das 3D-Modell konnte nicht geladen werden. Prüf kurz die Verbindung und versuch es noch einmal.</p><button class="small">Nochmal versuchen</button></div>';
+    stage.querySelector('button').addEventListener('click', () => { delete box.dataset.mounted; mountModel(box, ex); });
+  };
+  const slow = setTimeout(() => fail('Zeitüberschreitung'), 30000);
+  import('./muscle3d.js').then(m => m.mount3d(box, ex, fail, alive)).catch(fail).finally(() => clearTimeout(slow));
 }
 
 // Farben im 3D-Modell. Muskeln, die zugleich trainiert werden, bleiben orange und werden so benannt.
