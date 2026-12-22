@@ -4,6 +4,7 @@
 import * as T from './vendor/three.min.js';
 import { makeRig, sample } from './rig3d.js';
 import { MOTIONS3D } from './motions3d.js';
+import { motionFor } from './motions3d-coach.js';
 
 export { MOTIONS3D };
 
@@ -48,6 +49,7 @@ const FS = `uniform vec3 uCol; varying vec3 vN; varying vec3 vP; void main(){ ve
  vec3 c=uCol*(.30+.62*key+.16*fill)+vec3(.25)*pow(max(dot(reflect(-L,n),v),0.),16.); c=mix(c,uCol*.3,rim*.5); gl_FragColor=vec4(c,1.);}`;
 const PVS = `varying vec3 vN; varying vec3 vP; void main(){vN=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;}`;
 
+const OFF_ABS = -12;
 const COL = { hot: [0.94, 0.47, 0.13], soft: [0.85, 0.62, 0.45], base: [0.58, 0.59, 0.61], skin: [0.62, 0.63, 0.65] };
 
 // Szene mit Körper und Geräten für eine Bewegung. Wird auch von Testseiten benutzt.
@@ -77,7 +79,7 @@ mat4 skinM(){ return uB[int(sIdx.x)]*sW.x + uB[int(sIdx.y)]*sW.y + uB[int(sIdx.z
   };
   for (const p of parts) {
     const key = p.g === 'skin' ? 'skin' : hot.has(p.g) ? 'hot' : soft.has(p.g) ? 'soft' : 'base';
-    const off = /trapezius|deltoid/.test(p.name) ? -1 : /latissimus/.test(p.name) ? 1 : 0;
+    const off = /trapezius|deltoid/.test(p.name) ? -1 : /latissimus/.test(p.name) ? 1 : /rectus abdominis/.test(p.name) ? OFF_ABS : 0; // gerader Bauch liegt im Modell unter der Sehnenplatte der seitlichen Bauchmuskeln
     const m = new T.Mesh(p.geo, matFor(key, COL[key], off)); m.frustumCulled = false; S.add(m);
     if (!NO_OUTLINE.test(p.name)) { const o = new T.Mesh(p.geo, p.g === 'skin' ? outlineMat.skin : outlineMat.mus); o.frustumCulled = false; S.add(o); }
   }
@@ -100,6 +102,9 @@ mat4 skinM(){ return uB[int(sIdx.x)]*sW.x + uB[int(sIdx.y)]*sW.y + uB[int(sIdx.z
     const J = meta.joints, JP = [['head', 'hpiv', 140], ['thorax', 'tpiv', 170], ['pelvis', 'pelvis', 150]];
     for (let i = 0; i < 16; i++) {
       const { sol } = pose(i / 16);
+      const hc = new T.Vector3(...J.hpiv).applyMatrix4(sol.M.head);
+      for (const a of ['x', 'y', 'z']) for (const s of [140, -140]) { const v = hc.clone(); v[a] += s; add(v); }
+      for (const sd of ['L', 'R']) if (sol.M[`foot_${sd}`]) add(new T.Vector3(J[`an_${sd}`][0], J[`an_${sd}`][1] - 190, 0).applyMatrix4(sol.M[`foot_${sd}`])); // Zehen, auch wenn sie nach hinten zeigen
       for (const [b, k, r] of JP) { const c = new T.Vector3(...J[k]).applyMatrix4(sol.M[b]); add(c.clone().addScalar(r)); add(c.clone().addScalar(-r)); }
       for (const sd of ['L', 'R']) {
         if (sol.hands[sd]) { add(sol.hands[sd].clone().addScalar(60)); add(sol.hands[sd].clone().addScalar(-60)); }
@@ -199,9 +204,13 @@ function makeProps(S, list, rig) {
           if (hs.length === 2) { const d = hs[0].clone().sub(hs[1]); const l = d.length(); d.normalize(); seg(handle, mid.clone().addScaledVector(d, l / 2 + 50), mid.clone().addScaledVector(d, -l / 2 - 50), 13); }
         } else { seg(line, an, hs[0], 3); if (hs[1]) seg(l2, an, hs[1], 3); }
       });
-    } else if (p.k === 'band') { // Widerstandsband zwischen den Händen (oder Hand und festem Punkt)
+    } else if (p.k === 'band') { // Widerstandsband zwischen den Händen, von der linken Hand zu anchor oder von jeder Hand zu anchors [links, rechts]
       const m = add(cylG, band);
-      ups.push(sol => seg(m, sol.hands.L, p.anchor ? V(p.anchor) : sol.hands.R, 9));
+      if (p.anchors) {
+        const m2 = add(cylG, band), [a, b] = p.anchors.map(V);
+        ups.push(sol => { seg(m, sol.hands.L, a, 9); seg(m2, sol.hands.R, b, 9); });
+        ext.push(() => [a, b]);
+      } else ups.push(sol => seg(m, sol.hands.L, p.anchor ? V(p.anchor) : sol.hands.R, 9));
     } else if (p.k === 'roller') { // Polster an den Unterschenkeln (Beinstrecker/-beuger), an Knöchel gebunden
       const m = add(cylG, pad);
       ups.push(sol => {
@@ -259,7 +268,7 @@ export function makeView({ mn, mx, pts }, mo) {
 
 // In der Übungsansicht einhängen. el enthält .m3d-stage, .m3d-phase und die Knöpfe.
 export async function mount3d(el, ex) {
-  const mo = MOTIONS3D[ex.id];
+  const mo = motionFor(ex);
   if (!mo) return null;
   const stage = el.querySelector('.m3d-stage'), phase = el.querySelector('.m3d-phase');
   stage.innerHTML = '<div class="m3d-hint">Lädt …</div>';

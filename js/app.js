@@ -1,6 +1,6 @@
 import { MUSCLES, PATTERNS, imgUrls as ownImgUrls, youtubeSearchUrl } from './exercises.js';
 import { anatomyHtml, initBodyMap, handleBodyMapAction } from './bodymap.js';
-import { MOTIONS3D } from './motions3d.js';
+import { motionFor } from './motions3d-coach.js';
 import * as store from './store.js';
 import { DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, setsToday, dayProgress, resetToday, uid, isFav, toggleFav } from './store.js';
 import { analyze, fmt, planAsText } from './analysis.js';
@@ -207,7 +207,7 @@ function detailModal(id) {
   const vId = ytId(vid);
   const clip = vId && navigator.onLine !== false ? videos.clipFor(ex.id, vId) : null;
   const clipFail = vId && !clip ? videos.clipFailure(ex.id, vId) : null;
-  const mo = MOTIONS3D[ex.id];
+  const mo = motionFor(ex);
   if (mediaView.id !== ex.id) mediaView = { id: ex.id, v: null };
   const hasAlt = !!(clip || imgs.length > 1 || ownImgUrls(ex).length);
   // Regel: Gibt es einen Videoausschnitt, startet die Übung damit. Sonst mit dem 3D-Modell, ohne Modell mit Fotos.
@@ -796,6 +796,10 @@ function settingsModal() {
 
     <button class="primary big" data-action="save-settings" style="margin-top:10px">Speichern</button>
 
+    <h3>3D-Modelle</h3>
+    ${no3d().length ? `<p class="muted small">${no3d().length === 1 ? 'Eine eigene Übung hat' : `${no3d().length} eigene Übungen haben`} noch kein 3D-Modell. Kopiere die Liste und schick sie an Claude.</p>
+    <button style="width:100%" data-action="copy-no3d">Übungen ohne 3D-Modell kopieren (${no3d().length})</button>` : '<p class="muted small">Alle deine Übungen haben ein 3D-Modell.</p>'}
+
     <h3>Sicherung</h3>
     <p class="muted small">Plan, Favoriten, eigene Übungen, Videos, Verlauf und Chat liegen nur in diesem Browser. ${s.settings.lastBackup ? `Letzte Sicherung: <b>${new Date(s.settings.lastBackup).toLocaleDateString('de-DE')}</b>.` : '<b>Noch keine Sicherung.</b>'}</p>
     <label class="toggle"><input type="checkbox" id="b-keys"> API-Schlüssel mitsichern (Datei dann nicht weitergeben)</label>
@@ -925,6 +929,7 @@ document.addEventListener('click', e => {
     case 'go': go(d.tab); break;
     case 'settings': settingsModal(); break;
     case 'siri': siriModal(); break;
+    case 'copy-no3d': { const t = no3dText(); navigator.clipboard.writeText(t).then(() => toast('Liste kopiert'), () => prompt('Liste kopieren:', t)); break; }
     case 'siri-copy': navigator.clipboard.writeText(siri.triggerUrl()).then(() => toast('Adresse kopiert'), () => prompt('Adresse kopieren:', siri.triggerUrl())); break;
     case 'siri-off': update(s => { s.settings.siriOn = false; }); closeModal(); if (tab === 'workout' && session) renderWorkout(); toast('Siri ausgeschaltet'); break;
     case 'detail': detailModal(d.id); break;
@@ -1050,6 +1055,19 @@ document.addEventListener('click', e => {
     case 'reset': if (confirm('Wirklich alles löschen (Plan, Favoriten, Verlauf, Chat)?')) { store.reset(); closeModal(); render(); } break;
   }
 });
+// Übungen, für die es noch keine 3D-Bewegung gibt, als Text mit allem, was man zum Nachbauen braucht.
+function no3d() { return allExercises().filter(ex => !motionFor(ex)); }
+function no3dText() {
+  const list = no3d().map((ex, i) => [
+    `${i + 1}. ${ex.name}${ex.en ? ` (${ex.en})` : ''}`,
+    ex.equipment && `Ausrüstung: ${ex.equipment}`,
+    ex.setup && `Ausgangsposition: ${ex.setup}`,
+    ex.steps?.length && `Ablauf: ${ex.steps.join(' ')}`,
+    ex.video && `Video: ${ex.video}`,
+  ].filter(Boolean).join('\n'));
+  return `Übungen ohne 3D-Modell (App-Version ${APP_VERSION}):\n\n${list.join('\n\n')}`;
+}
+
 // Sicherung als Datei: am iPhone über das Teilen-Menü (In Dateien sichern), sonst als Download.
 async function exportBackup() {
   const json = JSON.stringify(store.makeBackup(APP_VERSION, c('b-keys')), null, 2);

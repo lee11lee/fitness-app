@@ -49,7 +49,7 @@ export function makeRig(J) {
     const H0 = X.clone().applyQuaternion(parentQ);
     const q1 = new T.Quaternion().setFromUnitVectors(U0, u);
     // gewünschte Scharnierachse: senkrecht auf u, so dass sich das Glied von pp weg beugt
-    let hd = new T.Vector3().crossVectors(kneeLike ? pp.clone().negate() : pp, u);
+    let hd = new T.Vector3().crossVectors(pp, u);
     if (hd.lengthSq() < 1e-8) hd = H0.clone().applyQuaternion(q1);
     hd.normalize(); if (!kneeLike) hd.negate();
     const h1 = H0.clone().applyQuaternion(q1); h1.sub(u.clone().multiplyScalar(h1.dot(u))).normalize();
