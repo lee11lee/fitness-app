@@ -1074,7 +1074,7 @@ const VIDEOS = {
   bulgarian: '-4LVK1crLSw', reverse_lunge: 'MyqQRJ2lW7Q', step_up: '9ZknEYboBOQ', leg_curl: 'SbSNUXPRkc8',
   leg_ext: 'xAUvXdHu1sI', calf_raise: '5Erf7-OQGAQ', achilles_iso: 'zw43enZOyc8', achilles_slow_straight: 'iwkeoXrKXdk',
   achilles_slow_bent: 'QAMHnR4zw_0', achilles_eccentric: '1E79pymJngo', bench_press: 'HnQGKxU3eds', db_bench: 'owc-JZa0oVM',
-  incline_db: '5o9czDnYAHw', pushup: 'Yd1grZkAark', dips: 'nyymAfre3s0', ohp: 'd2uus7QUt4c',
+  incline_db: '5o9czDnYAHw', pushup: 'Yd1grZkAark', dips: 'U7HeutDqS_w', ohp: 'd2uus7QUt4c',
   db_ohp: 'WKEl69bIGus', lateral_raise: 'lDfNbXS2E0Y', pullup: 'p40iUjf02j0', lat_pulldown: '8PNbAeLl68w',
   bb_row: 'c2Q17FVxYbE', db_row: 'fURsHPHgssI', cable_row: 'wR1xbyd8VI8', inverted_row: 'sHeLHRd_nCs',
   face_pull: 'eQaSpG7aMYQ', band_pull_apart: '54d4TFnM2Z8', db_curl: 'cldwA5ljehI', hammer_curl: 'zC3nLlEvin4',

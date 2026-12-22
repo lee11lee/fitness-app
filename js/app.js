@@ -851,6 +851,9 @@ function settingsModal() {
     ${no3d().length ? `<p class="muted small">${no3d().length === 1 ? 'Eine eigene Übung hat' : `${no3d().length} eigene Übungen haben`} noch kein 3D-Modell. Kopiere die Liste und schick sie an Claude.</p>
     <button style="width:100%" data-action="copy-no3d">Übungen ohne 3D-Modell kopieren (${no3d().length})</button>` : '<p class="muted small">Alle deine Übungen haben ein 3D-Modell.</p>'}
 
+    <h3>Videoausschnitte</h3>
+    <div id="clips-box">${clipsHtml()}</div>
+
     <h3>Eigene Übungen an Claude schicken</h3>
     ${shareHtml()}
 
@@ -986,6 +989,9 @@ document.addEventListener('click', e => {
     case 'settings': settingsModal(); break;
     case 'siri': siriModal(); break;
     case 'copy-no3d': { const t = no3dText(); navigator.clipboard.writeText(t).then(() => toast('Liste kopiert'), () => prompt('Liste kopieren:', t)); break; }
+    case 'clips-all': findAllClips(); break;
+    case 'clips-stop': videos.stopBatch(); el.disabled = true; el.textContent = 'Stoppt nach dem laufenden Video …'; break;
+    case 'clips-copy': { const t = videos.clipsText(APP_VERSION); navigator.clipboard.writeText(t).then(() => toast('Kopiert. Jetzt im Chat mit Claude einfügen.'), () => prompt('Ausschnitte kopieren:', t)); break; }
     case 'share-copy': navigator.clipboard.writeText(share.ownExercises(APP_VERSION)).then(() => toast('Kopiert. Jetzt im Chat mit Claude einfügen.'), () => toast('Kopieren ging nicht. Nimm „Als Datei“.')); break;
     case 'share-file': shareFile(`eigene-uebungen-${today()}.json`, share.ownExercises(APP_VERSION)).then(ok => ok && toast('Datei gesichert')); break;
     case 'siri-copy': navigator.clipboard.writeText(siri.triggerUrl()).then(() => toast('Adresse kopiert'), () => prompt('Adresse kopieren:', siri.triggerUrl())); break;
@@ -1130,6 +1136,25 @@ function no3dText() {
     ex.video && `Video: ${ex.video}`,
   ].filter(Boolean).join('\n'));
   return `Übungen ohne 3D-Modell (App-Version ${APP_VERSION}):\n\n${list.join('\n\n')}`;
+}
+
+// ---------------------------------------------------------------- Videoausschnitte auf Vorrat
+function clipsHtml() {
+  const run = videos.batchState(), miss = videos.clipsMissing().length;
+  const status = `<p class="muted small">${videos.clipsReady()} von ${allExercises().length} Übungen haben schon einen Ausschnitt.`;
+  const copy = !run && videos.clipsText(APP_VERSION) ? '<button style="width:100%;margin-top:8px" data-action="clips-copy">Ausschnitte für Claude kopieren</button>' : '';
+  if (run) return `${status} Gemini schaut gerade Video ${Math.min(run.done + 1, run.total)} von ${run.total} an. Lass die App offen.</p>
+    <button style="width:100%" data-action="clips-stop"${run.stop ? ' disabled' : ''}>${run.stop ? 'Stoppt nach dem laufenden Video …' : 'Stoppen'}</button>`;
+  if (!miss) return `${status}</p>${copy}`;
+  if (!get().settings.geminiKey) return `${status} Für die übrigen braucht die App einen Gemini-Schlüssel.</p>${copy}`;
+  return `${status} Such die übrigen einmal auf Vorrat, dann musst du beim Öffnen nicht mehr warten. Die App muss dabei offen bleiben. Ist das Gemini-Kontingent leer, machst du später dort weiter.</p>
+    <button style="width:100%" data-action="clips-all">${miss === 1 ? 'Einen Ausschnitt' : `${miss} Ausschnitte`} suchen</button>${copy}`;
+}
+async function findAllClips() {
+  if (navigator.onLine === false) return toast('Dafür brauchst du Internet');
+  const r = await videos.findAllClips(() => { const box = document.getElementById('clips-box'); if (box) box.innerHTML = clipsHtml(); });
+  if (!r) return;
+  toast(r.error?.quota ? `Gemini-Kontingent leer, noch ${r.left} offen` : r.left ? `Noch ${r.left} Ausschnitte offen` : 'Alle Ausschnitte gefunden');
 }
 
 // ---------------------------------------------------------------- Eigene Übungen an Claude schicken
