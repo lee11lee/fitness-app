@@ -374,3 +374,20 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: calc(100
 .swatch i { display: block; width: 100%; height: 22px; background: linear-gradient(90deg, var(--sw-acc) 0 55%, var(--sw-ink) 55% 100%); }
 .swatch.on { border-color: var(--ink); outline: 1px solid var(--ink); }
 .wo-ex .ex-imgs.anim img { max-height: 34vh; object-fit: cover; }
+
+/* 3D-Bewegung in der Übungsansicht */
+.m3d-ctrl .media-switch { margin-left: auto; }
+.m3d.off { border: 0; margin-bottom: 8px; }
+.m3d.off .m3d-stage, .m3d.off .m3d-phase, .m3d.off [data-m3d-play], .m3d.off .m3d-ctrl > .seg:not(.media-switch) { display: none; }
+.m3d.off .m3d-ctrl { padding: 0; }
+.media-alt[hidden] { display: none; }
+.m3d { border: 1px solid var(--hair); margin-bottom: 14px; }
+.m3d-stage { position: relative; height: min(80vw, 440px); min-height: 280px; touch-action: pan-y; cursor: grab; }
+.m3d-stage canvas { display: block; width: 100%; height: 100%; }
+.m3d-hint { position: absolute; right: 8px; top: 8px; font: 600 9.5px/1 var(--semi); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-faint); pointer-events: none; }
+.m3d-phase { min-height: 2.6em; padding: 8px 10px; border-top: 1px solid var(--hair); font: 500 14px/1.3 'Barlow', sans-serif; color: var(--ink); }
+.m3d-ctrl { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; }
+.m3d-ctrl .seg { display: flex; }
+.m3d-ctrl .seg button + button { border-left: 0; }
+.m3d-ctrl button { padding: 7px 10px; }
+.m3d-ctrl button.on { color: var(--accent); border-color: var(--accent-dim); background: var(--ink-xfaint); }
