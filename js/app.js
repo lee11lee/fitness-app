@@ -201,15 +201,16 @@ function detailModal(id) {
   const clipFail = vId && !clip ? videos.clipFailure(ex.id, vId) : null;
   const mo = MOTIONS3D[ex.id];
   if (mediaView.id !== ex.id) mediaView = { id: ex.id, v: '3d' }; // jede Übung startet mit dem 3D-Modell
-  const view3d = mediaView.v === '3d';
+  const hasAlt = !!(clip || imgs.length > 1 || ownImgUrls(ex).length);
+  const view3d = mediaView.v === '3d' || !hasAlt;
   openModal(ex.name, `<div data-detail="${esc(ex.id)}"></div>
-    ${mo && (clip || imgs.length > 1 || ownImgUrls(ex).length) ? `<div class="seg media-switch"><button class="small${view3d ? ' on' : ''}" data-action="media-view" data-v="3d">3D-Modell</button><button class="small${view3d ? '' : ' on'}" data-action="media-view" data-v="img">${clip ? 'Video' : 'Fotos'}</button></div>` : ''}
-    ${mo ? `<div class="m3d"${view3d ? '' : ' hidden'}>
+    ${mo ? `<div class="m3d${view3d ? '' : ' off'}">
       <div class="m3d-stage"></div>
       <div class="m3d-phase"></div>
       <div class="m3d-ctrl">
         <button class="small" data-m3d-play>Pause</button>
         <div class="seg">${[[0.25, '¼×'], [0.5, '½×'], [1, '1×']].map(([v, t]) => `<button class="small${v === 0.5 ? ' on' : ''}" data-m3d-speed="${v}">${t}</button>`).join('')}</div>
+        ${hasAlt ? `<div class="seg media-switch"><button class="small${view3d ? ' on' : ''}" data-action="media-view" data-v="3d">3D</button><button class="small${view3d ? '' : ' on'}" data-action="media-view" data-v="img">${clip ? 'Video' : 'Fotos'}</button></div>` : ''}
       </div>
     </div>` : ''}
     <div class="media-alt"${mo && view3d ? ' hidden' : ''}>
@@ -902,7 +903,7 @@ document.addEventListener('click', e => {
       const box = el.closest('.modal') || $modal;
       box.querySelectorAll('[data-action=media-view]').forEach(b => b.classList.toggle('on', b === el));
       const m = box.querySelector('.m3d'), alt = box.querySelector('.media-alt');
-      if (m) m.hidden = d.v !== '3d';
+      if (m) m.classList.toggle('off', d.v !== '3d');
       if (alt) alt.hidden = d.v === '3d';
       break;
     }
