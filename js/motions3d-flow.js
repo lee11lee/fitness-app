@@ -39,9 +39,9 @@ M.yoga_cobra = {
 };
 
 const chHand = { t: [185, -640, 32], pole: [0.7, 0.8, 0.3], grip: Y_ };
-const chKnee = { L: { ...kneel, t: [80, 362, 45], pole: [0.45, -1, -0.5] } };
-const chQuad = { root: place([74, 0, 0], HIP, [0, -30, 442]), arm: { L: chHand }, leg: chKnee };
-const chDown = { root: place([84, 0, 0], HIP, [0, 335, 246]), spine: [26, 0, 0], neck: [-14, 0, 0], arm: { L: { ...chHand, shrug: 20 } }, leg: chKnee };
+const chKnee = { L: { ...kneel, t: [80, 362, 62], pole: [0.45, -1, -0.5] } };
+const chQuad = { root: place([74, 0, 0], HIP, [0, -30, 462]), arm: { L: chHand }, leg: chKnee };
+const chDown = { root: place([84, 0, 0], HIP, [0, 335, 268]), spine: [26, 0, 0], neck: [-14, 0, 0], arm: { L: { ...chHand, shrug: 20 } }, leg: chKnee };
 M.yoga_child = {
   view: 80, el: 10, props: [],
   keys: [
@@ -227,15 +227,19 @@ const ssArms = { L: { t: [-190, -560, 900], pole: [0.3, 0.2, -1], grip: Y_ }, R:
 const ssLow = { ...ssPose(500, 34), arm: ssArms };
 const puLow = { root: place([88, 0, 0], HIP, [0, 0, 118]), spine: [-24, 0, 0], neck: [-14, 0, 0], arm: { L: { t: [215, -400, 32], pole: [0.3, 1, 0.5], grip: Y_ }, R: { t: [-215, -400, 32], pole: [-0.3, 1, 0.5], grip: Y_ } }, leg: { L: prLeg.L, R: mir(prLeg.L) } };
 const puHands = { L: { t: [215, -480, 32], pole: [0.6, 1, 0.2], grip: Y_ }, R: { t: [-215, -480, 32], pole: [-0.6, 1, 0.2], grip: Y_ } };
-const puTuck = { root: place([76, 0, -12], HIP, [0, 30, 440]), spine: [6, 0, 0], neck: [-20, 0, 0], arm: puHands, leg: { L: { t: [60, -160, 130], foot: [10, 0, -20], pole: [0.2, -1, 0.3] }, R: { ...onBall([-70, 330, -14], 40, -20), pole: [-0.3, -1, -0.3] } } };
+const puTuck = { root: place([90, 0, -10], HIP, [0, 60, 600]), spine: [6, 0, 0], neck: [-20, 0, 0], arm: puHands, leg: { L: { t: [60, -160, 130], foot: [10, 0, -20], pole: [0.9, -1, 0.7] }, R: { ...onBall([-90, 520, -14], 50, -20), pole: [-0.5, -1, 0] } } };
+const puPush = { root: place([86, 0, -4], HIP, [0, 40, 420]), spine: [-4, 0, 0], neck: [-18, 0, 0], arm: puHands, leg: { L: { t: [85, 420, 150], foot: [80, 0, 0], pole: [1, -0.8, 0.2] }, R: { ...onBall([-85, 760, -14], 70), pole: [0, -0.3, -1] } } };
 M.surf_popup = {
   view: 235, el: 14, props: [],
   keys: [
     { d: 0.9, label: 'Bauchlage, Hände neben den unteren Rippen, Blick nach vorn', pose: puLow },
-    { d: 0.45, label: 'Explosiv hochdrücken und das Knie unter die Brust ziehen', pose: puTuck },
+    { d: 0.35, label: 'Explosiv hochdrücken', pose: puPush },
+    { d: 0.4, label: 'Das vordere Knie unter die Brust ziehen', pose: puTuck },
     { d: 0.45, label: 'Vorderen Fuß zwischen die Hände setzen, sofort in die Knie', pose: ssLow },
     { d: 1.4, label: 'Tief und stabil landen, Blick nach vorn', pose: ssLow },
-    { d: 1.2, label: 'Hände absetzen und wieder ablegen', pose: puLow },
+    { d: 0.8, label: 'Hände absetzen, Füße zurück', pose: puTuck },
+    { d: 0.6, label: 'In die Stützposition', pose: puPush },
+    { d: 0.7, label: 'Wieder ablegen', pose: puLow },
   ],
 };
 M.surf_stance = {
@@ -252,7 +256,7 @@ M.surf_stance = {
 // Paddeln: beide Arme im Wechsel, der Zyklus ist um eine halbe Runde versetzt
 const paddle = [
   { f: 't', t: [185, -230, 1890], pole: [1, 0.3, 0.2], shrug: 25, pro: 6, grip: X_ },   // vorn eintauchen
-  { f: 't', t: [290, -325, 1440], pole: [1, 0.2, 0.6], shrug: 5, pro: 4, grip: X_ },    // Zug unter der Schulter
+  { f: 't', t: [300, -290, 1440], pole: [1, 0.2, 0.6], shrug: 5, pro: 4, grip: X_ },    // Zug unter der Schulter
   { f: 't', t: [250, -120, 790], pole: [0.7, 1, 0], shrug: -10, pro: -8, grip: X_ },    // am Oberschenkel heraus
   { f: 't', t: [440, 40, 1290], pole: [0.6, 1, 0.4], shrug: 10, pro: -18, grip: X_ },   // Ellbogen hoch nach vorn
 ];
@@ -315,7 +319,7 @@ M.surf_squat_jump = {
   keys: [
     { d: 0.6, label: 'Schulterbreit stehen', pose: { root: { p: [0, 0, -8] }, arm: { L: { t: [235, -120, 790], pole: [0.4, 1, 0], grip: Y_ } }, leg: sjFoot } },
     { d: 0.6, label: 'In die Kniebeuge, Arme schwingen nach hinten', pose: { root: { p: [0, 190, -330], r: [44, 0, 0] }, neck: [-18, 0, 0], arm: sjBack, leg: sjFoot } },
-    { d: 0.4, label: 'Explosiv abspringen, Hüfte ganz strecken', pose: { root: { p: [0, 0, 175] }, arm: { L: { t: [210, -330, 1650], pole: [1, 0.2, -0.4], grip: Y_ } }, leg: sjAir } },
+    { d: 0.5, label: 'Explosiv abspringen, Hüfte ganz strecken', pose: { root: { p: [0, 0, 175] }, arm: { L: { t: [210, -330, 1650], pole: [1, 0.2, -0.4], grip: Y_ } }, leg: sjAir } },
     { d: 0.45, label: 'Leise landen, Knie federn über den Zehen ab', pose: { root: { p: [0, 165, -280], r: [38, 0, 0] }, neck: [-16, 0, 0], arm: { L: { t: [250, -330, 860], pole: [0.6, 1, -0.3], grip: Y_ } }, leg: sjFoot } },
     { d: 0.8, label: 'Aufrichten und neu ansetzen', pose: { root: { p: [0, 0, -8] }, arm: { L: { t: [235, -120, 790], pole: [0.4, 1, 0], grip: Y_ } }, leg: sjFoot } },
   ],
