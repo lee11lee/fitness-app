@@ -19,7 +19,7 @@ import * as sports from './sports.js';
 import * as offline from './offline.js';
 import { search, sections } from './find.js';
 import { esc, decimal, repsUnit, dateDe, setTxt, weightTxt } from './format.js';
-import { PLANS, planDays } from './plans.js';
+import { PLANS, planDays, planFor } from './plans.js';
 import { suggestWarmup, warmAmount, warmMinutes, warmSets } from './warmup.js';
 import { suggestion } from './progress.js';
 import { reviewHtml, shiftMonth } from './review.js';
@@ -202,8 +202,9 @@ const siriButton = () => (IOS ? `<button class="ghost small" id="siri-state" dat
 
 // ---------------------------------------------------------------- Startpläne und Plan per Link
 function plansModal() {
+  const fit = planFor(get().profile);
   openModal('Startpläne', `<p class="muted small">Zum Loslegen und Anpassen. Die Gewichte sind bewusst leicht angesetzt.</p>
-    <div class="btn-list plans">${PLANS.map(p => `<button data-action="plan-show" data-id="${p.id}"><span class="grow"><b>${esc(p.name)}</b><small>${esc(p.info)}</small></span><span class="chev">›</span></button>`).join('')}</div>
+    <div class="btn-list plans">${[...PLANS].sort((a, b) => (b.id === fit) - (a.id === fit)).map(p => `<button class="${p.id === fit ? 'on' : ''}" data-action="plan-show" data-id="${p.id}"><span class="grow">${p.id === fit ? '<em>Passt zu deinen Angaben</em>' : ''}<b>${esc(p.name)}</b><small>${esc(p.info)}</small></span><span class="chev">›</span></button>`).join('')}</div>
     <h3>Plan von jemand anderem</h3>
     <div class="row" style="gap:0"><input id="plan-link" class="grow" style="border-right:0" autocapitalize="off" autocorrect="off" autocomplete="off" placeholder="Link einfügen"><button style="align-self:stretch" data-action="plan-open">Öffnen</button></div>`);
 }
@@ -231,6 +232,8 @@ function sharePlanModal() {
     <button class="primary big" data-action="share-plan-go">Link teilen</button>`);
 }
 
+function profileModal(next, nextText) { openModal('Über dich', profileHtml(next, nextText)); bindProfile($modal.querySelector('.profile'), toast); }
+
 // ---------------------------------------------------------------- Begrüßung beim ersten Start
 let installPrompt = null; // Android/Chrome: Installieren direkt aus der App
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; const b = document.getElementById('inst-btn'); if (b) b.hidden = false; });
@@ -243,7 +246,7 @@ function welcomeModal() {
     ${INSTALLED ? '' : `<h3>Zuerst auf den Home-Bildschirm</h3><p>${IOS ? 'Tippe in Safari auf Teilen und dann auf „Zum Home-Bildschirm“ (Add to Home Screen). Mach das vor dem Eintragen: Die App auf dem Home-Bildschirm speichert getrennt von Safari.' : 'Tippe im Browser-Menü auf „App installieren“ oder „Zum Startbildschirm hinzufügen“. Dann startet sie wie eine normale App.'}</p>
       ${IOS ? '' : `<button id="inst-btn" style="width:100%" data-action="install" ${installPrompt ? '' : 'hidden'}>App installieren</button>`}`}
     <h3>Gut zu wissen</h3><p>Alles bleibt auf diesem Gerät, es gibt kein Konto. Mach ab und zu eine Sicherung in den Einstellungen. Die App ersetzt weder Arzt noch Trainer: Bei Schmerzen hör auf und lass es abklären.</p>
-    ${empty ? '<button class="primary big" data-action="welcome-done" data-next="plans">Startplan wählen</button><button style="width:100%;margin-top:8px" data-action="welcome-done">Selbst zusammenstellen</button><button class="ghost small" style="margin-top:8px" data-action="welcome-done" data-next="restore">Ich habe schon eine Sicherung</button>' : '<button class="primary big" data-action="welcome-done">Los geht’s</button>'}`);
+    ${empty ? '<h3>Willst du etwas über dich angeben?</h3><p>Ziel, Erfahrung, Ausstattung und Körper, alles freiwillig. Dann zeigt dir die App den passenden Startplan, und der Coach kennt dich. Später geht es auch, in den Einstellungen.</p><button class="primary big" data-action="welcome-done" data-next="profile">Angaben machen</button><button style="width:100%;margin-top:8px" data-action="welcome-done" data-next="plans">Direkt zu den Startplänen</button><button style="width:100%;margin-top:8px" data-action="welcome-done">Selbst zusammenstellen</button><button class="ghost small" style="margin-top:8px" data-action="welcome-done" data-next="restore">Ich habe schon eine Sicherung</button>' : '<button class="primary big" data-action="welcome-done">Los geht’s</button>'}`);
 }
 function sportRow(a, dayKey, isToday) {
   const done = isToday && store.sportDone(a);
@@ -272,7 +275,7 @@ function newSportModal(dayKey) {
   openModal('Andere Sportart', `<label class="f"><span>Name</span><input id="sp-name" maxlength="60" placeholder="z. B. Kajak"></label>
     <span class="label">Welche Muskeln werden müde?</span>
     <div class="muscle-pick">${Object.entries(MUSCLES).map(([k, l]) => `<label><input type="checkbox" value="${k}"><span>${esc(l.split(' (')[0])}</span></label>`).join('')}</div>
-    <button class="primary big" style="margin-top:14px" data-action="save-own-sport" data-day="${dayKey}">Weiter</button>`);
+    <button class="primary big" style="margin-top:14px" data-action="save-own-sport" data-day="${dayKey || ''}">Weiter</button>`);
 }
 
 function backupHtml() {
@@ -374,22 +377,33 @@ const subChips = (attr, group, cur) => [{ key: '', name: `Alles aus ${groupLabel
 function renderLibrary() {
   $view.innerHTML = `
     <label class="search"><span>Suche</span><input id="lib-q" type="search" placeholder="z. B. Brust Kurzhantel, ohne Geräte" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(libFilter.q)}"></label>
-    <div class="chips groups">${groupChips('data-action="lib-g" data-g', libFilter.group)}</div>
-    <div class="chips subs">
+    <div class="chips groups">${groupChips('data-action="lib-g" data-g', libFilter.group).replace(/(?=<button[^>]*data-g="mobility")/, `<button class="${libFilter.group === 'sport' ? 'on' : ''}" data-action="lib-g" data-g="sport">Sport</button>`)}</div>
+    <div class="chips subs" ${libFilter.group === 'sport' ? 'hidden' : ''}>
       ${libFilter.group ? '' : `<button class="${!libFilter.muscle ? 'on' : ''}" data-action="lib-m" data-m="">Alle Muskeln</button>`}
       <button class="${libFilter.muscle === 'fav' ? 'on' : ''}" data-action="lib-m" data-m="fav">★ Favoriten · ${get().favs.length}</button>
-      ${libFilter.group ? subChips('data-action="lib-s" data-s', libFilter.group, libFilter.muscle === 'fav' ? null : libFilter.sub)
+      ${libFilter.group === 'sport' ? '' : libFilter.group ? subChips('data-action="lib-s" data-s', libFilter.group, libFilter.muscle === 'fav' ? null : libFilter.sub)
         : Object.entries(MUSCLES).map(([k, v]) => `<button class="${libFilter.muscle === k ? 'on' : ''}" data-action="lib-m" data-m="${k}">${esc(v.split(' (')[0])}</button>`).join('')}
     </div>
     <div id="lib-list"></div>
-    <button style="margin-top:14px;width:100%" data-action="new-custom">+ Eigene Übung anlegen</button>`;
+    ${libFilter.group === 'sport' ? '<button style="margin-top:14px;width:100%" data-action="new-sport">+ Andere Sportart</button>' : '<button style="margin-top:14px;width:100%" data-action="new-custom">+ Eigene Übung anlegen</button>'}`;
   const inp = document.getElementById('lib-q');
   inp.addEventListener('input', () => { libFilter.q = inp.value; renderLibraryList(); });
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
   renderLibraryList();
 }
+// Sportarten für die Suche und die Auswahl „Sport“
+function sportRows(q) {
+  const t = q.trim().toLowerCase();
+  const list = sports.allSports().filter(x => !t || `${x.name} ${x.also} sport`.toLowerCase().includes(t));
+  return list.map(x => `<div class="ex-row sport-row" data-action="sport-day" data-id="${x.id}"><div class="grow"><div class="name">${esc(x.name)}</div>
+    <div class="meta">${Object.entries(x.load).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => esc(MUSCLES[m].split(' (')[0])).join(', ')}</div></div><button aria-label="${esc(x.name)} zu einem Tag hinzufügen">+</button></div>`).join('');
+}
 function renderLibraryList() {
-  const { note, parts } = findExercises(libFilter);
+  if (libFilter.group === 'sport') {
+    document.getElementById('lib-list').innerHTML = `<p class="muted small">Tippe auf einen Sport und wähle den Tag. Er zählt im Balance-Check mit, und der Coach plant den Ausgleich dazu.</p>${sportRows(libFilter.q) || '<p class="empty">Keine Sportart gefunden.</p>'}`;
+    return;
+  }
+  const { note, parts } = findExercises(libFilter), hits = libFilter.q.trim().length > 2 && !libFilter.group && !libFilter.muscle ? sportRows(libFilter.q) : '';
   const card = e => `
       <div class="lib-item" data-action="detail" data-id="${e.id}">
         <img src="${thumb(e)}" loading="lazy" alt="">
@@ -397,9 +411,10 @@ function renderLibraryList() {
           <div class="t">${esc(e.name)}</div>
           <div class="s">${(e.primary || []).map(m => MUSCLES[m]?.split(' (')[0]).join(', ')}</div>
           <button class="fav-btn ${isFav(e.id) ? 'on' : ''}" data-action="fav" data-id="${e.id}" aria-label="Favorit" aria-pressed="${isFav(e.id)}">${isFav(e.id) ? '★' : '☆'}</button>
+          <button class="add-btn" data-action="add-from-detail" data-id="${e.id}" aria-label="${esc(e.name)} zu einem Tag hinzufügen">+</button>
         </div>
       </div>`;
-  document.getElementById('lib-list').innerHTML = (note ? `<p class="muted small">${note}</p>` : '')
+  document.getElementById('lib-list').innerHTML = (hits ? `<h3 class="lib-h">Sport</h3>${hits}<h3 class="lib-h">Übungen</h3>` : '') + (note ? `<p class="muted small">${note}</p>` : '')
     + parts.map(p => `${p.name ? `<h3 class="lib-h">${esc(p.name)}</h3>` : ''}<div class="lib-grid">${p.list.map(card).join('')}</div>`).join('')
     + (parts.some(p => p.list.length) ? '' : `<p class="empty">${libFilter.muscle === 'fav' && !libFilter.q.trim() ? 'Noch keine Favoriten. Tippe auf den Stern bei einer Übung.' : 'Keine Übung gefunden.'}</p>`);
 }
@@ -610,10 +625,15 @@ function renderBalance() {
     <button class="big primary" data-action="ask-coach">Plan mit dem Coach besprechen</button>`;
 }
 
+function sportDayModal(id) {
+  openModal(`${sports.sportName(id)} hinzufügen`, `<span class="section-label">An welchem Tag?</span><div class="btn-list">
+    ${DAYS.map(d => `<button class="${d.key === todayKey() ? 'on' : ''}" data-action="pick-sport" data-day="${d.key}" data-id="${id}"><span class="d">${d.short}</span> ${esc(get().days[d.key].title)} <span class="x">${get().days[d.key].sport.map(a => esc(sports.sportName(a.id))).join(', ')}</span></button>`).join('')}</div>
+    <p class="note">Danach gibst du Dauer und Anstrengung an.</p>`);
+}
 function addFromDetailModal(id) {
   const ex = exById(id);
   openModal(`${ex.name} hinzufügen`, `<span class="section-label">An welchem Tag?</span><div class="btn-list">
-    ${DAYS.map(d => `<button data-action="pick" data-day="${d.key}" data-id="${id}" data-swap="">
+    ${DAYS.map(d => `<button class="${d.key === todayKey() ? 'on' : ''}" data-action="pick" data-day="${d.key}" data-id="${id}" data-swap="">
       <span class="d">${d.short}</span> ${esc(get().days[d.key].title)} <span class="x">${get().days[d.key].items.length} Übungen</span></button>`).join('')}</div>`);
 }
 
@@ -1370,7 +1390,7 @@ document.addEventListener('click', e => {
     case 'settings': settingsModal(d.sec); break;
     case 'plans': plansModal(); break;
     case 'welcome': welcomeModal(); break;
-    case 'profile': openModal('Über dich', profileHtml()); bindProfile($modal.querySelector('.profile'), toast); break;
+    case 'profile': profileModal(); break;
     case 'day-more': dayMoreModal(d.day); break;
     case 'clear-day': clearDay(d.day); break;
     case 'plan-show': { const p = PLANS.find(p => p.id === d.id); planPreview({ name: p.name, about: p.about, days: planDays(p) }); break; }
@@ -1391,7 +1411,7 @@ document.addEventListener('click', e => {
     case 'share-plan-go': sharePlan(c('pl-own')); break;
     case 'install': installPrompt?.prompt(); installPrompt = null; el.hidden = true; break;
     case 'welcome-done': update(s => { s.settings.welcomed = true; }); if (!get().settings.lastBackup) store.backupLater(); // nicht gleich am ersten Tag erinnern
-      closeModal(); render(); if (d.next === 'plans') plansModal(); if (d.next === 'restore') settingsModal('set-backup'); break;
+      closeModal(); render(); if (d.next === 'plans') plansModal(); if (d.next === 'profile') profileModal('plans', 'Weiter zu den Startplänen'); if (d.next === 'restore') settingsModal('set-backup'); break;
     case 'warmup-add': case 'warmup-new': setWarmup(d.day, day => suggestWarmup(day)); if (a === 'warmup-add') toast('Aufwärmen passend zum Tag hinzugefügt'); else warmupModal(d.day); break;
     case 'warmup': warmupModal(d.day); break;
     case 'warmup-more': { const n = get().days[d.day].warmup.length; setWarmup(d.day, day => [...day.warmup, ...suggestWarmup(day, 1, day.warmup)]); if (get().days[d.day].warmup.length === n) toast('Mehr passende Übungen gibt es nicht'); { const y = modalScroll(); warmupModal(d.day); modalScroll(y); } break; }
@@ -1436,7 +1456,13 @@ document.addEventListener('click', e => {
     case 'pick': {
       if (d.swap) update(s => { const it = s.days[d.day].items.find(x => x.uid === d.swap); Object.assign(it, { ...newItem(d.id), uid: it.uid }); });
       else addToDay(d.day, d.id);
-      closeModal(); render(); toast(`${exById(d.id).name} · ${DAYS.find(x => x.key === d.day).name}`);
+      closeModal(); { const y = window.scrollY; if (tab !== 'library') render(); window.scrollTo(0, y); } // die Übungsliste bleibt, wie sie ist
+      const text = `${exById(d.id).name} · ${DAYS.find(x => x.key === d.day).name}`, added = get().days[d.day].items.at(-1).uid;
+      if (d.swap) toast(text);
+      else undoToast(text, () => {
+        update(s => { const day = s.days[d.day]; day.items = day.items.filter(x => x.uid !== added); if (!day.items.length) day.title = 'Ruhetag'; });
+        if (tab !== 'library') render();
+      });
       break;
     }
     case 'save-item': update(s => {
@@ -1532,6 +1558,7 @@ document.addEventListener('click', e => {
     // Training
     case 'set-done': setDone(); break;
     case 'add-sport': sportPicker(d.day); break;
+    case 'sport-day': sportDayModal(d.id); break;
     case 'pick-sport': sportModal(d.day, d.id); break;
     case 'edit-sport': sportModal(d.day, null, d.uid); break;
     case 'new-sport': newSportModal(d.day); break;
@@ -1540,7 +1567,7 @@ document.addEventListener('click', e => {
       if (!name) { toast('Name fehlt'); break; }
       const known = sports.findSport(name), id = known?.id || 's_' + uid();
       if (!known) update(s => s.sports.push({ id, name, muscles }));
-      sportModal(d.day, id);
+      if (d.day) sportModal(d.day, id); else sportDayModal(id);
       break;
     }
     case 'save-sport': {

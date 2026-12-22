@@ -32,14 +32,15 @@ const field = f => {
   return `<label class="f"><span>${f.label}</span><select data-prof="${f.key}"><option value="">${NONE}</option>${f.opts.map(o => `<option ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}${f.custom || own ? `<option value="*" ${own ? 'selected' : ''}>Eigene Angabe …</option>` : ''}</select></label>
     <input class="own" data-own="${f.key}" maxlength="200" aria-label="${f.label}, eigene Angabe" placeholder="${esc(f.custom || '')}" value="${own ? esc(val) : ''}" ${own ? '' : 'hidden'}>`;
 };
-export function profileHtml() {
+// next: Aktion des Knopfs am Ende, in der Begrüßung geht es von hier zu den Startplänen
+export function profileHtml(next = 'close', nextText = 'Fertig') {
   const p = get().profile, on = split(p.pains);
   return `<p class="muted small">Alles freiwillig und sofort gespeichert. Es bleibt auf diesem Gerät. Nur wenn du den Coach etwas fragst, geht es mit an den KI-Anbieter. Im kostenlosen Gemini-Kontingent darf Google solche Anfragen auswerten.</p>
     <div class="profile">${FIELDS.map(field).join('')}
     <span class="label dim">Was macht dir Probleme? Mehreres möglich</span>
     <div class="muscle-pick">${PAINS.map(x => `<label><input type="checkbox" data-pain value="${x}" ${on.includes(x) ? 'checked' : ''}><span>${x}</span></label>`).join('')}</div>
     <label class="f"><span>Genauer, oder etwas anderes</span><input data-prof="limits" maxlength="500" value="${esc(p.limits)}" placeholder="z. B. Knie links beim Treppensteigen"></label></div>
-    <button class="primary big" style="margin-top:14px" data-action="close">Fertig</button>`;
+    <button class="primary big" style="margin-top:14px" data-action="${next}">${nextText}</button>`;
 }
 // Speichert jede Änderung sofort. onSaved(Hinweis) nach dem Speichern
 export function bindProfile(box, onSaved) {

@@ -105,6 +105,19 @@ const T = {
     await p.click('[data-tab=library]'); await shot(p, 'favoriten'); ok('Favoriten oben bei den Übungen, nicht doppelt', /^Favoriten · 2/i.test((await p.innerText('.lib-h >> nth=0')).trim()) && (await p.locator('.lib-item[data-id=pullup]').count()) === 1 && (await p.locator('.lib-item').first().getAttribute('data-id')) === 'pullup');
     await p.fill('#lib-q', 'rudern'); ok('Suche ohne Favoriten-Abschnitt', !(await p.locator('.lib-h').count())); ok('keine Fehler (Favoriten)', !pe(a).length, pe(a).join()); await a.done();
   },
+  async schnell() {
+    const a = await L.open({ state: L.st() }), p = a.page; await p.click('[data-tab=library]'); await p.locator('.lib-item[data-id=leg_curl]').scrollIntoViewIfNeeded(); const y = await p.evaluate(() => scrollY);
+    await p.click('.lib-item[data-id=leg_curl] .add-btn'); ok('+ fragt nur nach dem Tag', (await p.locator('[data-action=pick]').count()) === 7); await p.click('[data-action=pick][data-day=so]'); let s = await S(p); ok('+ fügt hinzu, Liste bleibt stehen', s.days.so.items.at(-1).exId === 'leg_curl' && Math.abs(await p.evaluate(() => scrollY) - y) < 3, `${y} ${await p.evaluate(() => scrollY)}`); await shot(p, 'schnell'); const n = s.days.so.items.length;
+    await p.click('.toast.undo button'); ok('+ rückgängig', (await S(p)).days.so.items.length === n - 1); await p.evaluate(() => scrollTo(0, 0));
+    await p.click('[data-g=sport]'); await shot(p, 'sportliste'); await p.click('[data-action=sport-day][data-id=swim]'); await p.click('[data-action=pick-sport][data-day=mi]'); await p.click('[data-action=save-sport]'); s = await S(p); ok('Sport von der Übungsseite', s.days.mi.sport[0]?.id === 'swim' && await p.isVisible('[data-action=sport-day]'));
+    await p.click('[data-action=new-sport]'); await p.fill('#sp-name', 'Kajak'); await p.click('[data-action=save-own-sport]'); await p.click('[data-action=pick-sport][data-day=sa]'); await p.click('[data-action=save-sport]'); s = await S(p); ok('Eigene Sportart von dort', s.days.sa.sport[0]?.id === s.sports[0].id && await p.isVisible('text=Kajak'));
+    await p.click('[data-g=""]'); await p.fill('#lib-q', 'klettern'); ok('Suche findet Sport', await p.isVisible('[data-action=sport-day][data-id=boulder]')); await p.click('[data-g=strength]'); ok('Gruppen gehen weiter', (await p.locator('.chips.subs button').count()) > 3); ok('keine Fehler (Übungsseite)', !pe(a).length && await wide(p) <= 0, pe(a).join()); await a.done();
+  },
+  async begruessung() {
+    const a = await L.open(), p = a.page; if (SHOT) await p.screenshot({ path: SHOT + '/willkommen2.png', fullPage: true }); await p.click('[data-next=profile]'); await p.selectOption('[data-prof=days]', '3 Tage'); await p.selectOption('[data-prof=level]', 'Einsteiger (unter 6 Monate)');
+    await p.click('.modal .big[data-action=plans]'); ok('Passender Startplan zuerst', /passt zu deinen Angaben/i.test(await p.innerText('[data-action=plan-show] >> nth=0')) && await p.getAttribute('[data-action=plan-show] >> nth=0', 'data-id') === 'gk3'); await p.waitForTimeout(2300); await shot(p, 'passt');
+    const s = await S(p); ok('Angaben gespeichert, Begrüßung erledigt', s.profile.days === '3 Tage' && s.settings.welcomed); ok('keine Fehler (Begrüßung)', !pe(a).length, pe(a).join()); await a.done();
+  },
   async tagleeren() {
     const st = L.st(); st.days[L.tk].warmup = ['dead_bug']; st.days[L.tk].sport = [{ uid: 'sp', id: 'boulder', min: 60, level: 2 }]; const a = await L.open({ state: st }), p = a.page, day = async () => (await S(p)).days[L.tk];
     await p.click('[data-action=day-more]'); await shot(p, 'tag-mehr'); await p.click('[data-action=clear-day]'); let d = await day(); ok('Tag leer, Sport bleibt', !d.items.length && !d.warmup.length && d.title === 'Ruhetag' && d.sport.length === 1);
