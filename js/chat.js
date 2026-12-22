@@ -1,7 +1,7 @@
 // Chat mit Claude über den Trainingsplan. Der API-Schlüssel bleibt nur auf diesem Gerät (localStorage)
 // und wird direkt an api.anthropic.com geschickt.
 import { get, update, DAYS, allExercises, exById, uid, isFav } from './store.js';
-import { MUSCLES, PATTERNS } from './exercises.js';
+import { MUSCLES, PATTERNS, GROUPS } from './exercises.js';
 import { analyze, planAsText, fmt } from './analysis.js';
 
 const MODEL = 'claude-opus-5-5';
@@ -74,6 +74,9 @@ const NEW_EX_TOOL = {
       hauptmuskeln: { type: 'array', items: { type: 'string', enum: MUSCLE_KEYS } },
       hilfsmuskeln: { type: 'array', items: { type: 'string', enum: MUSCLE_KEYS } },
       warum: { type: 'string', description: '2-3 Sätze: warum die Bewegung so ist, wie sie ist. Erkläre sie aus Ursprung, Ansatz und Funktion der Hauptmuskeln (welches Gelenk sie überqueren, in welche Richtung sie ziehen).' },
+      gruppe: { type: 'string', enum: Object.keys(GROUPS), description: 'Untergruppe in der Übungsliste: strength = Kraft, yoga, surf = Surf-Vorbereitung, mobility = Mobilität und Reha' },
+      anspannen: { type: 'string', description: 'Pflicht, 1-2 Sätze: welche Muskeln man vor und während der Bewegung anspannt, um Rücken und Gelenke zu schützen (z. B. Bauch rundum, Gesäß, Schulterblätter)' },
+      ruecken: { type: 'string', description: 'Pflicht, 1-2 Sätze: wie man Rücken und Nacken bei genau dieser Übung hält und woran man merkt, dass es falsch wird (z. B. Hohlkreuz, runder Rücken)' },
       ausgangsposition: { type: 'string', description: '2-3 Sätze: wie man sich hinstellt bzw. einrichtet' },
       schritte: { type: 'array', items: { type: 'string' }, description: '3-5 Schritte der Ausführung' },
       darauf_achten: { type: 'array', items: { type: 'string' }, description: '2-4 Technikhinweise' },
@@ -82,7 +85,7 @@ const NEW_EX_TOOL = {
       saetze: { type: 'integer' }, wdh: { type: 'string' }, gewicht: { type: 'number' }, pause: { type: 'integer' },
       favorit: { type: 'boolean', description: 'true, wenn der Nutzer die Übung in seinen Favoriten haben möchte. favorit_setzen ist dann nicht mehr nötig.' },
     },
-    required: ['name', 'name_englisch', 'ausruestung', 'niveau', 'muster', 'hauptmuskeln', 'hilfsmuskeln', 'warum', 'ausgangsposition', 'schritte', 'darauf_achten', 'haeufige_fehler', 'audio', 'saetze', 'wdh', 'gewicht', 'pause'],
+    required: ['name', 'name_englisch', 'ausruestung', 'niveau', 'muster', 'hauptmuskeln', 'hilfsmuskeln', 'warum', 'gruppe', 'anspannen', 'ruecken', 'ausgangsposition', 'schritte', 'darauf_achten', 'haeufige_fehler', 'audio', 'saetze', 'wdh', 'gewicht', 'pause'],
   },
 };
 const FAV_TOOL = {
@@ -126,6 +129,7 @@ function execTool(name, a, onProposal) {
       equipment: a.ausruestung || '', level: a.niveau || '',
       pattern: PATTERNS[a.muster] ? a.muster : null,
       primary: arr(a.hauptmuskeln, m => MUSCLES[m]), secondary: arr(a.hilfsmuskeln, m => MUSCLES[m]),
+      groups: GROUPS[a.gruppe] ? [a.gruppe] : [], tense: a.anspannen || '', back: a.ruecken || '',
       why: a.warum || '', setup: a.ausgangsposition || '', steps: arr(a.schritte), cues: arr(a.darauf_achten), mistakes: arr(a.haeufige_fehler),
       audio: a.audio || '', imageUrl: '', video: '' /* sucht die App, bevorzugt auf Lees Kanälen */,
       defaults: { sets: a.saetze || 3, reps: String(a.wdh || '10'), weight: Number(a.gewicht) || 0, rest: a.pause || 90 },
@@ -161,7 +165,7 @@ function systemPrompt() {
 
 Antworte kurz und konkret, im Chat-Stil. Begründe Empfehlungen in einem Satz. Bei Schmerzen oder Verletzungen: zur Abklärung bei Ärztin, Arzt oder Physio raten, keine Diagnosen.
 
-Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. Verwende nur Übungs-IDs aus der Liste unten.\nWenn eine passende Übung in der Liste fehlt oder der Nutzer eine neue möchte, lege sie mit uebung_anlegen an (vollständig und detailliert, auf Deutsch) und verwende danach die zurückgegebene ID. Favoriten setzt du mit favorit_setzen, wenn der Nutzer das möchte; bei neu angelegten Übungen direkt mit favorit: true in uebung_anlegen. Soll etwas favorisiert werden, das es nicht gibt, nimm die passende vorhandene Übung oder lege sie an. Gewichte: übernimm die bisherigen, wenn die Übung bleibt; bei neuen Übungen schätze vorsichtig für das Niveau.
+Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. Verwende nur Übungs-IDs aus der Liste unten.\nWenn eine passende Übung in der Liste fehlt oder der Nutzer eine neue möchte, lege sie mit uebung_anlegen an (vollständig und detailliert, auf Deutsch) und verwende danach die zurückgegebene ID. Favoriten setzt du mit favorit_setzen, wenn der Nutzer das möchte; bei neu angelegten Übungen direkt mit favorit: true in uebung_anlegen. Soll etwas favorisiert werden, das es nicht gibt, nimm die passende vorhandene Übung oder lege sie an. Bei jeder Übung, die du erklärst oder anlegst, nennst du immer, welche Muskeln man zum Schutz anspannt und wie man den Rücken hält. Gewichte: übernimm die bisherigen, wenn die Übung bleibt; bei neuen Übungen schätze vorsichtig für das Niveau.
 
 ## Profil
 Ziel: ${s.profile.goal}

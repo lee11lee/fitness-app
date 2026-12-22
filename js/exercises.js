@@ -1,9 +1,12 @@
-// Übungsdatenbank. Bilder: free-exercise-db (Unlicense, public domain), https://github.com/yuhonas/free-exercise-db
+// Übungsdatenbank. Yoga und Surf stehen in exercises-flow.js, Körperspannung und Rücken je Übung in safety.js.
+// Bilder: free-exercise-db (Unlicense, public domain), https://github.com/yuhonas/free-exercise-db
 // Felder:
 //  pattern: Bewegungsmuster für den Balance-Check
 //  primary/secondary: Muskelgruppen (Schlüssel siehe MUSCLES)
 //  why: warum die Bewegung so ist, erklärt aus Ursprung, Ansatz und Funktion der Muskeln (siehe anatomy.js)
 //  audio: kurze gesprochene Anleitung für den ersten Satz des Tages
+
+import { FLOW_EXERCISES } from './exercises-flow.js';
 
 export const MUSCLES = {
   chest: 'Brust',
@@ -37,6 +40,9 @@ export const PATTERNS = {
   antirot: { name: 'Core: Anti-Rotation / seitlich', why: 'Schräge Bauchmuskeln, Stabilität gegen Verdrehen und seitliches Kippen.' },
   carry: { name: 'Tragen / Griffkraft', why: 'Ganzkörperspannung, Griff und Rumpfstabilität.' },
 };
+
+// Untergruppen in der Übungsliste. Eine Übung kann in mehreren stehen (Feld groups), ohne Angabe zählt sie zu Kraft.
+export const GROUPS = { strength: 'Kraft', yoga: 'Yoga', surf: 'Surf', mobility: 'Mobilität & Reha' };
 
 export const EXERCISES = [
   // ---------- BEINE: Kniebeuge ----------
@@ -772,7 +778,20 @@ export const EXERCISES = [
     mistakes: ['Schultern hängen nach vorne.', 'Seitlich schwanken.'],
     audio: 'Farmer\'s Walk. Gewichte mit geradem Rücken aufheben, aufrecht stehen, Schultern nach hinten unten. Geh mit kurzen, zügigen Schritten. Achte darauf, aufrecht zu bleiben und nicht zur Seite zu kippen.',
   },
+  ...FLOW_EXERCISES,
 ];
+
+// Eigene Übungen ohne feste Gruppe werden am Namen erkannt.
+export function groupsOf(ex) {
+  if (ex.groups?.length) return ex.groups;
+  if (ex.id.startsWith('achilles_')) return ['mobility'];
+  if (!ex.custom) return ['strength'];
+  const n = `${ex.name} ${ex.en || ''}`.toLowerCase(), g = [];
+  if (/yoga|asana|\b(cobra|kobra|child'?s? pose|kindhaltung|pigeon pose|taube|krieger|warrior|downward dog|herabschauend)/.test(n)) g.push('yoga');
+  if (/surf|paddel|paddling|pop-?up|take-?off/.test(n)) g.push('surf');
+  if (/dehn|stretch|mobil|open.?book|cat.?cow|katze|reha|rotation|clam.?shell|wall.?angel|wandengel|knee.?to.?wall|knie.?(zur|an die).?wand|achilles/.test(n)) g.push('mobility');
+  return g.length ? g : ['strength'];
+}
 
 export const IMG_BASE = 'img/';
 // Fotos für eigene Übungen kommen direkt aus der freien Sammlung (feste Version, damit Links nicht brechen).

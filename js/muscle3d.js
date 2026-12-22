@@ -5,6 +5,7 @@ import * as T from './vendor/three.min.js';
 import { makeRig, sample } from './rig3d.js';
 import { MOTIONS3D } from './motions3d.js';
 import { motionFor } from './motions3d-coach.js';
+import './motions3d-flow.js'; // trägt Yoga und Surf in MOTIONS3D ein
 
 export { MOTIONS3D };
 

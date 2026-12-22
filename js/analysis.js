@@ -17,7 +17,7 @@ export function analyze(days) {
     if (items.length) trainingDays++;
     for (const it of items) {
       const ex = exById(it.exId);
-      if (!ex) continue;
+      if (!ex || ex.stretch) continue; // Dehnungen und Haltungen sind keine Kraftsätze
       const n = Number(it.sets) || 0;
       totalSets += n;
       (ex.primary || []).forEach(m => { if (m in sets) sets[m] += n; });
@@ -48,7 +48,7 @@ export function analyze(days) {
   }
   for (const m of muscles.filter(m => m.ratio < 0.6)) {
     if (suggestions.some(s => s.options.some(id => (exById(id)?.primary || []).includes(m.key)))) continue;
-    const opts = EXERCISES.filter(e => e.primary.includes(m.key)).slice(0, 4).map(e => e.id);
+    const opts = EXERCISES.filter(e => !e.stretch && e.primary.includes(m.key)).slice(0, 4).map(e => e.id);
     if (opts.length) suggestions.push({ type: 'muscle', key: m.key, title: m.name, why: `Nur ${fmt(m.sets)} von etwa ${m.target} empfohlenen Sätzen pro Woche.`, options: opts });
   }
 
