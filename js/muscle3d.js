@@ -1,6 +1,7 @@
 // 3D-Muskelmodell in der Übungsansicht.
 // Modell: BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan (Muskeln und Knochen, vereinfacht).
 // Jeder Eckpunkt hängt mit bis zu vier Gewichten an Knochen des Skeletts (rig3d.js); die Haltung kommt aus motions3d.js.
+import { braceFor } from './safety.js';
 import * as T from './vendor/three.min.js';
 import { makeRig, sample, prepare } from './rig3d.js';
 import { MOTIONS3D } from './motions3d.js';
@@ -92,10 +93,10 @@ const FS = `uniform vec3 uCol; varying vec3 vN; varying vec3 vP; void main(){ ve
 const PVS = `varying vec3 vN; varying vec3 vP; void main(){vN=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;}`;
 
 const OFF_ABS = -12;
-const COL = { hot: [0.94, 0.47, 0.13], soft: [0.85, 0.62, 0.45], base: [0.58, 0.59, 0.61], skin: [0.62, 0.63, 0.65] };
+const COL = { hot: [0.94, 0.47, 0.13], soft: [0.85, 0.62, 0.45], tense: [0.25, 0.62, 0.78], base: [0.58, 0.59, 0.61], skin: [0.62, 0.63, 0.65] };
 
 // Szene mit Körper und Geräten für eine Bewegung. Wird auch von Testseiten benutzt.
-export function buildScene(model, mo, { primary = [], secondary = [] } = {}) {
+export function buildScene(model, mo, { primary = [], secondary = [], brace = [] } = {}) {
   const { meta, bones, parts, rig } = model;
   mo = prepare(rig, mo, bones);
   const NB = bones.length;
@@ -111,7 +112,7 @@ vec3 hP(){ return position+(pOpen-position)*uG.x+(pFist-position)*uG.y; } vec3 h
   const uG = { L: { value: new T.Vector3() }, R: { value: new T.Vector3() } };
   const OFS = `void main(){ gl_FragColor=vec4(.16,.16,.17,1.); }`;
   const S = new T.Scene();
-  const hot = new Set(primary), soft = new Set(secondary);
+  const hot = new Set(primary), soft = new Set(secondary), tense = new Set(brace); // brace: zum Schutz anspannen
   const outlineMat = { skin: null, mus: null };
   const mkOutline = w => new T.ShaderMaterial({ vertexShader: OVS, fragmentShader: OFS, side: T.BackSide, uniforms: { uW: { value: w }, uB } });
   outlineMat.skin = mkOutline(2.5); outlineMat.mus = mkOutline(1.2);
@@ -134,7 +135,7 @@ vec3 hP(){ return position+(pOpen-position)*uG.x+(pFist-position)*uG.y; } vec3 h
       for (const mt of [a, b]) { const m = new T.Mesh(p.geo, mt); m.frustumCulled = false; S.add(m); handMats.push(mt); }
       continue;
     }
-    const key = p.g === 'skin' ? 'skin' : hot.has(p.g) ? 'hot' : soft.has(p.g) ? 'soft' : 'base';
+    const key = p.g === 'skin' ? 'skin' : hot.has(p.g) ? 'hot' : tense.has(p.g) ? 'tense' : soft.has(p.g) ? 'soft' : 'base';
     const off = /trapezius|deltoid/.test(p.name) ? -1 : /latissimus/.test(p.name) ? 1 : /rectus abdominis/.test(p.name) ? OFF_ABS : 0; // gerader Bauch liegt im Modell unter der Sehnenplatte der seitlichen Bauchmuskeln
     const m = new T.Mesh(p.geo, matFor(key, COL[key], off)); m.frustumCulled = false; S.add(m);
     if (!NO_OUTLINE.test(p.name)) { const o = new T.Mesh(p.geo, p.g === 'skin' ? outlineMat.skin : outlineMat.mus); o.frustumCulled = false; S.add(o); }
@@ -349,7 +350,7 @@ export async function mount3d(el, ex) {
   R.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   R.setClearColor(0x1c1c1e);
   stage.prepend(R.domElement);
-  const sc = buildScene(model, mo, ex);
+  const sc = buildScene(model, mo, { ...ex, brace: braceFor(ex).groups });
   const cam = new T.PerspectiveCamera(22, 1, 10, 40000);
   const view = makeView(sc.bounds(), mo);
   let az = view.az, el0 = view.el, speed = 0.5, playing = true, tt = 0, last = performance.now();

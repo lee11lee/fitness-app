@@ -136,4 +136,21 @@ export function safetyFor(ex) {
   const d = S[ex.id] || BY_MOTION[motionKey(ex)] || BY_PATTERN[ex.pattern] || GENERAL;
   return { tense: ex.tense || d[0], back: ex.back || d[1] };
 }
+// Muskelgruppen, die laut Angabe angespannt werden: im 3D-Modell blau. Gelesen aus dem Text, damit Bild und Anleitung
+// immer dasselbe sagen und es auch für Coach-Übungen stimmt. Sätze wie „Schultern locker lassen“ zählen nicht.
+const WORDS = [
+  [/bauch|rumpf|rippen/i, ['abs', 'obliques'], 'Bauch'],
+  [/gesäß(?! ins polster)|\bpo\b/i, ['glutes'], 'Gesäß'],
+  [/latissimus|achseln/i, ['lats'], 'Latissimus'],
+  [/schulterbl|schultern? .*(unten|hinten|ohr)/i, ['upperback'], 'Schulterblätter'],
+  [/rückenstrecker/i, ['lowerback'], 'Rückenstrecker'],
+  [/oberschenkel|quadrizeps/i, ['quads'], 'Oberschenkel'],
+  [/beinbeuger/i, ['hamstrings'], 'Beinbeuger'],
+  [/waden?\b/i, ['calves'], 'Waden'],
+];
+export function braceFor(ex) {
+  const txt = safetyFor(ex).tense.split(/(?<=[.!])\s+/).filter(s => !/locker|nichts/i.test(s)).join(' ');
+  const hit = WORDS.filter(([re]) => re.test(txt));
+  return { groups: hit.flatMap(h => h[1]), parts: hit.map(([, g, name]) => ({ name, groups: g })) };
+}
 export { S as SAFETY };
