@@ -304,6 +304,12 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .inputs label.f:nth-child(n+3) { border-top: 1px solid var(--hair); }
 .inputs input { border: 0; padding: 2px 0 0; font: 700 26px/1.1 var(--cond); color: var(--accent); }
 .modal .inputs input { font-size: 24px; }
+.last-time, .last-set { display: flex; align-items: center; gap: 8px; margin: 10px 0; padding: 8px 10px; border: 1px solid var(--hair); font-size: 14px; color: var(--ink-dim); }
+.last-time .pl { display: block; font: 600 10.5px/1.2 var(--semi); letter-spacing: .14em; text-transform: uppercase; margin-bottom: 4px; }
+.last-time span:not(.pl) { display: inline-block; margin-right: 10px; } .last-time .cur { color: var(--accent); font-weight: 600; }
+.last-time button, .last-set button { flex: none; padding: 8px 10px; font-size: 14px; }
+.hist { border-top: 1px solid var(--hair); padding: 10px 0; } .hist .up { color: var(--accent); font-weight: 600; }
+.hist-sets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .hist-sets button { font: 500 14px/1 'Barlow', sans-serif; text-transform: none; padding: 9px 10px; }
 .timer { font: 700 108px/0.9 var(--cond); text-align: center; font-variant-numeric: tabular-nums; margin: 12px 0 10px; color: var(--ink); }
 .progress { height: 3px; background: var(--hair); position: relative; margin-top: 10px; }
 .progress > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); transition: width .25s linear; }
@@ -375,7 +381,7 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: calc(100
 @media (prefers-reduced-motion: reduce) { .bm-view { transition: opacity .2s; transform: none !important; filter: none !important; } }
 
 /* Farbauswahl */
-.wo-ex .ex-imgs.anim img { max-height: 34vh; object-fit: cover; }
+.wo-ex .ex-imgs.anim img { max-height: 26vh; object-fit: cover; }
 
 /* 3D-Bewegung in der Übungsansicht */
 .m3d.off { display: none; }

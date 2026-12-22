@@ -15,6 +15,7 @@ import * as voice from './voice.js';
 import { fillPhotos } from './photos.js';
 import * as siri from './siri.js';
 import * as share from './share.js';
+import * as offline from './offline.js';
 import { search, sections } from './find.js';
 
 const $view = document.getElementById('view');
@@ -44,6 +45,9 @@ const favFirst = list => [...list.filter(e => isFav(e.id)), ...list.filter(e => 
 const decimal = t => Math.min(1000, Math.max(0, parseFloat(String(t ?? '').replace(',', '.')) || 0));
 // Einheit einer Wiederholungsangabe: „30 Sek“ und „45 s“ sind Sekunden, „30-40 m“ Meter
 const repsUnit = r => /\d\s*(s|sek)\b|sekunden/i.test(r) ? 'Sek.' : /\d\s*m\b|meter/i.test(r) ? 'm' : 'Wdh.';
+const dateDe = d => { const [y, m, t] = String(d).split('-'); return `${+t}.${+m}.${y === String(new Date().getFullYear()) ? '' : y.slice(2)}`; };
+// Ein gemachter Satz: „8 × 22,5 kg“, „30 Sek.“
+const setTxt = l => `${l.reps || '–'}${l.unit ? ' ' + l.unit : ''}${Number(l.weight) ? ` × ${fmt(Number(l.weight))} kg` : l.unit ? '' : ' Wdh.'}`;
 const weightTxt = w => (Number(w) ? `${fmt(Number(w))} kg` : 'Körpergewicht');
 
 let tab = ['plan', 'library', 'balance', 'workout', 'chat'].find(t => t === location.hash.slice(1)) || 'plan';
@@ -84,6 +88,7 @@ function headerMeta() {
   return '';
 }
 function go(t) {
+  finished = null;
   if (t !== 'chat') voice.cancel();
   tab = t; history.replaceState(null, '', '#' + t); render();
   if (t === 'chat') chatDown(); else window.scrollTo(0, 0);
@@ -102,7 +107,7 @@ function renderPlan() {
   const tk = todayKey();
   const favs = s.favs.map(exById).filter(Boolean);
   const empty = !DAYS.some(d => s.days[d.key].items.length);
-  $view.innerHTML = (empty ? `<div class="intro"><div class="lead">Plan ist noch leer</div>Füge an einem Tag Übungen mit „+ Übung" hinzu, sammle zuerst Favoriten unter „Übungen" oder lass dir vom Coach einen Plan vorschlagen.</div>` : '') + (favs.length ? `<span class="section-label">Favoriten · ${favs.length}</span>
+  $view.innerHTML = backupHtml() + (empty ? `<div class="intro"><div class="lead">Plan ist noch leer</div>Füge an einem Tag Übungen mit „+ Übung" hinzu, sammle zuerst Favoriten unter „Übungen" oder lass dir vom Coach einen Plan vorschlagen.</div>` : '') + (favs.length ? `<span class="section-label">Favoriten · ${favs.length}</span>
       <div class="fav-strip">${favs.map(e => `<div data-action="detail" data-id="${e.id}"><img src="${thumb(e)}" alt=""><span>${esc(e.name)}</span></div>`).join('')}</div>` : '') + `<span class="section-label">Woche</span>` + DAYS.map(d => {
     const day = s.days[d.key];
     const items = day.items.map((it, i) => {
@@ -138,6 +143,13 @@ function renderPlan() {
     ${DAYS.some(d => s.days[d.key].items.length) ? '<button class="ghost small danger" data-action="clear-plan">Plan leeren</button>' : ''}`;
 }
 
+function backupHtml() {
+  if (session || !store.backupDue()) return '';
+  const last = get().settings.lastBackup, days = Math.floor((Date.now() - Date.parse(last)) / 864e5);
+  return `<div class="intro"><div class="lead">${last ? `Letzte Sicherung vor ${days} Tagen` : 'Noch keine Sicherung'}</div>Plan und Verlauf liegen nur auf diesem Gerät. Löschst du die App, sind sie weg.
+    <div class="btn-row"><button data-action="backup-later">Später</button><button class="primary" data-action="export">Jetzt sichern</button></div></div>`;
+}
+
 function editItemModal(dayKey, itemUid) {
   const it = get().days[dayKey].items.find(x => x.uid === itemUid);
   const ex = exById(it.exId);
@@ -151,7 +163,7 @@ function editItemModal(dayKey, itemUid) {
       <label class="f"><span>Gewicht (kg, 0 = Körpergewicht)</span><input id="f-weight" inputmode="decimal" autocomplete="off" value="${fmt(Number(it.weight))}"></label>
       <label class="f"><span>Pause (Sek.)</span><input id="f-rest" type="number" inputmode="numeric" step="15" value="${esc(it.rest)}"></label>
     </div>
-    ${last ? `<p class="muted small">Zuletzt: ${esc(last.reps)} ${esc(last.unit || repsUnit(it.reps))} mit ${weightTxt(last.weight)} am ${esc(last.date)}</p>` : ''}
+    ${last ? `<p class="muted small">Zuletzt: ${esc(last.reps)} ${esc(last.unit || repsUnit(it.reps))} mit ${weightTxt(last.weight)} am ${dateDe(last.date)}</p>` : ''}
     <label class="f"><span>Notiz</span><input id="f-note" value="${esc(it.note)}" placeholder="z. B. Tempo 3-1-1, Sitzhöhe 4"></label>
     <button class="primary big" style="margin-top:12px" data-action="save-item" data-day="${dayKey}" data-uid="${itemUid}">Speichern</button>
     <div class="btn-row">
@@ -333,6 +345,7 @@ function detailModal(id) {
       <button data-action="fav" data-id="${ex.id}" data-detail="1">${isFav(ex.id) ? '★ Favorit' : '☆ Favorit'}</button>
       <a class="btn yt" href="${esc(vid || youtubeSearchUrl(ex))}" target="_blank" rel="noopener">YouTube${vid ? '' : ' (Suche)'}</a>
       <button data-action="speak" data-id="${ex.id}">Anhören</button>
+      ${store.history(ex.id).length ? `<button class="wide" data-action="history" data-id="${ex.id}">Verlauf · ${store.history(ex.id).length} × trainiert</button>` : ''}
     </div>
     ${!vId && videos.isSearching(ex.id) ? '<p class="note" data-video-wait>Suche passendes Video …</p>' : ''}
     ${vId ? `<div class="video"><div data-yt="${vId}"></div></div>
@@ -537,6 +550,7 @@ function renderWorkout() {
         <div class="progress"><i id="rest-bar" style="width:0%"></i></div>
         <p class="muted" style="text-align:center">${nextInfo}</p>
         <div class="btn-row"><button data-action="rest-add">+30 s</button><button class="primary" data-action="rest-skip">Weiter</button></div>
+        ${lastSetHtml()}
       ` : `
         <div class="facts target">
           <div class="fill"><div class="pl">Satz</div><div class="pv big">${session.set}<span class="unit"> / ${esc(it.sets)}</span></div></div>
@@ -544,12 +558,14 @@ function renderWorkout() {
           <div><div class="pl">Gewicht</div>${Number(prevWeight) ? `<div class="pv big">${fmt(Number(prevWeight))}<span class="unit"> kg</span></div>` : '<div class="pv">Körper&shy;gewicht</div>'}</div>
         </div>
         ${it.note ? `<p class="muted small">${esc(it.note)}</p>` : ''}
+        ${lastTimeHtml(ex.id)}
         <div class="inputs">
           <label class="f"><span>Geschafft (${repsUnit(it.reps)})</span><input id="wo-reps" inputmode="numeric" value="${firstNumber(it.reps)}"></label>
           <label class="f"><span>Gewicht (kg)</span><input id="wo-weight" inputmode="decimal" autocomplete="off" value="${fmt(decimal(prevWeight))}"></label>
         </div>
         <button class="big primary" data-action="set-done">Satz fertig</button>
         <button class="ghost small" id="siri-state" data-action="siri">${siriStatus()}</button>
+        ${lastSetHtml()}
         <div class="btn-row">
           <button data-action="speak" data-id="${ex.id}">Anleitung</button>
           <a class="btn yt" href="${esc(videoLink(ex) || youtubeSearchUrl(ex))}" target="_blank" rel="noopener">Video</a>
@@ -558,8 +574,72 @@ function renderWorkout() {
   tickRest();
 }
 
+// Was beim letzten Training dieser Übung geschafft wurde. „Übernehmen“ trägt den gleichen Satz von damals ein.
+function lastTimeHtml(exId) {
+  const last = store.lastTime(exId);
+  if (!last) return '';
+  const same = last.sets[Math.min(session.set, last.sets.length) - 1];
+  return `<div class="last-time"><div class="grow" data-action="history" data-id="${exId}"><span class="pl">Letztes Mal · ${dateDe(last.date)}</span>${last.sets.map(l => `<span class="${l === same ? 'cur' : ''}">${esc(setTxt(l))}</span>`).join(' ')}</div>
+    <button data-action="take-last" data-id="${same.id}">Übernehmen</button></div>`;
+}
+// Zuletzt abgehakter Satz dieses Trainings, zum Korrigieren oder Zurücknehmen
+let finished = null; // eben beendetes Training, falls der letzte Satz ein Versehen war
+function lastSet() {
+  const s = session || finished, l = get().log.at(-1);
+  return s && l && l.day === s.day && setsToday().includes(l) ? l : null;
+}
+function lastSetHtml() {
+  const l = lastSet();
+  if (!l) return '';
+  return `<div class="last-set"><span class="grow">Zuletzt: ${esc(exById(l.exId)?.name || '')}, Satz&nbsp;${esc(l.set)}<br><b>${esc(setTxt(l))}</b></span>
+    <button data-action="edit-set" data-id="${l.id}">Ändern</button><button data-action="undo-set" data-id="${l.id}">Rückgängig</button></div>`;
+}
+function historyModal(exId) {
+  const ex = exById(exId), days = store.history(exId);
+  const all = days.flatMap(d => d.sets), top = Math.max(0, ...all.map(l => Number(l.weight) || 0));
+  // Bestwert: höchstes Gewicht, ohne Gewicht die meisten Wiederholungen oder Sekunden
+  const best = l => (top ? Number(l.weight) || 0 : parseFloat(l.reps) || 0);
+  const max = Math.max(0, ...all.map(best)), unit = all.at(0)?.unit || 'Wdh.';
+  const dayBest = d => Math.max(...d.sets.map(best));
+  openModal('Verlauf', `<div class="lead">${esc(ex?.name || 'Übung')}</div>
+    ${days.length ? `<div class="facts"><div class="fill"><div class="pl">Bestwert</div><div class="pv big">${fmt(max)}<span class="unit"> ${top ? 'kg' : esc(unit)}</span></div></div>
+      <div><div class="pl">Trainings</div><div class="pv big">${days.length}</div></div><div><div class="pl">Sätze</div><div class="pv big">${all.length}</div></div></div>
+    <p class="note">Tippe auf einen Satz, um ihn zu ändern oder zu löschen.</p>
+    ${days.slice(0, 60).map((d, i) => {
+      const diff = days[i + 1] ? dayBest(d) - dayBest(days[i + 1]) : 0;
+      return `<div class="hist"><div class="row"><b class="grow">${dateDe(d.date)}</b>${diff ? `<span class="${diff > 0 ? 'up' : 'muted'}">${diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))} ${top ? 'kg' : esc(unit)}</span>` : ''}</div>
+        <div class="hist-sets">${d.sets.map(l => `<button data-action="edit-set" data-id="${l.id}" data-back="1">${esc(setTxt(l))}</button>`).join('')}</div></div>`;
+    }).join('')}` : '<p class="empty">Noch keine Sätze.</p>'}`);
+}
+function editSetModal(id, back) {
+  const l = get().log.find(x => x.id === id);
+  if (!l) return;
+  openModal('Satz ändern', `<div class="lead">${esc(exById(l.exId)?.name || 'Übung')}</div><p class="muted small">${dateDe(l.date)} · Satz ${esc(l.set)}</p>
+    <div class="inputs"><label class="f"><span>Geschafft (${esc(l.unit || 'Wdh.')})</span><input id="e-reps" inputmode="numeric" autocomplete="off" value="${esc(l.reps)}"></label>
+      <label class="f"><span>Gewicht (kg)</span><input id="e-weight" inputmode="decimal" autocomplete="off" value="${fmt(Number(l.weight))}"></label></div>
+    <button class="primary big" data-action="save-set" data-id="${l.id}" data-back="${back ? 1 : ''}">Speichern</button>
+    <div class="btn-row"><button class="danger" data-action="undo-set" data-id="${l.id}" data-back="${back ? 1 : ''}">Satz löschen</button></div>`);
+}
+// Nimmt einen Satz zurück. War es der letzte im laufenden (oder eben beendeten) Training, geht es genau dort weiter.
+function undoSet(id) {
+  const l = get().log.find(x => x.id === id);
+  if (!l) return;
+  const wasLast = lastSet() === l;
+  update(s => { s.log = s.log.filter(x => x.id !== id); });
+  if (wasLast && !session) { session = finished; finished = null; audio.keepAwake(true); }
+  if (session?.day !== l.day) return;
+  const items = get().days[session.day].items, i = items.findIndex(it => it.uid === l.uid && it.exId === l.exId);
+  if (i < 0 || (!wasLast && (i !== session.idx || session.repeat))) return;
+  audio.stopRestAudio(); audio.stopSpeaking();
+  session.restEnd = 0;
+  openExercise(i);
+  if (wasLast) session.set = Math.min(l.set, Number(items[i].sets));
+  persistSession();
+}
+
 // Setzt beim nächsten offenen Satz von heute fort. restart = bewusst von vorne.
 async function startWorkout(dayKey, restart = false) {
+  finished = null;
   audio.unlock(); // im Tap-Handler, damit iOS Audio erlaubt
   if (restart || session?.day !== dayKey) {
     const p = dayProgress(dayKey);
@@ -661,7 +741,7 @@ function setDone(at = Date.now()) {
   const field = document.getElementById('wo-weight');
   const weight = field ? decimal(field.value) : Number(session.weights[it.uid] ?? it.weight);
   session.weights[it.uid] = weight;
-  update(s => s.log.push({ date: today(), day: session.day, uid: it.uid, exId: it.exId, set: session.set, reps, weight, ...(repsUnit(it.reps) !== 'Wdh.' && { unit: repsUnit(it.reps) }) }));
+  update(s => s.log.push({ id: uid(), date: today(), day: session.day, uid: it.uid, exId: it.exId, set: session.set, reps, weight, ...(repsUnit(it.reps) !== 'Wdh.' && { unit: repsUnit(it.reps) }) }));
   const lastSet = session.set >= it.sets;
   const lastEx = nextOpen(session.idx) < 0;
   if (lastSet && lastEx) return finishWorkout();
@@ -749,14 +829,17 @@ function siriModal() {
 
 function finishWorkout() {
   if (tab !== 'workout') go('workout');
-  const day = get().days[session.day];
-  const n = setsToday().length;
+  finished = session;
   session = null; persistSession();
   audio.stopRestAudio(); audio.keepAwake(false);
   audio.speak('Training geschafft. Stark!');
+  finishView();
+}
+function finishView() {
+  const day = get().days[finished.day], n = setsToday().length;
   $meta.textContent = headerMeta();
   $view.innerHTML = `<div class="empty"><span class="section-label">Training geschafft</span><div class="done-n">${n}</div><div class="label dim" style="margin:6px 0 18px">Sätze heute</div><h2 style="margin:0 0 18px">${esc(day.title)}</h2>
-    <button class="primary big" data-action="go" data-tab="plan">Zum Plan</button></div>`;
+    <button class="primary big" data-action="go" data-tab="plan">Zum Plan</button></div>${lastSetHtml()}`;
 }
 
 // ---------------------------------------------------------------- Chat
@@ -890,6 +973,14 @@ function quotaText(list) {
   const state = r => ({ ok: 'frei', day: 'Tageslimit erreicht', minute: 'zu viele Anfragen pro Minute', none: 'im kostenlosen Kontingent nicht enthalten' }[r.state] || r.text);
   return `<p><b>${head}</b></p><p class="muted">${list.map(r => `${/lite/.test(r.model) ? 'Flash Lite' : 'Flash'}: ${esc(state(r))}`).join('<br>')}</p>`;
 }
+function offlineHtml() {
+  const st = offline.state(APP_VERSION), p = offline.progress();
+  const text = { none: 'Dieser Browser kann nichts vorab laden.', done: 'Alle Bilder und das 3D-Modell sind auf dem Gerät. Nur Videos und der Coach brauchen Internet.',
+    run: `Lädt Bilder und 3D-Modell${p?.total ? ` … ${p.done} von ${p.total}` : ' …'}`, failed: 'Es fehlen noch Bilder. Die App versucht es beim nächsten Start wieder.',
+    open: 'Bilder und 3D-Modell (rund 9 MB) lädt die App nach dem Start von selbst.' }[st];
+  return `<p class="muted small">${text}</p>${st === 'failed' || st === 'open' ? '<button style="width:100%" data-action="offline-load">Jetzt laden</button>' : ''}`;
+}
+offline.onProgress(() => { const b = document.getElementById('offline-box'); if (b) b.innerHTML = offlineHtml(); });
 function settingsModal() {
   const s = get();
   openModal('Einstellungen', `
@@ -936,6 +1027,9 @@ function settingsModal() {
 
     <h3>Eigene Übungen an Claude schicken</h3>
     ${shareHtml()}
+
+    <h3>Ohne Internet</h3>
+    <div id="offline-box">${offlineHtml()}</div>
 
     <h3>Sicherung</h3>
     <p class="muted small">Plan, Favoriten, eigene Übungen, Videos, Verlauf und Chat liegen nur in diesem Browser. ${s.settings.lastBackup ? `Letzte Sicherung: <b>${new Date(s.settings.lastBackup).toLocaleDateString('de-DE')}</b>.` : '<b>Noch keine Sicherung.</b>'}</p>
@@ -1169,6 +1263,31 @@ document.addEventListener('click', e => {
     case 'ask-coach': go('chat'); if (chat.hasKey() && !chat.displayMessages().length) sendChat('Macht mein Plan Sinn für einen guten Ganzkörperausgleich? Was fehlt oder ist zu viel?'); break;
     // Training
     case 'set-done': setDone(); break;
+    case 'history': historyModal(d.id); break;
+    case 'edit-set': editSetModal(d.id, d.back); break;
+    case 'save-set': {
+      const l = get().log.find(x => x.id === d.id);
+      if (!l) break;
+      const reps = v('e-reps').trim().slice(0, 40), weight = decimal(v('e-weight'));
+      if (session && lastSet() === l) session.weights[l.uid] = weight; // nächster Satz startet mit dem richtigen Gewicht
+      update(() => Object.assign(l, { reps, weight }));
+      if (session) persistSession();
+      afterSetEdit(l.exId, d.back); toast('Geändert');
+      break;
+    }
+    case 'undo-set': {
+      const l = get().log.find(x => x.id === d.id);
+      if (!l || (d.back && !confirm('Diesen Satz löschen?'))) break;
+      undoSet(d.id); afterSetEdit(l.exId, d.back); toast('Satz zurückgenommen');
+      break;
+    }
+    case 'take-last': {
+      const l = get().log.find(x => x.id === d.id);
+      if (l) { document.getElementById('wo-reps').value = l.reps; document.getElementById('wo-weight').value = fmt(Number(l.weight)); }
+      break;
+    }
+    case 'backup-later': store.backupLater(); render(); break;
+    case 'offline-load': offline.preload(APP_VERSION); break;
     case 'rest-skip': if (session?.restEnd) endRest(true); break;
     case 'rest-add': if (!session?.restEnd) break; session.restEnd += 30000; session.restTotal += 30; audio.startRestAudio(Math.ceil((session.restEnd - Date.now()) / 1000)); persistSession(); tickRest(); break;
     case 'wo-next': if (!syncSession()) { renderWorkout(); break; } audio.stopRestAudio(); session.restEnd = 0; if (session.idx < get().days[session.day].items.length - 1) { openExercise(session.idx + 1); persistSession(); renderWorkout(); announce(true); } else finishWorkout(); break;
@@ -1214,6 +1333,12 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $modal.firstChild) closeModal(); });
+// Nach dem Ändern eines Satzes: zurück zum Verlauf oder zur Seite darunter
+function afterSetEdit(exId, back) {
+  if (!back && $modal.firstChild) closeModal();
+  if (tab === 'workout' && finished && !session) finishView(); else render();
+  if (back) historyModal(exId);
+}
 // Übungen, für die es noch keine 3D-Bewegung gibt, als Text mit allem, was man zum Nachbauen braucht.
 function no3d() { return allExercises().filter(ex => !motionFor(ex)); }
 function no3dText() {
@@ -1269,8 +1394,8 @@ async function shareFile(name, json) {
   return true;
 }
 async function exportBackup() {
-  const json = JSON.stringify(store.makeBackup(APP_VERSION, c('b-keys')), null, 2);
-  if (await shareFile(`fitness-sicherung-${today()}.json`, json)) { store.markBackup(); toast('Gesichert'); }
+  const json = JSON.stringify(store.makeBackup(APP_VERSION, !!document.getElementById('b-keys')?.checked), null, 2);
+  if (await shareFile(`fitness-sicherung-${today()}.json`, json)) { store.markBackup(); toast('Gesichert'); if (tab === 'plan') render(); }
 }
 
 function saveSettings() {
@@ -1309,7 +1434,7 @@ async function forceReload() {
   toast('Lade neu…');
   try {
     if ('serviceWorker' in navigator) await (await navigator.serviceWorker.getRegistration())?.unregister();
-    if ('caches' in window) for (const k of await caches.keys()) if (k.startsWith('training-')) await caches.delete(k); // unter lee11lee.github.io liegen auch andere Apps
+    if ('caches' in window) for (const k of await caches.keys()) if (k.startsWith('training-') && k !== 'training-media') await caches.delete(k); // unter lee11lee.github.io liegen auch andere Apps
     const files = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest',
       ...[...document.querySelectorAll('script[type=module][src]')].map(s => s.getAttribute('src')),
       ...performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(location.origin) && /\.(js|css)(\?|$)/.test(u))];
@@ -1344,3 +1469,6 @@ navigator.storage?.persist?.().catch(() => { }); // bittet den Browser, die Date
 render();
 if (tab === 'chat') { chatDown(); document.fonts?.ready.then(chatDown); }
 setTimeout(autoPhotos, 3000);
+const loadOffline = () => { if (offline.state(APP_VERSION) !== 'done') offline.preload(APP_VERSION); };
+setTimeout(loadOffline, 6000);
+window.addEventListener('online', () => setTimeout(loadOffline, 3000));
