@@ -27,7 +27,7 @@ function defaultState() {
     videos: {},            // exId -> eigener YouTube-Link
     log: [],               // { date, day, uid, exId, set, reps, weight } (day/uid erst ab v1.22.0)
     spoken: {},            // 'YYYY-MM-DD' -> [exId] (Audio-Intro schon gehört)
-    profile: { goal: 'Muskelaufbau und allgemeine Fitness', level: 'Einsteiger bis Mittel', equipment: 'Fitnessstudio', limits: '' },
+    profile: { goal: 'Muskelaufbau und allgemeine Fitness', level: 'Einsteiger bis Mittel', equipment: 'Fitnessstudio', target: '', days: '', minutes: '', age: '', sex: '', height: '', weight: '', work: '', pains: '', limits: '' }, // Auswahl in js/profile.js
     settings: { provider: 'gemini', apiKey: '', geminiKey: '', geminiModel: 'gemini-flash-latest', geminiVoice: 'Kore', audioIntro: true, bgTimer: true, wakeLock: true, welcomed: false },
     chat: [],
     gchat: [],

@@ -84,7 +84,7 @@ button, .btn { font: 600 15px/1.1 var(--cond); letter-spacing: .03em; text-trans
 /* Drück-Feedback: kurz in der Akzentfarbe einfärben (.pressed hält es nach dem Loslassen kurz sichtbar). */
 button:active, .btn:active, button.pressed, .btn.pressed { background: var(--accent); border-color: var(--accent); color: var(--on-accent); transform: scale(.97); }
 button.primary:active, button.primary.pressed { background: var(--ink); border-color: var(--ink); color: var(--on-accent); opacity: 1; }
-.lib-item.pressed, .ex-row.pressed, .fav-strip > div.pressed { background: var(--accent-soft); }
+.lib-item.pressed, .ex-row.pressed { background: var(--accent-soft); }
 nav.tabs button.pressed, nav.tabs button:active { background: var(--accent-soft); color: var(--ink); transform: none; }
 button, .btn { transition: transform .08s ease, background-color .08s ease; }
 #speak-stop { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + var(--safe-b) - var(--gap-b)); z-index: 60; background: var(--accent); border-color: var(--accent); color: var(--on-accent); padding: 14px 22px; font-size: 18px; }
@@ -179,11 +179,6 @@ details[open] summary::after { content: " –"; }
 .ex-row .meta { font-size: 12.5px; color: var(--ink-dim); margin-top: 1px; }
 .ex-row .meta .n { color: var(--accent); font-weight: 600; }
 .ex-row button.ghost { color: var(--ink-faint); font-size: 18px; }
-.fav-strip { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px 12px; padding: 0 16px; scrollbar-width: none; }
-.fav-strip::-webkit-scrollbar { display: none; }
-.fav-strip > div { flex: none; width: 88px; cursor: pointer; border: 1px solid var(--hair); background: var(--surface); }
-.fav-strip img { width: 100%; height: 58px; object-fit: cover; display: block; }
-.fav-strip span { display: block; padding: 5px 6px 6px; font: 600 12.5px/1.1 var(--cond); text-transform: uppercase; }
 
 /* Übungen */
 .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 6px; }
@@ -324,6 +319,7 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .plan-foot { display: flex; flex-wrap: wrap; gap: 6px; } .plan-foot button { flex: 1 1 auto; }
 .plans button b { display: block; } .plans small { display: block; margin-top: 3px; font: 400 13px/1.3 'Barlow', sans-serif; text-transform: none; letter-spacing: 0; color: var(--ink-dim); }
 #inst-btn[hidden] { display: none; }
+.profile .own { margin: -3px 0 9px; } .profile .own[hidden] { display: none; }
 /* Wegwischen */
 .day { overflow-x: clip; }
 [data-swipe] { position: relative; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
