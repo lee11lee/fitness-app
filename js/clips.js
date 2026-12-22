@@ -16,4 +16,12 @@ export const CLIPS = {
   'c2Q17FVxYbE': [0, 8], 'fURsHPHgssI': [23, 36], 'wR1xbyd8VI8': [24, 32], 'sHeLHRd_nCs': [54, 66], '3MKmYlhxgOo': [29, 37],
   'zC3nLlEvin4': [76, 90], 'IBGvZUzoQiQ': [36, 58], 'JEpN7tk0T8c': [155, 166], '0XVbn86Btj0': [352, 370], 'JXztA3fLp50': [7, 16],
   'YgIf-8yklUA': [30, 43],
+  // Zweite Lieferung vom 22.12.2026, vor allem Yoga und Surf
+  'NFZ_KomXVB8': [36, 47], 'jFK8FOiLa_M': [70, 83], 'VBobkldqqvk': [43, 68], 'LSkyinhmA8k': [39, 48], 'UXUGfiNL1lI': [64, 74],
+  'TxNvQqcEV48': [20, 34], 'XU0wJ0OTopU': [39, 54], 'kH12QrSGedM': [3, 28], '1Y0YjXS9sKI': [16, 32], 'kkGY3xBnaGc': [29, 52],
+  'pJhevMZfOHA': [157, 166], 'S6gB0QHbWFE': [36, 50], '_u3NOB8pZf8': [13, 30], 'YBGtKQgExZo': [43, 53], 'oNNVpM8sJvc': [43, 59],
+  'lqCqETr7Q0g': [12, 26], 'goN4rWbQUn4': [15, 40], 'xwGv90wpgKU': [18, 26], 'XUcAuYd7VU0': [30, 55], '8KsyQvwi85Q': [79, 94],
+  '8q7GxnIFsQo': [69, 81], 'DsuQQMzFU-4': [43, 63], '1PJL_3WqWwk': [166, 183], 'u5vmOYplovM': [220, 237], 'QdGTI4Lshg4': [0, 31],
+  'vQ7Sc7kFA7E': [242, 256], 'X4P7z_Kgmu8': [4, 12], 'Zfr6wizR8rs': [366, 378], 'IJDOoVyVjhc': [15, 25], 'Gkh7ZF_lcGw': [8, 23],
+  'CQk4MHY2_Tc': [16, 24],
 };
