@@ -198,7 +198,7 @@ vec3 hP(){ return position+(pOpen-position)*uG.x+(pFist-position)*uG.y; } vec3 h
   return { scene: S, pose, bounds, dispose: () => disposables.forEach(d => d.dispose()) };
 }
 
-// Geräte: Langhantel, Kurzhanteln, Kettlebell, Bauchroller, Bank/Kasten, Stange, Kabelzug, Band
+// Geräte: Langhantel, Kurzhanteln, Kettlebell, Bank/Kasten, Stange, Kabelzug, Band
 function makeProps(S, list, rig) {
   const mat = c => new T.ShaderMaterial({ vertexShader: PVS, fragmentShader: FS, uniforms: { uCol: { value: new T.Color(...c) } } });
   const steel = mat([0.635, 0.616, 0.584]), dark = mat([0.412, 0.404, 0.416]), pad = mat([0.412, 0.404, 0.416]), band = mat([0.784, 0.643, 0.408]);
@@ -267,13 +267,6 @@ function makeProps(S, list, rig) {
           [1, -1].forEach((s, i) => seg(e[i], c.clone().addScaledVector(ax, s * 70), c.clone().addScaledVector(ax, s * 140), p.r || 55));
         });
       }
-    } else if (p.k === 'wheel') { // Bauchroller: Rad zwischen den Händen
-      const w = add(cylG, dark), h = add(cylG, steel);
-      ups.push(sol => {
-        const a = sol.hands.L, b = sol.hands.R, d = a.clone().sub(b).normalize(), c = a.clone().add(b).multiplyScalar(0.5);
-        seg(w, c.clone().addScaledVector(d, -28), c.clone().addScaledVector(d, 28), p.r || 95);
-        seg(h, a.clone().addScaledVector(d, 55), b.clone().addScaledVector(d, -55), 14);
-      });
     } else if (p.k === 'kettlebell') { // Kettlebell mit beiden Händen (oder einer)
       const bell = add(sphG, dark), hd = add(cylG, steel);
       ups.push(sol => {
@@ -281,12 +274,10 @@ function makeProps(S, list, rig) {
         const c = hs.reduce((a, v) => a.add(v), new T.Vector3()).multiplyScalar(1 / hs.length);
         const el = new T.Vector3(...(p.side === 'R' ? [-rig.J.el.x, rig.J.el.y, rig.J.el.z] : [rig.J.el.x, rig.J.el.y, rig.J.el.z])).applyMatrix4(sol.M[`fore_${p.side || 'L'}`]);
         const dn = c.clone().sub(el).normalize();
-        if (p.rack) bell.position.copy(c).addScaledVector(new T.Vector3(0, 1, 0).transformDirection(sol.M[`hand_${p.side || 'L'}`]), 95).addScaledVector(dn, -45); // über Kopf: Kugel liegt hinten am Unterarm
-        else bell.position.copy(c).addScaledVector(dn, 150);
-        bell.scale.setScalar(p.r || 105); bell.visible = true;
+        bell.position.copy(c).addScaledVector(dn, 150); bell.scale.setScalar(p.r || 105); bell.visible = true;
         const ax = handAxis(sol, p.side || 'L'); seg(hd, c.clone().addScaledVector(ax, -70), c.clone().addScaledVector(ax, 70), 12);
       });
-    } else if (p.k === 'cable') { // Kabelzug: Seil vom Umlenkpunkt; mode 'bar' (Stange), 'mid' (Griff zwischen den Händen), 'rope' (Seil), 'grip' (ein Griff, mit side), sonst je Hand
+    } else if (p.k === 'cable') { // Kabelzug: Seil vom Umlenkpunkt; mode 'bar' (Stange), 'mid' (Griff zwischen den Händen), 'rope' (Seil), sonst je Hand
       const sides = p.side ? [p.side] : ['L', 'R'];
       const line = add(cylG, steel), l2 = add(cylG, steel), handle = add(cylG, dark), r1 = add(cylG, dark), r2 = add(cylG, dark);
       const an = V(p.anchor);
@@ -304,10 +295,7 @@ function makeProps(S, list, rig) {
         } else if (p.mode === 'mid') {
           seg(line, an, mid, 3);
           if (hs.length === 2) { const d = hs[0].clone().sub(hs[1]); const l = d.length(); d.normalize(); seg(handle, mid.clone().addScaledVector(d, l / 2 + 50), mid.clone().addScaledVector(d, -l / 2 - 50), 13); }
-        } else {
-          seg(line, an, hs[0], 3); if (hs[1]) seg(l2, an, hs[1], 3);
-          if (p.mode === 'grip') { const ax = handAxis(sol, sides[0]); seg(handle, hs[0].clone().addScaledVector(ax, -62), hs[0].clone().addScaledVector(ax, 62), 14); }
-        }
+        } else { seg(line, an, hs[0], 3); if (hs[1]) seg(l2, an, hs[1], 3); }
       });
     } else if (p.k === 'band') { // Widerstandsband zwischen den Händen, von der linken Hand zu anchor oder von jeder Hand zu anchors [links, rechts]
       const m = add(cylG, band);

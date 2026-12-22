@@ -24,10 +24,6 @@ const S = {
   achilles_slow_straight: ['Bauch und Gesäß leicht anspannen, der Druck geht über den großen Zeh.', 'Aufrecht stehen, der Rücken bleibt gerade und ruhig.'],
   achilles_slow_bent: ['Bauch anspannen, Oberschenkel halten die Knie in der gleichen Beugung.', 'Oberkörper aufrecht, Rücken gerade, nicht nach vorn über die Knie hängen.'],
   achilles_eccentric: ['Bauch und Gesäß des Standbeins anspannen, damit das Becken gerade bleibt.', 'Aufrecht stehen und am Geländer sichern, der Rücken bleibt gerade.'],
-  front_squat: ['Tief in den Bauch einatmen und den Bauch rundum fest machen. Ellbogen hoch, Schulterblätter leicht auseinander, damit der obere Rücken die Stange trägt.', 'Oberkörper so aufrecht wie möglich, Rücken gerade. Sinken die Ellbogen oder wird der obere Rücken rund, Satz beenden.'],
-  nordic_curl: ['Gesäß und Bauch fest anspannen, bevor du dich absenkst.', 'Von den Knien bis zum Kopf eine Linie. Nicht in der Hüfte abknicken, kein Hohlkreuz.'],
-  copenhagen_plank: ['Bauch und Gesäß fest anspannen, dann den Innenschenkel des oberen Beins in die Bank drücken. Schulter vom Ohr wegdrücken.', 'Vom Kopf bis zum Fuß eine gerade Linie. Das Becken kippt nicht nach vorn oder hinten und hängt nicht durch.'],
-  tibialis_raise: ['Bauch und Gesäß leicht anspannen, Oberschenkel fest.', 'Rücken und Gesäß lehnen ruhig an der Wand.'],
   // Drücken
   bench_press: ['Schulterblätter nach hinten unten ziehen und so halten. Bauch und Gesäß fest, Füße drücken in den Boden.', 'Ein leichter natürlicher Bogen im Rücken ist richtig. Gesäß, oberer Rücken und Kopf bleiben auf der Bank.'],
   db_bench: ['Schulterblätter nach hinten unten ziehen, Bauch und Gesäß anspannen.', 'Gesäß, oberer Rücken und Kopf bleiben auf der Bank. Hanteln mit den Knien hoch- und zurücknehmen, nicht aus dem Rücken.'],
@@ -37,7 +33,6 @@ const S = {
   ohp: ['Vor dem Drücken Gesäß und Bauch fest anspannen und die Rippen unten halten.', 'Rücken gerade, nicht nach hinten lehnen. Entsteht ein Hohlkreuz, ist das Gewicht zu schwer.'],
   db_ohp: ['Bauch fest anspannen, Rippen unten halten, Schulterblätter leicht nach hinten unten.', 'Rücken und Gesäß bleiben an der Lehne. Der untere Rücken wölbt sich beim Drücken nicht nach vorn.'],
   lateral_raise: ['Bauch und Gesäß leicht anspannen, Schultern weg von den Ohren.', 'Rücken gerade und ruhig. Wenn du Schwung aus dem Rücken brauchst, ist das Gewicht zu schwer.'],
-  cable_fly: ['Bauch und Gesäß anspannen, Schulterblätter nach hinten unten ziehen und dort lassen.', 'Leichte Vorneigung aus der Hüfte mit geradem Rücken. Beim Öffnen nicht ins Hohlkreuz ziehen lassen.'],
   // Ziehen
   pullup: ['Zuerst die Schulterblätter nach unten ziehen, dann Bauch und Gesäß anspannen.', 'Körper bleibt eine Linie mit den Rippen unten, kein Hohlkreuz und kein Schwung. Das Kinn nicht nach vorn strecken.'],
   lat_pulldown: ['Schulterblätter nach unten ziehen, Bauch anspannen.', 'Leichte Rückneigung aus der Hüfte einnehmen und halten. Nicht beim Ziehen nach hinten werfen oder ins Hohlkreuz gehen.'],
@@ -47,8 +42,6 @@ const S = {
   inverted_row: ['Bauch und Gesäß fest anspannen, dann die Schulterblätter zusammenziehen.', 'Vom Kopf bis zur Ferse eine Linie, die Hüfte hängt nicht durch. Kinn bleibt leicht eingezogen.'],
   face_pull: ['Bauch und Gesäß anspannen, Schulterblätter nach hinten unten.', 'Aufrecht und stabil stehen, Rippen unten. Nicht nach hinten lehnen oder ins Hohlkreuz gehen.'],
   band_pull_apart: ['Bauch und Gesäß leicht anspannen, Schulterblätter zusammenziehen.', 'Rippen unten halten, Rücken gerade. Der Brustkorb schiebt sich beim Ziehen nicht nach vorn.'],
-  chinup: ['Zuerst die Schulterblätter nach unten ziehen, dann Bauch und Gesäß anspannen.', 'Rippen unten, Beine leicht vor dem Körper. Kein Hohlkreuz und kein Schwung, der Nacken bleibt lang.'],
-  reverse_fly: ['Bauch rundum fest, Gesäß und Beinbeuger halten die Hüfte. Schulterblätter weg von den Ohren.', 'Rücken gerade wie ein Brett, der Winkel ändert sich nicht. Nacken in Verlängerung, Blick zum Boden.'],
   // Arme
   db_curl: ['Bauch und Gesäß anspannen, Schultern hinten unten.', 'Rücken gerade und still. Wenn du dich nach hinten lehnst, ist das Gewicht zu schwer.'],
   hammer_curl: ['Bauch und Gesäß anspannen, Schultern hinten unten.', 'Rücken gerade und still, kein Schwung aus dem Kreuz.'],
@@ -61,12 +54,6 @@ const S = {
   pallof: ['Bauch rundum und Gesäß fest anspannen, bevor du nach vorn drückst.', 'Rücken gerade, Becken und Brustkorb bleiben nach vorn gerichtet und drehen nicht mit.'],
   hanging_leg_raise: ['Schultern aktiv nach unten ziehen und den Bauch anspannen, bevor die Beine steigen.', 'Becken einrollen, kein Hohlkreuz im Hang. Beine langsam ablassen, damit nichts am unteren Rücken reißt.'],
   farmers_walk: ['Bauch rundum fest, Schultern nach hinten unten, fest zugreifen.', 'Mit geradem Rücken aus den Beinen aufheben und abstellen. Beim Gehen groß bleiben, nicht zur Seite kippen.'],
-  ab_wheel: ['Bauch und Gesäß fest anspannen und das Becken leicht einrollen, bevor das Rad losrollt. Spannung bis zum Schluss halten.', 'Der untere Rücken darf nie durchhängen. Sobald er nachgibt oder ziept, kürzer rollen.'],
-  bird_dog: ['Bauch rundum anspannen, bevor sich Arm und Bein heben, dann das Gesäß des gestreckten Beins.', 'Rücken gerade wie eine Tischplatte. Bein nur so hoch, dass kein Hohlkreuz entsteht, das Becken kippt nicht.'],
-  turkish_getup: ['Bauch rundum fest, bevor du losrollst. Schulterblatt des Gewichtsarms nach hinten unten ziehen, Gesäß beim Heben der Hüfte und im Stand anspannen.', 'Über die Seite aufrollen statt gerade hochreißen. Ab dem Kniestand bleibt der Rücken gerade, Rippen unten, kein Hohlkreuz.'],
-  dead_hang: ['Schultern leicht nach unten ziehen, Bauch sanft anspannen.', 'Rippen unten, Beine leicht vor dem Körper, damit kein Hohlkreuz entsteht.'],
-  // Mobilität
-  open_book: ['Knie fest aufeinander drücken, Bauch leicht anspannen.', 'Die Drehung kommt aus der Brustwirbelsäule. Becken und unterer Rücken bleiben ruhig.'],
 
   // Yoga
   yoga_downdog: ['Hände fest in den Boden drücken, Bauch leicht anspannen, Oberschenkel anspannen.', 'Rücken lang und gerade. Wird er rund, die Knie beugen und das Becken nach oben schieben.'],
@@ -105,28 +92,27 @@ const S = {
 
 // Eigene und Coach-Übungen, die eine bekannte Bewegung haben (Schlüssel wie in motions3d-coach.js)
 const BY_MOTION = {
-  open_book: S.open_book,
+  open_book: ['Knie fest aufeinander drücken, Bauch leicht anspannen.', 'Die Drehung kommt aus der Brustwirbelsäule. Becken und unterer Rücken bleiben ruhig.'],
   clamshell: ['Seitliches Gesäß und Bauch anspannen.', 'Becken bleibt senkrecht übereinander und rollt nicht nach hinten, unterer Rücken ruhig.'],
   cat_cow: S.yoga_cat_cow,
-  bird_dog: S.bird_dog,
+  bird_dog: ['Bauch rundum anspannen, bevor sich Arm und Bein heben, dann das Gesäß des gestreckten Beins.', 'Rücken gerade wie eine Tischplatte. Bein nur so hoch, dass kein Hohlkreuz entsteht, das Becken kippt nicht.'],
   glute_bridge: ['Gesäß fest anspannen, Bauch dazu, Rippen unten.', 'Aus dem Gesäß heben, bis Rumpf und Oberschenkel eine Linie bilden. Kein Hohlkreuz.'],
   superman: ['Gesäß anspannen, bevor du abhebst, Bauch leicht dazu. Schulterblätter nach unten.', 'Lang werden statt hoch, wenige Zentimeter reichen. Nacken lang, Blick zum Boden. Bei Druck im Kreuz tiefer bleiben.'],
   hollow_hold: S.surf_hollow,
   hip_flexor_stretch: S.yoga_low_lunge,
-  nordic_curl: S.nordic_curl,
+  nordic_curl: ['Gesäß und Bauch fest anspannen, bevor du dich absenkst.', 'Von den Knien bis zum Kopf eine Linie. Nicht in der Hüfte abknicken, kein Hohlkreuz.'],
   knee_to_wall: ['Bauch leicht anspannen, Ferse aktiv in den Boden drücken.', 'Oberkörper aufrecht, Rücken gerade, nicht nach vorn einknicken.'],
   wall_sit: ['Bauch anspannen, Oberschenkel und Gesäß halten.', 'Der ganze Rücken bleibt flach an der Wand.'],
   wall_angel: ['Bauch anspannen und die Rippen unten halten, Schulterblätter nach unten.', 'Unterer Rücken bleibt nah an der Wand. Hebt er ab, die Arme weniger hoch führen.'],
-  tibialis_raise: S.tibialis_raise,
+  tibialis_raise: ['Bauch und Gesäß leicht anspannen, Oberschenkel fest.', 'Rücken und Gesäß lehnen ruhig an der Wand.'],
   chest_stretch: ['Bauch anspannen, Rippen unten, Schulterblatt nach hinten unten.', 'Körper dreht sich als Ganzes, kein Hohlkreuz.'],
   single_leg_rdl: S.surf_sl_rdl,
   cossack_squat: S.surf_cossack,
-  dead_hang: S.dead_hang,
+  dead_hang: ['Schultern leicht nach unten ziehen, Bauch sanft anspannen.', 'Rippen unten, Beine leicht vor dem Körper, damit kein Hohlkreuz entsteht.'],
   scap_pushup: S.surf_scap_pushup,
   seated_band_row: S.cable_row,
   band_face_pull: S.face_pull,
   band_pulldown: ['Bauch fest, Schulterblätter nach unten ziehen.', 'Rippen unten, Rücken gerade. Beim Zurückführen nicht ins Hohlkreuz ziehen lassen.'],
-  ...Object.fromEntries(['front_squat', 'copenhagen_plank', 'cable_fly', 'chinup', 'reverse_fly', 'ab_wheel', 'turkish_getup'].map(k => [k, S[k]])),
   band_row: ['Bauch und Gesäß anspannen, Schulterblätter nach hinten unten ziehen.', 'Aufrecht stehen, Rücken gerade, nicht nach hinten lehnen.'],
 };
 
@@ -161,7 +147,6 @@ const WORDS = [
   [/oberschenkel|quadrizeps/i, ['quads'], 'Oberschenkel'],
   [/beinbeuger/i, ['hamstrings'], 'Beinbeuger'],
   [/waden?\b/i, ['calves'], 'Waden'],
-  [/innenschenkel/i, ['adductors'], 'Innenschenkel'],
 ];
 export function braceFor(ex) {
   const txt = safetyFor(ex).tense.split(/(?<=[.!])\s+/).filter(s => !/locker|nichts/i.test(s)).join(' ');

@@ -156,15 +156,6 @@ export const ANATOMY = {
       function: 'Hebt ebenfalls die Ferse, überquert aber das Knie nicht. Mit gebeugtem Knie ist der Zwillingswadenmuskel erschlafft und der Schollenmuskel macht die Arbeit.',
     }],
   },
-  shin: {
-    front: ['calves'], back: [], needs: 'front',
-    parts: [{
-      name: 'Vorderer Schienbeinmuskel', latin: 'M. tibialis anterior',
-      origin: 'Obere Hälfte der Außenseite des Schienbeins und die Membran zwischen Schien- und Wadenbein.',
-      insertion: 'Innenseite des Fußes: inneres Keilbein und erster Mittelfußknochen.',
-      function: 'Zieht den Vorfuß nach oben und hebt den inneren Fußrand. Beim Gehen und Laufen bremst er den Fuß, wenn die Ferse aufsetzt. Gegenspieler der Waden.',
-    }],
-  },
   abs: {
     front: ['rectus_abdominis'], back: [], needs: 'front',
     parts: [{

@@ -2,7 +2,7 @@
 import { MUSCLES, PATTERNS, EXERCISES } from './exercises.js';
 import { DAYS, exById } from './store.js';
 
-// Richtwerte für harte Sätze pro Woche (Einsteiger bis Mittel). Nur diese Muskeln zählen in der Bewertung, das Schienbein nicht. Kleine Muskeln brauchen weniger direkte Arbeit.
+// Richtwerte für harte Sätze pro Woche (Einsteiger bis Mittel). Kleine Muskeln brauchen weniger direkte Arbeit.
 const TARGET = {
   chest: 8, lats: 8, upperback: 8, frontdelt: 4, sidedelt: 6, reardelt: 6, biceps: 6, triceps: 6, forearms: 2,
   quads: 8, hamstrings: 8, glutes: 8, adductors: 3, calves: 6, abs: 6, obliques: 4, lowerback: 3,
@@ -26,7 +26,7 @@ export function analyze(days) {
     }
   }
 
-  const muscles = Object.keys(TARGET).map(k => {
+  const muscles = Object.keys(MUSCLES).map(k => {
     const ratio = sets[k] / TARGET[k];
     const status = ratio < 0.4 ? 'missing' : ratio < 0.8 ? 'low' : ratio > 2.5 ? 'high' : 'ok';
     return { key: k, name: MUSCLES[k], sets: sets[k], target: TARGET[k], ratio, status };

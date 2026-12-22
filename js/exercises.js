@@ -1,5 +1,5 @@
 // Übungsdatenbank. Yoga und Surf stehen in exercises-flow.js, Körperspannung und Rücken je Übung in safety.js.
-// Bilder: free-exercise-db (Unlicense, public domain), https://github.com/yuhonas/free-exercise-db. Mit img '3d/…' aus dem 3D-Modell gerendert.
+// Bilder: free-exercise-db (Unlicense, public domain), https://github.com/yuhonas/free-exercise-db
 // Felder:
 //  pattern: Bewegungsmuster für den Balance-Check
 //  primary/secondary: Muskelgruppen (Schlüssel siehe MUSCLES)
@@ -23,7 +23,6 @@ export const MUSCLES = {
   glutes: 'Gesäß',
   adductors: 'Adduktoren (Innenschenkel)',
   calves: 'Waden',
-  shin: 'Schienbein (Tibialis)',
   abs: 'Gerader Bauch',
   obliques: 'Seitlicher Bauch',
   lowerback: 'Unterer Rücken',
@@ -98,23 +97,6 @@ export const EXERCISES = [
     cues: ['Gesäß bleibt im Polster.', 'Knie in Linie mit den Fußspitzen.', 'Oben Knie nie komplett durchstrecken.'],
     mistakes: ['Zu tief, sodass sich das Becken einrollt.', 'Knie oben überstrecken.', 'Mit den Händen auf die Knie drücken.'],
     audio: 'Beinpresse. Rücken und Gesäß fest ins Polster, Füße hüftbreit mittig auf der Plattform. Lass die Plattform kontrolliert ab, bis die Knie etwa im rechten Winkel sind. Achte darauf, dass dein Gesäß nicht abhebt und du oben die Knie nicht ganz durchdrückst.',
-  },
-  {
-    id: 'front_squat', name: 'Frontkniebeuge', en: 'barbell front squat', img: '3d/front_squat',
-    pattern: 'squat', primary: ['quads', 'glutes'], secondary: ['abs', 'upperback', 'adductors', 'lowerback'],
-    why: 'Die Stange liegt vorne, also muss der Oberkörper aufrechter bleiben als bei der Kniebeuge mit der Stange auf dem Rücken. Dadurch wandern die Knie weiter nach vorne und der Quadrizeps streckt das Knie über einen größeren Weg. Oberer Rücken und Bauch arbeiten hart, damit die Brust nicht einsinkt.',
-    equipment: 'Langhantel, Rack', level: 'Fortgeschritten',
-    defaults: { sets: 3, reps: '6-8', weight: 40, rest: 150 },
-    setup: 'Stange im Rack etwa auf Höhe der Achseln. Geh so nah heran, dass sie vorne auf den Schultern liegt, dicht am Hals. Hände knapp außerhalb der Schultern, die Finger liegen locker unter der Stange, Ellbogen zeigen nach vorne. Ausheben, zwei kleine Schritte zurück, Füße etwa schulterbreit, Fußspitzen leicht nach außen.',
-    steps: [
-      'Tief in den Bauch einatmen, Bauch fest machen und die Ellbogen hochschieben.',
-      'Knie und Hüfte gleichzeitig beugen und senkrecht nach unten gehen, als würdest du dich zwischen die Füße setzen.',
-      'So tief, wie Rücken und Fersen es sauber zulassen.',
-      'Über den ganzen Fuß hochdrücken, die Ellbogen führen nach oben.',
-    ],
-    cues: ['Die Schultern tragen die Stange, nicht die Hände.', 'Ellbogen bleiben hoch, besonders beim Hochkommen.', 'Knie folgen den Fußspitzen.', 'Tut das Handgelenk weh: nur zwei Finger unter der Stange oder Arme über Kreuz.'],
-    mistakes: ['Ellbogen sinken ab, die Stange rollt nach vorne.', 'Oberer Rücken wird rund.', 'Fersen heben ab.'],
-    audio: 'Frontkniebeuge. Die Stange liegt vorne auf den Schultern, Finger locker darunter, Ellbogen hoch. Atme in den Bauch, mach dich fest und geh senkrecht nach unten. Achte darauf, dass die Ellbogen oben bleiben und die Fersen am Boden.',
   },
   // ---------- BEINE: Hinge ----------
   {
@@ -302,56 +284,6 @@ export const EXERCISES = [
     mistakes: ['Wippen mit kurzer Bewegung.', 'Knie beugen und mit den Beinen schwingen.'],
     audio: 'Wadenheben. Fußballen auf der Stufe, Fersen frei. Lass die Fersen tief ab, halte kurz, und drück dich dann ganz nach oben auf die Zehenspitzen. Achte auf die volle Bewegung und eine kurze Pause unten, ohne zu federn.',
   },
-  {
-    id: 'nordic_curl', name: 'Nordic Curl', en: 'nordic hamstring curl', img: '3d/nordic_curl',
-    pattern: null, primary: ['hamstrings'], secondary: ['glutes', 'calves', 'abs'],
-    why: 'Die Beinbeuger ziehen vom Sitzbein zum Unterschenkel und bremsen hier das Strecken des Knies, während dein Körper nach vorne sinkt. Sie arbeiten also, während sie länger werden (exzentrisch). Genau so werden sie beim Sprinten belastet.',
-    equipment: 'Matte, Partner oder fester Halt für die Füße', level: 'Fortgeschritten',
-    defaults: { sets: 3, reps: '4-6', weight: 0, rest: 120 },
-    setup: 'Knie auf eine weiche Matte, hüftbreit. Die Fersen sind fest fixiert, zum Beispiel durch einen Partner oder unter einer schweren Langhantel. Oberkörper aufrecht, Hände vor der Brust bereit zum Abfangen.',
-    steps: [
-      'Gesäß und Bauch anspannen, sodass Knie, Hüfte und Schultern eine Linie bilden.',
-      'So langsam wie möglich nach vorne sinken und mit den Beinbeugern bremsen.',
-      'Wenn du es nicht mehr halten kannst, mit den Händen am Boden abfangen.',
-      'Mit den Händen abstoßen und mit Hilfe der Beinbeuger zurück in den Kniestand.',
-    ],
-    cues: ['3 bis 5 Sekunden für den Weg nach unten.', 'Hüfte bleibt gestreckt.', 'Leichter: nur den halben Weg oder mit einem Band vor der Brust.', 'Mit wenigen Wiederholungen anfangen, der Muskelkater ist stark.'],
-    mistakes: ['Hüfte knickt ab, der Po geht nach hinten.', 'Einfach fallen lassen statt bremsen.', 'Zu viele Sätze in der ersten Woche.'],
-    audio: 'Nordic Curl. Knie auf der Matte, Füße fest fixiert, Körper gerade. Spann Gesäß und Bauch an und sink so langsam wie möglich nach vorne. Achte darauf, dass die Hüfte gestreckt bleibt, und fang dich unten mit den Händen ab.',
-  },
-  {
-    id: 'copenhagen_plank', name: 'Copenhagen Plank', en: 'copenhagen plank', img: '3d/copenhagen_plank',
-    pattern: 'antirot', primary: ['adductors'], secondary: ['obliques', 'abs', 'glutes'],
-    why: 'Die Adduktoren ziehen vom Schambein und Sitzbein zur Innenseite des Oberschenkels und führen das Bein zur Mitte. Hier drückt das obere Bein in die Bank und trägt damit dein Becken. Die seitlichen Bauchmuskeln halten den Rumpf gerade.',
-    equipment: 'Bank', level: 'Mittel',
-    defaults: { sets: 2, reps: '15-25 Sek pro Seite', weight: 0, rest: 60 },
-    setup: 'Seitlich neben eine Bank legen, Ellbogen direkt unter der Schulter. Die Innenseite des oberen Fußes liegt auf der Bank, das untere Bein ist darunter.',
-    steps: [
-      'Bauch und Gesäß anspannen und das obere Bein in die Bank drücken.',
-      'Hüfte heben, bis Kopf, Hüfte und Füße eine Linie bilden. Das untere Bein geht mit nach oben.',
-      'Halten und ruhig weiteratmen.',
-      'Langsam absenken, dann die Seite wechseln.',
-    ],
-    cues: ['Leichter: das obere Knie statt des Fußes auf die Bank legen.', 'Hüfte zeigt nach vorne, nicht zur Decke.', 'Schulter vom Ohr wegdrücken.'],
-    mistakes: ['Hüfte hängt durch oder knickt nach hinten ab.', 'Zu früh mit gestrecktem Bein, obwohl es in der Leiste zieht.', 'Luft anhalten.'],
-    audio: 'Copenhagen Plank. Ellbogen unter der Schulter, der obere Fuß liegt innen auf der Bank. Drück das obere Bein in die Bank und heb die Hüfte, bis du eine Linie bildest. Achte darauf, dass die Hüfte nicht absinkt. Wenn es in der Leiste zieht, leg das Knie statt des Fußes auf die Bank.',
-  },
-  {
-    id: 'tibialis_raise', name: 'Tibialis Raise', en: 'tibialis raise', img: '3d/tibialis_raise', groups: ['strength', 'mobility'],
-    pattern: null, primary: ['shin'], secondary: [],
-    why: 'Der vordere Schienbeinmuskel zieht vom Schienbein zur Innenseite des Fußes und hebt den Vorfuß. Er ist der Gegenspieler der Waden und bremst bei jedem Schritt den Fuß ab, wenn die Ferse aufsetzt.',
-    equipment: 'Wand', level: 'Einsteiger',
-    defaults: { sets: 3, reps: '15-20', weight: 0, rest: 45 },
-    setup: 'Lehne dich mit Rücken und Gesäß an eine Wand. Die Füße stehen hüftbreit etwa 30 cm vor der Wand, Beine gestreckt.',
-    steps: [
-      'Zehen und Vorfuß so hoch wie möglich Richtung Schienbein ziehen, die Fersen bleiben am Boden.',
-      'Oben eine Sekunde halten.',
-      'Langsam absenken, bis der Fuß den Boden fast berührt.',
-    ],
-    cues: ['Knie bleiben gestreckt.', 'Schwerer: Füße weiter von der Wand weg.', 'Den Weg nach unten bremsen.'],
-    mistakes: ['Schwung aus der Hüfte.', 'Knie beugen mit.', 'Nur die Zehen heben statt den ganzen Vorfuß.'],
-    audio: 'Tibialis Raise. Lehn dich mit dem Rücken an die Wand, Füße etwa 30 Zentimeter davor. Zieh die Vorfüße so hoch wie möglich und lass sie langsam wieder ab. Achte darauf, dass Fersen am Boden und Knie gestreckt bleiben.',
-  },
   // ---------- REHA: Achillessehne (Verkalkung) ----------
   {
     id: 'achilles_iso', name: 'Achilles: Zehenstand halten', en: 'isometric calf raise hold achilles', img: 'Standing_Calf_Raises',
@@ -499,23 +431,6 @@ export const EXERCISES = [
     mistakes: ['Zu tief mit nach vorne rollenden Schultern.', 'Schultern ziehen hoch zu den Ohren.'],
     audio: 'Dips. Stütz dich auf, Schultern nach unten weg von den Ohren, leicht nach vorne geneigt. Senk dich ab, bis die Oberarme etwa waagerecht sind. Achte darauf, nur so tief zu gehen, wie es in der Schulter angenehm bleibt.',
   },
-  {
-    id: 'cable_fly', name: 'Cable Flys', en: 'standing cable chest fly', img: '3d/cable_fly',
-    pattern: null, primary: ['chest'], secondary: ['frontdelt'],
-    why: 'Der große Brustmuskel zieht den Oberarm vor den Körper zur Mitte. Weil der Ellbogen seinen Winkel behält, kann der Trizeps nicht mithelfen und nicht vorher ermüden. Das Kabel zieht auch dann noch, wenn die Hände vorne zusammen sind.',
-    equipment: 'Kabelzug (zwei Seiten)', level: 'Einsteiger',
-    defaults: { sets: 3, reps: '12-15', weight: 10, rest: 60 },
-    setup: 'Beide Rollen etwa auf Schulterhöhe. Nimm je einen Griff, geh einen Schritt nach vorne in die Schrittstellung und neige dich leicht vor. Arme weit offen, Ellbogen leicht gebeugt, Handflächen zeigen nach vorne.',
-    steps: [
-      'Schulterblätter leicht nach hinten unten nehmen und dort lassen.',
-      'Die Hände in einem weiten Bogen vor der Brust zusammenführen, als würdest du einen Baum umarmen.',
-      'Vorne eine Sekunde die Brust anspannen.',
-      'Langsam öffnen, bis du eine Dehnung in der Brust spürst.',
-    ],
-    cues: ['Der Ellbogenwinkel bleibt immer gleich.', 'Hände nicht weiter hinter die Schultern, als es angenehm ist.', 'Lieber leichter und sauber.'],
-    mistakes: ['Ellbogen beugen und strecken sich, dann wird es ein Drücken.', 'Schultern rollen nach vorne.', 'Schwung aus dem Oberkörper.'],
-    audio: 'Cable Flys. Schrittstellung, Arme weit offen, Ellbogen leicht gebeugt. Führ die Hände im weiten Bogen vor der Brust zusammen und geh langsam zurück. Achte darauf, dass sich der Winkel im Ellbogen nicht ändert.',
-  },
   // ---------- DRÜCKEN vertikal ----------
   {
     id: 'ohp', name: 'Schulterdrücken stehend (Langhantel)', en: 'overhead press', img: 'Standing_Military_Press',
@@ -599,23 +514,6 @@ export const EXERCISES = [
     cues: ['Stange vor dem Kopf ziehen, nie in den Nacken.', 'Oberkörper bleibt ruhig.', 'Daumen ruhig über die Stange legen, das entlastet den Bizeps.'],
     mistakes: ['Mit dem ganzen Körper nach hinten werfen.', 'Stange in den Nacken ziehen.'],
     audio: 'Latzug. Beine fixiert, Obergriff etwas weiter als schulterbreit, leicht nach hinten gelehnt. Zieh die Stange zur oberen Brust, Ellbogen nach unten. Achte darauf, dass dein Oberkörper ruhig bleibt und du langsam nach oben zurücklässt.',
-  },
-  {
-    id: 'chinup', name: 'Chin-up (Klimmzug im Untergriff)', en: 'chin up', img: '3d/chinup',
-    pattern: 'vpull', primary: ['lats', 'biceps'], secondary: ['upperback', 'reardelt', 'forearms', 'abs'],
-    why: 'Der Latissimus zieht den Oberarm von vorne oben an den Körper. Mit den Handflächen zu dir ist der Unterarm nach außen gedreht, und genau so kann der Bizeps, der an der Speiche ansetzt, am kräftigsten mitbeugen. Darum schaffen die meisten mehr Chin-ups als Klimmzüge.',
-    equipment: 'Klimmzugstange', level: 'Mittel',
-    defaults: { sets: 3, reps: '5-8', weight: 0, rest: 120 },
-    setup: 'Greife die Stange schulterbreit im Untergriff, die Handflächen zeigen zu dir. Hänge mit langen Armen, Beine leicht vor dem Körper.',
-    steps: [
-      'Zuerst die Schulterblätter nach unten ziehen.',
-      'Ellbogen nach vorne unten Richtung Rippen ziehen, bis das Kinn über der Stange ist.',
-      'Oben kurz halten, die Brust bleibt offen.',
-      'In 2 bis 3 Sekunden ganz ablassen, bis die Arme gestreckt sind.',
-    ],
-    cues: ['Leichter: Band unter die Füße oder nur langsam ablassen.', 'Ellbogen bleiben nah am Körper.', 'Zwickt der Ellbogen innen: etwas breiter greifen oder zu Klimmzügen im Obergriff wechseln.'],
-    mistakes: ['Schwung aus den Beinen.', 'Nur halb ablassen.', 'Kinn nach vorne strecken statt höher ziehen.'],
-    audio: 'Chin-up. Schulterbreit greifen, Handflächen zu dir. Zieh erst die Schulterblätter nach unten, dann die Ellbogen zu den Rippen, bis das Kinn über der Stange ist. Achte darauf, ohne Schwung zu ziehen und langsam ganz abzulassen.',
   },
   // ---------- ZIEHEN horizontal ----------
   {
@@ -716,23 +614,6 @@ export const EXERCISES = [
     cues: ['Schultern unten lassen.', 'Rippen unten, kein Hohlkreuz.'],
     mistakes: ['Ellbogen beugen.', 'Ins Hohlkreuz ausweichen.'],
     audio: 'Band Pull-Aparts. Band auf Schulterhöhe, Arme gestreckt. Zieh das Band auseinander bis zur Brust und drück die Schulterblätter zusammen. Achte darauf, dass die Schultern unten bleiben.',
-  },
-  {
-    id: 'reverse_fly', name: 'Reverse Flys', en: 'bent over dumbbell reverse fly', img: '3d/reverse_fly',
-    pattern: null, primary: ['reardelt'], secondary: ['upperback', 'lowerback'],
-    why: 'Die hintere Schulter zieht vom Schulterblatt zum Oberarm und führt den Arm nach außen und hinten. Vorgebeugt muss sie den Arm genau gegen die Schwerkraft heben. Trapez und Rautenmuskeln ziehen die Schulterblätter zusammen, der untere Rücken hält die Position.',
-    equipment: 'Kurzhanteln', level: 'Einsteiger',
-    defaults: { sets: 3, reps: '12-15', weight: 5, rest: 60 },
-    setup: 'Stehe hüftbreit, Knie leicht gebeugt. Schieb die Hüfte weit nach hinten, bis der Oberkörper fast waagerecht ist. Die Hanteln hängen unter den Schultern, Handflächen zueinander, Ellbogen leicht gebeugt.',
-    steps: [
-      'Bauch anspannen und den Rücken gerade einstellen.',
-      'Arme seitlich nach außen heben, bis sie etwa auf Schulterhöhe sind.',
-      'Oben kurz halten.',
-      'Langsam ablassen, ohne unten auszuschwingen.',
-    ],
-    cues: ['Leichte Hanteln reichen.', 'Mit den Ellbogen führen, nicht mit den Händen.', 'Leichter für den Rücken: Brust auf eine Schrägbank legen.'],
-    mistakes: ['Oberkörper richtet sich mit auf.', 'Schultern wandern zu den Ohren.', 'Ellbogen ziehen nach hinten, dann wird es ein Rudern.'],
-    audio: 'Reverse Flys. Hüfte weit nach hinten, Oberkörper fast waagerecht, Rücken gerade. Heb die Arme seitlich bis auf Schulterhöhe und lass sie langsam ab. Achte darauf, dass der Oberkörper ruhig bleibt und die Schultern nicht zu den Ohren wandern.',
   },
   // ---------- Arme ----------
   {
@@ -880,58 +761,6 @@ export const EXERCISES = [
     mistakes: ['Schwung holen.', 'Nur Hüftbeuger arbeiten (Beine heben ohne Becken einrollen).'],
     audio: 'Beinheben hängend. Schultern aktiv nach unten, Körper ruhig. Roll das Becken ein und zieh die Beine nach oben. Achte darauf, ohne Schwung zu arbeiten und langsam abzulassen.',
   },
-  {
-    id: 'ab_wheel', name: 'Ab Wheel Rollout', en: 'ab wheel rollout', img: '3d/ab_wheel',
-    pattern: 'antiext', primary: ['abs'], secondary: ['lats', 'obliques', 'triceps', 'glutes'],
-    why: 'Je weiter das Rad nach vorne rollt, desto stärker zieht dich dein Gewicht ins Hohlkreuz. Der gerade Bauchmuskel (Rippen zum Schambein) muss das verhindern. Der Latissimus zieht die Arme zurück zum Körper.',
-    equipment: 'Bauchroller, Matte', level: 'Fortgeschritten',
-    defaults: { sets: 3, reps: '6-10', weight: 0, rest: 90 },
-    setup: 'Knie hüftbreit auf eine Matte, das Rad direkt unter den Schultern, Arme gestreckt. Becken leicht nach hinten kippen, der Rücken ist oben ein klein wenig rund.',
-    steps: [
-      'Einatmen, Bauch und Gesäß fest anspannen.',
-      'Langsam nach vorne rollen, Hüfte und Schultern bewegen sich gleichzeitig.',
-      'Nur so weit gehen, wie der untere Rücken nicht durchhängt.',
-      'Mit dem Bauch zurückziehen und dabei ausatmen.',
-    ],
-    cues: ['Leichter: gegen eine Wand rollen, die dich vorne stoppt.', 'Po bleibt nicht hinten stehen.', 'Arme bleiben lang.'],
-    mistakes: ['Hohlkreuz am weitesten Punkt.', 'Nur die Arme bewegen sich, die Hüfte bleibt hinten.', 'Zu früh zu weit.'],
-    audio: 'Ab Wheel Rollout. Knie auf der Matte, Rad unter den Schultern, Becken leicht nach hinten gekippt. Spann Bauch und Gesäß an und roll langsam nach vorne. Achte darauf, dass du nie ins Hohlkreuz fällst. Lieber kürzer rollen.',
-  },
-  {
-    id: 'bird_dog', name: 'Bird Dog', en: 'bird dog', img: '3d/bird_dog', groups: ['strength', 'mobility'],
-    pattern: 'antirot', primary: ['lowerback', 'abs'], secondary: ['glutes', 'reardelt', 'obliques'],
-    why: 'Mit nur einer Hand und einem Knie am Boden will das Becken kippen und sich drehen. Rückenstrecker und Bauch halten die Wirbelsäule gemeinsam ruhig, der Gesäßmuskel streckt das Bein. Das trainiert den Rücken, ohne ihn stark zu belasten.',
-    equipment: 'Körpergewicht', level: 'Einsteiger',
-    defaults: { sets: 3, reps: '6-8 pro Seite', weight: 0, rest: 45 },
-    setup: 'Vierfüßlerstand: Hände unter den Schultern, Knie unter der Hüfte. Rücken gerade, Blick zum Boden.',
-    steps: [
-      'Bauch anspannen, bevor sich etwas bewegt.',
-      'Einen Arm und das gegenüberliegende Bein lang ausstrecken.',
-      'Einige Sekunden halten, das Becken bleibt waagerecht.',
-      'Zurück zur Mitte und die Seite wechseln.',
-    ],
-    cues: ['Stell dir ein Glas Wasser auf dem unteren Rücken vor.', 'Lang werden statt hoch.', 'Die Ferse drückt nach hinten.'],
-    mistakes: ['Bein zu hoch, es entsteht ein Hohlkreuz.', 'Becken dreht auf.', 'Schwung statt Halten.'],
-    audio: 'Bird Dog. Hände unter den Schultern, Knie unter der Hüfte. Spann den Bauch an und streck einen Arm und das gegenüberliegende Bein lang aus. Achte darauf, dass das Becken waagerecht bleibt und kein Hohlkreuz entsteht.',
-  },
-  {
-    id: 'turkish_getup', name: 'Turkish Get-up', en: 'turkish get up', img: '3d/turkish_getup', groups: ['strength', 'surf'],
-    pattern: 'antirot', primary: ['abs', 'obliques', 'sidedelt'], secondary: ['glutes', 'quads', 'upperback', 'triceps', 'frontdelt'],
-    why: 'Das Gewicht steht die ganze Zeit senkrecht über der Schulter. Deltamuskel und Schulterblattmuskeln halten den Arm in jeder Lage stabil, während Bauch und schräge Bauchmuskeln dich vom Boden in den Stand bringen. Das hilft auch beim Aufstehen auf dem Brett.',
-    equipment: 'Kettlebell oder Kurzhantel', level: 'Fortgeschritten',
-    defaults: { sets: 3, reps: '1-2 pro Seite', weight: 8, rest: 90 },
-    setup: 'Rückenlage, das Gewicht in einer Hand senkrecht über der Schulter, Ellbogen gestreckt. Das Knie auf dieser Seite ist angestellt. Der andere Arm und das andere Bein liegen lang am Boden, etwa 45 Grad nach außen.',
-    steps: [
-      'Über den freien Arm auf den Ellbogen rollen, dann auf die Hand hochdrücken.',
-      'Hüfte heben, das lange Bein unter dir nach hinten durchziehen und das Knie ablegen.',
-      'Oberkörper aufrichten, sodass du im Halbkniestand bist.',
-      'Aufstehen, der Arm bleibt gestreckt über dem Kopf.',
-      'Den gleichen Weg Schritt für Schritt zurück bis in die Rückenlage.',
-    ],
-    cues: ['Erst ohne Gewicht üben, zum Beispiel mit einem Schuh auf der Faust.', 'Am Boden den Blick auf das Gewicht richten, im Stand nach vorne.', 'Nach jedem Schritt kurz anhalten.', 'Wird es unsicher, das Gewicht kontrolliert mit beiden Händen ablegen.'],
-    mistakes: ['Der Arm kippt nach vorne oder zur Seite.', 'Ellbogen ist gebeugt.', 'Hastig aufsitzen statt über die Seite rollen.'],
-    audio: 'Turkish Get-up. Rückenlage, Gewicht senkrecht über der Schulter, ein Knie angestellt. Roll auf den Ellbogen, dann auf die Hand, heb die Hüfte, zieh das Bein durch und steh auf. Achte darauf, dass der Arm immer gestreckt und senkrecht bleibt, und geh den gleichen Weg langsam zurück.',
-  },
   // ---------- Tragen ----------
   {
     id: 'farmers_walk', name: 'Farmer\'s Walk', en: 'farmers walk', img: 'Farmers_Walk',
@@ -948,41 +777,6 @@ export const EXERCISES = [
     cues: ['Groß machen, nicht zur Seite kippen.', 'Fest zugreifen.'],
     mistakes: ['Schultern hängen nach vorne.', 'Seitlich schwanken.'],
     audio: 'Farmer\'s Walk. Gewichte mit geradem Rücken aufheben, aufrecht stehen, Schultern nach hinten unten. Geh mit kurzen, zügigen Schritten. Achte darauf, aufrecht zu bleiben und nicht zur Seite zu kippen.',
-  },
-  {
-    id: 'dead_hang', name: 'Dead Hang', en: 'dead hang', img: '3d/dead_hang', groups: ['strength', 'mobility'],
-    pattern: 'carry', primary: ['forearms'], secondary: ['lats', 'upperback', 'abs'],
-    why: 'Die Fingerbeuger am Unterarm halten dein ganzes Körpergewicht. Weil die Arme über Kopf sind, wird gleichzeitig der Latissimus gedehnt, der vom Becken zum Oberarm läuft.',
-    equipment: 'Klimmzugstange', level: 'Einsteiger',
-    defaults: { sets: 3, reps: '20-40 Sek', weight: 0, rest: 60 },
-    setup: 'Greife die Stange etwa schulterbreit im Obergriff, die Daumen umschließen sie. Nimm eine Box oder Stufe, damit du nicht hochspringen musst.',
-    steps: [
-      'Gewicht langsam in die Arme übergeben, bis du frei hängst.',
-      'Die Schultern leicht nach unten ziehen, damit du nicht ganz in die Gelenke sinkst.',
-      'Ruhig atmen und die Zeit halten.',
-      'Über die Box kontrolliert absteigen, nicht abspringen.',
-    ],
-    cues: ['Leichter: die Füße bleiben leicht auf der Box.', 'Beine leicht vor dem Körper.', 'Zwickt die Schulter, Übung weglassen oder mit Fußhilfe machen.'],
-    mistakes: ['Schultern sinken ganz ein, obwohl es unangenehm ist.', 'Hin und her schwingen.', 'Luft anhalten.'],
-    audio: 'Dead Hang. Greif die Stange schulterbreit und häng dich langsam ein. Zieh die Schultern leicht nach unten und atme ruhig weiter. Achte darauf, nicht zu schwingen, und steig am Ende kontrolliert ab.',
-  },
-  // ---------- Mobilität ----------
-  {
-    id: 'open_book', name: 'Open Book', en: 'open book thoracic rotation', img: '3d/open_book', groups: ['mobility'], stretch: true,
-    pattern: null, primary: ['obliques'], secondary: ['chest', 'upperback'],
-    why: 'Die gebeugten Knie halten Becken und Lendenwirbelsäule fest, darum muss die Drehung aus der Brustwirbelsäule kommen. Der geöffnete Arm dehnt zusätzlich die Brust, weil sie vom Brustbein zum Oberarm zieht.',
-    equipment: 'Matte, Kissen', level: 'Einsteiger',
-    defaults: { sets: 2, reps: '8 pro Seite', weight: 0, rest: 30 },
-    setup: 'Seitenlage, Kopf auf einem Kissen. Hüfte und Knie sind 90 Grad gebeugt, die Knie liegen aufeinander. Beide Arme liegen gestreckt vor der Brust, Handflächen aufeinander.',
-    steps: [
-      'Den oberen Arm anheben und in einem Bogen über dich nach hinten führen, der Blick folgt der Hand.',
-      'Brust zur Decke drehen, die Knie bleiben aufeinander.',
-      'Ausatmen und den Arm Richtung Boden sinken lassen, ein bis zwei Atemzüge bleiben.',
-      'Langsam zurück. Nach allen Wiederholungen die Seite wechseln.',
-    ],
-    cues: ['Die Hand muss den Boden nicht berühren.', 'Mit jedem Ausatmen etwas weiter.', 'Rutschen die Knie, ein Kissen dazwischenklemmen.'],
-    mistakes: ['Knie heben ab und das Becken dreht mit.', 'Den Arm mit Kraft nach unten drücken.', 'Zu schnell.'],
-    audio: 'Open Book. Seitenlage, Knie im rechten Winkel aufeinander, Arme vor der Brust. Öffne den oberen Arm in einem Bogen nach hinten und schau der Hand nach. Achte darauf, dass die Knie aufeinander bleiben und die Drehung aus der Brust kommt.',
   },
   ...FLOW_EXERCISES,
 ];
@@ -1028,11 +822,5 @@ const VIDEOS = {
   face_pull: 'eQaSpG7aMYQ', band_pull_apart: '54d4TFnM2Z8', db_curl: 'cldwA5ljehI', hammer_curl: 'zC3nLlEvin4',
   triceps_pushdown: 'IBGvZUzoQiQ', oh_triceps: 'hzALkeq748Y', plank: 'JEpN7tk0T8c', side_plank: '3VGCNAqvdUQ',
   dead_bug: '0XVbn86Btj0', pallof: 'iBDXkpKDRy8', hanging_leg_raise: 'JXztA3fLp50', farmers_walk: 'VBobkldqqvk',
-  // Squat University
-  front_squat: 'G-Vamqoy8qM', nordic_curl: 'htyDuCI8cm8', copenhagen_plank: '6OZA6IRF1rw', ab_wheel: 'YgIf-8yklUA', turkish_getup: 'jFK8FOiLa_M', dead_hang: 'iIqC8oTRoaw',
-  // MTMT
-  bird_dog: 'NFZ_KomXVB8', open_book: 'TxNvQqcEV48',
-  // auf Lees Kanälen kein passendes Video
-  tibialis_raise: 'VzIcGAgBiaM', cable_fly: 'PRw7ieDBLl4', chinup: 'mRy9m2Q9_1I', reverse_fly: '3MKmYlhxgOo',
 };
 for (const ex of EXERCISES) if (VIDEOS[ex.id]) ex.video = 'https://www.youtube.com/watch?v=' + VIDEOS[ex.id];

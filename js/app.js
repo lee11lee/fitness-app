@@ -1,4 +1,4 @@
-import { EXERCISES, MUSCLES, PATTERNS, GROUPS, groupsOf, imgUrls as ownImgUrls, youtubeSearchUrl } from './exercises.js';
+import { MUSCLES, PATTERNS, GROUPS, groupsOf, imgUrls as ownImgUrls, youtubeSearchUrl } from './exercises.js';
 import { anatomyHtml, initBodyMap, handleBodyMapAction } from './bodymap.js';
 import { motionFor, motionKey } from './motions3d-coach.js';
 import './motions3d-flow.js';
@@ -14,6 +14,7 @@ import * as videos from './videos.js';
 import * as voice from './voice.js';
 import { fillPhotos } from './photos.js';
 import * as siri from './siri.js';
+import * as share from './share.js';
 
 const $view = document.getElementById('view');
 const $modal = document.getElementById('modal');
@@ -33,7 +34,7 @@ function imgUrls(ex) {
 function thumb(ex) {
   if (!ex.custom) return `img/thumb/${ex.id}.jpg`;
   const mo = !ex.imageUrl && motionKey(ex);
-  return mo ? `img/thumb/${EXERCISES.some(e => e.id === mo) ? '' : 'coach_'}${mo}.jpg` : imgUrls(ex)[0] || 'icons/symbol-192.png';
+  return mo ? `img/thumb/coach_${mo}.jpg` : imgUrls(ex)[0] || 'icons/symbol-192.png';
 }
 const favFirst = list => [...list.filter(e => isFav(e.id)), ...list.filter(e => !isFav(e.id))];
 const weightTxt = w => (Number(w) ? `${fmt(Number(w))} kg` : 'Körpergewicht');
@@ -850,6 +851,9 @@ function settingsModal() {
     ${no3d().length ? `<p class="muted small">${no3d().length === 1 ? 'Eine eigene Übung hat' : `${no3d().length} eigene Übungen haben`} noch kein 3D-Modell. Kopiere die Liste und schick sie an Claude.</p>
     <button style="width:100%" data-action="copy-no3d">Übungen ohne 3D-Modell kopieren (${no3d().length})</button>` : '<p class="muted small">Alle deine Übungen haben ein 3D-Modell.</p>'}
 
+    <h3>Eigene Übungen an Claude schicken</h3>
+    <div id="share-box">${shareHtml()}</div>
+
     <h3>Sicherung</h3>
     <p class="muted small">Plan, Favoriten, eigene Übungen, Videos, Verlauf und Chat liegen nur in diesem Browser. ${s.settings.lastBackup ? `Letzte Sicherung: <b>${new Date(s.settings.lastBackup).toLocaleDateString('de-DE')}</b>.` : '<b>Noch keine Sicherung.</b>'}</p>
     <label class="toggle"><input type="checkbox" id="b-keys"> API-Schlüssel mitsichern (Datei dann nicht weitergeben)</label>
@@ -982,6 +986,8 @@ document.addEventListener('click', e => {
     case 'settings': settingsModal(); break;
     case 'siri': siriModal(); break;
     case 'copy-no3d': { const t = no3dText(); navigator.clipboard.writeText(t).then(() => toast('Liste kopiert'), () => prompt('Liste kopieren:', t)); break; }
+    case 'share-send': sendOwn(el); break;
+    case 'share-copy': { const t = shareMessage(); navigator.clipboard.writeText(t).then(() => toast('Nachricht kopiert'), () => prompt('Nachricht kopieren:', t)); break; }
     case 'siri-copy': navigator.clipboard.writeText(siri.triggerUrl()).then(() => toast('Adresse kopiert'), () => prompt('Adresse kopieren:', siri.triggerUrl())); break;
     case 'siri-off': update(s => { s.settings.siriOn = false; }); closeModal(); if (tab === 'workout' && session) renderWorkout(); toast('Siri ausgeschaltet'); break;
     case 'detail': detailModal(d.id); break;
@@ -1124,6 +1130,30 @@ function no3dText() {
     ex.video && `Video: ${ex.video}`,
   ].filter(Boolean).join('\n'));
   return `Übungen ohne 3D-Modell (App-Version ${APP_VERSION}):\n\n${list.join('\n\n')}`;
+}
+
+// ---------------------------------------------------------------- Eigene Übungen an Claude schicken
+const shareMessage = () => `Eigene Übungen hochgeladen, Code ${get().settings.shared.code}`;
+function shareHtml() {
+  const n = get().custom.length, last = get().settings.shared;
+  if (!n) return '<p class="muted small">Du hast noch keine eigenen Übungen.</p>';
+  const when = last && new Date(last.at).toLocaleString('de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  return `<p class="muted small">Claude vergleicht sie mit den eingebauten und führt doppelte zusammen. Übertragen werden nur die Übungen selbst, verschlüsselt. Plan, Verlauf, Chat und Schlüssel bleiben auf deinem iPhone.</p>
+    <button style="width:100%" data-action="share-send">${n === 1 ? 'Eine eigene Übung' : `${n} eigene Übungen`} hochladen</button>
+    ${last ? `<div class="card" style="margin-top:10px"><p style="margin-top:0"><b>${last.n === 1 ? 'Eine Übung' : `${last.n} Übungen`} hochgeladen</b><br><span class="muted small">${when} · Code ${esc(last.code)}</span></p>
+      <p class="small">Schick Claude jetzt diese Nachricht im Chat. Der Upload bleibt 12 Stunden abrufbar.</p>
+      <button style="width:100%" data-action="share-copy">Nachricht kopieren</button></div>` : ''}`;
+}
+async function sendOwn(btn) {
+  if (btn.disabled) return;
+  btn.disabled = true; btn.textContent = 'Lädt hoch …';
+  const n = get().custom.length;
+  try {
+    const code = await share.send(APP_VERSION);
+    update(s => { s.settings.shared = { code, n, at: Date.now() }; });
+    toast('Hochgeladen');
+  } catch { toast('Hochladen fehlgeschlagen. Internet prüfen und nochmal versuchen.'); }
+  const box = document.getElementById('share-box'); if (box) box.innerHTML = shareHtml();
 }
 
 // Sicherung als Datei: am iPhone über das Teilen-Menü (In Dateien sichern), sonst als Download.
