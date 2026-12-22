@@ -7,6 +7,7 @@ export function installSort(root, onMove) {
     e.preventDefault();
     const row = grip.closest('.ex-row'), rows = [...row.parentElement.querySelectorAll('.ex-row[data-uid]')].filter(r => r.querySelector('.grip'));
     const from = rows.indexOf(row), box = rows.map(r => { const b = r.getBoundingClientRect(); return { top: b.top + scrollY, h: b.height }; });
+    const step = box[from].h + (parseFloat(getComputedStyle(row).marginTop) || 0); // Zeilenhöhe samt Abstand
     const startY = e.clientY + scrollY;
     let to = from, y = e.clientY, frame = 0;
     try { grip.setPointerCapture(e.pointerId); } catch { }
@@ -18,7 +19,7 @@ export function installSort(root, onMove) {
       to = from;
       while (to < rows.length - 1 && mid > box[to + 1].top + box[to + 1].h / 2) to++;
       while (to > 0 && to <= from && mid < box[to - 1].top + box[to - 1].h / 2) to--;
-      rows.forEach((r, i) => { r.style.transform = i === from ? `translateY(${dy}px)` : i > from && i <= to ? `translateY(${-box[from].h}px)` : i < from && i >= to ? `translateY(${box[from].h}px)` : ''; });
+      rows.forEach((r, i) => { r.style.transform = i === from ? `translateY(${dy}px)` : i > from && i <= to ? `translateY(${-step}px)` : i < from && i >= to ? `translateY(${step}px)` : ''; });
     };
     // Am Rand mitscrollen, solange der Finger dort bleibt. Nur in die Richtung, in die gezogen wurde:
     // Eine Zeile nah am Rand soll nicht schon beim Anfassen losrollen.

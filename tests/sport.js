@@ -4,6 +4,7 @@ if(id)await p.click(`[data-action=pick-sport][data-id=${id}]`)};
 await add(L.tk,'boulder');await p.fill('#sp-min','90');await p.selectOption('#sp-level','3');await p.click('[data-action=save-sport]');
 await add(other,'swim');await p.click('[data-action=save-sport]');
 await add(other);await p.click('[data-action=new-sport]');await p.fill('#sp-name','Kajak');await p.click('.muscle-pick label >> nth=1');await p.click('[data-action=save-own-sport]');await p.click('[data-action=save-sport]');
+ok('Zeilenfarben im Plan',await p.evaluate(()=>{const c=q=>{const e=document.querySelector(q);return e&&getComputedStyle(e).backgroundColor},k=c('.day .ex-row[data-kind=strength]'),x=c('.day .ex-row[data-kind=sport]');return k&&x&&k!==x&&!/, 0\)$/.test(k+x)&&[...document.querySelectorAll('.day .ex-row')].every(r=>r.dataset.kind)}));
 let s=await S(p);ok('eingetragen',s.days[L.tk].sport[0].min===90&&s.days[L.tk].sport[0].level===3&&s.days[other].sport.length===2&&s.sports.length===1);
 await p.click('[data-action=sport-done]');ok('abgehakt',(await S(p)).sportLog.length===1);await p.click('[data-action=sport-done]');ok('Haken zurück',(await S(p)).sportLog.length===0);
 await p.click('[data-tab=balance]');const t=await p.innerText('main');ok('Balance: Ausgleich und Hinweis',/AUSGLEICH ZU BOULDERN/i.test(t)&&/viel mehr als du drückst/.test(t)&&/Sport \d/i.test(t));
