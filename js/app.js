@@ -242,8 +242,10 @@ function detailModal(id) {
   const mo = motionFor(ex);
   if (mediaView.id !== ex.id) mediaView = { id: ex.id, v: null };
   const hasAlt = !!(clip || imgs.length > 1 || ownImgUrls(ex).length);
-  // Regel: Gibt es einen Videoausschnitt, startet die Übung damit. Sonst mit dem 3D-Modell, ohne Modell mit Fotos.
-  const view3d = !!mo && (!hasAlt || (mediaView.v ? mediaView.v === '3d' : !clip));
+  // Regel (von Lee): immer zuerst das 3D-Modell, Video oder Fotos per Knopf. Ohne Modell gleich Video oder Fotos.
+  const view3d = !!mo && (!hasAlt || mediaView.v !== 'img');
+  // Wird die offene Übung neu aufgebaut (z. B. Videoausschnitt gefunden), läuft das 3D-Modell einfach weiter
+  const running = view3d && $modal.querySelector(`[data-detail="${CSS.escape(ex.id)}"]`) ? $modal.querySelector('.m3d[data-mounted]') : null;
   // Warum (noch) kein Ausschnitt läuft
   const noClip = !vId || clip ? ''
     : videos.isFindingClip(ex.id) ? 'Gemini sucht den passenden Videoausschnitt, das kann bis zu einer Minute dauern …'
@@ -304,9 +306,9 @@ function detailModal(id) {
     <p class="muted small">Körperkarte: js-rich-body-highlighter (MIT-Lizenz).${mo ? ' 3D-Muskelmodell: BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan (vereinfacht und animiert).' : ''}</p>`);
   initBodyMap($modal);
   const m3d = $modal.querySelector('.m3d');
-  if (m3d && view3d) mountModel(m3d, ex);
+  if (running) { running.classList.remove('off'); m3d.replaceWith(running); } else if (m3d && view3d) mountModel(m3d, ex);
   videos.mountPlayers($modal);
-  videos.mountClips($modal);
+  if (!view3d) videos.mountClips($modal); // sonst erst beim Umschalten auf Video
   if (vId && !clip && videos.canFindClip(ex.id, vId)) {
     const refresh = () => { if ($modal.querySelector(`[data-detail="${CSS.escape(ex.id)}"]`)) { const sc = modalScroll(); detailModal(ex.id); modalScroll(sc); } };
     videos.findClip(ex, vId).then(refresh, err => { toast(err?.quota ? err.message : 'Videoausschnitt: ' + String(err?.message || err).slice(0, 140)); refresh(); });
@@ -961,7 +963,7 @@ document.addEventListener('click', e => {
       box.querySelectorAll('[data-action=media-view]').forEach(b => b.classList.toggle('on', b === el));
       const m = box.querySelector('.m3d'), alt = box.querySelector('.media-alt');
       if (m) { m.classList.toggle('off', d.v !== '3d'); if (d.v === '3d') mountModel(m, exById(mediaView.id)); }
-      if (alt) alt.hidden = d.v === '3d';
+      if (alt) { alt.hidden = d.v === '3d'; if (!alt.hidden) videos.mountClips(alt); }
       const note = box.querySelector('.clip-note'); if (note) note.hidden = d.v !== '3d';
       break;
     }
