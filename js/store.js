@@ -17,10 +17,12 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 
 function defaultState() {
   const days = {};
-  for (const d of DAYS) days[d.key] = { title: 'Ruhetag', items: [] };
+  for (const d of DAYS) days[d.key] = { title: 'Ruhetag', items: [], sport: [] };
   return {
     days,
     custom: [],            // eigene Übungen
+    sports: [],            // eigene Sportarten { id, name, muscles }
+    sportLog: [],          // erledigter Sport { date, uid, id, min, level }
     favs: [],              // Favoriten (Übungs-IDs)
     videos: {},            // exId -> eigener YouTube-Link
     log: [],               // { date, day, uid, exId, set, reps, weight } (day/uid erst ab v1.22.0)
@@ -69,14 +71,19 @@ export function cleanExercise(ex) {
     imageUrl: cleanUrl(ex.imageUrl), video: cleanUrl(ex.video), photo: typeof ex.photo === 'string' && /^[\w-]+$/.test(ex.photo) ? ex.photo : null, defaults: cleanSets(ex.defaults),
   };
 }
+// Sporteintrag im Plan: uid, Sportart, Minuten, Intensität 1 bis 3
+export const cleanSport = a => ({ uid: okId(a.uid) ? a.uid : uid(), id: a.id, min: Math.round(num(a.min, 60, 5, 600)), level: Math.round(num(a.level, 2, 1, 3)) });
 function clean(s) {
   s = { ...obj(s) };
   const days = obj(s.days);
   s.days = Object.fromEntries(DAYS.filter(d => isObj(days[d.key])).map(({ key }) => [key, {
     title: str(days[key].title, 80) || 'Ruhetag',
+    sport: list(days[key].sport).filter(a => okId(a?.id)).map(cleanSport),
     items: list(days[key].items).filter(it => okId(it?.exId)).map(it => ({ ...it, uid: okId(it.uid) ? it.uid : uid(), ...cleanSets(it), note: str(it.note, 500) })),
   }]));
   s.custom = list(s.custom).filter(ex => okId(ex?.id)).map(cleanExercise);
+  s.sports = list(s.sports).filter(x => okId(x?.id)).map(x => ({ id: x.id, name: str(x.name, 60) || 'Sport', muscles: list(x.muscles).filter(m => Object.hasOwn(MUSCLES, m)) }));
+  s.sportLog = list(s.sportLog).filter(a => okId(a?.id) && /^\d{4}-\d\d-\d\d$/.test(a.date)).map(a => ({ ...cleanSport(a), date: a.date }));
   s.favs = [...new Set(list(s.favs).filter(okId))];
   s.log = list(s.log).filter(l => okId(l?.exId) && /^\d{4}-\d\d-\d\d$/.test(l.date)).map(l => ({ ...l, id: okId(l.id) ? l.id : uid(), reps: str(l.reps, 40), weight: num(l.weight, 0, 0, 1000) }));
   s.videos = Object.fromEntries(Object.entries(obj(s.videos)).map(([id, u]) => [id, cleanUrl(u)]).filter(([id, u]) => okId(id) && u));
@@ -256,8 +263,14 @@ const DAY = 24 * 3600e3;
 export function backupDue() {
   const s = state.settings;
   if (Date.now() < (s.backupLater || 0)) return false;
-  if (!state.log.length && !state.custom.length && !state.favs.length && !Object.values(state.days).some(d => d.items.length)) return false;
+  if (!state.log.length && !state.custom.length && !state.favs.length && !Object.values(state.days).some(d => d.items.length || d.sport.length)) return false;
   return !(Date.now() - Date.parse(s.lastBackup) < 14 * DAY);
+}
+// Heute erledigten Sport abhaken oder den Haken zurücknehmen
+export const sportDone = a => state.sportLog.some(l => l.uid === a.uid && l.date === today());
+export function toggleSportDone(a) {
+  const on = sportDone(a);
+  update(s => { if (on) s.sportLog = s.sportLog.filter(l => !(l.uid === a.uid && l.date === today())); else s.sportLog.push({ ...a, date: today() }); });
 }
 export function backupLater() { update(s => { s.settings.backupLater = Date.now() + 3 * DAY; }); }
 export function lastLog(exId) {

@@ -15,6 +15,7 @@ import * as voice from './voice.js';
 import { fillPhotos } from './photos.js';
 import * as siri from './siri.js';
 import * as share from './share.js';
+import * as sports from './sports.js';
 import * as offline from './offline.js';
 import { search, sections } from './find.js';
 
@@ -106,7 +107,7 @@ function renderPlan() {
   const s = get();
   const tk = todayKey();
   const favs = s.favs.map(exById).filter(Boolean);
-  const empty = !DAYS.some(d => s.days[d.key].items.length);
+  const empty = !DAYS.some(d => s.days[d.key].items.length || s.days[d.key].sport.length);
   $view.innerHTML = backupHtml() + (empty ? `<div class="intro"><div class="lead">Plan ist noch leer</div>Füge an einem Tag Übungen mit „+ Übung" hinzu, sammle zuerst Favoriten unter „Übungen" oder lass dir vom Coach einen Plan vorschlagen.</div>` : '') + (favs.length ? `<span class="section-label">Favoriten · ${favs.length}</span>
       <div class="fav-strip">${favs.map(e => `<div data-action="detail" data-id="${e.id}"><img src="${thumb(e)}" alt=""><span>${esc(e.name)}</span></div>`).join('')}</div>` : '') + `<span class="section-label">Woche</span>` + DAYS.map(d => {
     const day = s.days[d.key];
@@ -123,14 +124,15 @@ function renderPlan() {
       </div>`;
     }).join('');
     const sets = day.items.reduce((n, it) => n + (Number(it.sets) || 0), 0);
-    return `<div class="day ${d.key === tk ? 'today' : ''} ${isDone(d.key) ? 'done' : ''} ${day.items.length ? '' : 'rest'}">
+    return `<div class="day ${d.key === tk ? 'today' : ''} ${isDone(d.key) ? 'done' : ''} ${day.items.length || day.sport.length ? '' : 'rest'}">
       <div class="day-head">
         <span class="dname">${d.short}</span>
-        <input class="grow" value="${esc(day.title)}" data-action="day-title" data-day="${d.key}" aria-label="Titel ${d.name}">
+        <input class="grow" value="${esc(!day.items.length && day.sport.length && day.title === 'Ruhetag' ? 'Sport' : day.title)}" data-action="day-title" data-day="${d.key}" aria-label="Titel ${d.name}">
         ${d.key === tk ? '<span class="pill fill">Heute</span>' : (day.items.length ? `<span class="cnt">${day.items.length} Üb · ${sets} Sätze</span>` : '')}
         ${day.items.length ? '' : `<button class="add" data-action="add-ex" data-day="${d.key}" aria-label="Übung hinzufügen">+ Übung</button>`}
       </div>
       ${dayBanner(d.key)}
+      ${day.sport.map(a => sportRow(a, d.key, d.key === tk)).join('')}
       ${items}
       ${day.items.length ? `<div class="day-foot">
         <button data-action="add-ex" data-day="${d.key}">+ Übung</button>
@@ -141,6 +143,35 @@ function renderPlan() {
     </div>`;
   }).join('') + `<p class="note">Tippe auf eine Übung, um Sätze, Wiederholungen und Gewicht zu ändern. Tippe aufs Bild für die Anleitung.</p>
     ${DAYS.some(d => s.days[d.key].items.length) ? '<button class="ghost small danger" data-action="clear-plan">Plan leeren</button>' : ''}`;
+}
+function sportRow(a, dayKey, isToday) {
+  const done = isToday && store.sportDone(a);
+  return `<div class="ex-row sport-row"><div class="grow" data-action="edit-sport" data-day="${dayKey}" data-uid="${a.uid}">
+      <div class="name">${esc(sports.sportName(a.id))}</div><div class="meta"><span class="n">${a.min} Min</span> · ${sports.LEVELS[a.level]}</div></div>
+    ${isToday ? `<button class="small ${done ? 'on' : ''}" data-action="sport-done" data-day="${dayKey}" data-uid="${a.uid}" aria-pressed="${done}">${done ? '✓ Gemacht' : 'Abhaken'}</button>` : ''}</div>`;
+}
+// Sportart für einen Tag wählen
+function sportPicker(dayKey) {
+  openModal(`Sport am ${DAYS.find(d => d.key === dayKey).name}`, `<p class="muted small">Sport zählt im Balance-Check mit, und der Coach plant den Ausgleich dazu.</p>
+    <div class="btn-list">${sports.allSports().map(x => `<button data-action="pick-sport" data-day="${dayKey}" data-id="${x.id}">${esc(x.name)}<span class="chev" style="margin-left:auto">›</span></button>`).join('')}</div>
+    <button style="width:100%;margin-top:10px" data-action="new-sport" data-day="${dayKey}">+ Andere Sportart</button>`);
+}
+function sportModal(dayKey, id, itemUid) {
+  const a = get().days[dayKey].sport.find(x => x.uid === itemUid) || sports.newSport(id);
+  const x = sports.sportById(a.id);
+  openModal(sports.sportName(a.id), `<p class="muted small">Jeden ${DAYS.find(d => d.key === dayKey).name}</p>
+    <label class="f"><span>Dauer (Minuten)</span><input id="sp-min" inputmode="numeric" autocomplete="off" value="${a.min}"></label>
+    <label class="f"><span>Wie anstrengend?</span><select id="sp-level">${Object.entries(sports.LEVELS).map(([k, l]) => `<option value="${k}" ${+k === a.level ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    ${x?.why ? `<p class="note">${esc(x.why)}</p>` : ''}
+    <button class="primary big" style="margin-top:12px" data-action="save-sport" data-day="${dayKey}" data-id="${a.id}" data-uid="${itemUid || ''}">Speichern</button>
+    ${itemUid ? `<div class="btn-row"><button class="danger" data-action="del-sport" data-day="${dayKey}" data-uid="${itemUid}">Aus dem Plan entfernen</button></div>` : ''}
+    ${x?.custom ? `<button class="ghost small danger" data-action="del-own-sport" data-id="${a.id}">Sportart ganz löschen</button>` : ''}`);
+}
+function newSportModal(dayKey) {
+  openModal('Andere Sportart', `<label class="f"><span>Name</span><input id="sp-name" maxlength="60" placeholder="z. B. Kajak"></label>
+    <span class="label">Welche Muskeln werden müde?</span>
+    <div class="muscle-pick">${Object.entries(MUSCLES).map(([k, l]) => `<label><input type="checkbox" value="${k}"><span>${esc(l.split(' (')[0])}</span></label>`).join('')}</div>
+    <button class="primary big" style="margin-top:14px" data-action="save-own-sport" data-day="${dayKey}">Weiter</button>`);
 }
 
 function backupHtml() {
@@ -178,6 +209,7 @@ function pickerModal(dayKey, swapUid) {
     <div class="chips groups" id="pick-groups"></div>
     <div class="chips subs" id="pick-subs"></div>
     <button style="width:100%" data-action="new-custom" data-day="${dayKey}">+ Eigene Übung anlegen</button>
+    ${swapUid ? '' : `<button style="width:100%;margin-top:6px" data-action="add-sport" data-day="${dayKey}">+ Sport eintragen (Bouldern, Schwimmen …)</button>`}
     <div id="pick-list" style="margin-top:8px"></div>`);
   const list = () => {
     const { note, parts } = findExercises({ q: document.getElementById('pick-q').value, muscle: '', group: pickGroup, sub: pickSub });
@@ -430,6 +462,10 @@ function customModal(id, dayKey) {
 }
 
 // ---------------------------------------------------------------- Balance
+function balanceRow(id) {
+  const e = exById(id);
+  return `<div class="ex-row"><img src="${thumb(e)}" alt="" data-action="detail" data-id="${id}"><div class="grow" data-action="detail" data-id="${id}"><div class="name">${esc(e.name)}</div><div class="meta">${esc(e.equipment)}</div></div><button data-action="add-from-detail" data-id="${id}" aria-label="Zum Plan">+</button></div>`;
+}
 function renderBalance() {
   const a = analyze(get().days);
   const color = a.score >= 80 ? 'var(--ink)' : a.score >= 55 ? 'var(--accent)' : 'var(--bad)';
@@ -445,10 +481,12 @@ function renderBalance() {
     </div>
     ${a.warnings.map(w => `<div class="card warn small">${esc(w)}</div>`).join('')}
 
+    ${a.sportHelp.map(s => `<span class="section-label" style="margin-top:22px">Ausgleich zu ${esc(s.title)}</span><div class="card"><div class="muted small">${esc(s.why)}</div>
+      ${s.options.length ? s.options.map(balanceRow).join('') : '<p class="small">✓ Die passenden Übungen stehen schon in deinem Plan.</p>'}</div>`).join('')}
     ${a.suggestions.length ? `<span class="section-label" style="margin-top:22px">Das fehlt für einen guten Ausgleich</span>` + a.suggestions.map(s => `
       <div class="card">
         <div class="lead">${esc(s.title)}</div><div class="muted small">${esc(s.why)}</div>
-        ${s.options.map(id => { const e = exById(id); return `<div class="ex-row"><img src="${thumb(e)}" data-action="detail" data-id="${id}"><div class="grow" data-action="detail" data-id="${id}"><div class="name">${esc(e.name)}</div><div class="meta">${esc(e.equipment)}</div></div><button data-action="add-from-detail" data-id="${id}" aria-label="Zum Plan">+</button></div>`; }).join('')}
+        ${s.options.map(balanceRow).join('')}
       </div>`).join('') : '<div class="card warn plain">Alle wichtigen Bewegungsmuster und Muskelgruppen sind abgedeckt.</div>'}
 
     <span class="section-label" style="margin-top:22px">Bewegungsmuster</span>
@@ -457,9 +495,9 @@ function renderBalance() {
 
     <span class="section-label" style="margin-top:22px">Sätze pro Muskelgruppe und Woche</span>
     <div class="card">${a.muscles.map(m => `<div class="mrow">
-      <div class="row"><span class="grow">${esc(m.name)}</span><span class="muted">${fmt(m.sets)} / ~${m.target}</span></div>
+      <div class="row"><span class="grow">${esc(m.name)}</span><span class="muted">${m.sport ? `<span class="small">Sport ${fmt(Math.round(m.sport * 2) / 2)} · </span>` : ''}${fmt(Math.round(m.sets * 2) / 2)} / ~${m.target}</span></div>
       <div class="bar"><i class="${m.status}" style="width:${Math.min(100, m.ratio * 100 / 1.5)}%"></i></div></div>`).join('')}
-    <p class="note">Hauptmuskel zählt einen Satz, Hilfsmuskel einen halben. Richtwerte für Einsteiger bis Mittel, Fortgeschrittene brauchen meist mehr. Blass = wenig, Rot = fehlt fast, Hell = sehr viel.</p></div>
+    <p class="note">Hauptmuskel zählt einen Satz, Hilfsmuskel einen halben. Richtwerte für Einsteiger bis Mittel, Fortgeschrittene brauchen meist mehr. Blass = wenig, Rot = fehlt fast, Hell = sehr viel.${a.sport.count ? ' Sport ist grob geschätzt und auf Sätze umgerechnet.' : ''}</p></div>
     <button class="big primary" data-action="ask-coach">Plan mit dem Coach besprechen</button>`;
 }
 
@@ -1189,7 +1227,7 @@ document.addEventListener('click', e => {
     case 'del-item': update(s => { s.days[d.day].items = s.days[d.day].items.filter(x => x.uid !== d.uid); if (!s.days[d.day].items.length) s.days[d.day].title = 'Ruhetag'; }); closeModal(); render(); break;
     case 'move': update(s => { const arr = s.days[d.day].items; const i = +d.i, j = i + +d.dir; [arr[i], arr[j]] = [arr[j], arr[i]]; }); render(); break;
     case 'copy-day': openModal('Tag kopieren nach…', '<div class="btn-list">' + DAYS.filter(x => x.key !== d.day).map(x => `<button data-action="copy-to" data-from="${d.day}" data-to="${x.key}"><span class="d">${x.short}</span> ${esc(get().days[x.key].title)}</button>`).join('') + '</div><p class="note">Der Zieltag wird ersetzt.</p>'); break;
-    case 'copy-to': if (get().days[d.to].items.length && !confirm(`${DAYS.find(x => x.key === d.to).name} hat schon ${get().days[d.to].items.length} Übungen. Ersetzen?`)) break; update(s => { const src = s.days[d.from]; s.days[d.to] = { title: src.title, items: src.items.map(it => ({ ...it, uid: uid() })) }; }); closeModal(); render(); break;
+    case 'copy-to': if (get().days[d.to].items.length && !confirm(`${DAYS.find(x => x.key === d.to).name} hat schon ${get().days[d.to].items.length} Übungen. Ersetzen?`)) break; update(s => { const src = s.days[d.from]; s.days[d.to] = { ...s.days[d.to], title: src.title, items: src.items.map(it => ({ ...it, uid: uid() })) }; }); closeModal(); render(); break;
     case 'start': startWorkout(d.day); break;
     case 'reset-day':
       if (!confirm('Heutige Sätze für diesen Tag löschen? Das lässt sich nicht rückgängig machen.')) break;
@@ -1210,7 +1248,7 @@ document.addEventListener('click', e => {
       toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
       break;
     }
-    case 'clear-plan': if (confirm('Alle Übungen aus dem Wochenplan entfernen? Favoriten und Verlauf bleiben.')) { update(s => { for (const k in s.days) s.days[k] = { title: 'Ruhetag', items: [] }; }); render(); } break;
+    case 'clear-plan': if (confirm('Alle Übungen aus dem Wochenplan entfernen? Favoriten, Sport und Verlauf bleiben.')) { update(s => { for (const k in s.days) Object.assign(s.days[k], { title: 'Ruhetag', items: [] }); }); render(); } break;
     case 'lib-g': libFilter = { ...libFilter, group: d.g, sub: '', muscle: libFilter.muscle === 'fav' && d.g ? 'fav' : '' }; renderLibrary(); break;
     case 'lib-m': case 'lib-s': {
       const x = el.parentElement.scrollLeft;
@@ -1263,6 +1301,27 @@ document.addEventListener('click', e => {
     case 'ask-coach': go('chat'); if (chat.hasKey() && !chat.displayMessages().length) sendChat('Macht mein Plan Sinn für einen guten Ganzkörperausgleich? Was fehlt oder ist zu viel?'); break;
     // Training
     case 'set-done': setDone(); break;
+    case 'add-sport': sportPicker(d.day); break;
+    case 'pick-sport': sportModal(d.day, d.id); break;
+    case 'edit-sport': sportModal(d.day, null, d.uid); break;
+    case 'new-sport': newSportModal(d.day); break;
+    case 'save-own-sport': {
+      const name = v('sp-name').trim(), muscles = [...document.querySelectorAll('.muscle-pick input:checked')].map(i => i.value);
+      if (!name) { toast('Name fehlt'); break; }
+      const known = sports.findSport(name), id = known?.id || 's_' + uid();
+      if (!known) update(s => s.sports.push({ id, name, muscles }));
+      sportModal(d.day, id);
+      break;
+    }
+    case 'save-sport': {
+      const entry = store.cleanSport({ uid: d.uid || uid(), id: d.id, min: v('sp-min'), level: +v('sp-level') });
+      update(s => { const list = s.days[d.day].sport, i = list.findIndex(x => x.uid === d.uid); if (i >= 0) list[i] = entry; else list.push(entry); });
+      closeModal(); render(); toast(`${sports.sportName(d.id)} · ${DAYS.find(x => x.key === d.day).name}`);
+      break;
+    }
+    case 'del-sport': update(s => { s.days[d.day].sport = s.days[d.day].sport.filter(x => x.uid !== d.uid); }); closeModal(); render(); break;
+    case 'del-own-sport': if (confirm('Sportart löschen? Sie verschwindet auch aus dem Plan.')) { update(s => { s.sports = s.sports.filter(x => x.id !== d.id); for (const k in s.days) s.days[k].sport = s.days[k].sport.filter(x => x.id !== d.id); }); closeModal(); render(); } break;
+    case 'sport-done': { const a = get().days[d.day].sport.find(x => x.uid === d.uid); if (a) { store.toggleSportDone(a); const y = window.scrollY; render(); window.scrollTo(0, y); } break; }
     case 'history': historyModal(d.id); break;
     case 'edit-set': editSetModal(d.id, d.back); break;
     case 'save-set': {
@@ -1301,7 +1360,8 @@ document.addEventListener('click', e => {
     case 'chat-retry': sendChat(null, true); break;
     case 'chat-discard': chat.discardUnanswered(); chatError = ''; renderChat(); break;
     case 'chat-clear': if (confirm('Chatverlauf löschen?')) { chat.clearChat(); pendingProposal = null; chatError = ''; renderChat(); } break;
-    case 'apply-proposal': update(s => { s.days = pendingProposal.days; }); pendingProposal = null; toast('Neuer Plan übernommen'); renderChat(); break;
+    case 'apply-proposal': update(s => { for (const k in pendingProposal.days) Object.assign(s.days[k], pendingProposal.days[k]); }); // Sport bleibt stehen
+      pendingProposal = null; toast('Neuer Plan übernommen'); renderChat(); break;
     case 'discard-proposal': pendingProposal = null; renderChat(); break;
     // Einstellungen
     case 'test-voice': audio.unlock(); update(s => { Object.assign(s.settings, { geminiVoice: v('s-gvoice'), geminiKey: v('s-gkey').trim() }); });
