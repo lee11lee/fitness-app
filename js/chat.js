@@ -1,6 +1,6 @@
 // Chat mit Claude über den Trainingsplan. Der API-Schlüssel bleibt nur auf diesem Gerät (localStorage)
 // und wird direkt an api.anthropic.com geschickt.
-import { get, update, DAYS, allExercises, exById, uid, isFav, cleanExercise, cleanSets, cleanSport, recentChat } from './store.js';
+import { get, weekDays, weekStart, weekBefore, addDays, hasPlan, today, update, DAYS, allExercises, exById, uid, isFav, cleanExercise, cleanSets, cleanSport, recentChat } from './store.js';
 import { MUSCLES, PATTERNS, GROUPS } from './exercises.js';
 import { analyze, planAsText, fmt } from './analysis.js';
 import { profileText } from './profile.js';
@@ -25,12 +25,18 @@ async function client() {
   return clientPromise;
 }
 
+const WEEKS = { diese: 0, naechste: 1, uebernaechste: 2 };
+const WEEK_PARAM = { type: 'string', enum: Object.keys(WEEKS), description: 'Für welche Woche. Jede Woche hat einen eigenen Plan.' };
+const startOf = woche => weekStart(WEEKS[woche] ?? 0);
+const range = start => `${start} bis ${addDays(start, 6)}`;
+
 const PLAN_TOOL = {
   name: 'plan_vorschlagen',
-  description: 'Schlägt einen geänderten Wochenplan vor. Der Nutzer sieht den Vorschlag und entscheidet selbst, ob er ihn übernimmt. Nur verwenden, wenn der Nutzer Änderungen möchte oder zustimmt. Immer den vollständigen Plan für alle 7 Tage schicken (Ruhetage mit leerer Liste).',
+  description: 'Schlägt den Plan für eine Woche vor. Der Nutzer sieht den Vorschlag und entscheidet selbst, ob er ihn übernimmt. Nur verwenden, wenn der Nutzer Änderungen möchte oder zustimmt. Immer den vollständigen Plan für alle 7 Tage schicken (Ruhetage mit leerer Liste).',
   input_schema: {
     type: 'object',
     properties: {
+      woche: WEEK_PARAM,
       zusammenfassung: { type: 'string', description: 'Kurz, was sich ändert und warum.' },
       tage: {
         type: 'object',
@@ -62,7 +68,7 @@ const PLAN_TOOL = {
         required: DAYS.map(d => d.key),
       },
     },
-    required: ['zusammenfassung', 'tage'],
+    required: ['woche', 'zusammenfassung', 'tage'],
   },
 };
 
@@ -106,17 +112,18 @@ const FAV_TOOL = {
 };
 const SPORT_TOOL = {
   name: 'sport_eintragen',
-  description: 'Trägt einen Sport neben dem Krafttraining (z. B. Bouldern, Schwimmen) fest an einem Wochentag in den Plan ein, ändert ihn oder entfernt ihn (minuten 0). Nur nutzen, wenn der Nutzer sagt, dass er diesen Sport regelmäßig macht oder das ändern will. Kein Krafttraining, dafür ist plan_vorschlagen da.',
+  description: 'Trägt einen Sport neben dem Krafttraining (z. B. Bouldern, Schwimmen) an einem Tag in den Plan einer Woche ein, ändert ihn oder entfernt ihn (minuten 0). Nur nutzen, wenn der Nutzer sagt, dass er diesen Sport in der Woche macht oder das ändern will. Für mehrere Wochen einmal je Woche aufrufen. Kein Krafttraining, dafür ist plan_vorschlagen da.',
   input_schema: {
     type: 'object',
     properties: {
+      woche: WEEK_PARAM,
       tag: { type: 'string', enum: DAYS.map(d => d.key) },
       sport: { type: 'string', description: 'Name der Sportart auf Deutsch' },
       minuten: { type: 'integer', description: 'Dauer, 0 = entfernen' },
       intensitaet: { type: 'string', enum: Object.values(LEVELS) },
       hauptmuskeln: { type: 'array', items: { type: 'string', enum: MUSCLE_KEYS }, description: 'Nur bei Sportarten, die nicht in der Liste stehen: die am stärksten belasteten Muskeln' },
     },
-    required: ['tag', 'sport', 'minuten', 'intensitaet'],
+    required: ['woche', 'tag', 'sport', 'minuten', 'intensitaet'],
   },
 };
 const TOOLS = [PLAN_TOOL, NEW_EX_TOOL, FAV_TOOL, SPORT_TOOL];
@@ -135,7 +142,7 @@ function execTool(name, a, onProposal) {
     if (!a.tage) return { ok: false, text: 'Ungültiger Plan, Feld tage fehlt.' };
     const days = toPlan(a);
     const unknown = DAYS.flatMap(d => (a.tage[d.key]?.uebungen || []).map(u => u.id)).filter(id => !exById(id));
-    onProposal({ summary: String(a.zusammenfassung || ''), days });
+    onProposal({ summary: String(a.zusammenfassung || ''), days, start: startOf(a.woche) });
     return { ok: true, text: 'Vorschlag wurde dem Nutzer mit einem Übernehmen-Button angezeigt. Er entscheidet selbst.' + (unknown.length ? ` Unbekannte IDs wurden weggelassen: ${unknown.join(', ')}` : '') };
   }
   if (name === NEW_EX_TOOL.name) {
@@ -166,13 +173,13 @@ function execTool(name, a, onProposal) {
     return { ok: true, text: 'Erledigt.' };
   }
   if (name === SPORT_TOOL.name) {
-    const day = DAYS.find(d => d.key === a.tag), label = String(a.sport || '').trim().slice(0, 60);
+    const day = DAYS.find(d => d.key === a.tag), label = String(a.sport || '').trim().slice(0, 60), plan = weekDays(startOf(a.woche));
     if (!day || !label) return { ok: false, text: 'Tag oder Sport fehlt.' };
     let sport = findSport(label);
     const min = Number(a.minuten);
     if (!(min > 0)) {
-      if (!sport || !get().days[day.key].sport.some(x => x.id === sport.id)) return { ok: false, text: `${label} steht am ${day.name} nicht im Plan.` };
-      update(s => { s.days[day.key].sport = s.days[day.key].sport.filter(x => x.id !== sport.id); });
+      if (!sport || !plan[day.key].sport.some(x => x.id === sport.id)) return { ok: false, text: `${label} steht am ${day.name} nicht im Plan.` };
+      update(() => { plan[day.key].sport = plan[day.key].sport.filter(x => x.id !== sport.id); });
       return { ok: true, text: 'Entfernt.' };
     }
     if (!sport) {
@@ -181,8 +188,8 @@ function execTool(name, a, onProposal) {
       sport = sportById(id);
     }
     const level = Number(Object.keys(LEVELS).find(k => LEVELS[k] === a.intensitaet)) || 2;
-    update(s => {
-      const list = s.days[day.key].sport, entry = cleanSport(newSport(sport.id, min, level)), i = list.findIndex(x => x.id === sport.id);
+    update(() => {
+      const list = plan[day.key].sport, entry = cleanSport(newSport(sport.id, min, level)), i = list.findIndex(x => x.id === sport.id);
       if (i >= 0) list[i] = { ...entry, uid: list[i].uid }; else list.push(entry);
     });
     return { ok: true, text: `Eingetragen: ${day.name}, ${sport.name}. Bezieh das ab jetzt in den Plan ein.` };
@@ -200,6 +207,14 @@ function toolLabel(name, a) {
   return { info: name };
 }
 
+// Alle Wochen als Text: die letzte als Vorlage, dann diese und die nächsten beiden
+function weekTexts() {
+  const lastWeek = weekBefore(weekStart(0)), out = [];
+  if (lastWeek) out.push(`### Letzter Plan davor (${range(lastWeek.of)})\n${planAsText(lastWeek.days)}`);
+  for (const [key, n] of Object.entries(WEEKS)) { const days = weekDays(weekStart(n)); out.push(`### woche: ${key} (${range(weekStart(n))})\n${hasPlan(days) ? planAsText(days) : 'noch leer'}`); }
+  return out.join('\n\n');
+}
+
 function systemPrompt() {
   const s = get();
   const a = analyze(s.days);
@@ -211,16 +226,17 @@ function systemPrompt() {
 
 Antworte kurz und konkret, im Chat-Stil. Begründe Empfehlungen in einem Satz. Bei Schmerzen oder Verletzungen: zur Abklärung bei Ärztin, Arzt oder Physio raten, keine Diagnosen.
 
-Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. Verwende nur Übungs-IDs aus der Liste unten.\nWenn eine passende Übung in der Liste fehlt oder der Nutzer eine neue möchte, lege sie mit uebung_anlegen an (vollständig und detailliert, auf Deutsch) und verwende danach die zurückgegebene ID. Favoriten setzt du mit favorit_setzen, wenn der Nutzer das möchte; bei neu angelegten Übungen direkt mit favorit: true in uebung_anlegen. Soll etwas favorisiert werden, das es nicht gibt, nimm die passende vorhandene Übung oder lege sie an. Bei jeder Übung, die du erklärst oder anlegst, nennst du immer, welche Muskeln man zum Schutz anspannt und wie man den Rücken hält. Richte dich nach dem Profil: Trainingstage und Zeit pro Training sind Grenzen für jeden Plan, das konkrete Ziel bestimmt die wichtigsten Übungen, Alter, Erfahrung und Beschwerden bestimmen Umfang, Startgewicht und Auswahl. Fehlt eine Angabe, die du wirklich brauchst, frag kurz nach, statt zu raten. Kommentiere Körpergewicht und Aussehen nicht ungefragt. Sport neben dem Krafttraining steht im Wochenplan. Er bleibt bei plan_vorschlagen von selbst erhalten, schick ihn dort nicht mit. Plane Übungen als Ausgleich dazu: kräftige, was der Sport vernachlässigt, und spar bei Muskeln, die er schon stark belastet. Lege kein schweres Training für dieselben Muskeln auf den Tag davor. Erzählt der Nutzer von einem festen Sporttermin, trag ihn mit sport_eintragen ein; fehlen Tag oder Dauer, frag kurz nach. Gewichte: übernimm die bisherigen, wenn die Übung bleibt; bei neuen Übungen schätze vorsichtig für das Niveau.
+Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. Verwende nur Übungs-IDs aus der Liste unten.\nWenn eine passende Übung in der Liste fehlt oder der Nutzer eine neue möchte, lege sie mit uebung_anlegen an (vollständig und detailliert, auf Deutsch) und verwende danach die zurückgegebene ID. Favoriten setzt du mit favorit_setzen, wenn der Nutzer das möchte; bei neu angelegten Übungen direkt mit favorit: true in uebung_anlegen. Soll etwas favorisiert werden, das es nicht gibt, nimm die passende vorhandene Übung oder lege sie an. Bei jeder Übung, die du erklärst oder anlegst, nennst du immer, welche Muskeln man zum Schutz anspannt und wie man den Rücken hält. Richte dich nach dem Profil: Trainingstage und Zeit pro Training sind Grenzen für jeden Plan, das konkrete Ziel bestimmt die wichtigsten Übungen, Alter, Erfahrung und Beschwerden bestimmen Umfang, Startgewicht und Auswahl. Fehlt eine Angabe, die du wirklich brauchst, frag kurz nach, statt zu raten. Kommentiere Körpergewicht und Aussehen nicht ungefragt. Sport neben dem Krafttraining steht im Wochenplan. Er bleibt bei plan_vorschlagen von selbst erhalten, schick ihn dort nicht mit. Plane Übungen als Ausgleich dazu: kräftige, was der Sport vernachlässigt, und spar bei Muskeln, die er schon stark belastet. Lege kein schweres Training für dieselben Muskeln auf den Tag davor. Erzählt der Nutzer von einem Sporttermin, trag ihn mit sport_eintragen ein; fehlen Tag oder Dauer, frag kurz nach. Will der Nutzer eine Woche gemeinsam planen, plant ihr im Gespräch: Stell zuerst in einer Nachricht höchstens drei kurze Fragen, deren Antwort noch nicht feststeht, etwa an welchen Tagen er Zeit hat, welcher Sport oder welche Reise ansteht und wie sich die letzte Woche angefühlt hat. Nach der Antwort trag genannten Sport ein und schlag mit plan_vorschlagen genau diese Woche vor, sag in ein bis zwei Sätzen, was du aus der Vorwoche übernommen oder geändert hast, und frag, was er anpassen möchte. Will er sofort einen Vorschlag, dann ohne Fragen. Eine schon geplante andere Woche änderst du nur auf Wunsch. Gewichte: übernimm die bisherigen, wenn die Übung bleibt; bei neuen Übungen schätze vorsichtig für das Niveau.
 
 ## Profil
 ${profileText()}
 Bei mehreren Zielen: alle berücksichtigen und offen sagen, wenn sich welche im Weg stehen.
 
-## Aktueller Wochenplan
-${planAsText(s.days)}
+## Wochenpläne
+Heute ist ${DAYS[(new Date().getDay() + 6) % 7].name}, ${today()}. Jede Woche wird einzeln geplant.
+${weekTexts()}
 
-## Automatischer Balance-Check
+## Automatischer Balance-Check (diese Woche)
 Trainingstage: ${a.trainingDays}, Sätze gesamt: ${a.totalSets}, Drücken ${a.push} / Ziehen ${a.pull}
 Fehlende Bewegungsmuster: ${a.missingPatterns.join(', ') || 'keine'}
 ${muscleLines}

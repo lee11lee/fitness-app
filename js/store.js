@@ -15,12 +15,13 @@ export const DAYS = [
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
+const emptyWeek = () => Object.fromEntries(DAYS.map(d => [d.key, { title: 'Ruhetag', items: [], sport: [], warmup: [] }]));
 function defaultState() {
-  const days = {};
-  for (const d of DAYS) days[d.key] = { title: 'Ruhetag', items: [], sport: [], warmup: [] };
   return {
-    days,
-    folded: {},            // zugeklappte Tage im Wochenplan: Tag -> Datum des Zuklappens
+    days: emptyWeek(),     // Plan der laufenden Woche. Training, Siri und Verlauf kennen nur diese
+    weekOf: '',            // Montag, zu dem days gehört
+    weeks: {},             // frühere und schon geplante nächste Wochen: Montag -> Tage
+    folded: {},            // zugeklappte Tage im Wochenplan: Datum des Tages -> Datum des Zuklappens, mit + davor des Aufklappens
     custom: [],            // eigene Übungen
     sports: [],            // eigene Sportarten { id, name, muscles }
     sportLog: [],          // erledigter Sport { date, uid, id, min, level }
@@ -96,11 +97,14 @@ const OLD_PROFILE = Object.assign(Object.create(null), {
 });
 function clean(s) {
   s = { ...obj(s) };
+  const isDate = v => /^\d{4}-\d\d-\d\d$/.test(v), wholeWeek = w => ({ ...emptyWeek(), ...Object.fromEntries(DAYS.filter(d => isObj(w[d.key])).map(({ key }) => [key, cleanDay(w[key])])) });
+  s.weekOf = isDate(s.weekOf) ? s.weekOf : '';
+  s.weeks = Object.fromEntries(Object.entries(obj(s.weeks)).filter(([k, w]) => isDate(k) && isObj(w)).map(([k, w]) => [k, wholeWeek(w)]));
   const days = obj(s.days);
   s.days = Object.fromEntries(DAYS.filter(d => isObj(days[d.key])).map(({ key }) => [key, cleanDay(days[key])]));
   const old = obj(s.undoPlan);
-  s.undoPlan = isObj(old.days) ? { label: str(old.label, 60), at: num(old.at, 0, 0, 1e14), days: Object.fromEntries(DAYS.map(({ key }) => [key, cleanDay(obj(old.days[key]))])) } : null;
-  s.folded = Object.fromEntries(Object.entries(obj(s.folded)).filter(([k, v]) => DAYS.some(d => d.key === k) && /^\d{4}-\d\d-\d\d$/.test(v)));
+  s.undoPlan = isObj(old.days) ? { label: str(old.label, 60), at: num(old.at, 0, 0, 1e14), of: isDate(old.of) ? old.of : '', days: Object.fromEntries(DAYS.map(({ key }) => [key, cleanDay(obj(old.days[key]))])) } : null;
+  s.folded = Object.fromEntries(Object.entries(obj(s.folded)).filter(([k, v]) => isDate(k) && isDate(String(v).replace('+', ''))));
   s.custom = list(s.custom).filter(ex => okId(ex?.id)).map(cleanExercise);
   s.sports = list(s.sports).filter(x => okId(x?.id)).map(x => ({ id: x.id, name: str(x.name, 60) || 'Sport', muscles: list(x.muscles).filter(m => Object.hasOwn(MUSCLES, m)) }));
   s.sportLog = list(s.sportLog).filter(a => okId(a?.id) && /^\d{4}-\d\d-\d\d$/.test(a.date)).map(a => ({ ...cleanSport(a), date: a.date }));
@@ -149,7 +153,7 @@ function merge(s) {
 function adopt(s) {
   if (!s.custom.some(ex => MERGED[ex.id])) return s;
   const to = id => MERGED[id] || id;
-  for (const day of [...Object.values(s.days), ...Object.values(s.undoPlan?.days || {})]) { for (const it of day.items) it.exId = to(it.exId); day.warmup = day.warmup.map(to); }
+  for (const day of [...allWeeks(s), s.undoPlan?.days || {}].flatMap(Object.values)) { for (const it of day.items) it.exId = to(it.exId); day.warmup = day.warmup.map(to); }
   for (const l of s.log) l.exId = to(l.exId);
   s.favs = [...new Set(s.favs.map(to))];
   for (const d in s.spoken) s.spoken[d] = [...new Set(s.spoken[d].map(to))];
@@ -159,6 +163,8 @@ function adopt(s) {
   return s;
 }
 
+// Alle gespeicherten Wochen, für Änderungen, die überall gelten (z. B. eine Übung ganz löschen)
+export const allWeeks = (s = state) => [s.days, ...Object.values(s.weeks)];
 export function get() { return state; }
 // Speicher voll (iOS gibt nur wenige MB): zuerst alte Chat-Nachrichten kürzen. Reicht das nicht, warnt die App,
 // statt mitten im Training stehen zu bleiben.
@@ -185,15 +191,59 @@ export function recentChat(chat, n) {
 }
 export function update(fn) { fn(state); save(); }
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
-// Ersetzt den Plan (Startplan, Link, Coach, leeren). Sport bleibt stehen, der alte Plan lässt sich zurückholen.
-export function setPlan(days, label) {
+// ---------------------------------------------------------------- Wochen
+// Jede Woche hat ihren eigenen Plan. Beim Planen gilt die gerade angesehene Woche (0 = diese), sonst immer die laufende.
+export const WEEKS_AHEAD = 2;
+let view = 0;
+export const week = () => view;
+export function setWeek(n) { view = Math.min(WEEKS_AHEAD, Math.max(firstWeek(), Number(n) || 0)); }
+export function addDays(iso, n) { const d = new Date(iso + 'T12:00'); d.setDate(d.getDate() + n); return isoDate(d); }
+const monday = iso => addDays(iso, -((new Date(iso + 'T12:00').getDay() + 6) % 7));
+export const weekStart = (n = view) => addDays(state.weekOf || monday(trainDay()), 7 * n);
+export const dayDate = (key, start = weekStart()) => addDays(start, DAYS.findIndex(d => d.key === key));
+export const weekDays = (start = weekStart()) => (start === weekStart(0) ? state.days : (state.weeks[start] ||= emptyWeek()));
+export const hasPlan = days => Object.values(days).some(d => d.items.length || d.sport.length);
+const savedWeeks = () => Object.keys(state.weeks).filter(k => hasPlan(state.weeks[k])).sort();
+// So weit geht es zurück: 0 oder negativ
+export const firstWeek = () => { const k = savedWeeks()[0], now = weekStart(0); return k && k < now ? -Math.round((Date.parse(now) - Date.parse(k)) / (7 * 864e5)) : 0; };
+// Neue Woche: der vorbereitete Plan rückt nach, die alte wandert zu den früheren und wird nie gelöscht. Nicht während eines Trainings aufrufen.
+export function rollWeek() {
+  const now = monday(trainDay()), s = state;
+  if (s.weekOf === now) return false;
+  if (!s.weekOf || s.weekOf > now) { s.weekOf = now; save(); return false; } // erster Start mit Wochen, oder die Uhr ging vor
+  if (hasPlan(s.days)) s.weeks[s.weekOf] = s.days;
+  s.days = s.weeks[now] || emptyWeek();
+  delete s.weeks[now];
+  s.folded = Object.fromEntries(Object.entries(s.folded).filter(([k]) => k >= now));
+  if (s.undoPlan && (s.undoPlan.of || '') < now) s.undoPlan = null;
+  s.weekOf = now; view = 0;
+  save();
+  return true;
+}
+// Jüngste Woche mit Inhalt vor start: { of, days } oder null
+export function weekBefore(start = weekStart()) {
+  const all = savedWeeks().map(of => ({ of, days: state.weeks[of] }));
+  if (hasPlan(state.days)) all.push({ of: weekStart(0), days: state.days });
+  return all.filter(w => w.of < start).sort((a, b) => (a.of < b.of ? -1 : 1)).at(-1) || null;
+}
+export function copyWeek(start = weekStart()) {
+  const src = weekBefore(start);
+  if (!src || hasPlan(weekDays(start))) return; // nie etwas Geplantes überschreiben
+  const to = weekDays(start), copy = JSON.parse(JSON.stringify(src.days));
+  update(() => { for (const { key } of DAYS) { const d = copy[key]; to[key] = { title: d.title, warmup: d.warmup, sport: d.sport.map(a => ({ ...a, uid: uid() })), items: d.items.map(it => ({ ...planned(it), uid: uid() })) }; } });
+}
+
+// Ersetzt den Plan einer Woche (Startplan, Link, Coach, leeren). Sport bleibt stehen, der alte Plan lässt sich zurückholen.
+export function setPlan(days, label, start = weekStart()) {
+  const to = weekDays(start);
   update(s => {
-    if (Object.values(s.days).some(d => d.items.length)) s.undoPlan = { label, at: Date.now(), days: JSON.parse(JSON.stringify(s.days)) };
-    for (const { key } of DAYS) Object.assign(s.days[key], { title: 'Ruhetag', items: [], short: undefined }, days[key]);
+    if (Object.values(to).some(d => d.items.length)) s.undoPlan = { label, at: Date.now(), of: start, days: JSON.parse(JSON.stringify(to)) };
+    for (const { key } of DAYS) Object.assign(to[key], { title: 'Ruhetag', items: [], short: undefined }, days[key]);
   });
 }
 export function undoPlan() {
-  update(s => { for (const { key } of DAYS) { const { title, items, warmup } = s.undoPlan.days[key]; Object.assign(s.days[key], { title, items, warmup, short: undefined }); } s.undoPlan = null; });
+  const to = weekDays(state.undoPlan.of || weekStart(0));
+  update(s => { for (const { key } of DAYS) { const { title, items, warmup } = s.undoPlan.days[key]; Object.assign(to[key], { title, items, warmup, short: undefined }); } s.undoPlan = null; });
 }
 // Übung nur für heute ersetzen. Schon geschaffte Sätze zählen mit: Von der neuen kommt nur noch der Rest.
 export function swapToday(dayKey, itemUid, exId, weight) {
@@ -268,9 +318,10 @@ export function newItem(exId) {
 }
 
 export const today = () => isoDate(new Date());
-// Zugeklappte Tage bleiben zu. Nur der heutige geht von selbst auf, außer er wurde heute zugeklappt.
-export const isFolded = key => !!state.folded[key] && (key !== todayKey() || state.folded[key] === today());
-export const fold = (keys, on) => update(s => { for (const k of keys) if (on) s.folded[k] = today(); else delete s.folded[k]; });
+// Zugeklappte Tage bleiben zu. Der heutige geht von selbst auf, außer er wurde heute zugeklappt. Vergangene klappen zu, bis man sie öffnet.
+export const isPast = date => date < trainDay();
+export const isFolded = key => { const d = dayDate(key), at = state.folded[d]; return isPast(d) ? at !== '+' + today() : !!at && (d !== today() || at === today()); };
+export const fold = (keys, on) => update(s => { for (const d of keys.map(k => dayDate(k))) if (on) s.folded[d] = today(); else if (isPast(d)) s.folded[d] = '+' + today(); else delete s.folded[d]; });
 export function isoDate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }

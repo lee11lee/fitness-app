@@ -1,6 +1,6 @@
 // Wochenplan als Link teilen. Der ganze Plan steckt hinter dem # und geht damit an keinen Server.
 // Beim Öffnen gilt er als fremde Eingabe: alles läuft durch dieselbe Prüfung wie eine Sicherung.
-import { planned, get, exById, allExercises, DAYS, uid, cleanDay, cleanExercise, ytId } from './store.js';
+import { planned, get, weekDays, exById, allExercises, DAYS, uid, cleanDay, cleanExercise, ytId } from './store.js';
 import { startWeight } from './plans.js';
 
 const MAX = 400000; // Zeichen nach dem Entpacken, gegen absichtlich riesige Links
@@ -22,7 +22,7 @@ async function pipe(bytes, stream) {
 export async function planUrl(personal) {
   const s = get(), used = new Set(), days = {};
   for (const { key } of DAYS) {
-    const d = s.days[key];
+    const d = weekDays()[key];
     if (!d.items.length) continue;
     days[key] = { t: d.title, w: d.warmup, i: d.items.map(planned).map(it => { used.add(it.exId); return { x: it.exId, s: it.sets, r: it.reps, p: it.rest, a: it.warm || undefined, g: it.ss, ...(personal && { k: it.weight, n: it.note || undefined }) }; }) };
     d.warmup.forEach(id => used.add(id));
