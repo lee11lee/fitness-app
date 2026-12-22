@@ -182,7 +182,14 @@ details[open] > summary::after { content: " –"; }
 
 /* Übungen */
 .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 6px; }
-.lib-item { border: 1px solid var(--hair); background: var(--surface); overflow: hidden; cursor: pointer; display: flex; flex-direction: column; }
+/* Übungsart = Hauptgruppe: --kind tönt den Textblock der Karte, --dot ist dieselbe Farbe heller für die Auswahl oben */
+[data-kind=strength] { --kind: oklch(.31 .029 75); --dot: oklch(.66 .052 75); }
+[data-kind=yoga] { --kind: oklch(.31 .032 305); --dot: oklch(.66 .058 305); }
+[data-kind=surf] { --kind: oklch(.31 .032 225); --dot: oklch(.66 .058 225); }
+[data-kind=mobility] { --kind: oklch(.31 .032 150); --dot: oklch(.66 .058 150); }
+.kind-dot { flex: none; width: 9px; height: 9px; background: var(--dot); }
+.chips button.on .kind-dot { outline: 1px solid var(--on-accent); }
+.lib-item { border: 1px solid var(--hair); background: var(--kind, var(--surface)); overflow: hidden; cursor: pointer; display: flex; flex-direction: column; }
 .lib-item img { width: 100%; aspect-ratio: 4/3; object-fit: cover; display: block; background: var(--ink-xfaint); }
 .lib-item .foot { position: relative; }
 .lib-item .t { padding: 6px 24px 1px 7px; font: 600 14px/1.1 var(--cond); text-transform: uppercase; hyphens: auto; overflow-wrap: break-word; }

@@ -370,7 +370,9 @@ function addToDay(dayKey, exId) {
 const inGroup = (e, g) => !g || groupsOf(e).includes(g);
 // Favoriten zuerst, danach Übungen, deren Hauptgruppe die gewählte ist (sonst stünde Yoga vor Surf)
 const sorted = (list, g) => favFirst(g ? [...list].sort((a, b) => (groupsOf(b)[0] === g) - (groupsOf(a)[0] === g)) : list);
-const groupChips = (attr, cur) => [['', 'Alle'], ...Object.entries(GROUPS)].map(([k, v]) => `<button class="${cur === k ? 'on' : ''}" ${attr}="${k}">${esc(v)}</button>`).join('');
+// Hauptgruppe einer Übung, bestimmt die Farbe der Karte (Farben: --kind in style.css)
+const kindOf = e => groupsOf(e)[0];
+const groupChips = (attr, cur, colors = false) => [['', 'Alle'], ...Object.entries(GROUPS)].map(([k, v]) => `<button class="${cur === k ? 'on' : ''}" ${attr}="${k}">${colors && k ? `<i class="kind-dot" data-kind="${k}"></i>` : ''}${esc(v)}</button>`).join('');
 const groupLabel = k => GROUPS[k];
 // Gefilterte Übungen als Abschnitte [{ name, list }]. Gesucht wird erst in der Auswahl, sonst in allen Übungen.
 function findExercises({ q, muscle, group, sub }) {
@@ -398,7 +400,7 @@ const subChips = (attr, group, cur) => [{ key: '', name: `Alles aus ${groupLabel
 function renderLibrary() {
   $view.innerHTML = `
     <label class="search"><span>Suche</span><input id="lib-q" type="search" placeholder="z. B. Brust Kurzhantel, ohne Geräte" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(libFilter.q)}"></label>
-    <div class="chips groups">${groupChips('data-action="lib-g" data-g', libFilter.group).replace(/(?=<button[^>]*data-g="mobility")/, `<button class="${libFilter.group === 'sport' ? 'on' : ''}" data-action="lib-g" data-g="sport">Sport</button>`)}</div>
+    <div class="chips groups">${groupChips('data-action="lib-g" data-g', libFilter.group, true).replace(/(?=<button[^>]*data-g="mobility")/, `<button class="${libFilter.group === 'sport' ? 'on' : ''}" data-action="lib-g" data-g="sport">Sport</button>`)}</div>
     <div class="chips subs" ${libFilter.group === 'sport' ? 'hidden' : ''}>
       ${libFilter.group ? '' : `<button class="${!libFilter.muscle ? 'on' : ''}" data-action="lib-m" data-m="">Alle Muskeln</button>`}
       <button class="${libFilter.muscle === 'fav' ? 'on' : ''}" data-action="lib-m" data-m="fav">★ Favoriten · ${get().favs.length}</button>
@@ -426,7 +428,7 @@ function renderLibraryList() {
   }
   const { note, parts } = findExercises(libFilter), hits = libFilter.q.trim().length > 2 && !libFilter.group && !libFilter.muscle ? sportRows(libFilter.q) : '';
   const card = e => `
-      <div class="lib-item" data-action="detail" data-id="${e.id}">
+      <div class="lib-item" data-kind="${kindOf(e)}" data-action="detail" data-id="${e.id}">
         <img src="${thumb(e)}" loading="lazy" alt="">
         <div class="foot">
           <div class="t">${esc(e.name)}</div>

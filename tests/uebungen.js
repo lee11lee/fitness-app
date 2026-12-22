@@ -7,6 +7,11 @@ const L = require('./lib');
   await Promise.all([...Array(N).keys()].map(async w => {
     const a = await L.open({ state: L.st({ favs: [] }), server }), p = a.page;
     await p.click('[data-tab=library]');
+    if (!w) { // Karten tragen die Farbe ihrer Hauptgruppe, je Gruppe genau eine
+      const k = await p.evaluate(() => Object.entries([...document.querySelectorAll('.lib-item')].reduce((o, d) => ((o[d.dataset.kind] ||= new Set()).add(getComputedStyle(d).backgroundColor), o), {})).map(([g, c]) => [g, [...c]]));
+      const cols = k.flatMap(([, c]) => c);
+      if (k.map(([g]) => g).sort().join() !== 'mobility,strength,surf,yoga' || cols.length !== 4 || new Set(cols).size !== 4) { bad++; console.log('FAIL Kartenfarben', JSON.stringify(k)); }
+    }
     for (const id of ids.filter((_, i) => i % N === w)) {
       a.errs.length = 0;
       await p.evaluate(i => document.querySelector(`.lib-item[data-id="${i}"]`).click(), id);
