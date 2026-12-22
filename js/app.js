@@ -852,7 +852,7 @@ function settingsModal() {
     <button style="width:100%" data-action="copy-no3d">Übungen ohne 3D-Modell kopieren (${no3d().length})</button>` : '<p class="muted small">Alle deine Übungen haben ein 3D-Modell.</p>'}
 
     <h3>Eigene Übungen an Claude schicken</h3>
-    <div id="share-box">${shareHtml()}</div>
+    ${shareHtml()}
 
     <h3>Sicherung</h3>
     <p class="muted small">Plan, Favoriten, eigene Übungen, Videos, Verlauf und Chat liegen nur in diesem Browser. ${s.settings.lastBackup ? `Letzte Sicherung: <b>${new Date(s.settings.lastBackup).toLocaleDateString('de-DE')}</b>.` : '<b>Noch keine Sicherung.</b>'}</p>
@@ -986,8 +986,8 @@ document.addEventListener('click', e => {
     case 'settings': settingsModal(); break;
     case 'siri': siriModal(); break;
     case 'copy-no3d': { const t = no3dText(); navigator.clipboard.writeText(t).then(() => toast('Liste kopiert'), () => prompt('Liste kopieren:', t)); break; }
-    case 'share-send': sendOwn(el); break;
-    case 'share-copy': { const t = shareMessage(); navigator.clipboard.writeText(t).then(() => toast('Nachricht kopiert'), () => prompt('Nachricht kopieren:', t)); break; }
+    case 'share-copy': navigator.clipboard.writeText(share.ownExercises(APP_VERSION)).then(() => toast('Kopiert. Jetzt im Chat mit Claude einfügen.'), () => toast('Kopieren ging nicht. Nimm „Als Datei“.')); break;
+    case 'share-file': shareFile(`eigene-uebungen-${today()}.json`, share.ownExercises(APP_VERSION)).then(ok => ok && toast('Datei gesichert')); break;
     case 'siri-copy': navigator.clipboard.writeText(siri.triggerUrl()).then(() => toast('Adresse kopiert'), () => prompt('Adresse kopieren:', siri.triggerUrl())); break;
     case 'siri-off': update(s => { s.settings.siriOn = false; }); closeModal(); if (tab === 'workout' && session) renderWorkout(); toast('Siri ausgeschaltet'); break;
     case 'detail': detailModal(d.id); break;
@@ -1133,41 +1133,28 @@ function no3dText() {
 }
 
 // ---------------------------------------------------------------- Eigene Übungen an Claude schicken
-const shareMessage = () => `Eigene Übungen hochgeladen, Code ${get().settings.shared.code}`;
 function shareHtml() {
-  const n = get().custom.length, last = get().settings.shared;
-  if (!n) return '<p class="muted small">Du hast noch keine eigenen Übungen.</p>';
-  const when = last && new Date(last.at).toLocaleString('de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  return `<p class="muted small">Claude vergleicht sie mit den eingebauten und führt doppelte zusammen. Übertragen werden nur die Übungen selbst, verschlüsselt. Plan, Verlauf, Chat und Schlüssel bleiben auf deinem iPhone.</p>
-    <button style="width:100%" data-action="share-send">${n === 1 ? 'Eine eigene Übung' : `${n} eigene Übungen`} hochladen</button>
-    ${last ? `<div class="card" style="margin-top:10px"><p style="margin-top:0"><b>${last.n === 1 ? 'Eine Übung' : `${last.n} Übungen`} hochgeladen</b><br><span class="muted small">${when} · Code ${esc(last.code)}</span></p>
-      <p class="small">Schick Claude jetzt diese Nachricht im Chat. Der Upload bleibt 12 Stunden abrufbar.</p>
-      <button style="width:100%" data-action="share-copy">Nachricht kopieren</button></div>` : ''}`;
-}
-async function sendOwn(btn) {
-  if (btn.disabled) return;
-  btn.disabled = true; btn.textContent = 'Lädt hoch …';
   const n = get().custom.length;
-  try {
-    const code = await share.send(APP_VERSION);
-    update(s => { s.settings.shared = { code, n, at: Date.now() }; });
-    toast('Hochgeladen');
-  } catch { toast('Hochladen fehlgeschlagen. Internet prüfen und nochmal versuchen.'); }
-  const box = document.getElementById('share-box'); if (box) box.innerHTML = shareHtml();
+  if (!n) return '<p class="muted small">Du hast noch keine eigenen Übungen.</p>';
+  return `<p class="muted small">Claude vergleicht sie mit den eingebauten und führt doppelte zusammen. Kopiere sie und füge sie im Chat ein. Dabei sind nur die Übungen selbst, nicht Plan, Verlauf, Chat oder Schlüssel.</p>
+    <button style="width:100%" data-action="share-copy">${n === 1 ? 'Eine eigene Übung' : `${n} eigene Übungen`} kopieren</button>
+    <button style="width:100%;margin-top:8px" data-action="share-file">Als Datei sichern</button>`;
 }
 
-// Sicherung als Datei: am iPhone über das Teilen-Menü (In Dateien sichern), sonst als Download.
-async function exportBackup() {
-  const json = JSON.stringify(store.makeBackup(APP_VERSION, c('b-keys')), null, 2);
-  const name = `fitness-sicherung-${today()}.json`;
+// Datei am iPhone über das Teilen-Menü (In Dateien sichern), sonst als Download. false = abgebrochen.
+async function shareFile(name, json) {
   const file = new File([json], name, { type: 'application/json' });
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: name }); store.markBackup(); toast('Gesichert'); return; }
-    catch (err) { if (err?.name === 'AbortError') return; }
+    try { await navigator.share({ files: [file], title: name }); return true; }
+    catch (err) { if (err?.name === 'AbortError') return false; }
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  store.markBackup(); toast('Sicherung heruntergeladen');
+  return true;
+}
+async function exportBackup() {
+  const json = JSON.stringify(store.makeBackup(APP_VERSION, c('b-keys')), null, 2);
+  if (await shareFile(`fitness-sicherung-${today()}.json`, json)) { store.markBackup(); toast('Gesichert'); }
 }
 
 const v = id => document.getElementById(id).value;
