@@ -32,14 +32,18 @@ function parts(f, val) {
   return { on: f.opts.filter(o => all.includes(o)), own: all.filter(x => !f.opts.includes(x)).join('; ') };
 }
 
+// Wie eine Auswahlliste, nur mit mehreren Häkchen: zu sieht man das Gewählte, offen alle Möglichkeiten
+const chosen = t => `<b${t ? '' : ' class="none"'}>${esc(t || NONE)}</b>`;
+const pick = (key, label, val, html) => `<details class="pick" data-pick="${key}"><summary><span class="label dim">${label}</span>${chosen(val)}</summary>${html}</details>`;
+
 const field = f => {
   const val = get().profile[f.key] || '';
   if (f.head) return `<h3>${f.head}</h3>`;
   if (f.num) return `<label class="f"><span>${f.label} (${f.num[2]})</span><input data-prof="${f.key}" inputmode="decimal" autocomplete="off" value="${esc(val.replace('.', ','))}" placeholder="${NONE}"></label>`;
   if (f.multi) {
     const m = parts(f, val);
-    return `<span class="label dim">${f.label}, mehreres möglich</span><div class="muscle-pick">${f.opts.map(o => `<label><input type="checkbox" data-multi="${f.key}" value="${esc(o)}" ${m.on.includes(o) ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>
-    <input class="own more-own" data-multi-own="${f.key}" maxlength="200" aria-label="${f.label}, eigene Angabe" placeholder="${esc(f.custom)}" value="${esc(m.own)}">`;
+    return pick(f.key, `${f.label}, mehreres möglich`, val.replaceAll('; ', ', '), `<div class="muscle-pick">${f.opts.map(o => `<label><input type="checkbox" data-multi="${f.key}" value="${esc(o)}" ${m.on.includes(o) ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>
+    <input class="own more-own" data-multi-own="${f.key}" maxlength="200" aria-label="${f.label}, eigene Angabe" placeholder="${esc(f.custom)}" value="${esc(m.own)}">`);
   }
   const own = val && !f.opts.includes(val);
   return `<label class="f"><span>${f.label}</span><select data-prof="${f.key}"><option value="">${NONE}</option>${f.opts.map(o => `<option ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}${f.custom || own ? `<option value="*" ${own ? 'selected' : ''}>Eigene Angabe …</option>` : ''}</select></label>
@@ -50,14 +54,16 @@ export function profileHtml(next = 'close', nextText = 'Fertig') {
   const p = get().profile, on = split(p.pains);
   return `<p class="muted small">Alles freiwillig und sofort gespeichert. Es bleibt auf diesem Gerät. Nur wenn du den Coach etwas fragst, geht es mit an den KI-Anbieter. Im kostenlosen Gemini-Kontingent darf Google solche Anfragen auswerten.</p>
     <div class="profile">${FIELDS.map(field).join('')}
-    <span class="label dim">Was macht dir Probleme? Mehreres möglich</span>
-    <div class="muscle-pick">${PAINS.map(x => `<label><input type="checkbox" data-pain value="${x}" ${on.includes(x) ? 'checked' : ''}><span>${x}</span></label>`).join('')}</div>
+    ${pick('pains', 'Wo es zwickt, mehreres möglich', on.join(', '), `<div class="muscle-pick">${PAINS.map(x => `<label><input type="checkbox" data-pain value="${x}" ${on.includes(x) ? 'checked' : ''}><span>${x}</span></label>`).join('')}</div>`)}
     <label class="f"><span>Genauer, oder etwas anderes</span><input data-prof="limits" maxlength="500" value="${esc(p.limits)}" placeholder="z. B. Knie links beim Treppensteigen"></label></div>
     <button class="primary big" style="margin-top:14px" data-action="${next}">${nextText}</button>`;
 }
 // Speichert jede Änderung sofort. onSaved(Hinweis) nach dem Speichern
 export function bindProfile(box, onSaved) {
-  const set = (key, val) => { update(s => { s.profile[key] = val; }); onSaved('Gespeichert'); };
+  const set = (key, val) => {
+    update(s => { s.profile[key] = val; }); onSaved('Gespeichert');
+    const line = box.querySelector(`[data-pick="${key}"] summary b`); if (line) line.outerHTML = chosen(val.replaceAll('; ', ', '));
+  };
   box.addEventListener('change', e => {
     const t = e.target, { prof, own } = t.dataset;
     if ('pain' in t.dataset) return set('pains', [...box.querySelectorAll('[data-pain]:checked')].map(i => i.value).join(', '));

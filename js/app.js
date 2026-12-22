@@ -481,14 +481,18 @@ function detailModal(id) {
     : clipFail ? `Kein Videoausschnitt: ${esc(clipFail)} <a href="#" data-action="redo-clip" data-id="${ex.id}">Nochmal versuchen</a>`
     : !get().settings.geminiKey ? ''
     : videos.quotaPaused() ? 'Das Gemini-Kontingent ist gerade aufgebraucht, der Videoausschnitt kommt später.' : '';
+  // Alles zur Figur liegt im Bild: Umschalter oben, Pause, Tempo und Info unten. Erklärungen nur auf Antippen.
   openModal(ex.name, `<div data-detail="${esc(ex.id)}"></div>
+    <div class="media">
+    ${mo && hasAlt ? `<div class="media-switch"><button class="${view3d ? '' : 'on'}" data-action="media-view" data-v="img">${clip ? 'Video' : 'Fotos'}</button><button class="${view3d ? 'on' : ''}" data-action="media-view" data-v="3d">3D</button></div>` : ''}
     ${mo ? `<div class="m3d${view3d ? '' : ' off'}">
       <div class="m3d-stage"></div>
-      <div class="m3d-phase"></div>
-      ${colorKey(ex)}
+      <div class="m3d-info" hidden><div class="m3d-phase"></div>${colorKey(ex)}</div>
       <div class="m3d-ctrl">
-        <button class="small" data-m3d-play>Pause</button>
-        <div class="seg">${[[0.25, '¼×'], [0.5, '½×'], [1, '1×']].map(([v, t]) => `<button class="small${v === 0.5 ? ' on' : ''}" data-m3d-speed="${v}">${t}</button>`).join('')}</div>
+        <button data-m3d-play aria-label="Pause"></button>
+        <button data-m3d-speed aria-label="Tempo ändern">½×</button>
+        <span class="grow"></span>
+        <button data-m3d-info aria-label="Farben und Bewegung erklären" aria-expanded="false">i</button>
       </div>
     </div>` : ''}
     <div class="media-alt"${mo && view3d ? ' hidden' : ''}>
@@ -498,13 +502,13 @@ function detailModal(id) {
     <p class="note" style="margin:6px 0 0">Start- und Endposition im Wechsel. ${noClip || 'Antippen zum Anhalten.'}</p>`
     : ownImgUrls(ex).length ? `<div class="ex-imgs anim"><img src="${esc(imgs[0])}" alt=""></div>` : ''}
     </div>
-    ${mo && hasAlt ? `<div class="media-switch"><button class="${view3d ? '' : 'on'}" data-action="media-view" data-v="img">${clip ? 'Video' : 'Fotos'}</button><button class="${view3d ? 'on' : ''}" data-action="media-view" data-v="3d">3D-Modell</button></div>
-    ${noClip ? `<p class="note clip-note"${view3d ? '' : ' hidden'}>${noClip}</p>` : ''}` : ''}
+    ${mo && hasAlt && noClip ? `<p class="note clip-note"${view3d ? '' : ' hidden'}>${noClip}</p>` : ''}
+    </div>
     <div class="actions">
       <button class="primary" data-action="add-from-detail" data-id="${ex.id}">+ Zum Plan</button>
-      <button data-action="fav" data-id="${ex.id}" data-detail="1">${isFav(ex.id) ? '★ Favorit' : '☆ Favorit'}</button>
-      <button${trained ? '' : ' class="wide"'} data-action="speak" data-id="${ex.id}">Anhören</button>
-      ${trained ? `<button data-action="history" data-id="${ex.id}">Verlauf · ${trained} ×</button>` : ''}
+      <button class="ic${isFav(ex.id) ? ' on' : ''}" data-action="fav" data-id="${ex.id}" data-detail="1" aria-label="Favorit" aria-pressed="${isFav(ex.id)}">${isFav(ex.id) ? '★' : '☆'}</button>
+      <button class="ic" data-action="speak" data-id="${ex.id}" aria-label="Anleitung anhören"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg></button>
+      ${trained ? `<button class="ic" data-action="history" data-id="${ex.id}" aria-label="Verlauf, ${trained} Sätze"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4v16h16M8 15l4-5 3 3 5-7"/></svg></button>` : ''}
     </div>
     ${facts([ex.defaults && ['Empfehlung', `${esc(ex.defaults.sets)} × ${esc(ex.defaults.reps)}`], ex.defaults && ['Pause', `${esc(ex.defaults.rest)}<span class="unit"> s</span>`], ex.equipment && ['Gerät', esc(ex.equipment)]])}
     ${ex.byCoach ? '<p class="muted small">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : ''}
