@@ -149,7 +149,7 @@ export const FLOW_EXERCISES = [
   // ---------- Surf-Vorbereitung ----------
   surf('popup', 'Pop-up (Take-off)', 'surf pop up exercise', {
     level: 'Mittel', defaults: { sets: 4, reps: '6-8', weight: 0, rest: 60 }, primary: ['chest', 'triceps', 'quads'], secondary: ['abs', 'glutes', 'frontdelt'],
-    why: 'Brust und Trizeps drücken den Körper hoch, der Bauch zieht die Beine unter den Rumpf, Quadrizeps und Gesäß fangen die Landung ab. An Land geübt sitzt der Ablauf später auf der Welle.',
+    why: 'Brust und Trizeps drücken den Körper hoch. Die Hüftbeuger ziehen die Beine unter den Rumpf, der Bauch hält dabei das Becken. Quadrizeps und Gesäß fangen die Landung ab. An Land geübt sitzt der Ablauf später auf der Welle.',
     setup: 'Bauchlage wie auf dem Brett. Hände flach neben den unteren Rippen, Brust angehoben, Blick nach vorn.',
     steps: ['Explosiv hochdrücken, bis die Arme gestreckt sind.', 'Vorderen Fuß in einer Bewegung zwischen die Hände bringen, der hintere Fuß folgt.', 'Tief in der Surfstellung landen, Knie gebeugt.', 'Kurz stabil bleiben, dann zurück in die Bauchlage.'],
     cues: ['Blick immer nach vorn, nie auf die Füße.', 'Leise und tief landen.', 'Erst sauber und langsam, dann schnell.', 'Im Bild steht der linke Fuß vorn. Goofy? Dann den rechten nach vorn.'],
@@ -157,7 +157,7 @@ export const FLOW_EXERCISES = [
   }),
   surf('paddle', 'Paddeln im Liegen', 'prone surf paddling exercise dryland', {
     defaults: { sets: 3, reps: '30-45 s', weight: 0, rest: 45 }, equipment: 'Matte', primary: ['lats', 'lowerback', 'reardelt'], secondary: ['upperback', 'glutes', 'triceps'],
-    why: 'Der Latissimus zieht den Arm von vorn zur Hüfte, das ist der Paddelzug. Die Rückenstrecker halten die Brust oben, und die hintere Schulter hebt den Arm wieder nach vorn.',
+    why: 'Der Latissimus zieht den Arm von vorn zur Hüfte, das ist der Paddelzug. Die Rückenstrecker halten die Brust oben. Hintere und seitliche Schulter heben den Arm danach aus dem Wasser, damit er wieder nach vorn kann.',
     setup: 'Bauchlage, Beine lang, Gesäß leicht angespannt, Brust angehoben.',
     steps: ['Eine Hand weit nach vorn strecken.', 'Mit hohem Ellbogen unter dem Körper Richtung Oberschenkel durchziehen.', 'Ellbogen anheben und den Arm wieder nach vorn führen, dabei zieht der andere Arm.'],
     cues: ['Kopf und Brust bleiben ruhig.', 'Schultern weg von den Ohren.', 'Leicht erhöht auf einer Bank liegend können die Arme ganz durchziehen.'],
@@ -165,7 +165,7 @@ export const FLOW_EXERCISES = [
   }),
   surf('band_pull', 'Paddelzug mit Band', 'straight arm band pulldown', {
     pattern: 'vpull', equipment: 'Widerstandsband', defaults: { sets: 3, reps: '12-15', weight: 0, rest: 60 }, primary: ['lats'], secondary: ['triceps', 'reardelt', 'abs'],
-    why: 'Mit fast gestreckten Armen arbeitet vor allem der Latissimus. Er zieht vom Oberarm zum Becken, genau wie bei jedem Paddelzug.',
+    why: 'Mit fast gestreckten Armen arbeitet vor allem der Latissimus. Er zieht den Oberarm von vorn nach unten zum Körper, genau wie bei jedem Paddelzug. Der lange Trizepskopf hilft mit, weil er den Arm ebenfalls nach hinten zieht.',
     setup: 'Band über Kopfhöhe befestigen. Hüfte beugen, Rücken gerade, Arme lang nach vorn oben.',
     steps: ['Schultern nach unten ziehen.', 'Hände in einem Bogen bis neben die Hüfte ziehen.', 'Kurz halten und langsam zurückführen.'],
     cues: ['Ellbogen bleiben fast gestreckt.', 'Rumpf bewegt sich nicht.'],
@@ -173,7 +173,7 @@ export const FLOW_EXERCISES = [
   }),
   surf('band_er', 'Außenrotation mit Band', 'band external rotation bilateral', {
     equipment: 'Widerstandsband', defaults: { sets: 3, reps: '12-15', weight: 0, rest: 45 }, primary: ['reardelt'], secondary: ['upperback'],
-    why: 'Paddeln dreht den Arm immer wieder nach innen. Die Außenrotatoren der Rotatorenmanschette laufen vom Schulterblatt zum Oberarm, drehen dagegen und halten die Schulter zentriert.',
+    why: 'Latissimus und Brust drehen den Arm bei jedem Paddelzug nach innen. Untergrätenmuskel und kleiner Rundmuskel laufen vom Schulterblatt außen zum Oberarm und drehen dagegen. Zusammen mit dem Rest der Rotatorenmanschette halten sie den Oberarmkopf mittig in der Pfanne.',
     setup: 'Aufrecht stehen, Ellbogen 90 Grad gebeugt am Körper, Band mit beiden Händen greifen.',
     steps: ['Hände langsam nach außen drehen, die Ellbogen bleiben am Körper.', 'Kurz halten.', 'Langsam zurück.'],
     cues: ['Leichtes Band, saubere Bewegung.', 'Ein kleines Handtuch unter dem Ellbogen hilft.'],
@@ -189,7 +189,7 @@ export const FLOW_EXERCISES = [
   }),
   surf('scap_pushup', 'Scapula-Liegestütz', 'scapular push up', {
     defaults: { sets: 3, reps: '10-12', weight: 0, rest: 45 }, primary: ['obliques', 'upperback'], secondary: ['chest', 'triceps'],
-    why: 'Nur die Schulterblätter bewegen sich. Der vordere Sägemuskel zieht sie um den Brustkorb nach vorn, der Trapezmuskel zieht sie zusammen. So bleibt die Schulter beim Paddeln und beim Pop-up stabil.',
+    why: 'Nur die Schulterblätter bewegen sich. Der vordere Sägemuskel zieht sie um den Brustkorb nach vorn, Trapez und Rautenmuskeln ziehen sie wieder zusammen. So bleibt die Schulter beim Paddeln und beim Pop-up stabil.',
     setup: 'Liegestützposition, Arme gestreckt, Körper gerade.',
     steps: ['Brustkorb zwischen die Schultern sinken lassen, Ellbogen bleiben gestreckt.', 'Boden wegdrücken, bis die Schulterblätter auseinandergleiten.'],
     cues: ['Kleine Bewegung, nur wenige Zentimeter.', 'Leichter: auf den Knien.'],
@@ -237,7 +237,7 @@ export const FLOW_EXERCISES = [
   }),
   surf('russian_twist', 'Russian Twist', 'russian twist exercise', {
     pattern: 'antirot', defaults: { sets: 3, reps: '10 pro Seite', weight: 0, rest: 45 }, primary: ['obliques'], secondary: ['abs'],
-    why: 'Die schrägen Bauchmuskeln laufen diagonal von den Rippen zum Becken und drehen den Brustkorb. Diese Drehung brauchst du für jeden Turn.',
+    why: 'Die schrägen Bauchmuskeln laufen diagonal zwischen Rippen und Becken. Drehst du nach rechts, ziehen der linke äußere und der rechte innere schräge Bauchmuskel zusammen. Diese Drehung brauchst du für jeden Turn.',
     setup: 'Sitzen, leicht zurücklehnen, Knie gebeugt, Füße knapp über dem Boden. Hände vor der Brust.',
     steps: ['Brustkorb zu einer Seite drehen, die Hände gehen mit.', 'Durch die Mitte zur anderen Seite drehen.'],
     cues: ['Der Brustkorb dreht, nicht nur die Arme.', 'Leichter: Füße am Boden lassen.'],

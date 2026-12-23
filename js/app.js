@@ -244,7 +244,7 @@ function planPreview(p) {
     ${p.custom?.length ? `<p class="small">Dabei ${p.custom.length === 1 ? 'ist eine eigene Übung' : `sind ${p.custom.length} eigene Übungen`}: ${p.custom.map(ex => esc(ex.name)).join(', ')}. Die Anleitung hat der Absender geschrieben.</p>` : ''}
     ${p.missing ? `<p class="small">${p.missing} Übungen kennt diese App-Version nicht, sie fehlen hier.</p>` : ''}
     ${p.link && IOS && !INSTALLED ? '<div class="card warn small">Hast du die App schon auf dem Home-Bildschirm? Dann übernimm den Plan dort, denn Safari speichert getrennt: Link kopieren, App öffnen, „Startpläne“ antippen und einfügen.<div class="btn-row"><button data-action="plan-copy">Link kopieren</button></div></div>' : ''}
-    ${DAYS.filter(d => p.days[d.key].items.length).map(d => `<div class="card"><div class="lead">${d.short} · ${esc(p.days[d.key].title)}</div>${p.days[d.key].items.map(it => `<div class="row small"><span class="grow">${esc((exById(it.exId) || p.custom.find(ex => ex.id === it.exId)).name)}</span><span class="muted">${it.sets} × ${esc(it.reps)}${it.weight ? ` · ${fmt(it.weight)} kg` : ''}</span></div>`).join('')}</div>`).join('')}
+    ${DAYS.filter(d => p.days[d.key].items.length).map(d => `<div class="card"><div class="lead">${d.short} · ${esc(p.days[d.key].title)}</div>${p.days[d.key].items.map(it => `<div class="row small"><span class="grow">${esc((exById(it.exId) || p.custom.find(ex => ex.id === it.exId)).name)}</span><span class="muted">${it.sets} × ${esc(it.reps)}${it.weight ? ` · ${fmt(it.weight)} kg` : ''}${it.warm ? ` · ${it.warm} Aufwärm${it.warm > 1 ? 'sätze' : 'satz'}` : ''}</span></div>`).join('')}</div>`).join('')}
     <p class="note">${full ? 'Ersetzt die Übungen dieser Woche (${weekRange(store.weekStart())}). Du kannst deinen bisherigen Plan danach drei Tage lang zurückholen. Sport' : 'Sport'}, Favoriten und Verlauf bleiben.</p>
     <button class="primary big" data-action="plan-take">Übernehmen</button>
     ${p.link ? '' : '<button style="width:100%;margin-top:8px" data-action="plans">Zurück zur Auswahl</button>'}`);
@@ -330,7 +330,7 @@ function editItemModal(dayKey, itemUid) {
     </div>
     ${up ? `<div class="last-time"><span class="grow">Letztes Mal alles geschafft. Nächster Schritt: <b class="up">${esc(upTxt(up))}</b></span><button data-action="up-form" data-w="${up.weight || ''}" data-r="${esc(up.reps || '')}">Eintragen</button></div>` : ''}
     ${last ? `<p class="muted small">Zuletzt: ${esc(last.reps)} ${esc(last.unit || repsUnit(it.reps))} mit ${weightTxt(last.weight)} am ${dateDe(last.date)}</p>` : ''}
-    <label class="f"><span>Aufwärmsätze davor (zählen nicht mit)</span><select id="f-warm">${[0, 1, 2, 3, 4].map(n => `<option value="${n}" ${n === (it.warm || 0) ? 'selected' : ''}>${n ? `${n} · ${warmSets({ ...it, warm: n }).map(w => (w.weight ? `${fmt(w.weight)} kg` : w.reps)).join(', ')}` : 'keine'}</option>`).join('')}</select></label>
+    <label class="f"><span>Aufwärmsätze davor (zählen nicht mit)</span><select id="f-warm">${[0, 1, 2, 3, 4].map(n => `<option value="${n}" ${n === (it.warm || 0) ? 'selected' : ''}>${n ? `${n} · ${warmSets({ ...it, warm: n }).map(w => (w.weight ? `${fmt(w.weight)} kg` : Number(it.weight) ? 'ohne Gewicht' : w.reps)).join(', ')}` : 'keine'}</option>`).join('')}</select></label>
     ${mate >= 0 ? `<label class="toggle"><input type="checkbox" id="f-ss" data-mate="${items[mate].uid}" ${partner(items, i) >= 0 ? 'checked' : ''}> Supersatz: im Wechsel mit ${esc(exById(items[mate].exId)?.name || 'Übung')}</label>` : ''}
     <label class="f"><span>Notiz</span><input id="f-note" value="${esc(it.note)}" placeholder="z. B. Tempo 3-1-1, Sitzhöhe 4"></label>
     <button class="primary big" style="margin-top:12px" data-action="save-item" data-day="${dayKey}" data-uid="${itemUid}">Speichern</button>
@@ -965,7 +965,7 @@ function warmSetHtml(it, weight) {
   const list = warmSets(it, Number(weight)), w = list[session.warm - 1];
   return `<div class="facts target"><div class="fill"><div class="pl">Aufwärmsatz</div><div class="pv big">${session.warm}<span class="unit"> / ${list.length}</span></div></div>
       <div><div class="pl">Ziel</div><div class="pv big">${esc(w.reps)}${/\d$/.test(w.reps) ? '<span class="unit"> Wdh.</span>' : ''}</div></div>
-      <div><div class="pl">Gewicht</div>${w.weight ? `<div class="pv big">${fmt(w.weight)}<span class="unit"> kg</span></div>` : '<div class="pv">Körper&shy;gewicht</div>'}</div></div>
+      <div><div class="pl">Gewicht</div>${w.weight ? `<div class="pv big">${fmt(w.weight)}<span class="unit"> kg</span></div>` : `<div class="pv">${Number(weight) ? 'ohne' : 'Körper&shy;gewicht'}</div>`}</div></div>
     <p class="muted small">Locker und sauber, das zählt noch nicht mit. Danach kommen ${it.sets} ${it.sets === 1 ? 'Satz' : 'Sätze'} mit ${weightTxt(weight)}.</p>
     <button class="big primary" data-action="set-done">Aufwärmsatz fertig</button>
     <button style="width:100%;margin-top:8px" data-action="warm-skip">Aufwärmsätze überspringen</button>

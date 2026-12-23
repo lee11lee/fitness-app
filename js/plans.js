@@ -1,23 +1,27 @@
-// Fertige Startpläne. Übung: [ID, Sätze, Wiederholungen, Pause]
+// Fertige Startpläne. Übung: [ID, Sätze, Wiederholungen, Pause, Aufwärmsätze, Notiz]
+// Ganzkörpertage: immer squat, hinge, hpush, vpush, hpull und vpull. Schwere Mehrgelenksübungen zuerst und mit
+// Aufwärmsatz, danach Einbeiniges und Rumpf. tests/statisch.mjs prüft das.
 import { exById, newItem, DAYS } from './store.js';
 
+const NO_WEIGHT = 'Ohne Gewicht, Arme nach vorn strecken';
+
 export const PLANS = [
-  { id: 'gk2', name: 'Ganzkörper 2×', info: 'Fitnessstudio · Einsteiger · rund 50 Minuten', about: 'Zwei Tage, an denen jeder große Muskel drankommt. Der einfachste Einstieg.', days: {
-    mo: ['Ganzkörper A', [['goblet_squat', 3, '10-12', 90], ['db_bench', 3, '8-12', 90], ['cable_row', 3, '10-12', 90], ['rdl', 3, '8-10', 120], ['face_pull', 2, '15', 60], ['plank', 3, '30-45 Sek', 45]]],
-    do: ['Ganzkörper B', [['leg_press', 3, '10-12', 120], ['lat_pulldown', 3, '10-12', 90], ['db_ohp', 3, '8-12', 90], ['hip_thrust', 3, '8-12', 90], ['reverse_lunge', 2, '10 pro Bein', 75], ['pallof', 3, '10 pro Seite', 45]]] } },
-  { id: 'gk3', name: 'Ganzkörper 3×', info: 'Fitnessstudio · Einsteiger bis Mittel · rund 45 Minuten', about: 'Drei kürzere Tage mit je einem Tag Pause dazwischen. Gut, wenn du regelmäßig Zeit hast.', days: {
-    mo: ['Ganzkörper A', [['goblet_squat', 3, '10-12', 90], ['db_bench', 3, '8-12', 90], ['cable_row', 3, '10-12', 90], ['leg_curl', 3, '10-12', 75], ['plank', 3, '30-45 Sek', 45]]],
-    mi: ['Ganzkörper B', [['rdl', 3, '8-10', 120], ['lat_pulldown', 3, '10-12', 90], ['db_ohp', 3, '8-12', 90], ['reverse_lunge', 3, '10 pro Bein', 75], ['pallof', 3, '10 pro Seite', 45]]],
-    fr: ['Ganzkörper C', [['leg_press', 3, '10-12', 120], ['incline_db', 3, '8-12', 90], ['db_row', 3, '10 pro Seite', 75], ['hip_thrust', 3, '8-12', 90], ['face_pull', 3, '15', 60], ['dead_bug', 3, '8 pro Seite', 45]]] } },
+  { id: 'gk2', name: 'Ganzkörper 2×', info: 'Fitnessstudio · Einsteiger · rund 50 Minuten', about: 'Zwei Tage, jeder mit Kniebeuge, Hüftbeuge, Drücken und Ziehen, nach vorn und über Kopf. Die schweren Übungen kommen zuerst, mit einem leichten Aufwärmsatz davor.', days: {
+    mo: ['Ganzkörper A', [['goblet_squat', 3, '10-12', 90, 1], ['rdl', 3, '8-10', 120, 1], ['db_bench', 3, '8-12', 90, 1], ['cable_row', 3, '10-12', 90, 1], ['db_ohp', 2, '8-12', 75], ['lat_pulldown', 2, '10-12', 75], ['plank', 2, '30-45 Sek', 45]]],
+    do: ['Ganzkörper B', [['leg_press', 3, '10-12', 120, 1], ['hip_thrust', 3, '8-12', 90, 1], ['db_ohp', 3, '8-12', 90, 1], ['lat_pulldown', 3, '10-12', 90, 1], ['incline_db', 2, '8-12', 75], ['db_row', 2, '10 pro Seite', 60], ['pallof', 2, '10 pro Seite', 45]]] } },
+  { id: 'gk3', name: 'Ganzkörper 3×', info: 'Fitnessstudio · Einsteiger bis Mittel · rund 50 Minuten', about: 'Drei Tage mit je einem Tag Pause dazwischen. Jeder Tag hat Kniebeuge, Hüftbeuge, Drücken und Ziehen, nach vorn und über Kopf, das Schwerste zuerst und mit Aufwärmsatz. Neu an der Langhantel? Dann nimm am Montag statt der Kniebeuge mit Langhantel den Goblet Squat.', days: {
+    mo: ['Ganzkörper A', [['back_squat', 3, '6-8', 150, 1], ['hip_thrust', 2, '8-12', 90, 1], ['db_bench', 3, '8-12', 90, 1], ['cable_row', 3, '10-12', 90, 1], ['db_ohp', 2, '8-12', 75], ['lat_pulldown', 2, '10-12', 75], ['plank', 2, '30-45 Sek', 45]]],
+    mi: ['Ganzkörper B', [['rdl', 3, '8-10', 120, 1], ['goblet_squat', 2, '10-12', 90, 1], ['db_ohp', 3, '8-12', 90, 1], ['lat_pulldown', 3, '10-12', 90, 1], ['incline_db', 2, '8-12', 75], ['cable_row', 2, '10-12', 75], ['pallof', 2, '10 pro Seite', 45]]],
+    fr: ['Ganzkörper C', [['leg_press', 3, '10-12', 120, 1], ['back_ext', 2, '12-15', 60, 1], ['incline_db', 3, '8-12', 90, 1], ['db_row', 3, '10 pro Seite', 75, 1], ['db_ohp', 2, '8-12', 75], ['lat_pulldown', 2, '10-12', 75], ['reverse_lunge', 2, '10 pro Bein', 60]]] } },
   { id: 'ul4', name: 'Oberkörper / Unterkörper 4×', info: 'Fitnessstudio · Mittel · rund 55 Minuten', about: 'Vier Tage, im Wechsel oben und unten. Für alle, die schon ein paar Monate trainieren.', days: {
-    mo: ['Oberkörper A', [['bench_press', 4, '6-8', 150], ['bb_row', 3, '8-10', 120], ['db_ohp', 3, '8-12', 90], ['lat_pulldown', 3, '10-12', 90], ['face_pull', 3, '15', 60]]],
-    di: ['Unterkörper A', [['back_squat', 4, '5-8', 150], ['rdl', 3, '8-10', 120], ['bulgarian', 3, '8-10 pro Bein', 90], ['calf_raise', 3, '12-15', 60], ['plank', 3, '30-45 Sek', 45]]],
-    do: ['Oberkörper B', [['pullup', 3, '5-8', 150], ['incline_db', 3, '8-12', 120], ['cable_row', 3, '10-12', 90], ['lateral_raise', 3, '12-15', 60], ['db_curl', 3, '10-12', 60], ['triceps_pushdown', 3, '12-15', 60]]],
-    fr: ['Unterkörper B', [['leg_press', 3, '10-12', 120], ['hip_thrust', 3, '8-12', 120], ['leg_curl', 3, '10-12', 75], ['copenhagen_plank', 2, '15-25 Sek pro Seite', 60], ['pallof', 3, '10 pro Seite', 45]]] } },
-  { id: 'home', name: 'Zu Hause ohne Geräte', info: 'Nur eine Matte · Einsteiger · rund 30 Minuten', about: 'Drei Tage mit dem eigenen Körpergewicht. Richtiges Ziehen geht ohne Stange oder Band kaum, das ist die Schwachstelle dieses Plans.', body: true, days: {
-    mo: ['Zu Hause A', [['pushup', 3, '8-12', 75], ['reverse_lunge', 3, '10 pro Bein', 60], ['superman', 3, '12', 45], ['yoga_bridge', 3, '30 s', 30], ['side_plank', 3, '20-30 Sek pro Seite', 45]]],
-    mi: ['Zu Hause B', [['surf_sl_rdl', 3, '8 pro Seite', 60], ['surf_scap_pushup', 3, '10-12', 45], ['surf_cossack', 3, '6-8 pro Seite', 60], ['surf_ytw', 3, '6-8', 45], ['dead_bug', 3, '8 pro Seite', 45]]],
-    fr: ['Zu Hause C', [['pushup', 3, '8-12', 75], ['step_up', 3, '10 pro Bein', 60], ['superman', 3, '12', 45], ['calf_raise', 3, '12-15', 45], ['plank', 3, '30-45 Sek', 45]]] } },
+    mo: ['Oberkörper A', [['bench_press', 4, '6-8', 150, 1], ['bb_row', 3, '8-10', 120, 1], ['db_ohp', 3, '8-12', 90], ['lat_pulldown', 3, '10-12', 90], ['face_pull', 3, '15', 60]]],
+    di: ['Unterkörper A', [['back_squat', 4, '5-8', 150, 1], ['rdl', 3, '8-10', 120, 1], ['bulgarian', 3, '8-10 pro Bein', 90], ['calf_raise', 3, '12-15', 60], ['plank', 3, '30-45 Sek', 45]]],
+    do: ['Oberkörper B', [['pullup', 3, '5-8', 150, 1], ['incline_db', 3, '8-12', 120, 1], ['cable_row', 3, '10-12', 90], ['lateral_raise', 3, '12-15', 60], ['db_curl', 3, '10-12', 60], ['triceps_pushdown', 3, '12-15', 60]]],
+    fr: ['Unterkörper B', [['leg_press', 3, '10-12', 120, 1], ['hip_thrust', 3, '8-12', 120, 1], ['leg_curl', 3, '10-12', 75], ['copenhagen_plank', 2, '15-25 Sek pro Seite', 60], ['pallof', 3, '10 pro Seite', 45]]] } },
+  { id: 'home', name: 'Zu Hause ohne Geräte', info: 'Nur eine Matte · Einsteiger · rund 35 Minuten', about: 'Drei Tage mit dem eigenen Körpergewicht, jeder mit Kniebeuge, Hüfte, Drücken, oberem Rücken und Rumpf. Richtiges Ziehen und Drücken über Kopf geht ohne Stange, Band oder Hanteln kaum, das ist die Schwachstelle dieses Plans.', body: true, days: {
+    mo: ['Zu Hause A', [['goblet_squat', 3, '12-15', 60, 0, NO_WEIGHT], ['yoga_bridge', 3, '30 s', 30], ['pushup', 3, '8-12', 75], ['superman', 3, '12', 45], ['side_plank', 3, '20-30 Sek pro Seite', 45]]],
+    mi: ['Zu Hause B', [['surf_cossack', 3, '6-8 pro Seite', 60], ['surf_sl_rdl', 3, '8 pro Seite', 60], ['pushup', 3, '8-12', 75], ['surf_ytw', 3, '6-8', 45], ['dead_bug', 3, '8 pro Seite', 45]]],
+    fr: ['Zu Hause C', [['goblet_squat', 3, '12-15', 60, 0, NO_WEIGHT], ['surf_sl_rdl', 3, '8 pro Seite', 60], ['pushup', 3, '8-12', 75], ['superman', 3, '12', 45], ['plank', 3, '30-45 Sek', 45]]] } },
   { id: 'yogasurf', name: 'Yoga und Surf', info: 'Nur eine Matte · alle Niveaus · 20 bis 35 Minuten', about: 'Zwei ruhige Yoga-Tage und ein Tag Kraft fürs Surfen.', body: true, days: {
     di: ['Yoga: Hüfte und Rücken', [['yoga_cat_cow', 2, '8-10', 15], ['yoga_downdog', 2, '30-45 s', 15], ['yoga_low_lunge', 2, '30-45 s pro Seite', 15], ['yoga_warrior2', 2, '30-45 s pro Seite', 15], ['yoga_pigeon', 2, '30-45 s pro Seite', 15], ['yoga_child', 2, '30-45 s', 15]]],
     do: ['Surf-Kraft', [['surf_popup', 4, '6-8', 60], ['surf_paddle', 3, '30-45 s', 45], ['surf_ytw', 3, '6-8', 45], ['surf_cossack', 3, '6-8 pro Seite', 60], ['surf_hollow', 3, '15-30 s', 45]]],
@@ -45,7 +49,7 @@ export function planDays(p) {
   const days = {};
   for (const { key } of DAYS) {
     const [title, list] = p.days[key] || ['Ruhetag', []];
-    days[key] = { title, warmup: [], items: list.map(([id, sets, reps, rest]) => ({ ...newItem(id), sets, reps, rest, weight: p.body ? 0 : startWeight(exById(id)) })) };
+    days[key] = { title, warmup: [], items: list.map(([id, sets, reps, rest, warm = 0, note = '']) => ({ ...newItem(id), sets, reps, rest, warm, note, weight: p.body ? 0 : startWeight(exById(id)) })) };
   }
   return days;
 }
