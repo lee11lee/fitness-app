@@ -14,12 +14,12 @@ const T = {
     ok('Begrüßung beim ersten Start', await p.isVisible('text=Willkommen')); await shot(p, 'willkommen');
     await p.click('[data-action=welcome-done][data-next=plans]'); await shot(p, 'plaene');
     await p.click('[data-action=plan-show][data-id=gk3]'); await shot(p, 'vorschau'); await p.click('[data-action=plan-take]');
-    let s = await S(p); ok('Startplan übernommen', s.days.mo.items.length === 5 && s.days.fr.items.length === 6 && s.settings.welcomed && !s.undoPlan); await shot(p, 'plan');
+    let s = await S(p); ok('Startplan übernommen', s.days.mo.items.length === 7 && s.days.fr.items.length === 7 && s.days.mo.items[0].exId === 'back_squat' && s.days.mo.items[0].warm === 1 && s.settings.welcomed && !s.undoPlan); await shot(p, 'plan');
     await p.reload(); await p.waitForTimeout(300); ok('Begrüßung nur einmal', !(await p.locator('.modal').count()));
     await p.click('.plan-foot [data-action=plans]'); await p.click('[data-action=plan-show][data-id=home]'); await p.click('[data-action=plan-take]');
-    ok('Zweiter Plan mit Zurückholen', (await S(p)).days.mo.items[0].exId === 'pushup' && await p.isVisible('[data-action=undo-plan]')); await p.evaluate(() => scrollTo(0, 0)); await shot(p, 'zurueckholen');
-    await p.click('[data-action=undo-plan]'); s = await S(p); ok('Zurückgeholt', s.days.mo.items[0].exId === 'goblet_squat' && s.undoPlan === null);
-    await p.click('[data-action=clear-plan]'); await p.click('[data-action=undo-plan]'); ok('Leeren rückgängig', (await S(p)).days.mo.items.length === 5);
+    ok('Zweiter Plan mit Zurückholen', (await S(p)).days.mo.items[2].exId === 'pushup' && await p.isVisible('[data-action=undo-plan]')); await p.evaluate(() => scrollTo(0, 0)); await shot(p, 'zurueckholen');
+    await p.click('[data-action=undo-plan]'); s = await S(p); ok('Zurückgeholt', s.days.mo.items[0].exId === 'back_squat' && s.undoPlan === null);
+    await p.click('[data-action=clear-plan]'); await p.click('[data-action=undo-plan]'); ok('Leeren rückgängig', (await S(p)).days.mo.items.length === 7);
     ok('keine Fehler (Start)', !pe(a).length, pe(a).join()); await a.done();
   },
   async link() {
