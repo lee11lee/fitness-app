@@ -29,4 +29,10 @@ const noImg = allExercises().filter(e => !fs.existsSync(new URL(`img/thumb/${e.i
 ok('Vorschaubild bei jeder Übung', !noImg.length, noImg.map(e => e.id).join());
 const noSport = [...SPORTS.map(s => s.id), 'eigene'].filter(id => !fs.existsSync(new URL(`img/sport/${id}.jpg`, root)));
 ok('Vorschaubild bei jeder Sportart', !noSport.length, noSport.join());
+const { ANATOMY } = await import('../js/anatomy.js'), { DEEP, DEEP_IDS, sourcesFor, anatomyText } = await import('../js/anatomy-coach.js');
+const parts = [...Object.values(ANATOMY).flatMap(a => a.parts), ...Object.values(DEEP)], noSrc = parts.filter(p => !sourcesFor(p.latin).length);
+ok('Quelle bei jedem Muskel', !noSrc.length, noSrc.map(p => p.latin).join());
+ok('Tiefe Muskeln bei gültigen Übungen', DEEP_IDS.every(exById), DEEP_IDS.filter(id => !exById(id)).join());
+const noKey = Object.keys(MUSCLES).filter(m => !ANATOMY[m]), wrongKey = [...anatomyText().matchAll(/\(([a-z]+)\)/g)].map(m => m[1]).filter(m => !MUSCLES[m]);
+ok('Coach kennt jede Muskelgruppe', !noKey.length && !wrongKey.length, `${noKey} / ${wrongKey}`);
 process.exit(bad ? 1 : 0);

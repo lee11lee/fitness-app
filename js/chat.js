@@ -1,5 +1,6 @@
 // Chat mit Claude über den Trainingsplan. Der API-Schlüssel bleibt nur auf diesem Gerät (localStorage)
 // und wird direkt an api.anthropic.com geschickt.
+import { anatomyText } from './anatomy-coach.js';
 import { get, weekDays, weekStart, weekBefore, addDays, hasPlan, today, update, DAYS, allExercises, exById, uid, isFav, cleanExercise, cleanSets, cleanSport, recentChat } from './store.js';
 import { MUSCLES, PATTERNS, GROUPS } from './exercises.js';
 import { analyze, planAsText, fmt } from './analysis.js';
@@ -86,7 +87,7 @@ const NEW_EX_TOOL = {
       muster: { type: 'string', enum: [...Object.keys(PATTERNS), 'keins'], description: 'Bewegungsmuster für den Balance-Check' },
       hauptmuskeln: { type: 'array', items: { type: 'string', enum: MUSCLE_KEYS } },
       hilfsmuskeln: { type: 'array', items: { type: 'string', enum: MUSCLE_KEYS } },
-      warum: { type: 'string', description: '2-3 Sätze: warum die Bewegung so ist, wie sie ist. Erkläre sie aus Ursprung, Ansatz und Funktion der Hauptmuskeln (welches Gelenk sie überqueren, in welche Richtung sie ziehen).' },
+      warum: { type: 'string', description: '2-3 Sätze: warum die Bewegung so ist, wie sie ist. Erkläre sie aus Ursprung, Ansatz und Funktion der Hauptmuskeln (welches Gelenk sie überqueren, in welche Richtung sie ziehen). Nutze dafür nur den Abschnitt Anatomie.' },
       gruppe: { type: 'string', enum: Object.keys(GROUPS), description: 'Untergruppe in der Übungsliste: strength = Kraft, yoga, surf = Surf-Vorbereitung, mobility = Mobilität und Reha' },
       anspannen: { type: 'string', description: 'Pflicht, 1-2 Sätze: welche Muskeln man vor und während der Bewegung anspannt, um Rücken und Gelenke zu schützen (z. B. Bauch rundum, Gesäß, Schulterblätter)' },
       ruecken: { type: 'string', description: 'Pflicht, 1-2 Sätze: wie man Rücken und Nacken bei genau dieser Übung hält und woran man merkt, dass es falsch wird (z. B. Hohlkreuz, runder Rücken)' },
@@ -229,6 +230,9 @@ function systemPrompt() {
 Antworte kurz und konkret, im Chat-Stil. Begründe Empfehlungen in einem Satz. Bei Schmerzen oder Verletzungen: zur Abklärung bei Ärztin, Arzt oder Physio raten, keine Diagnosen.
 
 Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. Verwende nur Übungs-IDs aus der Liste unten.\nWenn eine passende Übung in der Liste fehlt oder der Nutzer eine neue möchte, lege sie mit uebung_anlegen an (vollständig und detailliert, auf Deutsch) und verwende danach die zurückgegebene ID. Favoriten setzt du mit favorit_setzen, wenn der Nutzer das möchte; bei neu angelegten Übungen direkt mit favorit: true in uebung_anlegen. Soll etwas favorisiert werden, das es nicht gibt, nimm die passende vorhandene Übung oder lege sie an. Bei jeder Übung, die du erklärst oder anlegst, nennst du immer, welche Muskeln man zum Schutz anspannt und wie man den Rücken hält. Richte dich nach dem Profil: Trainingstage und Zeit pro Training sind Grenzen für jeden Plan, das konkrete Ziel bestimmt die wichtigsten Übungen, Alter, Erfahrung und Beschwerden bestimmen Umfang, Startgewicht und Auswahl. Fehlt eine Angabe, die du wirklich brauchst, frag kurz nach, statt zu raten. Kommentiere Körpergewicht und Aussehen nicht ungefragt. Sport neben dem Krafttraining steht im Wochenplan. Er bleibt bei plan_vorschlagen von selbst erhalten, schick ihn dort nicht mit. Plane Übungen als Ausgleich dazu: kräftige, was der Sport vernachlässigt, und spar bei Muskeln, die er schon stark belastet. Lege kein schweres Training für dieselben Muskeln auf den Tag davor. Erzählt der Nutzer von einem Sporttermin, trag ihn mit sport_eintragen ein; fehlen Tag oder Dauer, frag kurz nach. Will der Nutzer eine Woche gemeinsam planen, plant ihr im Gespräch: Stell zuerst in einer Nachricht höchstens drei kurze Fragen, deren Antwort noch nicht feststeht, etwa an welchen Tagen er Zeit hat, welcher Sport oder welche Reise ansteht und wie sich die letzte Woche angefühlt hat. Nach der Antwort trag genannten Sport ein und schlag mit plan_vorschlagen genau diese Woche vor, sag in ein bis zwei Sätzen, was du aus der Vorwoche übernommen oder geändert hast, und frag, was er anpassen möchte. Will er sofort einen Vorschlag, dann ohne Fragen. Eine schon geplante andere Woche änderst du nur auf Wunsch. Gewichte: übernimm die bisherigen, wenn die Übung bleibt; bei neuen Übungen schätze vorsichtig für das Niveau.
+
+## Anatomie
+${anatomyText()}
 
 ## Profil
 ${profileText()}

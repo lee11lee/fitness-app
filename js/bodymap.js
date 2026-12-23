@@ -4,6 +4,7 @@
 // und stoppt das automatische Drehen.
 import { MUSCLES } from './exercises.js';
 import { ANATOMY, bodyMapFor, groupForPath } from './anatomy.js';
+import { deepFor, sourcesFor } from './anatomy-coach.js';
 import { PATHS, VIEWBOX } from './bodypaths.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,6 +20,13 @@ function viewSvg(view, level, on) {
 }
 
 const chip = (m, cls) => `<button class="pill ${cls}" data-action="anat-m" data-m="${m}">${esc((MUSCLES[m] || m).split(' (')[0])}</button>`;
+
+// Ein Muskel mit Ursprung, Ansatz, Funktion und Links zum Nachlesen
+const partHtml = p => `<div class="anat-part">
+        <div class="an">${esc(p.name)} <span class="muted">${esc(p.latin)}</span></div>
+        <dl><dt>Ursprung</dt><dd>${esc(p.origin)}</dd><dt>Ansatz</dt><dd>${esc(p.insertion)}</dd><dt>Funktion</dt><dd>${esc(p.function)}</dd></dl>
+        <p class="muted small anat-src">Nachlesen: ${sourcesFor(p.latin).map(q => `<a href="${esc(q.url)}" target="_blank" rel="noopener">${esc(q.name)}</a>`).join(' · ')}</p>
+      </div>`;
 
 export function anatomyHtml(ex) {
   const prim = (ex.primary || []).filter(m => MUSCLES[m]);
@@ -42,11 +50,8 @@ export function anatomyHtml(ex) {
     <h3>Muskeln im Detail</h3>
     <div class="anat-list">${muscles.map(m => `<details id="anat-${m}" data-m="${m}">
       <summary>${esc(MUSCLES[m])}${prim.includes(m) ? '' : ' <span class="muted small">Hilfsmuskel</span>'}</summary>
-      ${ANATOMY[m].parts.map(p => `<div class="anat-part">
-        <div class="an">${esc(p.name)} <span class="muted">${esc(p.latin)}</span></div>
-        <dl><dt>Ursprung</dt><dd>${esc(p.origin)}</dd><dt>Ansatz</dt><dd>${esc(p.insertion)}</dd><dt>Funktion</dt><dd>${esc(p.function)}</dd></dl>
-      </div>`).join('')}
-    </details>`).join('')}</div>`;
+      ${ANATOMY[m].parts.map(partHtml).join('')}
+    </details>`).join('')}${deepFor(ex.id).map(p => `<details><summary>${esc(p.name)} <span class="muted small">Arbeitet mit</span></summary>${partHtml(p)}</details>`).join('')}</div>`;
 }
 
 // Nach dem Einfügen in die Seite aufrufen: startet das automatische Umdrehen.
