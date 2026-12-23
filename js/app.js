@@ -20,7 +20,7 @@ import * as offline from './offline.js';
 import { search, sections } from './find.js';
 import { esc, decimal, repsUnit, dateDe, setTxt, weightTxt, FEEL } from './format.js';
 import { PLANS, planDays, planFor, startWeight } from './plans.js';
-import { suggestWarmup, warmAmount, warmMinutes, warmSets } from './warmup.js';
+import { sportOnly, sportWarm, suggestWarmup, warmAmount, warmGear, warmMinutes, warmSets } from './warmup.js';
 import { suggestion, effort } from './progress.js';
 import { reviewHtml, shiftMonth } from './review.js';
 import * as planlink from './planlink.js';
@@ -206,10 +206,12 @@ function warmupRow(day, dayKey) {
 }
 function warmupModal(dayKey) {
   const day = store.weekDays()[dayKey];
-  openModal(`Aufwärmen am ${DAYS.find(d => d.key === dayKey).name}`, `<p class="muted small">Zuerst 2 bis 3 Minuten locker in Bewegung kommen, zum Beispiel zügig gehen, Rad oder Rudergerät. Dann diese Übungen einmal durch, ohne Pause:</p>
+  const sports = sportOnly(day) ? sportWarm(day) : [];
+  openModal(sports.length ? `Aufwärmen für ${sports.map(s => s.name).join(' und ')}` : `Aufwärmen am ${DAYS.find(d => d.key === dayKey).name}`, `<p class="muted small">${sports.length ? `${sports[0].go} Dann diese Übungen einmal durch, ohne Pause${day.warmup.some(warmGear) ? '' : ' und ohne Geräte'}:` : 'Zuerst 2 bis 3 Minuten locker in Bewegung kommen, zum Beispiel zügig gehen, Rad oder Rudergerät. Dann diese Übungen einmal durch, ohne Pause:'}</p>
     ${day.warmup.map(id => { const ex = exById(id); return ex ? `<div class="ex-row"><img src="${thumb(ex)}" alt="" data-action="detail" data-id="${id}"><div class="grow" data-action="detail" data-id="${id}"><div class="name">${esc(ex.name)}</div><div class="meta"><span class="n">${esc(warmAmount(id))}</span></div></div>
       <button class="small" data-action="warmup-swap" data-day="${dayKey}" data-id="${id}">Tauschen</button><button class="small" data-action="warmup-del" data-day="${dayKey}" data-id="${id}" aria-label="${esc(ex.name)} entfernen">✕</button></div>` : ''; }).join('')}
-    <div class="btn-row"><button data-action="warmup-more" data-day="${dayKey}">+ Noch eine</button><button data-action="warmup-new" data-day="${dayKey}">Neu zum Tag passend</button></div>
+    ${sports.map(s => `<p class="muted small">${sports.length > 1 ? `<b>${esc(s.name)}:</b> ` : ''}${s.end}</p>`).join('')}
+    <div class="btn-row"><button data-action="warmup-more" data-day="${dayKey}">+ Noch eine</button><button data-action="warmup-new" data-day="${dayKey}">Neu zum ${sports.length ? 'Sport' : 'Tag'} passend</button></div>
     <p class="note">Aufwärmen zählt nicht in Balance und Verlauf.${day.items.length ? ' Beim Start des Trainings kommt es als erste Seite.' : ''}</p>
     <button class="primary big" data-action="close">Fertig</button>
     <button class="ghost small danger" style="margin-top:8px" data-action="warmup-clear" data-day="${dayKey}">Aufwärmen entfernen</button>`);
@@ -1662,7 +1664,7 @@ document.addEventListener('click', e => {
     case 'install': installPrompt?.prompt(); installPrompt = null; el.hidden = true; break;
     case 'welcome-done': update(s => { s.settings.welcomed = true; }); if (!get().settings.lastBackup) store.backupLater(); // nicht gleich am ersten Tag erinnern
       closeModal(); render(); if (d.next === 'plans') plansModal(); if (d.next === 'profile') profileModal('plans', 'Weiter zu den Startplänen'); if (d.next === 'restore') settingsModal('set-backup'); break;
-    case 'warmup-add': case 'warmup-new': setWarmup(d.day, day => suggestWarmup(day)); if (a === 'warmup-add') toast('Aufwärmen passend zum Tag hinzugefügt'); else warmupModal(d.day); break;
+    case 'warmup-add': case 'warmup-new': setWarmup(d.day, day => suggestWarmup(day)); if (a === 'warmup-add') toast(`Aufwärmen passend zum ${sportOnly(store.weekDays()[d.day]) ? 'Sport' : 'Tag'} hinzugefügt`); else warmupModal(d.day); break;
     case 'warmup': warmupModal(d.day); break;
     case 'warmup-more': { const n = store.weekDays()[d.day].warmup.length; setWarmup(d.day, day => [...day.warmup, ...suggestWarmup(day, 1, day.warmup)]); if (store.weekDays()[d.day].warmup.length === n) toast('Mehr passende Übungen gibt es nicht'); { const y = modalScroll(); warmupModal(d.day); modalScroll(y); } break; }
     case 'warmup-swap': {

@@ -51,6 +51,24 @@ const T = {
     ok('Training fertig', await p.isVisible('.done-n') && (await S(p)).log.length === 3); await p.click('[data-tab=plan]'); await p.click('.warm-row'); await p.click('[data-action=warmup-clear]'); ok('Aufwärmen entfernt', !(await S(p)).days[L.tk].warmup.length && !(await p.locator('.warm-row').count()));
     ok('keine Fehler (Aufwärmen)', !pe(a).length, pe(a).join()); await a.done();
   },
+  // Nur Sport am Tag: passend zur Sportart und ohne Geräte, auch wenn im Profil ein Studio steht
+  async sportwarm() {
+    const gear = ['band_pull_apart', 'surf_band_er', 'dead_hang', 'tibialis_raise'];
+    const st = L.st(); st.profile = { equipment: 'Fitnessstudio' }; st.sports = [{ id: 'sp_rad', name: 'Einrad', muscles: ['quads'] }];
+    st.days[L.tk] = { title: 'Ruhetag', items: [], sport: [{ uid: 's1', id: 'boulder', min: 90, level: 2 }] };
+    st.days.fr = { title: 'Ruhetag', items: [], sport: [{ uid: 's2', id: 'run', min: 40, level: 2 }, { uid: 's3', id: 'swim', min: 40, level: 2 }] };
+    st.days.sa = { title: 'Ruhetag', items: [], sport: [{ uid: 's4', id: 'sp_rad', min: 40, level: 2 }] };
+    const a = await L.open({ state: st }), p = a.page, warm = async k => (await S(p)).days[k].warmup;
+    await p.click(`[data-action=warmup-add][data-day=${L.tk}]`); ok('Aufwärmen fürs Bouldern', (await warm(L.tk)).join() === 'surf_scap_pushup,yoga_downdog,surf_cossack,surf_mountain_climber', await warm(L.tk));
+    await p.click('.warm-row'); const t = await p.innerText('.modal'); ok('Text zum Bouldern', /Aufwärmen für Bouldern/i.test(t) && /ohne Geräte/.test(t) && /leichte Boulder/.test(t) && !/Rudergerät/.test(t), t); await shot(p, 'aufwaermen-sport');
+    const seen = new Set(); for (let i = 0; i < 14; i++) { await p.click('[data-action=warmup-swap] >> nth=0'); (await warm(L.tk)).forEach(x => seen.add(x)); }
+    for (let i = 0; i < 14; i++) await p.click('[data-action=warmup-more]'); (await warm(L.tk)).forEach(x => seen.add(x)); ok('Tauschen und mehr: nie ein Gerät', seen.size > 6 && !gear.some(x => seen.has(x)), [...seen]);
+    await p.click('[data-action=warmup-new]'); ok('Neu zum Sport passend', (await warm(L.tk)).length === 4); await p.click('.modal .big[data-action=close]');
+    await p.click('[data-action=warmup-add][data-day=fr]'); ok('Zwei Sportarten gemischt', (await warm('fr')).join() === 'achilles_slow_straight,surf_scap_pushup,reverse_lunge,yoga_cat_cow', await warm('fr'));
+    await p.click('.warm-row[data-day=fr]'); const u = await p.innerText('.modal'); ok('Einstieg für beide', /Laufen:/.test(u) && /Schwimmen:/.test(u), u); await p.click('.modal .big[data-action=close]');
+    await p.click('[data-action=warmup-add][data-day=sa]'); const own = await warm('sa'); ok('Eigene Sportart über die Muskeln, ohne Geräte', own.length === 4 && !gear.some(x => own.includes(x)), own);
+    ok('keine Fehler (Aufwärmen Sport)', !pe(a).length, pe(a).join()); await a.done();
+  },
   async superset() {
     for (const rep of [false, true]) {
       const st = L.st(); st.days[L.tk].items = [L.it('db_bench', 'a', 3, '10', 20), L.it('db_row', 'b', 2, '10', 20), L.it('plank', 'c', 1, '30 Sek')];
