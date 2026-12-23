@@ -51,6 +51,8 @@ function thumbUrl(ex) {
   const mo = !ex.imageUrl && motionKey(ex);
   return mo ? `img/thumb/${EXERCISES.some(e => e.id === mo) ? '' : 'coach_'}${mo}.jpg` : imgUrls(ex)[0] || 'icons/ruecken-192.png';
 }
+// Vorschaubild einer Sportart (tools/sportbilder), eigene Sportarten teilen sich eines
+const sportThumb = id => `img/sport/${sports.SPORTS.some(x => x.id === id) ? id : 'eigene'}.jpg`;
 // Lieblingssportarten zuerst, sonst alphabetisch wie allSports()
 const sportsFavFirst = () => { const all = sports.allSports(); return [...all.filter(x => isFavSport(x.id)), ...all.filter(x => !isFavSport(x.id))]; };
 const favFirst = list => [...list.filter(e => isFav(e.id)), ...list.filter(e => !isFav(e.id))];
@@ -274,20 +276,21 @@ function welcomeModal() {
 }
 function sportRow(a, dayKey, isToday, old) {
   const done = isToday && store.sportDone(a);
-  return `<div class="ex-row sport-row" data-kind="sport" ${old ? '' : 'data-swipe="sport"'} data-day="${dayKey}" data-uid="${a.uid}"><div class="grow" ${old ? '' : 'data-action="edit-sport"'} data-day="${dayKey}" data-uid="${a.uid}">
-      <div class="name">${esc(sports.sportName(a.id))}</div><div class="meta"><span class="n">${a.min} Min</span> · ${sports.LEVELS[a.level]}</div></div>
+  return `<div class="ex-row sport-row" data-kind="sport" ${old ? '' : 'data-swipe="sport"'} data-day="${dayKey}" data-uid="${a.uid}"><div class="grow sport-tap" ${old ? '' : 'data-action="edit-sport"'} data-day="${dayKey}" data-uid="${a.uid}"><img src="${sportThumb(a.id)}" alt="" loading="lazy">
+      <div><div class="name">${esc(sports.sportName(a.id))}</div><div class="meta"><span class="n">${a.min} Min</span> · ${sports.LEVELS[a.level]}</div></div></div>
     ${isToday ? `<button class="small ${done ? 'on' : ''}" data-action="sport-done" data-day="${dayKey}" data-uid="${a.uid}" aria-pressed="${done}">${done ? '✓ Gemacht' : 'Abhaken'}</button>` : ''}</div>`;
 }
 // Sportart für einen Tag wählen
 function sportPicker(dayKey) {
   openModal(`Sport am ${DAYS.find(d => d.key === dayKey).name}`, `<p class="muted small">Sport zählt im Balance-Check mit, und der Coach plant den Ausgleich dazu.</p>
-    <div class="btn-list">${sportsFavFirst().map(x => `<button data-action="pick-sport" data-day="${dayKey}" data-id="${x.id}">${esc(x.name)}${isFavSport(x.id) ? ' <span style="color:var(--accent)">★</span>' : ''}<span class="chev" style="margin-left:auto">›</span></button>`).join('')}</div>
+    <div class="btn-list">${sportsFavFirst().map(x => `<button data-action="pick-sport" data-day="${dayKey}" data-id="${x.id}"><img class="thumb" src="${sportThumb(x.id)}" alt="" loading="lazy">${esc(x.name)}${isFavSport(x.id) ? ' <span style="color:var(--accent)">★</span>' : ''}<span class="chev" style="margin-left:auto">›</span></button>`).join('')}</div>
     <button style="width:100%;margin-top:10px" data-action="new-sport" data-day="${dayKey}">+ Andere Sportart</button>`);
 }
 function sportModal(dayKey, id, itemUid) {
   const a = store.weekDays()[dayKey].sport.find(x => x.uid === itemUid) || sports.newSport(id);
   const x = sports.sportById(a.id);
-  openModal(sports.sportName(a.id), `<p class="muted small">${DAYS.find(d => d.key === dayKey).name}, ${shortDate(store.dayDate(dayKey))}</p>
+  openModal(sports.sportName(a.id), `<img class="sport-pic" src="${sportThumb(a.id)}" alt="">
+    <p class="muted small">${DAYS.find(d => d.key === dayKey).name}, ${shortDate(store.dayDate(dayKey))}</p>
     <label class="f"><span>Dauer (Minuten)</span><input id="sp-min" inputmode="numeric" autocomplete="off" value="${a.min}"></label>
     <label class="f"><span>Wie anstrengend?</span><select id="sp-level">${Object.entries(sports.LEVELS).map(([k, l]) => `<option value="${k}" ${+k === a.level ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     ${x?.why ? `<p class="note">${esc(x.why)}</p>` : ''}
@@ -452,19 +455,26 @@ function findSports(q, onlyFavs) {
   const t = q.trim().toLowerCase();
   return sportsFavFirst().filter(x => (!onlyFavs || isFavSport(x.id)) && (!t || `${x.name} ${x.also} sport`.toLowerCase().includes(t)));
 }
-function sportRows(list) {
-  return list.map(x => `<div class="ex-row sport-row" data-kind="sport" data-action="sport-day" data-id="${x.id}"><div class="grow"><div class="name">${esc(x.name)}</div>
-    <div class="meta">${Object.entries(x.load).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => esc(MUSCLES[m].split(' (')[0])).join(', ')}</div></div><button class="fav-btn ${isFavSport(x.id) ? 'on' : ''}" data-action="fav-sport" data-id="${x.id}" aria-label="${esc(x.name)} als Favorit" aria-pressed="${isFavSport(x.id)}">${isFavSport(x.id) ? '★' : '☆'}</button><button aria-label="${esc(x.name)} zu einem Tag hinzufügen">+</button></div>`).join('');
-}
+const sportCards = list => list.map(x => `
+      <div class="lib-item sport-item" data-kind="sport" data-action="sport-day" data-id="${x.id}">
+        <img src="${sportThumb(x.id)}" loading="lazy" alt="">
+        <div class="foot">
+          <div class="t">${esc(x.name)}</div>
+          <div class="s">${Object.entries(x.load).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => esc(MUSCLES[m].split(' (')[0])).join(', ')}</div>
+          <button class="fav-btn ${isFavSport(x.id) ? 'on' : ''}" data-action="fav-sport" data-id="${x.id}" aria-label="${esc(x.name)} als Favorit" aria-pressed="${isFavSport(x.id)}">${isFavSport(x.id) ? '★' : '☆'}</button>
+          <button class="add-btn" aria-label="${esc(x.name)} zu einem Tag hinzufügen">+</button>
+        </div>
+      </div>`).join('');
+const sportGrid = list => (list.length ? `<div class="lib-grid">${sportCards(list)}</div>` : '');
 function renderLibraryList() {
   const onlyFavs = libFilter.muscle === 'fav';
   if (libFilter.group === 'sport') {
     const found = findSports(libFilter.q, onlyFavs), favs = found.filter(x => isFavSport(x.id));
-    const rows = favs.length && !onlyFavs && !libFilter.q.trim() ? `<h3 class="lib-h">Favoriten · ${favs.length}</h3>${sportRows(favs)}<h3 class="lib-h">Alle anderen</h3>${sportRows(found.slice(favs.length))}` : sportRows(found);
+    const rows = favs.length && !onlyFavs && !libFilter.q.trim() ? `<h3 class="lib-h">Favoriten · ${favs.length}</h3>${sportGrid(favs)}<h3 class="lib-h">Alle anderen</h3>${sportGrid(found.slice(favs.length))}` : sportGrid(found);
     document.getElementById('lib-list').innerHTML = `<p class="muted small">Tippe auf einen Sport und wähle den Tag. Er zählt im Balance-Check mit, und der Coach plant den Ausgleich dazu.</p>${rows || `<p class="empty">${onlyFavs && !libFilter.q.trim() ? 'Noch kein Sport in den Favoriten. Tippe auf den Stern bei einer Sportart.' : 'Keine Sportart gefunden.'}</p>`}`;
     return;
   }
-  const { note, parts } = findExercises(libFilter), hits = libFilter.q.trim().length > 2 && !libFilter.group && (!libFilter.muscle || onlyFavs) ? sportRows(findSports(libFilter.q, onlyFavs)) : '';
+  const { note, parts } = findExercises(libFilter), hits = libFilter.q.trim().length > 2 && !libFilter.group && (!libFilter.muscle || onlyFavs) ? sportGrid(findSports(libFilter.q, onlyFavs)) : '';
   const card = e => `
       <div class="lib-item" data-kind="${kindOf(e)}" data-action="detail" data-id="${e.id}">
         <img src="${thumb(e)}" loading="lazy" alt="">
@@ -476,7 +486,7 @@ function renderLibraryList() {
         </div>
       </div>`;
   document.getElementById('lib-list').innerHTML = (hits ? `<h3 class="lib-h">Sport</h3>${hits}<h3 class="lib-h">Übungen</h3>` : '') + (note ? `<p class="muted small">${note}</p>` : '')
-    + parts.map(p => `${p.name ? `<h3 class="lib-h">${esc(p.name)}</h3>` : ''}<div class="lib-grid">${p.list.map(card).join('')}</div>${sportRows(p.sport || [])}`).join('')
+    + parts.map(p => `${p.name ? `<h3 class="lib-h">${esc(p.name)}</h3>` : ''}<div class="lib-grid">${p.list.map(card).join('')}${sportCards(p.sport || [])}</div>`).join('')
     + (parts.some(p => p.list.length || p.sport?.length) ? '' : `<p class="empty">${libFilter.muscle === 'fav' && !libFilter.q.trim() ? 'Noch keine Favoriten. Tippe auf den Stern bei einer Übung oder Sportart.' : 'Keine Übung gefunden.'}</p>`);
 }
 
