@@ -51,7 +51,7 @@ export function anatomyHtml(ex) {
     <div class="anat-list">${muscles.map(m => `<details id="anat-${m}" data-m="${m}">
       <summary>${esc(MUSCLES[m])}${prim.includes(m) ? '' : ' <span class="muted small">Hilfsmuskel</span>'}</summary>
       ${ANATOMY[m].parts.map(partHtml).join('')}
-    </details>`).join('')}${deepFor(ex.id).map(p => `<details><summary>${esc(p.name)} <span class="muted small">Tiefer Muskel</span></summary>${partHtml(p)}</details>`).join('')}</div>`;
+    </details>`).join('')}${deepFor(ex.id).map(p => `<details><summary>${esc(p.name)} <span class="muted small">Arbeitet mit</span></summary>${partHtml(p)}</details>`).join('')}</div>`;
 }
 
 // Nach dem Einfügen in die Seite aufrufen: startet das automatische Umdrehen.
