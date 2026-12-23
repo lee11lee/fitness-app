@@ -432,7 +432,8 @@ export function makeView({ mn, mx, pts }, mo) {
 
 // Einhängen: el enthält .m3d-stage und in der Übungsansicht .m3d-phase und die Knöpfe.
 // idle: Funktion, die sagt, ob die Figur gerade stillstehen soll (Training). Damit gibt es weder Knöpfe noch Drehen und höchstens 30 Bilder je Sekunde.
-export async function mount3d(el, ex, onFail, alive = () => true, idle = null) {
+// lever: { kg, body, on, save(on) }, wenn Last- und Kraftarm in den Einstellungen eingeschaltet sind
+export async function mount3d(el, ex, onFail, alive = () => true, idle = null, lever = null) {
   const mo = motionFor(ex);
   if (!mo) return null;
   const stage = el.querySelector('.m3d-stage'), phase = el.querySelector('.m3d-phase');
@@ -467,7 +468,7 @@ export async function mount3d(el, ex, onFail, alive = () => true, idle = null) {
   });
   const end = () => { drag = null; };
   stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
-  let lastLabel = '';
+  let lastLabel = '', lev = null, levOn = false;
   function frame(now) {
     if (stopped) return;
     if (!el.isConnected) { dispose(); return; }
@@ -479,12 +480,12 @@ export async function mount3d(el, ex, onFail, alive = () => true, idle = null) {
     const st = sc.pose(tt);
     if (st.label !== lastLabel) { lastLabel = st.label; if (phase) phase.textContent = st.label; }
     place();
-    R.render(sc.scene, cam);
+    if (levOn) lev.render(R, cam, st.sol, tt); else R.render(sc.scene, cam);
     if (shaderError) { dispose(); onFail?.('Shader'); return; }
     requestAnimationFrame(frame);
   }
   function dispose() {
-    stopped = true; ro.disconnect(); sc.dispose(); R.dispose(); R.forceContextLoss?.(); R.domElement.remove();
+    stopped = true; ro.disconnect(); lev?.dispose(); sc.dispose(); R.dispose(); R.forceContextLoss?.(); R.domElement.remove();
   }
   requestAnimationFrame(frame);
   if (idle) return { dispose };
@@ -496,5 +497,14 @@ export async function mount3d(el, ex, onFail, alive = () => true, idle = null) {
   pb.onclick = () => setPlaying(!playing);
   sb.onclick = () => { const [v, t] = SPEEDS[(SPEEDS.findIndex(x => x[0] === speed) + 1) % SPEEDS.length]; speed = v; sb.textContent = t; setPlaying(true); };
   ib.onclick = () => { info.hidden = !info.hidden; ib.classList.toggle('on', !info.hidden); ib.setAttribute('aria-expanded', !info.hidden); };
+  // Last- und Kraftarm: Knopf im Bild, Kurve und Werte darunter
+  const lb = el.querySelector('[data-m3d-lever]');
+  if (lb && lever) import('./hebel.js').then(({ mountLevers }) => {
+    if (stopped) return;
+    lev = mountLevers({ el, stage, sc, key: mo.levers, J: model.meta.joints, opts: lever, seek(t) { tt = t; setPlaying(false); } });
+    const set = v => { levOn = v; lev.toggle(v); lb.classList.toggle('on', v); lb.setAttribute('aria-pressed', v); if (v) az = lev.view; };
+    set(lever.on); lb.hidden = false;
+    lb.onclick = () => { set(!levOn); lever.save(levOn); };
+  }).catch(e => console.warn('Hebel', e));
   return { dispose, seek(t) { tt = t; setPlaying(false); } };
 }
