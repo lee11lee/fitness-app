@@ -25,4 +25,6 @@ const plain = allExercises().filter(e => /^Bauch rundum leicht anspannen und wei
 ok('Anspannen und Rücken bei jeder Übung', !plain.length, plain.map(e => e.id).join());
 const noImg = allExercises().filter(e => !fs.existsSync(new URL(`img/thumb/${e.id}.jpg`, root)));
 ok('Vorschaubild bei jeder Übung', !noImg.length, noImg.map(e => e.id).join());
+const noSport = [...SPORTS.map(s => s.id), 'eigene'].filter(id => !fs.existsSync(new URL(`img/sport/${id}.jpg`, root)));
+ok('Vorschaubild bei jeder Sportart', !noSport.length, noSport.join());
 process.exit(bad ? 1 : 0);

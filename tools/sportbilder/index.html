@@ -1,0 +1,39 @@
+<!doctype html><script type=module>
+// Zeichnet ein Sportbild: Figur der App (js/muscle3d.js) mit Geräten aus geraete.js. Aufruf über bauen.js
+import * as T from '../../js/vendor/three.min.js';
+import { loadModel, buildScene } from '../../js/muscle3d.js';
+import { SPORTS } from '../../js/sports.js';
+import { S } from './posen.js';
+import { makeKit } from './geraete.js';
+const W = 1440, H = 1080, R = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); R.setSize(W, H); R.setClearColor(0, 0);
+window.errs = []; R.debug.onShaderError = (gl, p) => errs.push(gl.getProgramInfoLog(p));
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const s = canvas(400, 300), sg = s.getContext('2d', { willReadFrequently: true }), out = canvas(720, 540), g2 = out.getContext('2d'); g2.imageSmoothingQuality = 'high';
+const model = await loadModel();
+const box = () => { sg.clearRect(0, 0, 400, 300); sg.drawImage(R.domElement, 0, 0, 400, 300); const d = sg.getImageData(0, 0, 400, 300).data; let a = 400, b = 300, x = 0, y = 0; for (let i = 0; i < 120000; i++) if (d[i * 4 + 3] > 40) { const u = i % 400, v = i / 400 | 0; a = Math.min(a, u); x = Math.max(x, u + 1); b = Math.min(b, v); y = Math.max(y, v + 1); } return [a, b, x, y]; };
+// Beanspruchte Muskeln wie in sports.js: die stärksten kräftig, der Rest heller
+const muscles = id => { const l = Object.entries(SPORTS.find(x => x.id === id)?.load || {}), top = Math.max(...l.map(x => x[1])); return { primary: l.filter(x => x[1] >= top * 0.7).map(x => x[0]), secondary: l.filter(x => x[1] < top * 0.7).map(x => x[0]) }; };
+window.shot = (id, view) => {
+  const d = S[id], [az, el] = view || d.view, sc = buildScene(model, { keys: [{ d: 1, label: '', pose: d.pose }] }, muscles(id)), { sol } = sc.pose(0), body = [], back = [], gear = [];
+  sc.scene.traverse(m => { if (m.isMesh) (m.geometry.attributes.sIdx ? body : back).push(m); });
+  const n0 = sc.scene.children.length, kit = makeKit(sc.scene, sol); d.props?.(kit);
+  for (const m of sc.scene.children.slice(n0)) (m.userData.area ? back : gear).push(m);
+  const floor = back.find(m => m.material.uniforms?.uE), { uA, uE } = floor.material.uniforms;
+  if (kit.noShadow) floor.visible = false;
+  let n = 0; while (uA.value[n * 4 + 3]) n++;
+  for (const [a, b, r] of kit.shadows) if (n < uA.value.length / 4) { uA.value.set([a.x, a.y, Math.max(0, a.z + 14 - r), r], n * 4); uE.value.set([b.x, b.y, Math.max(0, b.z + 14 - r), r], 4 * n++); }
+  const show = (l, v) => l.forEach(m => { m.visible = v && m.userData.vis !== false; }); back.forEach(m => { m.userData.vis = m.visible; });
+  // Kamera auf die Körpermitte, erst weit, dann auf den Ausschnitt
+  const c = new T.Vector3(); let k = 0; for (const b of ['pelvis', 'thorax', 'head']) { c.add(kit.on(b, b === 'pelvis' ? [0, -92, 820] : b === 'thorax' ? [0, -60, 1250] : [0, -80, 1500])); k++; } c.multiplyScalar(1 / k);
+  const cam = new T.PerspectiveCamera(50, W / H, 10, 40000), A = az * Math.PI / 180, E = el * Math.PI / 180, f = new T.Vector3(Math.sin(A) * Math.cos(E), Math.cos(A) * Math.cos(E), Math.sin(E));
+  cam.position.copy(c).addScaledVector(f, 6200); cam.up.set(0, 0, 1); cam.lookAt(c); cam.rotateZ((d.roll || 0) * Math.PI / 180); cam.updateMatrixWorld(); sc.scene.updateMatrixWorld(true);
+  const px = b => b.map((q, i) => q * W / 400);
+  show(back, false); show(gear, false); R.render(sc.scene, cam); const b = px(box()); show(gear, true); gear.forEach(m => { if (m.userData.loose) m.visible = false; }); R.render(sc.scene, cam); const p = px(box()); show(gear, true); show(back, true);
+  const m = Math.max(b[2] - b[0], (b[3] - b[1]) * 1.1), g = d.gear ?? 0.24, X0 = Math.max(p[0], b[0] - g * m), X1 = Math.min(p[2], b[2] + g * m), Y0 = Math.max(p[1], b[1] - g * m), Y1 = Math.min(p[3], b[3] + g * m);
+  const q = Math.max((X1 - X0) * 1.09 / W, (Y1 - Y0) * 1.11 / H), w = q * W, h = q * H;
+  cam.setViewOffset(W, H, (X0 + X1) / 2 - w / 2, (Y0 + Y1) / 2 - h / 2, w, h); R.render(sc.scene, cam); g2.drawImage(R.domElement, 0, 0, 720, 540);
+  sc.dispose(); for (const x of [...gear, ...sc.scene.children.slice(n0)]) { x.geometry.dispose(); x.material.dispose(); }
+  return out.toDataURL('image/jpeg', 0.88);
+};
+window.ids = Object.keys(S); window.fehlt = SPORTS.filter(x => !S[x.id]).map(x => x.id); window.done = 1;
+</script>

@@ -42,4 +42,4 @@ Laufen auf GitHub bei jedem Pull Request (`.github/workflows/tests.yml`). Einzel
 Bilder: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense / Public Domain).
 Körperkarte: [js-rich-body-highlighter](https://github.com/crmapache/js-rich-body-highlighter) (MIT), Bilder in `img/anatomy/`, Umrisse in `js/bodypaths.js`.
 Schrift: [Barlow](https://github.com/jpt/barlow) (SIL Open Font License), liegt in `fonts/`.
-Vorschaubilder in `img/thumb/` (und `img/3d/`): aus dem 3D-Muskelmodell gerendert, BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan (vereinfacht), Bilder unter derselben Lizenz.
+Vorschaubilder in `img/thumb/`, `img/sport/` (gebaut mit `tools/sportbilder/bauen.js`) und `img/3d/`: aus dem 3D-Muskelmodell gerendert, BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan (vereinfacht), Bilder unter derselben Lizenz.
