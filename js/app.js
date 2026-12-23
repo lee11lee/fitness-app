@@ -4,7 +4,7 @@ import { motionFor, motionKey } from './motions3d-coach.js';
 import './motions3d-flow.js';
 import { safetyFor, braceFor } from './safety.js';
 import * as store from './store.js';
-import { todayItems, shortSets, setShort, swapToday, unswap, partner, setPlan, DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, setsToday, dayProgress, resetToday, uid, isFav, toggleFav, cleanUrl } from './store.js';
+import { todayItems, shortSets, setShort, swapToday, unswap, partner, setPlan, DAYS, get, update, exById, allExercises, newItem, today, todayKey, lastLog, setsToday, dayProgress, resetToday, uid, isFav, toggleFav, isFavSport, toggleFavSport, cleanUrl } from './store.js';
 import { analyze, fmt, planAsText } from './analysis.js';
 import * as audio from './audio.js';
 import { installHaptics } from './haptics.js';
@@ -51,6 +51,8 @@ function thumbUrl(ex) {
   const mo = !ex.imageUrl && motionKey(ex);
   return mo ? `img/thumb/${EXERCISES.some(e => e.id === mo) ? '' : 'coach_'}${mo}.jpg` : imgUrls(ex)[0] || 'icons/ruecken-192.png';
 }
+// Lieblingssportarten zuerst, sonst alphabetisch wie allSports()
+const sportsFavFirst = () => { const all = sports.allSports(); return [...all.filter(x => isFavSport(x.id)), ...all.filter(x => !isFavSport(x.id))]; };
 const favFirst = list => [...list.filter(e => isFav(e.id)), ...list.filter(e => !isFav(e.id))];
 // iPhone/iPad oder nicht: Texte, Siri und die Installation unterscheiden sich
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -279,7 +281,7 @@ function sportRow(a, dayKey, isToday, old) {
 // Sportart für einen Tag wählen
 function sportPicker(dayKey) {
   openModal(`Sport am ${DAYS.find(d => d.key === dayKey).name}`, `<p class="muted small">Sport zählt im Balance-Check mit, und der Coach plant den Ausgleich dazu.</p>
-    <div class="btn-list">${sports.allSports().map(x => `<button data-action="pick-sport" data-day="${dayKey}" data-id="${x.id}">${esc(x.name)}<span class="chev" style="margin-left:auto">›</span></button>`).join('')}</div>
+    <div class="btn-list">${sportsFavFirst().map(x => `<button data-action="pick-sport" data-day="${dayKey}" data-id="${x.id}">${esc(x.name)}${isFavSport(x.id) ? ' <span style="color:var(--accent)">★</span>' : ''}<span class="chev" style="margin-left:auto">›</span></button>`).join('')}</div>
     <button style="width:100%;margin-top:10px" data-action="new-sport" data-day="${dayKey}">+ Andere Sportart</button>`);
 }
 function sportModal(dayKey, id, itemUid) {
@@ -410,20 +412,31 @@ function findExercises({ q, muscle, group, sub }) {
     return { note: r.note, parts: [{ list: r.list }] };
   }
   if (group && !cur && !muscle) return { note: '', parts: secs };
-  const favs = !group && !muscle ? get().favs.map(exById).filter(Boolean) : [];
-  if (favs.length) return { note: '', parts: [{ name: `Favoriten · ${favs.length}`, list: favs }, { name: 'Alle anderen', list: base.filter(e => !isFav(e.id)) }] };
+  const favs = !group && !muscle ? get().favs.map(exById).filter(Boolean) : [], favSports = !group && (!muscle || muscle === 'fav') ? sports.allSports().filter(x => isFavSport(x.id)) : [];
+  if (muscle === 'fav') return { note: '', parts: [{ list: base, sport: favSports }] };
+  if (favs.length || favSports.length) return { note: '', parts: [{ name: `Favoriten · ${favs.length + favSports.length}`, list: favs, sport: favSports }, { name: 'Alle anderen', list: base.filter(e => !isFav(e.id)) }] };
   return { note: '', parts: [{ list: base }] };
 }
 const subChips = (attr, group, cur) => [{ key: '', name: `Alles aus ${groupLabel(group)}` }, ...sections(allExercises(), group)]
   .map(x => `<button class="${cur === x.key ? 'on' : ''}" ${attr}="${x.key}">${esc(x.name)}${x.list ? ` · ${x.list.length}` : ''}</button>`).join('');
 
+// Zahl am Favoriten-Knopf: unter „Alle“ Übungen und Sport zusammen, sonst nur, was die Auswahl zeigen kann
+const favChip = () => {
+  const ex = get().favs.filter(exById).length, sp = get().favSports.filter(sports.sportById).length;
+  return `★ Favoriten · ${libFilter.group === 'sport' ? sp : libFilter.group ? ex : ex + sp}`;
+};
+// Stern umschalten, ohne die Liste neu zu sortieren (sonst springt die Seite). Er steht evtl. in mehreren Abschnitten.
+function markStar(action, id, on) {
+  for (const b of $view.querySelectorAll(`.fav-btn[data-action="${action}"][data-id="${CSS.escape(id)}"]`)) { b.classList.toggle('on', on); b.textContent = on ? '★' : '☆'; b.setAttribute('aria-pressed', on); }
+  const chip = $view.querySelector('[data-m="fav"]'); if (chip) chip.textContent = favChip();
+}
 function renderLibrary() {
   $view.innerHTML = `
     <label class="search"><span>Suche</span><input id="lib-q" type="search" placeholder="z. B. Brust Kurzhantel, ohne Geräte" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(libFilter.q)}"></label>
     <div class="chips groups">${groupChips('data-action="lib-g" data-g', libFilter.group, true).replace(/(?=<button[^>]*data-g="mobility")/, `<button class="${libFilter.group === 'sport' ? 'on' : ''}" data-action="lib-g" data-g="sport"><i class="kind-dot" data-kind="sport"></i>Sport</button>`)}</div>
-    <div class="chips subs" ${libFilter.group === 'sport' ? 'hidden' : ''}>
+    <div class="chips subs">
       ${libFilter.group ? '' : `<button class="${!libFilter.muscle ? 'on' : ''}" data-action="lib-m" data-m="">Alle Muskeln</button>`}
-      <button class="${libFilter.muscle === 'fav' ? 'on' : ''}" data-action="lib-m" data-m="fav">★ Favoriten · ${get().favs.length}</button>
+      <button class="${libFilter.muscle === 'fav' ? 'on' : ''}" data-action="lib-m" data-m="fav">${favChip()}</button>
       ${libFilter.group === 'sport' ? '' : libFilter.group ? subChips('data-action="lib-s" data-s', libFilter.group, libFilter.muscle === 'fav' ? null : libFilter.sub)
         : Object.entries(MUSCLES).map(([k, v]) => `<button class="${libFilter.muscle === k ? 'on' : ''}" data-action="lib-m" data-m="${k}">${esc(v.split(' (')[0])}</button>`).join('')}
     </div>
@@ -434,19 +447,24 @@ function renderLibrary() {
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
   renderLibraryList();
 }
-// Sportarten für die Suche und die Auswahl „Sport“
-function sportRows(q) {
+// Sportarten für die Suche, die Favoriten und die Auswahl „Sport“
+function findSports(q, onlyFavs) {
   const t = q.trim().toLowerCase();
-  const list = sports.allSports().filter(x => !t || `${x.name} ${x.also} sport`.toLowerCase().includes(t));
+  return sportsFavFirst().filter(x => (!onlyFavs || isFavSport(x.id)) && (!t || `${x.name} ${x.also} sport`.toLowerCase().includes(t)));
+}
+function sportRows(list) {
   return list.map(x => `<div class="ex-row sport-row" data-kind="sport" data-action="sport-day" data-id="${x.id}"><div class="grow"><div class="name">${esc(x.name)}</div>
-    <div class="meta">${Object.entries(x.load).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => esc(MUSCLES[m].split(' (')[0])).join(', ')}</div></div><button aria-label="${esc(x.name)} zu einem Tag hinzufügen">+</button></div>`).join('');
+    <div class="meta">${Object.entries(x.load).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => esc(MUSCLES[m].split(' (')[0])).join(', ')}</div></div><button class="fav-btn ${isFavSport(x.id) ? 'on' : ''}" data-action="fav-sport" data-id="${x.id}" aria-label="${esc(x.name)} als Favorit" aria-pressed="${isFavSport(x.id)}">${isFavSport(x.id) ? '★' : '☆'}</button><button aria-label="${esc(x.name)} zu einem Tag hinzufügen">+</button></div>`).join('');
 }
 function renderLibraryList() {
+  const onlyFavs = libFilter.muscle === 'fav';
   if (libFilter.group === 'sport') {
-    document.getElementById('lib-list').innerHTML = `<p class="muted small">Tippe auf einen Sport und wähle den Tag. Er zählt im Balance-Check mit, und der Coach plant den Ausgleich dazu.</p>${sportRows(libFilter.q) || '<p class="empty">Keine Sportart gefunden.</p>'}`;
+    const found = findSports(libFilter.q, onlyFavs), favs = found.filter(x => isFavSport(x.id));
+    const rows = favs.length && !onlyFavs && !libFilter.q.trim() ? `<h3 class="lib-h">Favoriten · ${favs.length}</h3>${sportRows(favs)}<h3 class="lib-h">Alle anderen</h3>${sportRows(found.slice(favs.length))}` : sportRows(found);
+    document.getElementById('lib-list').innerHTML = `<p class="muted small">Tippe auf einen Sport und wähle den Tag. Er zählt im Balance-Check mit, und der Coach plant den Ausgleich dazu.</p>${rows || `<p class="empty">${onlyFavs && !libFilter.q.trim() ? 'Noch kein Sport in den Favoriten. Tippe auf den Stern bei einer Sportart.' : 'Keine Sportart gefunden.'}</p>`}`;
     return;
   }
-  const { note, parts } = findExercises(libFilter), hits = libFilter.q.trim().length > 2 && !libFilter.group && !libFilter.muscle ? sportRows(libFilter.q) : '';
+  const { note, parts } = findExercises(libFilter), hits = libFilter.q.trim().length > 2 && !libFilter.group && (!libFilter.muscle || onlyFavs) ? sportRows(findSports(libFilter.q, onlyFavs)) : '';
   const card = e => `
       <div class="lib-item" data-kind="${kindOf(e)}" data-action="detail" data-id="${e.id}">
         <img src="${thumb(e)}" loading="lazy" alt="">
@@ -458,8 +476,8 @@ function renderLibraryList() {
         </div>
       </div>`;
   document.getElementById('lib-list').innerHTML = (hits ? `<h3 class="lib-h">Sport</h3>${hits}<h3 class="lib-h">Übungen</h3>` : '') + (note ? `<p class="muted small">${note}</p>` : '')
-    + parts.map(p => `${p.name ? `<h3 class="lib-h">${esc(p.name)}</h3>` : ''}<div class="lib-grid">${p.list.map(card).join('')}</div>`).join('')
-    + (parts.some(p => p.list.length) ? '' : `<p class="empty">${libFilter.muscle === 'fav' && !libFilter.q.trim() ? 'Noch keine Favoriten. Tippe auf den Stern bei einer Übung.' : 'Keine Übung gefunden.'}</p>`);
+    + parts.map(p => `${p.name ? `<h3 class="lib-h">${esc(p.name)}</h3>` : ''}<div class="lib-grid">${p.list.map(card).join('')}</div>${sportRows(p.sport || [])}`).join('')
+    + (parts.some(p => p.list.length || p.sport?.length) ? '' : `<p class="empty">${libFilter.muscle === 'fav' && !libFilter.q.trim() ? 'Noch keine Favoriten. Tippe auf den Stern bei einer Übung oder Sportart.' : 'Keine Übung gefunden.'}</p>`);
 }
 
 let mediaView = { id: null, v: null }; // v: vom Nutzer gewählte Ansicht der offenen Übung ('img' | '3d')
@@ -1741,10 +1759,16 @@ document.addEventListener('click', e => {
         const sc = modalScroll();
         detailModal(d.id);
         modalScroll(sc);
-      } else if (tab === 'library' && libFilter.muscle !== 'fav') { // nur Stern umschalten, Liste nicht neu sortieren (sonst springt die Seite)
-        for (const b of $view.querySelectorAll(`.fav-btn[data-id="${CSS.escape(d.id)}"]`)) { b.classList.toggle('on', on); b.textContent = on ? '★' : '☆'; b.setAttribute('aria-pressed', on); } // steht evtl. in mehreren Abschnitten
-        const chip = $view.querySelector('[data-m="fav"]'); if (chip) chip.textContent = `★ Favoriten · ${get().favs.length}`;
-      } else { const y = window.scrollY; render(); window.scrollTo(0, y); }
+      } else if (tab === 'library' && libFilter.muscle !== 'fav') markStar('fav', d.id, on);
+      else { const y = window.scrollY; render(); window.scrollTo(0, y); }
+      toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
+      break;
+    }
+    case 'fav-sport': {
+      toggleFavSport(d.id);
+      const on = isFavSport(d.id);
+      if (libFilter.muscle !== 'fav') markStar('fav-sport', d.id, on);
+      else { const y = window.scrollY; render(); window.scrollTo(0, y); }
       toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
       break;
     }
@@ -1826,7 +1850,7 @@ document.addEventListener('click', e => {
       break;
     }
     case 'del-sport': closeModal(); removeFromDay(d.day, 'sport', d.uid); break;
-    case 'del-own-sport': if (confirm('Sportart löschen? Sie verschwindet auch aus dem Plan.')) { update(s => { s.sports = s.sports.filter(x => x.id !== d.id); for (const w of store.allWeeks()) for (const day of Object.values(w)) day.sport = day.sport.filter(x => x.id !== d.id); }); closeModal(); render(); } break;
+    case 'del-own-sport': if (confirm('Sportart löschen? Sie verschwindet auch aus dem Plan.')) { update(s => { s.sports = s.sports.filter(x => x.id !== d.id); s.favSports = s.favSports.filter(x => x !== d.id); for (const w of store.allWeeks()) for (const day of Object.values(w)) day.sport = day.sport.filter(x => x.id !== d.id); }); closeModal(); render(); } break;
     case 'sport-done': { const a = get().days[d.day].sport.find(x => x.uid === d.uid); if (a) { store.toggleSportDone(a); const y = window.scrollY; render(); window.scrollTo(0, y); } break; }
     case 'history': historyModal(d.id); break;
     case 'edit-set': editSetModal(d.id, d.back); break;

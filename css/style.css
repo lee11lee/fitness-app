@@ -371,6 +371,7 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .sport-row .name::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--dot); vertical-align: 1px; }
 .sport-row { margin-top: 4px; padding: 7px 8px 7px 10px; border-top: 0; } .day .sport-row { padding: 0 8px 0 10px; }
 .sport-row button { flex: none; padding: 7px 10px; } .sport-row button.on { color: var(--accent); border-color: var(--accent); }
+.sport-row .fav-btn { position: relative; width: 34px; height: 34px; padding: 0; font-size: 18px; } .lib-grid + .sport-row { margin-top: 6px; }
 .muscle-pick { display: flex; flex-wrap: wrap; gap: 6px; } .muscle-pick label { position: relative; } .muscle-pick input { position: absolute; inset: 0; opacity: 0; }
 .muscle-pick span { display: block; padding: 9px 11px; border: 1px solid var(--hair-strong); font: 600 13.5px/1 var(--semi); } .muscle-pick input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .timer { font: 700 108px/0.9 var(--cond); text-align: center; font-variant-numeric: tabular-nums; margin: 12px 0 10px; color: var(--ink); }
