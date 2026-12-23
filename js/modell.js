@@ -1,4 +1,4 @@
-// Figur auspacken (models/figur1.bin, gepackt von tools/modell/bauen.mjs).
+// Figur auspacken (models/figur2.bin, gepackt von tools/modell/bauen.mjs).
 // Dreiecke werden Kante an Kante durchlaufen: Jeder neue Eckpunkt lässt sich aus dem Nachbardreieck vorhersagen, gespeichert ist nur die Abweichung.
 // So schrumpft der Download auf weniger als die Hälfte. Anpacken und Auspacken müssen genau gleich laufen, darum steht der Durchlauf nur hier.
 export const NEW = 0, SKIP = 1, SEED = 2, FAR = 255, NEAR = 3;
@@ -51,6 +51,6 @@ export function unpack(buf) {
       parts.push({ name, g, sd: sd && 'R', pos: pos.map(p => p.map((x, i) => (i % 3 ? x : -x))), idx: turned, bone: bone.map(b => other[b]), weight, cav });
     }
   }
-  return { bones: head.bones, joints: head.joints, parts };
+  return { bones: head.bones, joints: head.joints, groups: head.groups, parts };
 }
 export const quant = x => Math.round(x / STEP);
