@@ -7,6 +7,7 @@
 //   arm.L / arm.R: { t:[x,y,z] Ziel der Hand, f:'w'|'t'|'p' (Welt, Brustkorb, Becken), pole:[x,y,z] Ellbogenrichtung,
 //                    shrug (mm), pro (Schulterblatt vor: + / zurück: −, Grad), pron (Unterarmdrehung, Grad),
 //                    hang:[außen, vor/zurück] statt t: Arm hängt senkrecht unter der Schulter,
+//                    curl: Beugung im Ellbogen in Grad statt t, der Oberarm bleibt dabei am Brustkorb (Bizepscurls),
 //                    over:[seitlich, vor/zurück] statt t: Arm senkrecht nach oben über der Schulter (Gewicht über Kopf halten),
 //                    fist / open 0…1: Faust um eine Stange / gestreckte Finger (sonst locker),
 //                    flat 0…1 mit palm (Richtung Handrücken) und fdir (Fingerrichtung): Hand liegt flach auf, t = Punkt darunter,
@@ -112,6 +113,12 @@ export function makeRig(J) {
       if (sp.hang) {
         const H = S.clone().add(new T.Vector3(sp.hang[0], sp.hang[1], -(lenUa + lenFa - 4)));
         W = sp.t && sp.hw != null ? W.lerp(H, sp.hw) : H;
+      }
+      // curl: Oberarm bleibt am Körper, nur der Unterarm dreht um den Ellbogen
+      if (sp.curl != null) {
+        const a = sp.curl * D, E = S.clone().addScaledVector(V([0.17, 0.06, -1]).normalize().applyQuaternion(qT), lenUa);
+        W = E.clone().addScaledVector(V([0.1 - 0.075 * (1 - Math.cos(a)), -Math.sin(a), -Math.cos(a)]).normalize().applyQuaternion(qT), len);
+        pole.copy(E).sub(S.clone().lerp(W, 0.5));
       }
       if (sp.over) W = S.clone().add(new T.Vector3(sp.over[0], sp.over[1], lenUa + lenFa - 4));
       const P = W.clone();

@@ -1,6 +1,7 @@
 // Bewegungen für das 3D-Muskelmodell (rig3d.js). Maße in mm wie im Modell:
 // x = links des Körpers, y = hinten (vorn ist −y), z = oben, Boden bei z = −14.
 // view: Blickwinkel in Grad um die Hochachse (0 = von hinten, 90 = von links, 180 = von vorn); el: Kamerahöhe in Grad.
+// levers: Eintrag in hebel.js, dann lassen sich Last- und Kraftarm einblenden.
 // Jede Bewegung: keys = [{ d: Dauer in s, label, pose }]; d ist die Zeit bis zur Haltung pose. Der Ablauf wiederholt sich.
 // Arme und Beine werden für links angegeben und für rechts gespiegelt, außer es gibt eine eigene Angabe für R (in Weltkoordinaten).
 
@@ -35,7 +36,7 @@ const M = MOTIONS3D;
 const sqFoot = { L: FOOT(150, -52, 18, [0.35, -1, 0]) };
 const bbBack = { L: { f: 't', t: [300, 8, 1390], pole: [0.2, 0.7, -1], pro: -8 } };
 M.back_squat = {
-  view: 125, el: 8, props: [{ k: 'barbell' }],
+  levers: 'back_squat', view: 125, el: 8, props: [{ k: 'barbell' }],
   keys: [
     { d: 0.6, label: 'Oben: Brust raus, Stange auf dem oberen Rücken', pose: { root: { p: [0, 0, -6], r: [3, 0, 0] }, spine: [-4, 0, 0], arm: bbBack, leg: sqFoot } },
     { d: 1.5, label: 'Hüfte nach hinten, Knie über die Zehen, tief', pose: { root: { p: [0, 190, -390], r: [44, 0, 0] }, spine: [-2, 0, 0], neck: [-22, 0, 0], arm: bbBack, leg: sqFoot } },
@@ -350,12 +351,12 @@ M.db_ohp = {
 };
 
 M.lateral_raise = {
-  view: 160, el: 10, props: [{ k: 'dumbbell' }],
+  levers: 'lateral_raise', view: 160, el: 10, props: [{ k: 'dumbbell' }],
   keys: [
-    { d: 0.4, label: 'Hanteln seitlich, Ellbogen leicht gebeugt', pose: { root: { p: [0, 0, -6], r: [6, 0, 0] }, arm: { L: { t: [215, -165, 765], pole: [1, 0.4, 0.2], pron: 80 } }, leg: STAND() } },
-    { d: 1.0, label: 'Seitlich bis Schulterhöhe heben, führen mit den Ellbogen', pose: { root: { p: [0, 0, -6], r: [6, 0, 0] }, arm: { L: { t: [720, -230, 1270], pole: [0, 0.4, 1], pron: 80 } }, leg: STAND() } },
-    { d: 0.3, label: 'Oben kurz halten, Schultern bleiben unten', pose: { root: { p: [0, 0, -6], r: [6, 0, 0] }, arm: { L: { t: [720, -230, 1270], pole: [0, 0.4, 1], pron: 80 } }, leg: STAND() } },
-    { d: 1.5, label: 'Langsam absenken', pose: { root: { p: [0, 0, -6], r: [6, 0, 0] }, arm: { L: { t: [215, -165, 765], pole: [1, 0.4, 0.2], pron: 80 } }, leg: STAND() } },
+    { d: 0.4, label: 'Hanteln seitlich, Ellbogen leicht gebeugt', pose: { root: { p: [0, 0, -6], r: [6, 0, 0] }, arm: { L: { t: [215, -165, 765], pole: [1, 0.4, 0.2], pron: 80, bow: 1 } }, leg: STAND() } },
+    { d: 1.0, label: 'Seitlich bis Schulterhöhe heben, führen mit den Ellbogen', pose: { root: { p: [0, 0, -6], r: [6, 0, 0] }, arm: { L: { t: [720, -230, 1270], pole: [0, 0.4, 1], pron: 80, bow: 1 } }, leg: STAND() } },
+    { d: 0.3, label: 'Oben kurz halten, Schultern bleiben unten', pose: { root: { p: [0, 0, -6], r: [6, 0, 0] }, arm: { L: { t: [720, -230, 1270], pole: [0, 0.4, 1], pron: 80, bow: 1 } }, leg: STAND() } },
+    { d: 1.5, label: 'Langsam absenken', pose: { root: { p: [0, 0, -6], r: [6, 0, 0] }, arm: { L: { t: [215, -165, 765], pole: [1, 0.4, 0.2], pron: 80, bow: 1 } }, leg: STAND() } },
   ],
 };
 
@@ -455,24 +456,23 @@ M.band_pull_apart = {
 };
 
 // ---------- Arme ----------
-const curlHand = (deg, x = 210) => { const a = deg * RAD; return [x, -65 - 307 * Math.sin(a), 1053 - 307 * Math.cos(a)]; };
-const curl = (deg, pron, x) => ({ L: { f: 't', t: curlHand(deg, x), pole: [0.1, 1, -0.3], pron } });
+const curl = (deg, pron) => ({ L: { f: 't', curl: deg, pron } });
 M.db_curl = {
-  view: 120, el: 8, props: [{ k: 'dumbbell' }],
+  levers: 'db_curl', view: 120, el: 8, props: [{ k: 'dumbbell' }],
   keys: [
-    { d: 0.4, label: 'Arme lang, Handflächen nach vorn', pose: { root: { p: [0, 0, -6] }, arm: curl(8, 0, 225), leg: STAND() } },
-    { d: 1.0, label: 'Hochbeugen, Ellbogen bleiben am Körper', pose: { root: { p: [0, 0, -6] }, arm: curl(140, 0, 190), leg: STAND() } },
-    { d: 0.4, label: 'Oben Bizeps anspannen', pose: { root: { p: [0, 0, -6] }, arm: curl(140, 0, 190), leg: STAND() } },
-    { d: 1.6, label: 'Langsam ganz ablassen', pose: { root: { p: [0, 0, -6] }, arm: curl(8, 0, 225), leg: STAND() } },
+    { d: 0.4, label: 'Arme lang, Handflächen nach vorn', pose: { root: { p: [0, 0, -6] }, arm: curl(8, 0), leg: STAND() } },
+    { d: 1.0, label: 'Hochbeugen, Ellbogen bleiben am Körper', pose: { root: { p: [0, 0, -6] }, arm: curl(140, 0), leg: STAND() } },
+    { d: 0.4, label: 'Oben Bizeps anspannen', pose: { root: { p: [0, 0, -6] }, arm: curl(140, 0), leg: STAND() } },
+    { d: 1.6, label: 'Langsam ganz ablassen', pose: { root: { p: [0, 0, -6] }, arm: curl(8, 0), leg: STAND() } },
   ],
 };
 M.hammer_curl = {
   view: 120, el: 8, props: [{ k: 'dumbbell' }],
   keys: [
-    { d: 0.4, label: 'Arme lang, Daumen zeigen nach vorn', pose: { root: { p: [0, 0, -6] }, arm: curl(8, 85, 215), leg: STAND() } },
-    { d: 1.0, label: 'Hochbeugen, Handgelenk bleibt gerade', pose: { root: { p: [0, 0, -6] }, arm: curl(135, 85, 200), leg: STAND() } },
-    { d: 0.4, label: 'Oben kurz halten', pose: { root: { p: [0, 0, -6] }, arm: curl(135, 85, 200), leg: STAND() } },
-    { d: 1.6, label: 'Langsam ablassen', pose: { root: { p: [0, 0, -6] }, arm: curl(8, 85, 215), leg: STAND() } },
+    { d: 0.4, label: 'Arme lang, Daumen zeigen nach vorn', pose: { root: { p: [0, 0, -6] }, arm: curl(8, 85), leg: STAND() } },
+    { d: 1.0, label: 'Hochbeugen, Handgelenk bleibt gerade', pose: { root: { p: [0, 0, -6] }, arm: curl(135, 85), leg: STAND() } },
+    { d: 0.4, label: 'Oben kurz halten', pose: { root: { p: [0, 0, -6] }, arm: curl(135, 85), leg: STAND() } },
+    { d: 1.6, label: 'Langsam ablassen', pose: { root: { p: [0, 0, -6] }, arm: curl(8, 85), leg: STAND() } },
   ],
 };
 const pdHand = (deg) => { const a = deg * RAD; return [150, -95 - 307 * Math.sin(a), 1065 - 307 * Math.cos(a)]; };

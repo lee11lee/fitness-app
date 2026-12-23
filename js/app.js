@@ -506,7 +506,15 @@ function mountModel(box, ex) {
   };
   stage.innerHTML = `${poster(ex)}<div class="m3d-hint">Lädt …</div>`;
   const slow = setTimeout(() => fail('Zeitüberschreitung'), 30000);
-  import('./muscle3d.js').then(m => m.mount3d(box, ex, fail, alive)).catch(fail).finally(() => clearTimeout(slow));
+  import('./muscle3d.js').then(m => m.mount3d(box, ex, fail, alive, null, leverFor(ex))).catch(fail).finally(() => clearTimeout(slow));
+}
+
+// Last- und Kraftarm (Option): Gewicht aus dem Plan dieser Woche, sonst der Richtwert der Übung
+function leverFor(ex) {
+  const s = get();
+  if (!s.settings.levers || !motionFor(ex)?.levers) return null;
+  const kg = Object.values(s.days).flatMap(d => d.items).find(i => i.exId === ex.id && i.weight > 0)?.weight || ex.defaults?.weight;
+  return { kg: Number(kg) || 0, body: Number(s.profile.weight) || 0, on: !s.settings.leversHidden, save: on => update(x => { x.settings.leversHidden = !on; }) };
 }
 
 const poster = ex => `<img class="m3d-poster" src="${thumb(ex)}" alt="">`;
@@ -580,14 +588,18 @@ function detailModal(id) {
     <div class="media">
     ${mo && hasAlt ? `<div class="media-switch"><button class="${view3d ? '' : 'on'}" data-action="media-view" data-v="img">${clip ? 'Video' : 'Fotos'}</button><button class="${view3d ? 'on' : ''}" data-action="media-view" data-v="3d">3D</button></div>` : ''}
     ${mo ? `<div class="m3d${view3d ? '' : ' off'}">
+      <div class="m3d-view">
       <div class="m3d-stage"></div>
-      <div class="m3d-info" hidden><div class="m3d-phase"></div>${colorKey(ex)}</div>
+      <div class="m3d-info" hidden><div class="m3d-phase"></div>${colorKey(ex)}<p class="lv-say" hidden></p></div>
       <div class="m3d-ctrl">
         <button data-m3d-play aria-label="Pause"></button>
         <button data-m3d-speed aria-label="Tempo ändern">½×</button>
+        ${leverFor(ex) ? '<button class="wide" data-m3d-lever aria-pressed="false" hidden>Hebel</button>' : ''}
         <span class="grow"></span>
         <button data-m3d-info aria-label="Farben und Bewegung erklären" aria-expanded="false">i</button>
       </div>
+      </div>
+      ${leverFor(ex) ? '<div class="lever" hidden></div>' : ''}
     </div>` : ''}
     <div class="media-alt"${mo && view3d ? ' hidden' : ''}>
     ${clip ? `<div class="ex-imgs anim loop ex-clip" data-clip="${clip.v}" data-s="${clip.s}" data-e="${clip.e}"><span class="badge">Video</span>${imgTags(ex)}<div class="clip-slot"></div></div>
@@ -1468,6 +1480,10 @@ function settingsModal(sec) {
     <p class="muted small">„Hey Siri, Satz fertig“ hakt den Satz ab, ohne dass du das iPhone anfasst.</p>
     <button style="width:100%" data-action="siri">${s.settings.siriOn ? 'Eingerichtet · Anleitung und Test' : 'Einrichten'}</button>` : ''}
 
+    <h3>3D-Modell</h3>
+    <label class="toggle"><input type="checkbox" id="s-levers" ${s.settings.levers ? 'checked' : ''}> Hebel und Drehmoment anzeigen</label>
+    <p class="muted small">Bei Übungen mit klarem Hebel erscheint am 3D-Modell der Knopf „Hebel“. Er zeigt Lastarm, Kraftarm und Drehmoment. Bisher bei Bizepscurl, Kniebeuge mit Langhantel und Seitheben.</p>
+
     <h3 id="set-key">Coach</h3>
     <label class="f"><span>Gemini-Schlüssel (kostenlos)</span><input id="s-gkey" class="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" value="${esc(s.settings.geminiKey)}" placeholder="AIza…"></label>
     <p class="muted small">Gibt es unter <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com</a> → „Get API key" → „Create API key". Er bleibt auf diesem Gerät. Im kostenlosen Kontingent darf Google die Chats zur Verbesserung seiner Modelle verwenden.</p>
@@ -1518,7 +1534,7 @@ function settingsModal(sec) {
 `);
   if (sec) document.getElementById(sec)?.scrollIntoView();
   remoteVersion().then(v => { const el = document.getElementById('ver-remote'); if (el && v) el.textContent = v === APP_VERSION ? '(aktuell)' : `(neu verfügbar: ${v})`; });
-  for (const id of ['s-intro', 's-mix', 's-wake', 's-gvoice', 's-rate', 's-gkey', 's-key', 's-gmodel', 's-prov'])
+  for (const id of ['s-intro', 's-mix', 's-wake', 's-levers', 's-gvoice', 's-rate', 's-gkey', 's-key', 's-gmodel', 's-prov'])
     document.getElementById(id).addEventListener('change', () => { saveSettings(); render(); toast('Gespeichert'); });
   for (const id of ['s-gvoice', 's-rate']) document.getElementById(id).addEventListener('change', () => document.querySelector('[data-action="test-voice"]').click());
   document.getElementById('import').addEventListener('change', async e => {
@@ -2078,7 +2094,7 @@ async function exportBackup() {
 
 function saveSettings() {
   update(s => {
-    Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), geminiVoice: v('s-gvoice'), speechRate: Number(v('s-rate')), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
+    Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), levers: c('s-levers'), geminiVoice: v('s-gvoice'), speechRate: Number(v('s-rate')), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
   });
   audio.applyAudioSession();
 }

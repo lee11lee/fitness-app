@@ -481,4 +481,17 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: calc(100
 .m3d-ctrl { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; gap: 6px; pointer-events: none; }
 .m3d-ctrl button { pointer-events: auto; width: 44px; height: 44px; padding: 0; display: grid; place-content: center; font-size: 16px; color: #ece7dc; background: rgba(28, 28, 31, .7); border-color: rgba(236, 231, 220, .28); }
 .m3d-ctrl svg { width: 20px; height: 20px; } .m3d-ctrl [data-m3d-info] { text-transform: none; }
+.m3d-view { position: relative; } .m3d-ctrl button.wide { width: auto; padding: 0 12px; font-size: 14px; } .m3d-ctrl button[hidden] { display: none; }
 .m3d-ctrl button.on { color: var(--on-accent); border-color: var(--accent); background: var(--accent); }
+/* Last- und Kraftarm (js/hebel.js): Farben wie im Modell */
+.lv-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .lv-layer[hidden], .lv-tag[hidden], .lever[hidden], .lv-say[hidden] { display: none; }
+.lv-tag { position: absolute; left: 0; top: 0; padding: 4px 6px; font: 600 14px/1 var(--semi); white-space: nowrap; color: #141416; } .lv-l { background: #fbc92f; } .lv-f { background: #6fd3f0; } .lv-m { background: #ff4f6d; }
+.lv-pt { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border: 2px solid #fff; border-radius: 50%; font: 600 12px/14px var(--semi); text-align: center; color: #fff; background: #141416; } .lv-a { color: #141416; background: #fff; border-color: #141416; }
+.lv-lens { position: absolute; right: 7px; bottom: 58px; border: 1px solid rgba(236, 231, 220, .5); } .lv-lens.left { right: auto; left: 7px; } .lv-lens span { position: absolute; left: 0; right: 0; bottom: 100%; padding-bottom: 3px; font: 500 12px/1 'Barlow', sans-serif; text-align: center; color: #ece7dc; }
+.lever { padding: 12px; border-top: 1px solid var(--hair); }
+.lv-joints { display: flex; margin-bottom: 12px; } .lv-joints button { flex: 1; min-height: 44px; } .lv-joints button + button { border-left: 0; } .lv-joints button.on { color: var(--on-accent); border-color: var(--accent); background: var(--accent); }
+.lv-plot { position: relative; height: 64px; } .lv-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; } .lv-plot input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; } .lv-plot:focus-within { outline: 1px solid var(--hair-strong); outline-offset: 4px; }
+.lv-plot .fill { fill: #ff4f6d; opacity: .22; } .lv-plot .line { fill: none; stroke: #ff4f6d; stroke-width: 2; } .lv-plot line { stroke: var(--ink); } .lv-plot circle { fill: var(--ink); }
+.lv-cap { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: 13px; color: var(--muted); }
+.lv-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; } .lv-nums b { display: block; font: 600 24px/1.1 var(--semi); font-variant-numeric: tabular-nums; } .lv-nums span { font-size: 13px; } .lv-nums i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; }
+.lv-say { margin: 8px 0 0; font: 500 13px/1.35 'Barlow', sans-serif; }
