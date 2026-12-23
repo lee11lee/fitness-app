@@ -61,7 +61,7 @@ const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigato
 const INSTALLED = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const DEVICE = IOS ? 'iPhone' : 'Handy';
 
-let tab = ['plan', 'library', 'balance', 'workout', 'chat'].find(t => t === location.hash.slice(1)) || 'plan';
+let tab = ['plan', 'library', 'workout', 'balance', 'chat'].find(t => t === location.hash.slice(1)) || 'plan';
 let libFilter = { q: '', muscle: '', group: '', sub: '' };
 let pickGroup = '', pickSub = '';
 let reviewDay = '';      // gewählter Tag im Rückblick, leer = Balance des Plans
