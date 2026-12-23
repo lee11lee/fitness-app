@@ -20,7 +20,7 @@ const L = require('./lib');
   ok('Knie unten', await L.bis(async () => /^11 cm 3,2 cm 91 Nm$/.test(await nums())), await nums());
   ok('Gewicht aus Plan und Profil', /100 kg auf der Stange und 80 kg/.test(await p.textContent('.lv-say')), await p.textContent('.lv-say'));
   await p.click('.lv-joints [data-j="1"]');
-  ok('Hüfte unten', await L.bis(async () => /^27 cm 3,2 cm 205 Nm$/.test(await nums())), await nums());
+  ok('Hüfte unten', await L.bis(async () => /^27 cm 3,2 cm 206 Nm$/.test(await nums())), await nums());
   ok('nicht zu breit', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   if (process.env.BILD) await p.screenshot({ path: process.env.BILD + '-kniebeuge.png' });
   await p.click('[data-m3d-lever]');
@@ -30,7 +30,10 @@ const L = require('./lib');
   await p.click('[data-m3d-lever]'); await seek(500);
   ok('Seitheben oben', await L.bis(async () => /^57 cm 2,9 cm 3\d Nm$/.test(await nums())), await nums());
   if (process.env.BILD) { await p.screenshot({ path: process.env.BILD + '-seitheben.png' }); await open('db_curl'); await L.bis(async () => /cm/.test(await nums())); await seek(280); await p.waitForTimeout(700); await p.screenshot({ path: process.env.BILD + '-curl.png' }); await p.click('[data-m3d-info]'); await p.waitForTimeout(300); await p.screenshot({ path: process.env.BILD + '-info.png' }); }
-  await open('plank');
+  await open('pushup');
+  ok('Liegestütz mit Körpergewicht', await L.bis(async () => /mit 80 kg Körpergewicht/.test(await p.textContent('.lv-say')) && /cm .* Nm/.test(await nums())), await p.textContent('.lv-say'));
+  if (process.env.BILD) { await seek(450); await p.waitForTimeout(700); await p.screenshot({ path: process.env.BILD + '-liegestuetz.png' }); }
+  await open('yoga_tree');
   ok('Übung ohne Hebel hat keinen Knopf', await ready() && !await p.$('[data-m3d-lever]'));
   const e = a.errs.filter(e => (/^PE/.test(e) && !/Access is denied/.test(e)) || /Shader|Hebel/.test(e)); ok('keine Fehler', !e.length, e.join());
   await a.done(); console.log(bad ? `${bad} FEHLER` : 'ALLES OK'); process.exit(bad ? 1 : 0);

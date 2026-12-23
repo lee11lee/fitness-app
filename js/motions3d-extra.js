@@ -44,8 +44,8 @@ E.ab_wheel = {
 
 // ---------- Reverse Flys, vorgebeugt mit Kurzhanteln ----------
 const rfBody = { root: { p: [0, 200, -100], r: [68, 0, 0] }, spine: [-4, 0, 0], neck: [-22, 0, 0], leg: { L: FOOT(120, -52, 10, [0.15, -1, 0]) } };
-const rfDown = { ...rfBody, arm: { L: { hang: [-20, -20], pole: [1, 0.4, 0.2], pro: 12, grip: Y_ } } };
-const rfUp = { ...rfBody, arm: { L: { f: 't', t: [725, -55, 1300], pole: [0.1, 1, 0.1], pro: -18, grip: Z_ } } };
+const rfDown = { ...rfBody, arm: { L: { hang: [-20, -20], pole: [1, 0.4, 0.2], pro: 12, bow: 1, grip: Y_ } } };
+const rfUp = { ...rfBody, arm: { L: { f: 't', t: [725, -55, 1300], pole: [0.1, 1, 0.1], pro: -18, bow: 1, grip: Z_ } } };
 E.reverse_fly = {
   view: 150, el: 14, props: [{ k: 'dumbbell', r: 45 }],
   keys: [
@@ -58,8 +58,8 @@ E.reverse_fly = {
 
 // ---------- Cable Flys: Seilzüge auf Schulterhöhe links und rechts, Schrittstellung ----------
 const cfBody = { root: { p: [0, -40, -35], r: [8, 0, 0] }, neck: [-4, 0, 0], leg: { L: FOOT(105, -260, 6, [0.1, -1, 0]), R: { ...onBall([-105, 90, -14], 24), pole: [-0.1, -1, 0] } } };
-const cfOpen = { ...cfBody, arm: { L: { f: 't', t: [715, -175, 1310], pole: [0.1, 1, -0.5], pro: -14, shrug: -8, grip: Z_ } } };
-const cfShut = { ...cfBody, arm: { L: { f: 't', t: [48, -665, 1275], pole: [1, 0.2, -0.3], pro: 14, shrug: -8, grip: Z_ } } };
+const cfOpen = { ...cfBody, arm: { L: { f: 't', t: [715, -175, 1310], pole: [0.1, 1, -0.5], pro: -14, shrug: -8, bow: 1, grip: Z_ } } };
+const cfShut = { ...cfBody, arm: { L: { f: 't', t: [48, -665, 1275], pole: [1, 0.2, -0.3], pro: 14, shrug: -8, bow: 1, grip: Z_ } } };
 E.cable_fly = {
   view: 155, el: 10, props: [{ k: 'cable', side: 'L', mode: 'grip', anchor: [1050, 190, 1420] }, { k: 'cable', side: 'R', mode: 'grip', anchor: [-1050, 190, 1420] }],
   keys: [

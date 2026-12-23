@@ -1482,7 +1482,7 @@ function settingsModal(sec) {
 
     <h3>3D-Modell</h3>
     <label class="toggle"><input type="checkbox" id="s-levers" ${s.settings.levers ? 'checked' : ''}> Hebel und Drehmoment anzeigen</label>
-    <p class="muted small">Bei Übungen mit klarem Hebel erscheint am 3D-Modell der Knopf „Hebel“. Er zeigt Lastarm, Kraftarm und Drehmoment. Bisher bei Bizepscurl, Kniebeuge mit Langhantel und Seitheben.</p>
+    <p class="muted small">Bei Übungen mit klarem Hebel erscheint am 3D-Modell der Knopf „Hebel“. Er zeigt Lastarm, Kraftarm und Drehmoment. Bei Dehnungen, Sprüngen und Übungen mit Schwung gibt es ihn nicht.</p>
 
     <h3 id="set-key">Coach</h3>
     <label class="f"><span>Gemini-Schlüssel (kostenlos)</span><input id="s-gkey" class="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" value="${esc(s.settings.geminiKey)}" placeholder="AIza…"></label>

@@ -42,4 +42,21 @@ ok('Quelle bei jedem Muskel', !noSrc.length, noSrc.map(p => p.latin).join());
 ok('Tiefe Muskeln bei gültigen Übungen', DEEP_IDS.every(exById), DEEP_IDS.filter(id => !exById(id)).join());
 const noKey = Object.keys(MUSCLES).filter(m => !ANATOMY[m]), wrongKey = [...anatomyText().matchAll(/\(([a-z]+)\)/g)].map(m => m[1]).filter(m => !MUSCLES[m]);
 ok('Coach kennt jede Muskelgruppe', !noKey.length && !wrongKey.length, `${noKey} / ${wrongKey}`);
+// Last- und Kraftarm: jede Übung durchrechnen. Referenzwerte von Hand: Curl 10 kg × 9,81 × 34 cm, Beinstrecker 15 kg × 9,81 × 36 cm, Seitheben 6 kg × 9,81 × 57 cm
+const { unpack } = await import('../js/modell.js'), { makeRig, sample, prepare } = await import('../js/rig3d.js'), { MOTIONS3D } = await import('../js/motions3d.js'), { COACH3D } = await import('../js/motions3d-coach.js');
+await import('../js/motions3d-flow.js'); const { LEVERS, setup, compute } = await import('../js/hebel-werte.js');
+const bin = fs.readFileSync(new URL('models/figur2.bin', root)), model = unpack(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length)), rig = makeRig(model.joints), moves = { ...COACH3D, ...MOTIONS3D };
+const on = Object.keys(moves).filter(k => moves[k].levers), off = [...on.filter(k => !LEVERS[moves[k].levers]), ...Object.keys(LEVERS).filter(k => moves[k]?.levers !== k)];
+ok('Hebel: Übungen und Einträge passen zusammen', on.length > 60 && !off.length, off.join());
+const peak = {}, odd = [];
+for (const id of Object.keys(LEVERS)) {
+  const mo = prepare(rig, moves[id], model.bones), sols = Array.from({ length: 41 }, (_, i) => rig.solve(sample(mo, Math.min(i / 40, 0.9999)).pose, model.bones)), e = LEVERS[id], set = setup(e, model.joints, sols, e.kg || 0, 75);
+  e.list.forEach((d, i) => {
+    const r = sols.map(s => compute(e, i, model.joints, s, set)), top = peak[`${id} ${d.j}`] = Math.max(...r.map(c => c.torque));
+    if (!r.every(c => [c.lever, c.k, c.force, c.E.x, c.foot.y].every(Number.isFinite) && c.k > 12 && c.k < 125 && c.lever < 1100) || top < 8 || top > 320) odd.push(`${id} ${d.j} ${top.toFixed()} Nm`);
+  });
+}
+ok('Hebel: Werte in plausiblen Grenzen', !odd.length, odd.join());
+const near = (k, v) => Math.abs(peak[k] - v) < v * 0.03;
+ok('Hebel: von Hand nachgerechnet', near('db_curl elbow', 33.4) && near('leg_ext knee', 53) && near('lateral_raise shoulder', 33.6), JSON.stringify([peak['db_curl elbow'], peak['leg_ext knee'], peak['lateral_raise shoulder']]));
 process.exit(bad ? 1 : 0);

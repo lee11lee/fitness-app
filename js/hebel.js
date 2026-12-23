@@ -1,74 +1,8 @@
-// Last- und Kraftarm im 3D-Modell: Rechnung und Anzeige.
-// Last = Hantel (bei der Kniebeuge mit Körpergewicht), ruhend gerechnet, ohne Schwung. Alle Punkte linke Körperseite, Maße in mm.
+// Last- und Kraftarm im 3D-Modell: Anzeige. Gerechnet wird in hebel-werte.js.
 import * as T from './vendor/three.min.js';
+import { LEVERS, setup, compute, names } from './hebel-werte.js';
 
-const V = a => new T.Vector3(a[0], a[1], a[2]);
 const G = 9.81;
-// Kraftarm in mm je Gelenkwinkel (Grad): [Winkel, Wert]
-// Bizeps: Verlauf nach Murray u. a. 1995, Höhe nach Murray u. a. 2000 (Spitze 47 mm, Mittel 20–120° = 37 mm)
-// Patellasehne: MRT-Messung, PubMed 33088867 (0–60°), darüber fortgeschrieben
-// Seitlicher Delta: Spitze zwischen 27 mm (genau seitlich) und 33 mm (leicht vor dem Körper), PMC6284439; Verlauf geschätzt
-// Großer Gesäßmuskel: grober Schätzwert, nimmt mit der Hüftbeugung ab
-const ARMS = {
-  biceps: [[0, 18], [20, 24], [50, 36], [90, 47], [120, 41], [145, 32]],
-  patella: [[0, 42.6], [20, 39.9], [40, 37.7], [60, 36.2], [90, 34], [130, 31]],
-  delta: [[0, 14], [30, 21], [60, 27], [90, 30], [120, 28]],
-  glute: [[0, 75], [45, 58], [90, 38], [130, 28]],
-};
-const curve = (c, x) => { if (x <= c[0][0]) return c[0][1]; for (let i = 1; i < c.length; i++) if (x <= c[i][0]) { const [a, b] = [c[i - 1], c[i]]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return c[c.length - 1][1]; };
-const deg = (a, b) => a.angleTo(b) * 180 / Math.PI;
-
-// Anteile am Körpergewicht (Dempster, nach Winter), beide Seiten zusammen: [Anteil, Punkt]
-function masses(P) {
-  const mid = v => v.clone().setX(0), mix = (a, b, t) => a.clone().lerp(b, t);
-  return [[0.081, P.head], [0.497, mix(mid(P.hip), P.neck, 0.45)], [0.056, mix(P.gh, P.el, 0.44)], [0.044, mix(P.el, P.wr, 0.5)], [0.2, mix(P.hip, P.kn, 0.433)]];
-}
-
-// Gelenk, Last und Muskelansatz je Übung (Schlüssel: levers in motions3d.js). side: in diese Richtung (vom Gelenk aus) läuft die Zuglinie des Muskels
-const LEVERS = {
-  db_curl: [{ id: 'elbow', joint: 'Ellbogen', the: 'Der Bizeps', c: 'biceps', org: [[157, -82, 1348], 'scap_L'], at: 'el', ins: [222, -82, 1010], bone: 'fore_L', len: 250,
-    angle: P => 180 - deg(P.gh.clone().sub(P.el), P.hand.clone().sub(P.el)), side: P => P.gh.clone().sub(P.el).normalize().add(P.hand.clone().sub(P.el).normalize()), along: P => P.gh.clone().sub(P.el), origin: P => P.gh.clone() }],
-  lateral_raise: [{ id: 'shoulder', joint: 'Schulter', the: 'Der seitliche Delta', c: 'delta', org: [[173, -61, 1357], 'scap_L'], at: 'gh', ins: [202, -73, 1220], bone: 'hum_L', len: 170,
-    angle: P => deg(P.el.clone().sub(P.gh), V([0, 0, -1])), side: P => { const o = P.hand.clone().sub(P.gh); o.z = 0; o.normalize(); return o.multiplyScalar(0.02).add(new T.Vector3(0, 0, 1)).addScaledVector(o, 1); }, along: P => P.gh.clone().sub(P.el) }],
-  back_squat: [
-    { id: 'knee', joint: 'Knie', the: 'Der Quadrizeps', c: 'patella', org: [[102, -108, 870], 'pelvis'], at: 'kn', body: 5, dir: 1, ins: [79, -103, 355], bone: 'tibia_L', len: 150,
-      angle: P => 180 - deg(P.hip.clone().sub(P.kn), P.an.clone().sub(P.kn)), side: () => V([0, -1, 0]), along: P => P.kn.clone().sub(P.an) },
-    { id: 'hip', joint: 'Hüfte', the: 'Der große Gesäßmuskel', c: 'glute', org: [[67, -33, 924], 'pelvis'], at: 'hip', body: 4, dir: -1, ins: [107, -70, 690], bone: 'femur_L', len: 260,
-      angle: P => 180 - deg(P.neck.clone().sub(P.hip).setX(0), P.kn.clone().sub(P.hip).setX(0)), side: () => V([0, 1, 0]), along: P => P.hip.clone().sub(P.kn) }],
-};
-
-function points(J, sol) {
-  const p = (k, b) => V(J[k]).applyMatrix4(sol.M[b]);
-  return { gh: p('gh_L', 'hum_L'), el: p('el_L', 'hum_L'), wr: p('wr_L', 'hand_L'), hand: sol.hands.L.clone(), hip: p('hip_L', 'femur_L'), kn: p('kn_L', 'femur_L'), an: p('an_L', 'tibia_L'), neck: p('npiv', 'thorax'), head: p('hpiv', 'head'),
-    bar: sol.hands.L.clone().add(sol.hands.R).multiplyScalar(0.5) };
-}
-
-// kg: Hantel (Langhantel gesamt bzw. je Kurzhantel), body: Körpergewicht
-function compute(d, J, sol, kg, body) {
-  const P = points(J, sol), O = P[d.at];
-  let load, w = kg, off; // off: waagrechter Weg vom Gelenk zur Wirkungslinie
-  if (d.body) {
-    let m = kg, y = P.bar.y * kg;
-    for (const [f, q] of masses(P).slice(0, d.body)) { m += f * body; y += q.y * f * body; }
-    load = new T.Vector3(O.x, y / m, P.bar.z); w = m / 2; // je Bein die Hälfte
-    off = new T.Vector3(0, y / m - O.y, 0);
-  } else { load = P.hand; off = load.clone().sub(O); off.z = 0; }
-  const lever = off.length(), signed = d.dir ? off.y * d.dir : lever;
-  const foot = O.clone().add(off), torque = Math.max(0, signed) / 1000 * w * G;
-  // Zuglinie: geht durch den Muskelansatz und läuft im Abstand k am Gelenk vorbei
-  const k0 = curve(ARMS[d.c], d.angle(P)), I = V(d.ins).applyMatrix4(sol.M[d.bone]), A = I.clone(), U = V(d.org[0]).applyMatrix4(sol.M[d.org[1]]);
-  const s = d.side(P), al = d.along(P), n = d.body ? new T.Vector3(1, 0, 0) : new T.Vector3().crossVectors(al, s).normalize();
-  I.addScaledVector(n, -I.clone().sub(O).dot(n)); // in die Ebene der Bewegung
-  const v = I.clone().sub(O), r = v.length(), kt = Math.min(k0, r * 0.97), a = Math.acos(kt / r), su = s.clone().normalize();
-  const cand = [a, -a].map(x => v.clone().applyAxisAngle(n, x).multiplyScalar(kt / r)).sort((x, y) => y.clone().normalize().dot(su) - x.clone().normalize().dot(su));
-  const dir = O.clone().add(cand[0]).sub(I); if (dir.lengthSq() < 1) dir.copy(al); dir.normalize();
-  // Ab etwa 50° liegt der Muskel nicht mehr am Knochen an: dann zählt die gerade Linie zu seinem Ursprung
-  if (d.origin) { const g = d.origin(P).sub(I); g.addScaledVector(n, -g.dot(n)).normalize(); const t = Math.max(0, Math.min(1, (d.angle(P) - 45) / 35)); dir.lerp(g, t * t * (3 - 2 * t)).normalize(); }
-  const F = I.clone().addScaledVector(dir, O.clone().sub(I).dot(dir)), k = F.distanceTo(O);
-  return { O, load, foot, lever, signed, w, torque, A, U, k, F, I, E: I.clone().addScaledVector(dir, d.len), force: torque / (k / 1000), angle: d.angle(P) };
-}
-
-// ---------- Anzeige ----------
 const VS = 'varying vec3 n; varying vec3 v; void main(){ n=normalize(normalMatrix*normal); vec4 p=modelViewMatrix*vec4(position,1.); v=p.xyz; gl_Position=projectionMatrix*p; }';
 const FLAT = 'uniform vec3 c; uniform float a; void main(){ gl_FragColor=vec4(c,a); }';
 const GLOW = 'uniform vec3 c; uniform float a; varying vec3 n; varying vec3 v; void main(){ float k=max(dot(normalize(n),normalize(-v)),0.); gl_FragColor=vec4(c,a*k*k*k); }';
@@ -90,12 +24,13 @@ function makeOverlay(scene) {
     // s: Strichstärke, für die Lupe feiner
     draw(on, s) {
       for (const m of all) m.visible = on && !!R; if (!on || !R) return;
-      const { O, load, foot, F: K, I, E, rel, signed } = R, r = 7 * s, down = new T.Vector3(0, 0, -1), works = signed > 0;
-      const z1 = Math.max(O.z, load.z) + 30, z0 = Math.min(O.z, load.z) - 170, at = z => foot.clone().setZ(z);
-      o.dash.forEach((m, i) => { const h = (z1 - z0) / 24; seg(m, at(z1 - i * h), at(z1 - (i + 0.6) * h), r * 0.5); }); tip(o.loadTip, at(z0), down, r * 2.2);
+      const { O, app, dir: ld, foot, F: K, I, E, rel, signed } = R, r = 7 * s, works = signed > 0;
+      // Kraftlinie: vom Angriffspunkt bis über den Fußpunkt des Lastarms hinaus
+      const ta = app.clone().sub(foot).dot(ld), t0 = Math.min(0, ta) - 30, t1 = Math.max(0, ta) + 170, at = t => foot.clone().addScaledVector(ld, t);
+      o.dash.forEach((m, i) => { const h = (t1 - t0) / 24; seg(m, at(t0 + i * h), at(t0 + (i + 0.6) * h), r * 0.5); }); tip(o.loadTip, at(t1), ld, r * 2.2);
       seg(o.lRim, O, foot, r * 1.7); seg(o.l, O, foot, r);
       const c = O.clone().sub(foot), q = Math.min(26 * Math.sqrt(s), c.length() * 0.5); c.normalize().multiplyScalar(q);
-      seg(o.q1, foot.clone().add(c), foot.clone().add(c).setZ(foot.z - q), r * 0.4); seg(o.q2, foot.clone().add(c).setZ(foot.z - q), foot.clone().setZ(foot.z - q), r * 0.4);
+      const q1 = foot.clone().add(c), q2 = q1.clone().addScaledVector(ld, q); seg(o.q1, q1, q2, r * 0.4); seg(o.q2, q2, foot.clone().addScaledVector(ld, q), r * 0.4);
       const dir = E.clone().sub(I).normalize();
       if (works) { seg(o.pull, I, E, r * 0.5); tip(o.pullTip, E, dir, r * 2.2); seg(o.fRim, O, K, r * 1.7); seg(o.f, O, K, r); }
       else for (const m of [o.pull, o.pullTip, o.fRim, o.f]) m.visible = false;
@@ -107,16 +42,17 @@ function makeOverlay(scene) {
 }
 
 const de = (x, d = 0) => x.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
-// Blickwinkel, aus dem man die Hebel sieht, Startgewicht ohne Angabe und Art des Gewichts
-const SHOW = { db_curl: { view: 78, kg: 10, what: 'je Hantel' }, lateral_raise: { view: 176, kg: 6, what: 'je Hantel' }, back_squat: { view: 92, kg: 60, what: 'auf der Stange' } };
 const N = 60;
 
-// Einblenden in der Übungsansicht. opts: { kg, body } aus Plan und Profil. seek(t): Stelle der Bewegung anfahren
-export function mountLevers({ el, stage, sc, key, J, opts, seek }) {
-  const list = LEVERS[key], show = SHOW[key], ov = makeOverlay(sc.scene), zoom = new T.PerspectiveCamera(9, 1, 10, 40000);
-  const kg = opts.kg || show.kg, body = opts.body || 75;
-  const sols = Array.from({ length: N + 1 }, (_, i) => sc.pose(i / N).sol);
-  let ji = 0, peak = 1, y = () => 0, on = false, said = '', nums = '';
+const BEHIND = ['rearDelt', 'lats', 'spine', 'glutes', 'cuff'];
+
+// Einblenden in der Übungsansicht. opts: { kg, body } aus Plan und Profil. seek(t): Stelle der Bewegung anfahren.
+// look({ az, el }): Blickwinkel setzen, az fehlt, wenn die Hebel am besten von oben zu sehen sind
+export function mountLevers({ el, stage, sc, key, J, opts, seek, look }) {
+  const entry = LEVERS[key], list = entry.list.map(d => ({ ...d, ...names(d) })), ov = makeOverlay(sc.scene), zoom = new T.PerspectiveCamera(9, 1, 10, 40000);
+  const kg = entry.what ? opts.kg || entry.kg || 0 : 0, body = opts.body || 75;
+  const sols = Array.from({ length: N + 1 }, (_, i) => sc.pose(Math.min(i / N, 0.9999)).sol), set = setup(entry, J, sols, kg, body);
+  let ji = 0, peak = 1, y = () => 0, on = false, left = false, said = '', nums = '', mean = null;
   const layer = document.createElement('div'); layer.className = 'lv-layer'; layer.hidden = true;
   layer.innerHTML = '<div class="lv-lens"><span></span></div><div class="lv-tag lv-l"></div><div class="lv-tag lv-f"></div><div class="lv-pt">U</div><div class="lv-pt lv-a">A</div>';
   stage.append(layer);
@@ -126,50 +62,70 @@ export function mountLevers({ el, stage, sc, key, J, opts, seek }) {
     <div class="lv-cap"><span>Drehmoment über eine Wiederholung</span><span></span></div>
     <div class="lv-nums"></div>`;
   const svg = panel.querySelector('svg'), range = panel.querySelector('input'), cap = panel.querySelector('.lv-cap').lastChild, out = panel.querySelector('.lv-nums');
-  const calc = sol => compute(list[ji], J, sol, kg, body);
+  const calc = sol => compute(entry, ji, J, sol, set);
   function plot() {
-    const tq = sols.map(s => calc(s).torque), w = svg.clientWidth || 300, h = 64; peak = Math.max(...tq, 1);
+    const all = sols.map(calc), tq = all.map(c => c.torque), w = svg.clientWidth || 300, h = 64; peak = Math.max(...tq, 1);
+    mean = all.reduce((a, c) => a.add(c.O).add(c.foot).add(c.U), new T.Vector3()).multiplyScalar(1 / 3 / all.length);
     y = v => h - 1 - v / peak * (h - 10);
     const line = tq.map((v, i) => `${i ? 'L' : 'M'}${(i / N * w).toFixed(1)} ${y(v).toFixed(1)}`).join('');
     svg.innerHTML = `<path class="fill" d="${line}L${w} ${h}L0 ${h}Z"/><path class="line" d="${line}"/><line y1="0" y2="${h}"/><circle r="5"/>`;
     cap.textContent = `höchstens ${de(peak)} Nm`;
     panel.querySelectorAll('[data-j]').forEach((b, i) => { b.classList.toggle('on', i === ji); b.setAttribute('aria-pressed', i === ji); });
-    lens.firstChild.textContent = `Lupe: ${list[ji].joint}`; lens.classList.toggle('left', list[ji].id === 'hip');
+    lens.firstChild.textContent = `Lupe: ${list[ji].joint.replace('Unterer ', '')}`;
   }
-  panel.addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (b) { ji = +b.dataset.j; plot(); } });
+  // Hebel sind nur quer zur Drehachse in voller Länge zu sehen: entlang der Achse schauen, bei seitlicher Achse von der arbeitenden Seite
+  function face() {
+    const n = new T.Vector3(); for (const c of sols.map(calc)) n.addScaledVector(c.n, c.torque + 0.01); n.normalize();
+    const d = list[ji], side = entry.side === 'R' ? -1 : 1;
+    const flip = Math.abs(n.z) > 0.6 ? n.z < 0 : Math.abs(n.x) > 0.5 ? n.x * side < 0 : BEHIND.includes(d.m) ? n.y < 0 : n.y > 0;
+    if (flip) n.negate();
+    look({ az: Math.hypot(n.x, n.y) > 0.4 ? Math.atan2(n.x, n.y) : null, el: Math.max(0.1, Math.min(0.95, Math.asin(n.z))) });
+  }
+  panel.addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (b) { ji = +b.dataset.j; plot(); face(); } });
   range.addEventListener('input', () => seek(Math.min(0.9999, range.value / 1000)));
   const ro = new ResizeObserver(() => { if (on) plot(); }); ro.observe(panel);
   const at = (m, x, y1) => { m.style.transform = `translate(${x}px,${y1}px)`; }, v3 = new T.Vector3();
 
   function render(R, cam, sol, t) {
-    const W = stage.clientWidth, H = stage.clientHeight, c = calc(sol), d = list[ji], works = c.signed > 0, left = d.id === 'hip';
+    const W = stage.clientWidth, H = stage.clientHeight, c = calc(sol), d = list[ji], works = c.signed > 0;
+    const scr = v => { v3.copy(v).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H]; };
     const size = Math.round(Math.min(150, W * 0.3, H * 0.36)), up = 58; // Lupe über den Knöpfen
     cam.updateMatrixWorld(); ov.set(c, Math.min(1, c.torque / peak));
     ov.draw(true, 1); R.setViewport(0, 0, W, H); R.render(sc.scene, cam);
     zoom.position.copy(cam.position).sub(c.O).setLength(1900).add(c.O); zoom.up.set(0, 0, 1); zoom.lookAt(c.O);
     ov.draw(true, 0.38);
+    const mx = scr(mean)[0] / W; if (Math.abs(mx - 0.5) > 0.03) left = mx > 0.5; // Lupe auf die Seite, auf der die Hebel nicht liegen
+    lens.classList.toggle('left', left);
     const x = left ? 7 : W - size - 7;
     R.setScissorTest(true); R.setScissor(x, up, size, size); R.setViewport(x, up, size, size); R.render(sc.scene, zoom); R.setScissorTest(false); R.setViewport(0, 0, W, H);
     lens.style.width = lens.style.height = size + 'px';
-    // Beschriftung: nicht aus dem Bild, nicht unter die Lupe, Lastarm nicht auf den Ansatz
-    const scr = v => { v3.copy(v).project(cam); return [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H]; };
-    const put = (m, px, py) => { const w = m.offsetWidth; py = Math.max(4, Math.min(H - 80, py)); px = Math.max(4, Math.min(W - w - 4, px)); if (py > H - up - size - 40) px = left ? Math.max(px, size + 14) : Math.min(px, W - size - 14 - w); at(m, px, py); };
+    // Beschriftung: nicht aus dem Bild, nicht unter die Lupe, nicht auf Ansatz oder Ursprung
     tl.textContent = `Lastarm ${de(c.lever / 10)} cm`; tf.textContent = `Kraftarm ${de(c.k / 10, 1)} cm`; tf.hidden = !works;
     const o = scr(c.O), f = scr(c.foot), u = scr(c.U), i = scr(c.A), n = Math.hypot(i[0] - u[0], i[1] - u[1]) || 1, a = [i[0] + (i[0] - u[0]) / n * 14, i[1] + (i[1] - u[1]) / n * 14];
-    const lx = (o[0] + f[0]) / 2 - tl.offsetWidth / 2, hit = a[0] > lx - 12 && a[0] < lx + tl.offsetWidth + 12 && a[1] > o[1] && a[1] < o[1] + 44;
-    put(tl, lx, !hit ? o[1] + 12 : a[1] + 12 < H - 80 ? a[1] + 12 : Math.min(o[1], u[1]) - 36);
-    if (works) put(tf, f[0] < o[0] ? o[0] + 14 : o[0] - tf.offsetWidth - 14, o[1] - 30);
+    const taken = [u, a].map(p => [p[0] - 11, p[1] - 11, 22, 22]), hit = (b, l) => l.some(q => b[0] < q[0] + q[2] && q[0] < b[0] + b[2] && b[1] < q[1] + q[3] && q[1] < b[1] + b[3]);
+    const put = (m, spots) => {
+      const w = m.offsetWidth, h = m.offsetHeight;
+      const fit = spots.map(([px, py]) => { py = Math.max(4, Math.min(H - 80, py - h / 2)); px = Math.max(4, Math.min(W - w - 4, px - w / 2)); if (py > H - up - size - 40) px = left ? Math.max(px, size + 14) : Math.min(px, W - size - 14 - w); return [px, py, w, h]; });
+      const b = fit.find(q => !hit(q, taken)) || fit[0]; taken.push(b); at(m, b[0], b[1]);
+    };
+    // Lastarm neben die Mitte der gelben Linie, Kraftarm auf die Gegenseite des Gelenks
+    const lx = f[0] - o[0], ly = f[1] - o[1], ln = Math.hypot(lx, ly) || 1, s = lx < 0 ? -1 : 1, nx = -ly / ln * s, ny = lx / ln * s, mid = [(o[0] + f[0]) / 2, (o[1] + f[1]) / 2];
+    const by = (p, q, w) => [p[0] + nx * (q + Math.sign(q) * Math.abs(nx) * w / 2), p[1] + ny * q];
+    put(tl, [24, -24, 48, -48, 72, -72, 96, -96].map(q => by(mid, q, tl.offsetWidth)));
+    if (works) { const w = tf.offsetWidth / 2 + 14, sd = lx < 0 ? 1 : -1; put(tf, [[sd, -18], [sd, 18], [sd, -44], [sd, 44], [-sd, -44], [-sd, 44], [sd, -70], [sd, 70], [sd, -96], [sd, -122]].map(([q, dy]) => [o[0] + q * w, o[1] + dy])); }
     at(pU, ...u); at(pA, ...a);
-    const [ln, dot] = svg.querySelectorAll('line, circle'), px = t * svg.clientWidth;
-    ln.setAttribute('x1', px); ln.setAttribute('x2', px); dot.setAttribute('cx', px); dot.setAttribute('cy', y(c.torque));
+    const [ln0, dot] = svg.querySelectorAll('line, circle'), px = t * svg.clientWidth;
+    ln0.setAttribute('x1', px); ln0.setAttribute('x2', px); dot.setAttribute('cx', px); dot.setAttribute('cy', y(c.torque));
     if (document.activeElement !== range || Math.abs(range.value / 1000 - t) > 0.002) range.value = t * 1000;
     const html = [['l', 'Lastarm', `${de(c.lever / 10)} cm`], ['f', 'Kraftarm', works ? `${de(c.k / 10, 1)} cm` : '–'], ['m', 'Drehmoment', `${de(c.torque)} Nm`]].map(([k, name, v]) => `<div><b>${v}</b><span><i class="lv-${k}"></i>${name}</span></div>`).join('');
     if (html !== nums) out.innerHTML = nums = html;
     const F = c.force / G, round = F < 100 ? Math.round(F / 5) * 5 : Math.round(F / 10) * 10;
-    const text = (works ? `${d.the} müsste hier mit rund ${de(round)} kg ziehen.` : `Die Last liegt hier hinter dem Gelenk und streckt die ${d.joint} von selbst.`)
-      + ` Gerechnet mit ${de(kg, kg % 1 ? 1 : 0)} kg ${show.what}${d.body ? ` und ${de(body)} kg Körpergewicht` : ''}, ohne Schwung und als würde der Muskel allein arbeiten. Kraftarme sind Näherungen. U: Ursprung, A: Ansatz.`;
+    const load = [kg && `${de(kg, kg % 1 ? 1 : 0)} kg ${entry.what}`, entry.band && `einem angenommenen Bandzug von höchstens ${entry.band} kg`, entry.b && `${de(body)} kg Körpergewicht`].filter(Boolean).join(' und ');
+    const text = (works ? `${d.the} müsste hier mit rund ${de(round)} kg ziehen.` : 'Die Last zieht hier auf der anderen Seite am Gelenk vorbei, der Muskel hat gerade nichts zu halten.')
+      + (c.support ? ' Weiße Linie: Gegenkraft von Boden, Griff oder Wand.' : '')
+      + ` Gerechnet mit ${load}, ohne Schwung und als würde der Muskel allein arbeiten. Kraftarme sind Näherungen. U: Ursprung, A: Ansatz.`;
     if (text !== said) say.textContent = said = text;
   }
-  function toggle(v) { on = v; layer.hidden = panel.hidden = say.hidden = !v; if (v) plot(); else ov.draw(false); }
-  return { render, toggle, view: show.view * Math.PI / 180, dispose() { ro.disconnect(); ov.dispose(); } };
+  function toggle(v) { on = v; layer.hidden = panel.hidden = say.hidden = !v; if (v) { plot(); face(); } else ov.draw(false); }
+  return { render, toggle, dispose() { ro.disconnect(); ov.dispose(); } };
 }
