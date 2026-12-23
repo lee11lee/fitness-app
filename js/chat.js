@@ -103,10 +103,10 @@ const NEW_EX_TOOL = {
 };
 const FAV_TOOL = {
   name: 'favorit_setzen',
-  description: 'Fügt eine Übung zu den Favoriten des Nutzers hinzu oder entfernt sie.',
+  description: 'Fügt eine Übung oder eine Sportart zu den Favoriten des Nutzers hinzu oder entfernt sie.',
   input_schema: {
     type: 'object',
-    properties: { id: { type: 'string', description: 'Übungs-ID' }, favorit: { type: 'boolean' } },
+    properties: { id: { type: 'string', description: 'Übungs-ID, bei Sport der Name aus den bekannten Sportarten' }, favorit: { type: 'boolean' } },
     required: ['id', 'favorit'],
   },
 };
@@ -168,8 +168,10 @@ function execTool(name, a, onProposal) {
   }
   if (name === FAV_TOOL.name) {
     const ex = exById(a.id);
-    if (!ex) return { ok: false, text: `Unbekannte ID ${a.id}` };
-    update(s => { s.favs = s.favs.filter(x => x !== a.id); if (a.favorit) s.favs.push(a.id); });
+    const sport = ex ? null : findSport(a.id);
+    if (!ex && !sport) return { ok: false, text: `Unbekannte ID ${a.id}` };
+    const key = sport ? 'favSports' : 'favs', id = (sport || ex).id;
+    update(s => { s[key] = s[key].filter(x => x !== id); if (a.favorit) s[key].push(id); });
     return { ok: true, text: 'Erledigt.' };
   }
   if (name === SPORT_TOOL.name) {
@@ -202,7 +204,7 @@ function toolLabel(name, a) {
   a = a || {};
   if (name === PLAN_TOOL.name) return { plan: a.zusammenfassung || '' };
   if (name === NEW_EX_TOOL.name) return { info: `Neue Übung angelegt${a.favorit ? ' und favorisiert' : ''}: ${a.name || ''}`, exName: a.name };
-  if (name === FAV_TOOL.name) return { info: `${a.favorit ? '⭐ Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt'}: ${exById(a.id)?.name || a.id}` };
+  if (name === FAV_TOOL.name) return { info: `${a.favorit ? '⭐ Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt'}: ${exById(a.id)?.name || findSport(a.id)?.name || a.id}` };
   if (name === SPORT_TOOL.name) return { info: `${Number(a.minuten) > 0 ? 'Sport eingetragen' : 'Sport entfernt'}: ${a.sport || ''}, ${DAYS.find(d => d.key === a.tag)?.name || ''}` };
   return { info: name };
 }
@@ -250,6 +252,8 @@ ${sportRecent}
 
 ## Favoriten (Übungen, die der Nutzer mag)
 ${s.favs.map(id => exById(id)?.name).filter(Boolean).join(', ') || 'keine'}
+
+Lieblingssportarten: ${s.favSports.map(id => sportById(id)?.name).filter(Boolean).join(', ') || 'keine'}
 
 ## Letzte Trainingseinträge
 ${recent}
