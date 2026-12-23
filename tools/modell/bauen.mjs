@@ -1,4 +1,5 @@
-// Baut models/figur1.bin aus den Rohdaten in daten/: node tools/modell/bauen.mjs
+// Baut models/figur2.bin aus den Rohdaten in daten/: node tools/modell/bauen.mjs
+// Mit „roh <Ordner>“ schreibt es stattdessen die Einzelteile, aus denen huelle.py die glatte Körperform baut.
 // Nach jeder Änderung an den Rohdaten oder am Zusammenbau hier neu ausführen und der Datei einen neuen Namen geben (Offline-Speicher), dann js/muscle3d.js anpassen.
 // Prüft am Ende, dass js/modell.js wieder dasselbe auspackt.
 import fs from 'node:fs';
@@ -106,6 +107,19 @@ const extra = boneParts(bm, bb, bones, meta.joints);
 const hands = ['L', 'R'].map(sd => ({ name: 'hand', g: 'skin', sd, geo: handGeo(hb, meta.joints, bones, sd) }));
 parts.push(...extra, ...hands);
 
+// ---------------------------------------------------------------- Einzelteile für huelle.py
+if (process.argv[2] === 'roh') {
+  const bufs = [], list = []; let off = 0; const put = a => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength); bufs.push(b); off += b.length; };
+  for (const p of parts) {
+    const at = n => p.geo.getAttribute(n).array;
+    list.push({ name: p.name, g: p.g, sd: p.sd, nv: at('position').length / 3, ni: p.geo.index.array.length, off });
+    put(Float32Array.from(at('position'))); put(Uint32Array.from(p.geo.index.array)); put(Float32Array.from(at('sIdx'))); put(Float32Array.from(at('sW')));
+    if (p.sd) { put(at('pOpen')); put(at('pFist')); }
+  }
+  fs.writeFileSync(process.argv[3] + '/parts.bin', Buffer.concat(bufs)); fs.writeFileSync(process.argv[3] + '/parts.json', JSON.stringify({ bones, joints: meta.joints, parts: list }));
+  process.exit();
+}
+
 // ---------------------------------------------------------------- Schatten
 // Vertiefungen zwischen den Muskeln: je Eckpunkt, wie viel ringsum von anderen Flächen verdeckt ist 
 function cavities(parts, body, S) {
@@ -127,12 +141,41 @@ function cavities(parts, body, S) {
     geo.setAttribute('cav', new T.BufferAttribute(ao, 1));
   }
 }
-// Muskeln untereinander, Haut an Händen und Füßen feiner, Knochen nur mit Knochen (sonst wären sie zu dunkel)
 const flesh = parts.filter(p => p.g !== 'bone' && p.g !== 'skin' || p.name === 'head'), of = f => parts.filter(f);
 cavities(flesh, flesh, 7);
-cavities(of(p => p.name === 'footskin'), of(p => p.name === 'footskin'), 4);
-const skel = of(p => p.g === 'bone' && !p.sd); cavities(skel, skel, 6);
-for (const p of of(p => p.sd)) cavities([p], [p], 3);
+// Hinterer Sägemuskel-Rand liegt in Ruhe unter dem Schulterblatt und wäre bei erhobenem Arm fast schwarz
+for (const { geo } of of(p => /serratus anterior/.test(p.name))) { const a = geo.getAttribute('cav').array; for (let i = 0; i < a.length; i++) a[i] = Math.min(a[i], 0.3); }
+
+// ---------------------------------------------------------------- Glatte Körperform
+// Sie ersetzt Haut, Hände und Knochen. Im Feld für die Schatten steht bei ihr die Nummer der Muskelgruppe, die dort außen liegt.
+const hj = json('huelle.json'), hl = bin('huelle.bin'), shell = new T.BufferGeometry();
+{
+  const n = hj.nv, u8 = (k, m) => Float32Array.from(new Uint8Array(hl, n * 18 + hj.ni * 2 + n * k, n * m));
+  ['position', 'pOpen', 'pFist'].forEach((a, k) => shell.setAttribute(a, new T.BufferAttribute(Float32Array.from(new Int16Array(hl, k * n * 6, n * 3), x => x / 10), 3)));
+  shell.setIndex(new T.BufferAttribute(new Uint16Array(hl, n * 18, hj.ni), 1));
+  shell.setAttribute('sIdx', new T.BufferAttribute(u8(0, 4), 4)); shell.setAttribute('sW', new T.BufferAttribute(u8(4, 4).map(x => x / 255), 4)); shell.setAttribute('cav', new T.BufferAttribute(u8(8, 1).map(x => x / 63), 1));
+}
+parts.splice(0, parts.length, ...parts.filter(p => p.g !== 'bone' && p.g !== 'skin'), { name: 'huelle', g: 'huelle', geo: shell });
+
+// ---------------------------------------------------------------- Unterarm
+// Drehung auf sechs Knochen verteilen statt auf drei (fore, tw1 bis tw4, fore2), sonst schnürt sich das Handgelenk ein. Lage der tw-Knochen: js/muscle3d.js
+const TW = 4;
+for (const sd of ['L', 'R']) for (let k = 1; k <= TW; k++) bones.push(`tw${k}_${sd}`);
+for (const { geo } of parts) {
+  const P = geo.getAttribute('position').array, I = geo.getAttribute('sIdx').array, W = geo.getAttribute('sW').array, z0 = meta.joints.el_L[2] - 15, z1 = meta.joints.wr_L[2] + 22;
+  for (const sd of ['L', 'R']) {
+    const id = n => bones.indexOf(`${n}_${sd}`), F = ['fore', 'fing', 'fore2'].map(id), chain = ['fore', ...Array.from({ length: TW }, (_, k) => `tw${k + 1}`), 'fore2'].map(id);
+    for (let v = 0; v < P.length / 3; v++) {
+      let w = 0, keep = [];
+      for (let k = 0; k < 4; k++) { const x = W[v * 4 + k], b = I[v * 4 + k]; if (!x) continue; if (F.includes(b)) w += x; else keep.push([b, x]); }
+      if (!w) continue;
+      const s = Math.max(0, Math.min(1, (z0 - P[v * 3 + 2]) / (z0 - z1))) * (TW + 1), i = Math.min(TW, Math.floor(s)), f = s - i;
+      keep = [...keep.sort((a, b) => b[1] - a[1]).slice(0, 2), [chain[i], w * (1 - f)], [chain[i + 1], w * f]];
+      const sum = keep.reduce((a, x) => a + x[1], 0);
+      for (let k = 0; k < 4; k++) { I[v * 4 + k] = keep[k]?.[0] ?? 0; W[v * 4 + k] = (keep[k]?.[1] ?? 0) / sum; }
+    }
+  }
+}
 
 // ---------------------------------------------------------------- Packen
 const zag = v => (v < 0 ? -2 * v - 1 : 2 * v);
@@ -168,14 +211,14 @@ function pack(p) {
     data: [u8(ops.length, i => ops[i]), u8(fars.length, i => fars[i] & 255), u8(fars.length, i => fars[i] >> 8), u8(R.length, i => R[i] & 255), u8(R.length, i => R[i] >> 8), Uint8Array.from(dc), B, W], old, tri };
 }
 // Seitengleiche Teile nur einmal: die linke Seite packen, die rechte beim Auspacken spiegeln
-const TWIN = ['limb', 'tendon', 'footskin', 'hand'], todo = [];
+const TWIN = ['tendon'], todo = [];
 for (const p of parts) { if (TWIN.includes(p.name)) { if (todo.at(-1)?.name === p.name) continue; p.twin = 1; } todo.push(p); }
 const done = todo.map(pack);
-let head = JSON.stringify({ bones, joints: meta.joints, parts: done.map(d => d.head) }); head += ' '.repeat(-Buffer.byteLength(head) & 3);
+let head = JSON.stringify({ bones, joints: meta.joints, groups: hj.groups, parts: done.map(d => d.head) }); head += ' '.repeat(-Buffer.byteLength(head) & 3);
 const size = Buffer.alloc(4); size.writeUInt32LE(Buffer.byteLength(head));
 const file = Buffer.concat([size, Buffer.from(head), ...done.flatMap(d => d.data.map(x => Buffer.from(x)))]);
-fs.writeFileSync(new URL('../../models/figur1.bin', import.meta.url), file);
-console.log('models/figur1.bin', (file.length / 1e3).toFixed(0), 'kB, übertragen etwa', (zlib.gzipSync(file, { level: 6 }).length / 1e3).toFixed(0), 'kB');
+fs.writeFileSync(new URL('../../models/figur2.bin', import.meta.url), file);
+console.log('models/figur2.bin', (file.length / 1e3).toFixed(0), 'kB, übertragen etwa', (zlib.gzipSync(file, { level: 6 }).length / 1e3).toFixed(0), 'kB');
 const sum = k => zlib.gzipSync(Buffer.concat(done.map(d => Buffer.from(d.data[k])))).length / 1e3 | 0; console.log('Anteile', ['Ablauf', 'fern', 'fern', 'Lage', 'Lage', 'Schatten', 'Knochen', 'Gewichte'].map((n, k) => `${n} ${sum(k)}`).join(', '));
 
 // ---------------------------------------------------------------- Prüfen

@@ -1,5 +1,5 @@
-// Die Tests laufen immer an einem Mittwoch: Vergangene Tage sind zugeklappt, sonst hinge das Ergebnis vom Wochentag ab
-const SHIFT=((3-new Date().getDay()+7)%7)*864e5,shift=ms=>{const D=Date;globalThis.Date=class extends D{constructor(...a){super(...(a.length?a:[D.now()+ms]))}static now(){return D.now()+ms}}};shift(SHIFT);
+// Die Tests laufen immer an einem Mittwoch ab 12 Uhr: Vergangene Tage sind zugeklappt, und kurz nach Mitternacht zählt in der App noch der Vortag
+const SHIFT=(()=>{const n=new Date(),w=new Date(n);w.setDate(n.getDate()+(3-n.getDay()+7)%7);w.setHours(12,0,0,0);return w-n})(),shift=ms=>{const D=Date;globalThis.Date=class extends D{constructor(...a){super(...(a.length?a:[D.now()+ms]))}static now(){return D.now()+ms}}};shift(SHIFT);
 const {chromium,devices}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=path.join(__dirname,'..');const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
 exports.serve=(port=0)=>new Promise(r=>{const s=http.createServer((q,a)=>{let p=decodeURIComponent(q.url.split('?')[0]).replace(/^\/fitness-app/,'');if(p.endsWith('/'))p+='index.html';if(s.delay)return setTimeout(go,s.delay);go();function go(){fs.readFile(path.join(ROOT,p),(e,b)=>{if(e){a.writeHead(404);return a.end()}a.writeHead(200,{'content-type':T[path.extname(p)]||'application/octet-stream'});a.end(b)})}});s.listen(port,()=>r(s))});

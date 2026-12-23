@@ -17,27 +17,51 @@ let modelP = null;
 export function loadModel() {
   if (!modelP) modelP = (async () => {
     // Der Offline-Speicher prüft nur den Namen: Eine geänderte Figur bekommt einen neuen (tools/modell/bauen.mjs)
-    const r = await fetch(new URL('figur1.bin', BASE), { signal: AbortSignal.timeout(25000) }); // hängende Verbindung abbrechen
+    const r = await fetch(new URL('figur2.bin', BASE), { signal: AbortSignal.timeout(25000) }); // hängende Verbindung abbrechen
     if (!r.ok) throw new Error('Figur: ' + r.status);
-    const { bones, joints, parts } = unpack(await r.arrayBuffer());
+    const { bones, joints, groups, parts } = unpack(await r.arrayBuffer());
     for (const p of parts) {
       const g = p.geo = new T.BufferGeometry(), set = (n, a, k) => g.setAttribute(n, new T.BufferAttribute(a, k));
       g.setIndex(new T.BufferAttribute(p.idx, 1));
-      // Hände haben drei Formen: locker, gestreckt, Faust
+      // Die Körperform hat drei Handformen: locker, gestreckt, Faust
       p.pos.forEach((a, k) => { set('position', a, 3); g.deleteAttribute('normal'); g.computeVertexNormals(); if (k) { set(['', 'pOpen', 'pFist'][k], a, 3); g.setAttribute(['', 'nOpen', 'nFist'][k], g.getAttribute('normal')); } else p.first = [g.getAttribute('position'), g.getAttribute('normal')]; });
       g.setAttribute('position', p.first[0]); g.setAttribute('normal', p.first[1]);
       set('sIdx', p.bone, 4); set('sW', p.weight, 4); set('cav', p.cav, 1);
     }
+    const shell = parts.pop(); // glatte Körperform; ihr Schattenfeld trägt die Nummer der Muskelgruppe, die dort außen liegt
+    shell.group = Array.from(shell.cav, x => groups[Math.round(x * 63)]);
+    shell.geo.setAttribute('bare', new T.BufferAttribute(spread(shell.idx, Float32Array.from(shell.group, g => (g === 'skin' ? 1 : 0)), 1), 1));
     fibres(parts);
-    return { meta: { joints }, bones, parts, rig: makeRig(joints) };
+    return { meta: { joints }, bones, parts, shell, rig: makeRig(joints) };
   })().catch(e => { modelP = null; throw e; });
   return modelP;
 }
 
+// Werte an den Eckpunkten mit den Nachbarn mitteln, damit Farbzonen weich auslaufen (k Werte je Punkt)
+function spread(idx, a, k) {
+  for (let it = 0; it < 4; it++) {
+    const s = a.slice(), n = new Float32Array(a.length / k).fill(1);
+    for (let t = 0; t < idx.length; t += 3) for (let e = 0; e < 3; e++) { const i = idx[t + e], j = idx[t + (e + 1) % 3]; n[i]++; for (let x = 0; x < k; x++) s[i * k + x] += a[j * k + x]; }
+    a = s.map((x, i) => x / n[i / k | 0]);
+  }
+  return a;
+}
+
 // Halbweg-Knochen an Knöchel und Handgelenk: halb so weit gedreht, damit die Haut sich rund biegt statt zu knicken. [Name, Anfang, Ende, Gelenk]
 const HALF = [['foot2', 'tibia', 'foot', 'an'], ['hand2', 'fore2', 'hand', 'wr']];
-const qa = new T.Quaternion(), qb = new T.Quaternion(), hj = new T.Vector3(), hr = new T.Vector3(), one = new T.Vector3(1, 1, 1);
+const qa = new T.Quaternion(), qb = new T.Quaternion(), hj = new T.Vector3(), hr = new T.Vector3(), va = new T.Vector3(), vb = new T.Vector3(), one = new T.Vector3(1, 1, 1);
+// Unterarm: vier Zwischenknochen tw1 bis tw4 verteilen die Drehung, die Mittellinie Ellbogen–Handgelenk bleibt gerade (Gewichte: tools/modell/bauen.mjs)
+const TWIST = 4;
 function halfBones(M, J) {
+  for (const sd of ['L', 'R']) {
+    const A = M[`fore_${sd}`], B = M[`fore2_${sd}`]; if (!B) continue;
+    for (let k = 1; k <= TWIST; k++) {
+      const s = k / (TWIST + 1); qa.setFromRotationMatrix(A).slerp(qb.setFromRotationMatrix(B), s);
+      va.fromArray(J[`el_${sd}`]).applyMatrix4(A).lerp(vb.fromArray(J[`wr_${sd}`]).applyMatrix4(B), s);
+      hj.fromArray(J[`el_${sd}`]).lerp(hr.fromArray(J[`wr_${sd}`]), s).applyQuaternion(qa);
+      M[`tw${k}_${sd}`] = new T.Matrix4().compose(va.sub(hj), qa, one);
+    }
+  }
   for (const [b, from, to, j] of HALF) for (const sd of ['L', 'R']) {
     const A = M[`${from}_${sd}`], B = M[`${to}_${sd}`]; if (!B) continue;
     qa.setFromRotationMatrix(A).slerp(qb.setFromRotationMatrix(B), 0.5);
@@ -48,20 +72,18 @@ function halfBones(M, J) {
 // Faserverlauf: Längsachse jedes Muskels (Hauptachse der Punktwolke). fib = Lage quer dazu, daraus zeichnet der Shader Stränge
 function fibres(parts) {
   const ax = new T.Vector3(), u = new T.Vector3(), v = new T.Vector3(), p = new T.Vector3();
-  for (const { geo, g } of parts) {
+  for (const { geo } of parts) {
     const P = geo.getAttribute('position').array, n = P.length / 3, out = new Float32Array(n * 3);
-    if (g !== 'skin' && g !== 'bone') {
-      const c = [0, 0, 0]; for (let i = 0; i < P.length; i++) c[i % 3] += P[i] / n;
-      const C = [0, 0, 0, 0, 0, 0]; // xx xy xz yy yz zz
-      for (let i = 0; i < n; i++) { const x = P[i * 3] - c[0], y = P[i * 3 + 1] - c[1], z = P[i * 3 + 2] - c[2]; C[0] += x * x; C[1] += x * y; C[2] += x * z; C[3] += y * y; C[4] += y * z; C[5] += z * z; }
-      ax.set(0.3, 0.2, 1); for (let k = 0; k < 24; k++) ax.set(C[0] * ax.x + C[1] * ax.y + C[2] * ax.z, C[1] * ax.x + C[3] * ax.y + C[4] * ax.z, C[2] * ax.x + C[4] * ax.y + C[5] * ax.z).normalize();
-      u.set(Math.abs(ax.x) < 0.8 ? 1 : 0, Math.abs(ax.x) < 0.8 ? 0 : 1, 0).cross(ax).normalize(); v.crossVectors(ax, u);
-      for (let i = 0; i < n; i++) { p.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); out[i * 3] = p.dot(u); out[i * 3 + 1] = p.dot(v); out[i * 3 + 2] = 1; }
-    }
+    const c = [0, 0, 0]; for (let i = 0; i < P.length; i++) c[i % 3] += P[i] / n;
+    const C = [0, 0, 0, 0, 0, 0]; // xx xy xz yy yz zz
+    for (let i = 0; i < n; i++) { const x = P[i * 3] - c[0], y = P[i * 3 + 1] - c[1], z = P[i * 3 + 2] - c[2]; C[0] += x * x; C[1] += x * y; C[2] += x * z; C[3] += y * y; C[4] += y * z; C[5] += z * z; }
+    ax.set(0.3, 0.2, 1); for (let k = 0; k < 24; k++) ax.set(C[0] * ax.x + C[1] * ax.y + C[2] * ax.z, C[1] * ax.x + C[3] * ax.y + C[4] * ax.z, C[2] * ax.x + C[4] * ax.y + C[5] * ax.z).normalize();
+    u.set(Math.abs(ax.x) < 0.8 ? 1 : 0, Math.abs(ax.x) < 0.8 ? 0 : 1, 0).cross(ax).normalize(); v.crossVectors(ax, u);
+    for (let i = 0; i < n; i++) { p.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); out[i * 3] = p.dot(u); out[i * 3 + 1] = p.dot(v); out[i * 3 + 2] = 1; }
     geo.setAttribute('fib', new T.BufferAttribute(out, 3));
   }
 }
-// Matte, elfenbeinfarbene Figur auf dunklem Grund, wie die Vorschaubilder (von Lee gewählt)
+// Beanspruchte Muskeln matt und mit Fasern, der übrige Körper aus Milchglas, auf dunklem Grund wie die Vorschaubilder (von Lee gewählt)
 const FS = `uniform vec3 uCol; varying vec3 vN; varying vec3 vP; varying vec3 vF; varying float vC;
 float hs(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); }
 float nz(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1.,0.)),f.x),mix(hs(i+vec2(0.,1.)),hs(i+vec2(1.,1.)),f.x),f.y); }
@@ -71,6 +93,14 @@ void main(){ vec3 n=normalize(vN), v=normalize(-vP), L=normalize(vec3(-.42,.70,.
  float k=clamp((dot(n,L)+.35)/1.35,0.,1.), e=1.-max(dot(n,v),0.), ao=1.-.62*smoothstep(.10,.8,vC);
  vec3 c=uCol*(.40+.60*k+.10*(n.y*.5+.5))*(1.-.24*e*e*e)*ao*(1.+h*.30);
  gl_FragColor=vec4(c,1.);}`;
+// Übrige Muskeln: zart durchscheinend
+const REST_FS = FS.replace('vec4(c,1.)', 'vec4(c,.30)');
+// Milchglas: glatte Körperform, in der Mitte fast klar, am Rand dicht. vK = 1 über beanspruchten Muskeln (dort klarer), vB = 1 an Kopf, Händen und Füßen (dort dichter)
+const GLASS_FS = `varying vec3 vN; varying vec3 vP; varying float vK; varying float vB;
+void main(){ vec3 n=normalize(vN), v=normalize(-vP), L=normalize(vec3(-.42,.70,.58)); if(dot(n,v)<0.) n=-n;
+ float k=clamp((dot(n,L)+.45)/1.45,0.,1.), r=pow(1.-max(dot(n,v),0.),1.6);
+ vec3 c=mix(vec3(.80,.80,.79)*(.45+.65*k),vec3(.98,.97,.95)*(.6+.5*k),r);
+ gl_FragColor=vec4(c,mix((.20+.18*vB)*(1.-.85*vK),.85,r)); }`;
 const BG_VS = 'varying vec2 u; void main(){ u=position.xy; gl_Position=vec4(position.xy*2.,1.,1.); }';
 const BG_FS = 'varying vec2 u; void main(){ float d=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5)-.5; vec3 c=mix(vec3(.265,.265,.285),vec3(.095,.095,.105),smoothstep(0.,.82,length((u-vec2(0.,.06))*vec2(1.,.9)))); gl_FragColor=vec4(c+d/200.,1.); }';
 // Bodenschatten: Körperteile und Geräte als Strecken (Anfang, Ende, Dicke). Je höher über dem Boden, desto weicher und schwächer.
@@ -83,55 +113,49 @@ void main(){ float l=1.; for(int i=0;i<${NSEG};i++){ vec4 a=uA[i], e=uE[i]; if(a
  gl_FragColor=vec4(0.,0.,0.,(1.-l)*.7); }`;
 const PVS = `varying vec3 vN; varying vec3 vP; varying vec3 vF; varying float vC; void main(){vF=vec3(0.);vC=0.;vN=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;}`;
 
-const OFF_ABS = -12;
-const COL = { hot: [0.878, 0.412, 0.169], soft: [0.867, 0.69, 0.549], tense: [0.373, 0.525, 0.639], base: [0.863, 0.831, 0.78], bone: [0.9, 0.872, 0.81], skin: [0.863, 0.831, 0.78] };
+const COL = { hot: [0.878, 0.412, 0.169], soft: [0.867, 0.69, 0.549], tense: [0.373, 0.525, 0.639], rest: [0.863, 0.831, 0.78] };
 
 // Szene mit Körper und Geräten für eine Bewegung. Wird auch von Testseiten benutzt.
 export function buildScene(model, mo, { primary = [], secondary = [], brace = [] } = {}) {
-  const { meta, bones, parts, rig } = model;
+  const { meta, bones, parts, shell, rig } = model;
   mo = prepare(rig, mo, bones);
   const NB = bones.length;
   const uB = { value: Array.from({ length: NB }, () => new T.Matrix4()) };
   const SK = `attribute vec4 sIdx; attribute vec4 sW; uniform mat4 uB[${NB}];
 mat4 skinM(){ return uB[int(sIdx.x)]*sW.x + uB[int(sIdx.y)]*sW.y + uB[int(sIdx.z)]*sW.z + uB[int(sIdx.w)]*sW.w; }`;
-  const uIn = { value: 2.5 }, none = { value: 0 }; // Knochen etwas dünner, damit sie nicht durch die Haut stoßen
   const VS = SK + `uniform float uIn; attribute vec3 fib; attribute float cav; varying vec3 vN; varying vec3 vP; varying vec3 vF; varying float vC; void main(){ vF=fib; vC=cav; mat4 m=skinM(); vec4 wp=m*vec4(position,1.); wp.xyz-=normalize(mat3(m)*normal)*uIn; vN=normalize(normalMatrix*mat3(m)*normal); vec4 p=viewMatrix*wp; vP=p.xyz; gl_Position=projectionMatrix*p; }`;
-  // Hände: zwischen locker, gestreckt und Faust überblenden
-  const HND = `attribute vec3 pOpen; attribute vec3 nOpen; attribute vec3 pFist; attribute vec3 nFist; uniform vec3 uG;
-vec3 hP(){ return position+(pOpen-position)*uG.x+(pFist-position)*uG.y; } vec3 hN(){ return normal+(nOpen-normal)*uG.x+(nFist-normal)*uG.y; }`;
-  const asHand = src => HND + src.replace(/vec4\(position,1\.\)/g, 'vec4(hP(),1.)').replace(/\*normal\)/g, '*hN())');
+  // Hände der Körperform: zwischen locker, gestreckt und Faust überblenden, links und rechts getrennt. Sie liegt 4 mm nach außen versetzt, an den Händen kaum
   const uG = { L: { value: new T.Vector3() }, R: { value: new T.Vector3() } };
+  const GLASS_VS = SK + `attribute vec3 pOpen; attribute vec3 nOpen; attribute vec3 pFist; attribute vec3 nFist; attribute float on; attribute float bare; uniform vec3 uGL; uniform vec3 uGR; varying vec3 vN; varying vec3 vP; varying float vK; varying float vB;
+void main(){ vK=on; vB=bare; vec3 g=position.x>0.?uGL:uGR, n=normal+(nOpen-normal)*g.x+(nFist-normal)*g.y, q=position+(pOpen-position)*g.x+(pFist-position)*g.y;
+ float hand=step(195.,abs(position.x))*step(position.z,894.); mat4 m=skinM(); vN=normalize(normalMatrix*mat3(m)*n);
+ vec4 p=viewMatrix*m*vec4(q+normalize(n)*(4.-3.2*hand),1.); vP=p.xyz; gl_Position=projectionMatrix*p; }`;
   const S = new T.Scene();
   const hot = new Set(primary), soft = new Set(secondary), tense = new Set(brace); // brace: zum Schutz anspannen
   const mats = {};
-  const matFor = (key, col, off) => {
-    const k = key + off;
-    if (!mats[k]) {
-      const m = new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uCol: { value: new T.Color(...col) }, uB, uIn: key === 'bone' ? uIn : none } });
-      if (off) { m.polygonOffset = true; m.polygonOffsetFactor = off * 2; m.polygonOffsetUnits = off * 4; }
-      mats[k] = m;
-    }
-    return mats[k];
-  };
-  const handMats = [];
+  // off: im Tiefenvergleich vor (minus) oder hinter Nachbarmuskeln. out: mm nach außen geschoben
+  const matFor = (key, off, out) => mats[`${key}${off}/${out}`] ||= new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uCol: { value: new T.Color(...COL[key]) }, uB, uIn: { value: -out } }, polygonOffset: !!off, polygonOffsetFactor: off, polygonOffsetUnits: off * 2 });
+  const add = (geo, mat, order = 0) => { const m = new T.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = order; S.add(m); };
+  // Durchscheinendes zeichnet erst nur die Tiefe, dann die Farbe: So ist nur die vorderste Schicht zu sehen
+  const layers = o => [{ colorWrite: false }, { depthWrite: false }].map(x => new T.ShaderMaterial({ ...o, ...x, transparent: true }));
+  const rest = layers({ vertexShader: VS, fragmentShader: REST_FS, uniforms: { uCol: { value: new T.Color(...COL.rest) }, uB, uIn: { value: 0 } } });
+  const glass = layers({ vertexShader: GLASS_VS, fragmentShader: GLASS_FS, uniforms: { uB, uGL: uG.L, uGR: uG.R } });
   for (const p of parts) {
-    if (p.sd) {
-      const u = { uB, uIn: none, uG: uG[p.sd] };
-      const a = new T.ShaderMaterial({ vertexShader: asHand(VS), fragmentShader: FS, uniforms: { ...u, uCol: { value: new T.Color(...COL[p.g]) } } });
-      const m = new T.Mesh(p.geo, a); m.frustumCulled = false; S.add(m); handMats.push(a);
-      continue;
-    }
-    const key = p.g === 'skin' || p.g === 'bone' ? p.g : hot.has(p.g) ? 'hot' : tense.has(p.g) ? 'tense' : soft.has(p.g) ? 'soft' : 'base';
-    const off = /trapezius|deltoid/.test(p.name) ? -1 : /latissimus/.test(p.name) ? 1 : /rectus abdominis/.test(p.name) ? OFF_ABS : 0; // gerader Bauch liegt im Modell unter der Sehnenplatte der seitlichen Bauchmuskeln
-    const m = new T.Mesh(p.geo, matFor(key, COL[key], off)); m.frustumCulled = false; S.add(m);
+    const key = hot.has(p.g) ? 'hot' : tense.has(p.g) ? 'tense' : soft.has(p.g) ? 'soft' : null;
+    if (!key) { rest.forEach((m, i) => add(p.geo, m, 2 + i)); continue; }
+    // Gerader Bauch liegt im Modell unter der Sehnenplatte der seitlichen Bauchmuskeln
+    add(p.geo, matFor(key, /trapezius|deltoid/.test(p.name) ? -1 : /latissimus/.test(p.name) ? 1 : 0, /rectus abdominis/.test(p.name) ? 9 : 0));
   }
+  const body = shell.geo.clone();
+  body.setAttribute('on', new T.BufferAttribute(spread(shell.idx, Float32Array.from(shell.group, g => (hot.has(g) || tense.has(g) || soft.has(g) ? 1 : 0)), 1), 1));
+  glass.forEach((m, i) => add(body, m, 5 + i));
   const floor = new T.Mesh(new T.PlaneGeometry(4000, 4000), new T.ShaderMaterial({ vertexShader: SH_VS, fragmentShader: SH_FS, transparent: true, depthWrite: false,
     uniforms: { uA: { value: new Float32Array(NSEG * 4) }, uE: { value: new Float32Array(NSEG * 4) } } }));
   floor.position.z = rig.FLOOR - 1; S.add(floor);
   const bg = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ vertexShader: BG_VS, fragmentShader: BG_FS, depthTest: false, depthWrite: false }));
   bg.renderOrder = -1; bg.frustumCulled = false; S.add(bg);
   const props = makeProps(S, mo.props || [], rig);
-  const disposables = [...Object.values(mats), ...handMats, floor.geometry, floor.material, bg.geometry, bg.material, ...props.disposables];
+  const disposables = [...Object.values(mats), ...rest, ...glass, body, floor.geometry, floor.material, bg.geometry, bg.material, ...props.disposables];
   // Strecken für den Bodenschatten: [Knochen, Gelenk, Knochen, Gelenk, Dicke]
   const LIMBS = [['head', 'hpiv', 'head', 'hpiv', 85], ['thorax', 'npiv', 'lumbar', 'lpiv', 130], ['lumbar', 'lpiv', 'pelvis', 'pelvis', 135]];
   for (const s of ['_L', '_R']) LIMBS.push([`hum${s}`, `gh${s}`, `hum${s}`, `el${s}`, 45], [`fore${s}`, `el${s}`, `hand${s}`, `wr${s}`, 32], [`femur${s}`, `hip${s}`, `femur${s}`, `kn${s}`, 70], [`tibia${s}`, `kn${s}`, `tibia${s}`, `an${s}`, 42]);
@@ -235,7 +259,7 @@ function makeProps(S, list, rig) {
         const ax = new T.Vector3(0, 0, 1).transformDirection(sol.M.thorax);
         const top = c.clone().addScaledVector(ax, -20);
         seg(h, top.clone().addScaledVector(ax, -230), top.clone().addScaledVector(ax, 10), 16);
-        seg(e[0], top.clone().addScaledVector(ax, -10), top.clone().addScaledVector(ax, 50), p.r || 70);
+        seg(e[0], top.clone().addScaledVector(ax, -10), top.clone().addScaledVector(ax, 64), p.r || 70);
         seg(e[1], top.clone().addScaledVector(ax, -290), top.clone().addScaledVector(ax, -220), p.r || 70);
       });
     } else if (p.k === 'bar') { // feste Stange von a nach b

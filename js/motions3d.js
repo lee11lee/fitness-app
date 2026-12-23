@@ -44,7 +44,7 @@ M.back_squat = {
   ],
 };
 
-const goblet = { L: { f: 't', t: [45, -250, 1235], pole: [-0.3, -0.5, -1] } };
+const goblet = { L: { f: 't', t: [52, -305, 1225], pole: [-0.1, -0.3, -1] } };
 M.goblet_squat = {
   view: 140, el: 8, props: [{ k: 'goblet' }],
   keys: [
