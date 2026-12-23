@@ -199,8 +199,8 @@ const T = {
   },
   async tagleeren() {
     const st = L.st(); st.days[L.tk].warmup = ['dead_bug']; st.days[L.tk].sport = [{ uid: 'sp', id: 'boulder', min: 60, level: 2 }]; const a = await L.open({ state: st }), p = a.page, day = async () => (await S(p)).days[L.tk];
-    await p.click('[data-action=day-more]'); await shot(p, 'tag-mehr'); await p.click('[data-action=clear-day]'); let d = await day(); ok('Tag leer, Sport bleibt', !d.items.length && !d.warmup.length && d.title === 'Ruhetag' && d.sport.length === 1);
-    await p.click('.toast.undo button'); d = await day(); ok('Tag zurück', d.items.length === 3 && d.warmup.length === 1 && d.title === 'Ganzkörper');
+    await p.click('[data-action=day-more]'); await shot(p, 'tag-mehr'); await p.click('[data-action=clear-day]'); let d = await day(); ok('Tag leer, auch der Sport', !d.items.length && !d.warmup.length && d.title === 'Ruhetag' && !d.sport.length);
+    await p.click('.toast.undo button'); d = await day(); ok('Tag zurück', d.items.length === 3 && d.sport[0]?.uid === 'sp' && d.warmup.length === 1 && d.title === 'Ganzkörper');
     await p.click('[data-action=start]'); await p.click('[data-tab=plan]'); await p.click('[data-action=day-more]'); await p.click('[data-action=clear-day]'); await p.click('[data-tab=workout]'); ok('Laufendes Training endet nach Nachfrage', /Training/.test(p.dialogs?.at(-1)) && !(await p.locator('.wo-top').count())); await p.click('[data-tab=plan]'); await p.click('.toast.undo button'); await p.click('[data-action=day-more]'); await p.click('[data-action=copy-day]'); ok('Kopieren geht noch', (await p.locator('[data-action=copy-to]').count()) === 6); ok('keine Fehler (Tag leeren)', !pe(a).length, pe(a).join()); await a.done();
   },
   async android() {
