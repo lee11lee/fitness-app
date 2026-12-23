@@ -32,6 +32,7 @@ import { installSwipe } from './swipe.js';
 
 const $view = document.getElementById('view');
 const $modal = document.getElementById('modal');
+const $scroll = document.getElementById('scroll') || document.scrollingElement; // der einzige scrollende Bereich (Rückfall: kurz nach einem Update noch die alte index.html)
 const $title = document.getElementById('title');
 const $meta = document.getElementById('meta');
 
@@ -117,7 +118,7 @@ function go(t) {
   if (t !== 'chat') voice.cancel();
   if (t !== tab) store.setWeek(0); // anderswo gilt immer die laufende Woche
   tab = t; history.replaceState(null, '', '#' + t); render();
-  if (t === 'chat') chatDown(); else window.scrollTo(0, 0);
+  if (t === 'chat') chatDown(); else $scroll.scrollTo(0, 0);
 }
 function render() {
   if (!session && store.rollWeek()) offeredPlan = null;
@@ -957,7 +958,7 @@ function shortModal(dayKey) {
 function applyShort(dayKey, sets) {
   setShort(dayKey, sets); closeModal();
   if (session?.day === dayKey) { syncSession(); persistSession(); }
-  const y = window.scrollY; render(); window.scrollTo(0, tab === 'workout' ? 0 : y);
+  const y = $scroll.scrollTop; render(); $scroll.scrollTo(0, tab === 'workout' ? 0 : y);
 }
 
 // Leichter Satz vor den Arbeitssätzen. Wird nicht gespeichert.
@@ -1236,7 +1237,7 @@ function warmDone(all) {
 }
 function endPrep() {
   session.prep = null; session.readyAt = Date.now();
-  persistSession(); renderWorkout(); window.scrollTo(0, 0); announce(true);
+  persistSession(); renderWorkout(); $scroll.scrollTo(0, 0); announce(true);
 }
 
 function tickRest() {
@@ -1370,10 +1371,10 @@ function renderChat() {
 
 // Ans Ende des Chats springen (nochmal nach dem Layout, falls Schrift oder Höhen erst dann feststehen).
 function chatDown() {
-  const end = () => { if (tab === 'chat' && !document.body.classList.contains('modal-open')) window.scrollTo(0, document.documentElement.scrollHeight); };
+  const end = () => { if (tab === 'chat' && !document.body.classList.contains('modal-open')) $scroll.scrollTo(0, $scroll.scrollHeight); };
   end(); requestAnimationFrame(end);
 }
-const chatAtEnd = () => window.innerHeight + window.scrollY > document.documentElement.scrollHeight - 120;
+const chatAtEnd = () => $scroll.clientHeight + $scroll.scrollTop > $scroll.scrollHeight - 120;
 
 const recTime = () => { const s = Math.round((Date.now() - voiceStart) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 // Mikrofon-Knopf: erster Tipp startet, zweiter beendet. Der Text landet zum Prüfen im Eingabefeld.
@@ -1557,25 +1558,25 @@ function openModal(title, html) {
   // Android: Die Zurück-Taste schließt das Fenster statt die App (CloseWatcher kennt nur Chrome, iOS braucht es nicht)
   if ('CloseWatcher' in window && !closer) { closer = new CloseWatcher(); closer.onclose = () => { closer = null; closeModal(); }; }
   if (mobileModal()) {
-    if (!document.body.classList.contains('modal-open')) { modalReturnY = window.scrollY; document.body.classList.add('modal-open'); }
-    window.scrollTo(0, 0);
-  } else document.body.style.overflow = 'hidden';
+    if (!document.body.classList.contains('modal-open')) { modalReturnY = $scroll.scrollTop; document.body.classList.add('modal-open'); }
+    $scroll.scrollTo(0, 0);
+  } else $scroll.style.overflow = 'hidden';
 }
 let closer = null;
 function closeModal() {
   closer?.destroy(); closer = null;
   mediaView.id = null;
   const was = document.body.classList.contains('modal-open');
-  $modal.innerHTML = ''; document.body.style.overflow = ''; document.body.classList.remove('modal-open');
+  $modal.innerHTML = ''; $scroll.style.overflow = ''; document.body.classList.remove('modal-open');
   siri.stop(); siriSync();
-  if (was && mobileModal()) window.scrollTo(0, modalReturnY);
+  if (was && mobileModal()) $scroll.scrollTo(0, modalReturnY);
 }
 let modalReturnY = 0;
 // Scrollposition im offenen Fenster lesen (ohne Argument) oder setzen.
 function modalScroll(y) {
   const m = $modal.querySelector('.modal');
-  if (y == null) return mobileModal() ? window.scrollY : (m?.scrollTop || 0);
-  if (mobileModal()) window.scrollTo(0, y); else if (m) m.scrollTop = y;
+  if (y == null) return mobileModal() ? $scroll.scrollTop : (m?.scrollTop || 0);
+  if (mobileModal()) $scroll.scrollTo(0, y); else if (m) m.scrollTop = y;
 }
 const mobileModal = () => !matchMedia('(min-width: 800px)').matches;
 
@@ -1593,6 +1594,9 @@ installHaptics();
 { const hdr = document.querySelector('header.top'); const nav = document.querySelector('nav.tabs'); // Höhe 0 = gerade ausgeblendet (Fenster offen), alten Wert behalten
   const setH = () => { for (const [k, el] of [['--hdr-h', hdr], ['--nav-h', nav]]) if (el.offsetHeight) document.body.style.setProperty(k, el.offsetHeight + 'px'); };
   setH(); const ro = new ResizeObserver(setH); ro.observe(hdr); ro.observe(nav); }
+
+// iOS schiebt für die Tastatur das ganze Dokument hoch und manchmal nicht zurück. Es scrollt sonst nie, also zurück auf 0.
+document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement?.matches('input, textarea, select') && $scroll !== document.scrollingElement && window.scrollY) window.scrollTo(0, 0); }, 120));
 
 // Sichtbares Drück-Feedback: Element kurz einfärben, auch nach dem Loslassen noch einen Moment.
 document.addEventListener('pointerdown', e => {
@@ -1653,7 +1657,7 @@ document.addEventListener('click', e => {
     case 'profile': profileModal(); break;
     case 'fold': store.fold([d.day], !store.isFolded(d.day)); renderPlan(); $view.querySelector(`.fold[data-day="${d.day}"]`)?.focus({ preventScroll: true }); break;
     case 'fold-all': { const k = filledDays(); store.fold(k, !k.every(store.isFolded)); renderPlan(); break; }
-    case 'week': store.setWeek(d.n); render(); window.scrollTo(0, 0); break;
+    case 'week': store.setWeek(d.n); render(); $scroll.scrollTo(0, 0); break;
     case 'pick-week': store.setWeek(d.n); if (d.kindOf === 'sport') sportDayModal(d.id); else addFromDetailModal(d.id); break;
     case 'copy-week': store.copyWeek(); render(); toast('Kopiert. Jetzt kannst du die Woche anpassen.'); break;
     case 'plan-coach': planWithCoach(); break;
@@ -1694,7 +1698,7 @@ document.addEventListener('click', e => {
     }
     case 'warmup-del': { setWarmup(d.day, day => day.warmup.filter(id => id !== d.id)); if (!store.weekDays()[d.day].warmup.length) { closeModal(); break; } const y = modalScroll(); warmupModal(d.day); modalScroll(y); break; }
     case 'warmup-clear': setWarmup(d.day, () => []); closeModal(); break;
-    case 'prep-tick': { const p = session?.prep; if (!p) break; if (p.includes(d.id)) p.splice(p.indexOf(d.id), 1); else p.push(d.id); persistSession(); const y = window.scrollY; renderWorkout(); window.scrollTo(0, y); break; }
+    case 'prep-tick': { const p = session?.prep; if (!p) break; if (p.includes(d.id)) p.splice(p.indexOf(d.id), 1); else p.push(d.id); persistSession(); const y = $scroll.scrollTop; renderWorkout(); $scroll.scrollTo(0, y); break; }
     case 'prep-done': audio.unlock(); if (session) endPrep(); break;
     case 'warm-skip': if (session?.warm) warmDone(true); break;
     case 'up-form': if (d.w) document.getElementById('f-weight').value = fmt(+d.w); else document.getElementById('f-reps').value = d.r; toast('Eingetragen. Mit „Speichern“ übernehmen.'); break;
@@ -1702,12 +1706,12 @@ document.addEventListener('click', e => {
       if (!syncSession()) { renderWorkout(); break; }
       update(s => { const it = s.days[session.day].items[session.idx]; if (d.w) it.weight = +d.w; else it.reps = d.r; });
       if (d.w) session.weights[session.uid] = +d.w;
-      persistSession(); { const y = window.scrollY; renderWorkout(); window.scrollTo(0, y); } toast('Gesteigert, auch im Plan');
+      persistSession(); { const y = $scroll.scrollTop; renderWorkout(); $scroll.scrollTo(0, y); } toast('Gesteigert, auch im Plan');
       break;
     }
     case 'rev-on': reviewDay = today(); go('balance'); break;
     case 'rev-off': reviewDay = ''; render(); break;
-    case 'rev-day': case 'rev-month': { reviewDay = d.date || shiftMonth(reviewDay, +d.n); if (reviewDay > today()) reviewDay = today(); const y = window.scrollY; render(); window.scrollTo(0, y); break; }
+    case 'rev-day': case 'rev-month': { reviewDay = d.date || shiftMonth(reviewDay, +d.n); if (reviewDay > today()) reviewDay = today(); const y = $scroll.scrollTop; render(); $scroll.scrollTo(0, y); break; }
     case 'siri': siriModal(); break;
     case 'copy-no3d': { const t = no3dText(); navigator.clipboard.writeText(t).then(() => toast('Liste kopiert'), () => prompt('Liste kopieren:', t)); break; }
     case 'clips-all': findAllClips(); break;
@@ -1724,7 +1728,7 @@ document.addEventListener('click', e => {
     case 'pick': {
       if (d.swap) update(s => { const it = store.weekDays()[d.day].items.find(x => x.uid === d.swap); Object.assign(it, { ...newItem(d.id), uid: it.uid, swap: undefined }); });
       else addToDay(d.day, d.id);
-      closeModal(); { const y = window.scrollY; if (tab !== 'library') render(); window.scrollTo(0, y); } // die Übungsliste bleibt, wie sie ist
+      closeModal(); { const y = $scroll.scrollTop; if (tab !== 'library') render(); $scroll.scrollTo(0, y); } // die Übungsliste bleibt, wie sie ist
       const start = store.weekStart(), text = `${exById(d.id).name} · ${DAYS.find(x => x.key === d.day).name}`, added = store.weekDays()[d.day].items.at(-1).uid;
       if (d.swap) toast(text);
       else undoToast(text, () => {
@@ -1788,7 +1792,7 @@ document.addEventListener('click', e => {
         detailModal(d.id);
         modalScroll(sc);
       } else if (tab === 'library' && libFilter.muscle !== 'fav') markStar('fav', d.id, on);
-      else { const y = window.scrollY; render(); window.scrollTo(0, y); }
+      else { const y = $scroll.scrollTop; render(); $scroll.scrollTo(0, y); }
       toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
       break;
     }
@@ -1796,7 +1800,7 @@ document.addEventListener('click', e => {
       toggleFavSport(d.id);
       const on = isFavSport(d.id);
       if (libFilter.muscle !== 'fav') markStar('fav-sport', d.id, on);
-      else { const y = window.scrollY; render(); window.scrollTo(0, y); }
+      else { const y = $scroll.scrollTop; render(); $scroll.scrollTo(0, y); }
       toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
       break;
     }
@@ -1879,7 +1883,7 @@ document.addEventListener('click', e => {
     }
     case 'del-sport': closeModal(); removeFromDay(d.day, 'sport', d.uid); break;
     case 'del-own-sport': if (confirm('Sportart löschen? Sie verschwindet auch aus dem Plan.')) { update(s => { s.sports = s.sports.filter(x => x.id !== d.id); s.favSports = s.favSports.filter(x => x !== d.id); for (const w of store.allWeeks()) for (const day of Object.values(w)) day.sport = day.sport.filter(x => x.id !== d.id); }); closeModal(); render(); } break;
-    case 'sport-done': { const a = get().days[d.day].sport.find(x => x.uid === d.uid); if (a) { store.toggleSportDone(a); const y = window.scrollY; render(); window.scrollTo(0, y); } break; }
+    case 'sport-done': { const a = get().days[d.day].sport.find(x => x.uid === d.uid); if (a) { store.toggleSportDone(a); const y = $scroll.scrollTop; render(); $scroll.scrollTo(0, y); } break; }
     case 'history': historyModal(d.id); break;
     case 'edit-set': editSetModal(d.id, d.back); break;
     case 'save-set': {
@@ -1961,7 +1965,7 @@ document.addEventListener('click', e => {
 });
 // Aufwärmliste eines Tages ändern. swapped: beim Tauschen schon gezeigte Übungen
 const swapped = {};
-function setWarmup(dayKey, fn) { update(s => { store.weekDays()[dayKey].warmup = fn(store.weekDays()[dayKey]); }); const y = window.scrollY; render(); if (!$modal.firstChild) window.scrollTo(0, y); }
+function setWarmup(dayKey, fn) { update(s => { store.weekDays()[dayKey].warmup = fn(store.weekDays()[dayKey]); }); const y = $scroll.scrollTop; render(); if (!$modal.firstChild) $scroll.scrollTo(0, y); }
 async function sharePlan(personal) {
   const url = await planlink.planUrl(personal);
   if (navigator.share) { try { await navigator.share({ title: 'Mein Trainingsplan', text: 'Mein Trainingsplan zum Übernehmen:', url }); closeModal(); return; } catch (e) { if (e?.name === 'AbortError') return; } }
@@ -1971,7 +1975,7 @@ async function sharePlan(personal) {
 function removeFromDay(dayKey, list, itemUid) {
   const start = store.weekStart(), day = store.weekDays()[dayKey], i = day[list].findIndex(x => x.uid === itemUid), title = day.title;
   if (i < 0) return render();
-  const [gone] = day[list].slice(i, i + 1), stay = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
+  const [gone] = day[list].slice(i, i + 1), stay = () => { const y = $scroll.scrollTop; render(); $scroll.scrollTo(0, y); };
   update(() => { day[list].splice(i, 1); if (list === 'items' && !day.items.length) day.title = 'Ruhetag'; });
   stay();
   undoToast(`${list === 'sport' ? sports.sportName(gone.id) : exById(gone.exId)?.name || 'Übung'} entfernt`, () => {
@@ -1999,7 +2003,7 @@ function moveDayModal(dayKey, n) {
 }
 function moveDay(dayKey, toKey, n) {
   if (!store.week() && session?.day === dayKey || !n && session?.day === toKey) { toast('An dem Tag läuft gerade ein Training'); return; }
-  const from = { start: store.weekStart(), key: dayKey }, to = { start: store.weekStart(n), key: toKey }, stay = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
+  const from = { start: store.weekStart(), key: dayKey }, to = { start: store.weekStart(n), key: toKey }, stay = () => { const y = $scroll.scrollTop; render(); $scroll.scrollTo(0, y); };
   const swapped = store.hasPlan({ x: store.weekDays(to.start)[toKey] });
   store.swapDays(from, to); closeModal();
   if (n === store.week()) store.fold([toKey], false);
@@ -2012,7 +2016,7 @@ function moveDay(dayKey, toKey, n) {
 // Übungen, Sport und Aufwärmen eines Tages entfernen. Erledigtes bleibt in log und sportLog
 function clearDay(dayKey) {
   if (!store.week() && session?.day === dayKey) { if (!confirm('An diesem Tag läuft gerade ein Training. Beenden und den Tag leeren?')) return; endSession(); }
-  const start = store.weekStart(), { title, items, sport, warmup } = store.weekDays()[dayKey], put = v => { update(() => Object.assign(store.weekDays(start)[dayKey], v)); const y = window.scrollY; render(); window.scrollTo(0, y); };
+  const start = store.weekStart(), { title, items, sport, warmup } = store.weekDays()[dayKey], put = v => { update(() => Object.assign(store.weekDays(start)[dayKey], v)); const y = $scroll.scrollTop; render(); $scroll.scrollTo(0, y); };
   closeModal();
   put({ title: 'Ruhetag', items: [], sport: [], warmup: [] });
   undoToast(`${DAYS.find(d => d.key === dayKey).name} geleert`, () => {
@@ -2024,7 +2028,7 @@ installSwipe($view, row => removeFromDay(row.dataset.day, row.dataset.swipe, row
 // Übungen im Plan per Griff sortieren
 installSort($view, (dayKey, from, to) => {
   update(s => { const list = store.weekDays()[dayKey].items; list.splice(to, 0, ...list.splice(from, 1)); });
-  const y = window.scrollY; render(); window.scrollTo(0, y);
+  const y = $scroll.scrollTop; render(); $scroll.scrollTo(0, y);
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $modal.firstChild) closeModal(); });
 // Nach dem Ändern eines Satzes: zurück zum Verlauf oder zur Seite darunter

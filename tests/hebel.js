@@ -21,7 +21,7 @@ const L = require('./lib');
   ok('Gewicht aus Plan und Profil', /100 kg auf der Stange und 80 kg/.test(await p.textContent('.lv-say')), await p.textContent('.lv-say'));
   await p.click('.lv-joints [data-j="1"]');
   ok('Hüfte unten', await L.bis(async () => /^27 cm 3,2 cm 206 Nm$/.test(await nums())), await nums());
-  ok('nicht zu breit', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  ok('nicht zu breit', await p.evaluate(() => document.getElementById('scroll').scrollWidth <= innerWidth));
   if (process.env.BILD) await p.screenshot({ path: process.env.BILD + '-kniebeuge.png' });
   await p.click('[data-m3d-lever]');
   ok('Ausblenden wird gemerkt', await p.isHidden('.lever') && await p.isHidden('.lv-layer') && (await saved()).leversHidden === true);
