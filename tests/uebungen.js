@@ -17,7 +17,7 @@ const L = require('./lib');
       await p.evaluate(i => document.querySelector(`.lib-item[data-id="${i}"]`).click(), id);
       await p.evaluate(() => document.querySelector('[data-action=media-view][data-v=img]')?.click());
       await p.waitForTimeout(120);
-      const r = await p.evaluate(() => ({ w: document.documentElement.scrollWidth - innerWidth, img: [...document.querySelectorAll('.modal img')].filter(i => i.complete && !i.naturalWidth).length, u: /undefined|null|NaN|\[object/.test(document.querySelector('.modal').innerText) }));
+      const r = await p.evaluate(() => ({ w: document.getElementById('scroll').scrollWidth - document.getElementById('scroll').clientWidth, img: [...document.querySelectorAll('.modal img')].filter(i => i.complete && !i.naturalWidth).length, u: /undefined|null|NaN|\[object/.test(document.querySelector('.modal').innerText) }));
       const e = a.errs.filter(e => /^PE/.test(e) && !/Access is denied/.test(e));
       if (r.w > 0 || r.img || r.u || e.length) { bad++; console.log('FAIL', id, JSON.stringify(r), e.join()); }
       await p.evaluate(() => document.querySelector('[data-action=close]').click());
