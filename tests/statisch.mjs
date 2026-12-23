@@ -16,6 +16,13 @@ const { exById, allExercises } = await import('../js/store.js'), { MUSCLES } = a
 const { PLANS } = await import('../js/plans.js'), { SPORTS } = await import('../js/sports.js'), { warmAmount, POOL, SPORT_WARM } = await import('../js/warmup.js');
 const refs = [...PLANS.flatMap(p => Object.values(p.days).flatMap(d => d[1].map(x => x[0]))), ...SPORTS.flatMap(s => s.help), ...POOL.map(p => p.id)];
 ok('Übungen in Startplänen, Sport und Aufwärmen', refs.every(exById), refs.filter(id => !exById(id)).join());
+// Lees Regel: jeder Ganzkörpertag mit allen sechs Mustern, Schweres zuerst und mit Aufwärmsatz
+const BIG = ['squat', 'hinge', 'hpush', 'vpush', 'hpull', 'vpull'], pat = x => exById(x[0])?.pattern;
+const full = PLANS.flatMap(p => Object.values(p.days)).filter(d => /^Ganzkörper/.test(d[0]));
+const badFull = full.filter(([, l]) => BIG.some(b => !l.some(x => pat(x) === b)) || !['squat', 'hinge'].includes(pat(l[0])) || !['squat', 'hinge'].includes(pat(l[1])) || l.slice(0, 6).some(x => !BIG.includes(pat(x))) || l.slice(0, 4).some(x => !x[4]));
+ok('Ganzkörpertage: sechs Muster, Schweres zuerst, Aufwärmsatz', full.length === 5 && !badFull.length, badFull.map(d => d[0]).join());
+const { warmSets } = await import('../js/warmup.js'), kg = (exId, weight, warm = 1) => warmSets({ exId, reps: '8', weight, warm }).map(w => w.weight).join();
+ok('Aufwärmsatz leicht, nie unter der leeren Stange', kg('back_squat', 100) === '40' && kg('back_squat', 30) === '20' && kg('back_squat', 20) === '0' && kg('goblet_squat', 10) === '4' && kg('back_squat', 60, 2) === '30,45', [kg('back_squat', 100), kg('back_squat', 30), kg('back_squat', 20), kg('goblet_squat', 10)].join(' / '));
 const ms = [...SPORTS.flatMap(s => Object.keys(s.load)), ...POOL.flatMap(p => Object.keys(p.for)), ...allExercises().flatMap(e => [...e.primary, ...(e.secondary || [])])];
 ok('Muskelnamen', ms.every(m => MUSCLES[m]), ms.filter(m => !MUSCLES[m]).join());
 const { needOf, alternatives } = await import('../js/alternatives.js');

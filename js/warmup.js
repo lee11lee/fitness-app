@@ -110,13 +110,17 @@ export function suggestWarmup(day, n = 4, have = [], avoid = []) {
 }
 
 // Aufwärmsätze vor einer Übung: [{ reps, weight }], immer schwerer und immer weniger Wiederholungen
-const STEPS = { 1: [0.6], 2: [0.5, 0.75], 3: [0.4, 0.6, 0.8], 4: [0.3, 0.5, 0.7, 0.85] };
+// Ein einzelner Aufwärmsatz ist bewusst leicht. Mit der Langhantel geht es nicht unter die leere Stange (20 kg):
+// Ist schon der Arbeitssatz so leicht, wird ohne Gewicht aufgewärmt.
+const BAR = 20;
+const STEPS = { 1: [0.4], 2: [0.5, 0.75], 3: [0.4, 0.6, 0.8], 4: [0.3, 0.5, 0.7, 0.85] };
 export function warmSets(it, weight = Number(it.weight)) {
   const unit = repsUnit(it.reps), half = Math.max(1, Math.round((parseInt(it.reps) || 10) / 2)); // „pro Seite“ gilt auch hier
+  const bar = /Langhantel/.test(exById(it.exId)?.equipment || '');
   const side = /pro \S+/.exec(it.reps)?.[0] || '';
   return (STEPS[it.warm] || []).map((f, i) => {
     const w = weight * f, step = weight >= 30 ? 2.5 : 1;
     const reps = weight && unit === 'Wdh.' ? Math.min([8, 5, 3, 2][i], parseInt(it.reps) || 10) : half;
-    return { reps: [reps, unit === 'Wdh.' ? '' : unit, side].filter(Boolean).join(' '), weight: weight ? Math.max(step, Math.round(w / step) * step) : 0 };
+    return { reps: [reps, unit === 'Wdh.' ? '' : unit, side].filter(Boolean).join(' '), weight: !weight || (bar && weight <= BAR) ? 0 : Math.max(bar ? BAR : step, Math.round(w / step) * step) };
   });
 }
