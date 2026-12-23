@@ -5,7 +5,7 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok  
 const S = p => p.evaluate(() => JSON.parse(localStorage.getItem('fitnessapp.v1')));
 const pe = a => a.errs.filter(e => (/^PE/.test(e) && !/Access is denied/.test(e)) || /Content Security/.test(e));
 const shot = (p, n) => SHOT ? p.screenshot({ path: `${SHOT}/${n}.png` }) : null;
-const wide = p => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+const wide = p => p.evaluate(() => { const s = document.getElementById('scroll'); return Math.max(document.documentElement.scrollWidth - innerWidth, s.scrollWidth - s.clientWidth); });
 const iso = n => { const d = new Date(Date.now() - n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const logs = (exId, n, reps, weight, sets, unit) => Array.from({ length: sets }, (_, i) => ({ date: iso(n), set: i + 1, reps, weight, exId, day: 'mo', uid: 'x', ...(unit && { unit }) }));
 const T = {
@@ -17,7 +17,7 @@ const T = {
     let s = await S(p); ok('Startplan übernommen', s.days.mo.items.length === 7 && s.days.fr.items.length === 7 && s.days.mo.items[0].exId === 'back_squat' && s.days.mo.items[0].warm === 1 && s.settings.welcomed && !s.undoPlan); await shot(p, 'plan');
     await p.reload(); await p.waitForTimeout(300); ok('Begrüßung nur einmal', !(await p.locator('.modal').count()));
     await p.click('.plan-foot [data-action=plans]'); await p.click('[data-action=plan-show][data-id=home]'); await p.click('[data-action=plan-take]');
-    ok('Zweiter Plan mit Zurückholen', (await S(p)).days.mo.items[2].exId === 'pushup' && await p.isVisible('[data-action=undo-plan]')); await p.evaluate(() => scrollTo(0, 0)); await shot(p, 'zurueckholen');
+    ok('Zweiter Plan mit Zurückholen', (await S(p)).days.mo.items[2].exId === 'pushup' && await p.isVisible('[data-action=undo-plan]')); await p.evaluate(() => document.getElementById('scroll').scrollTo(0, 0)); await shot(p, 'zurueckholen');
     await p.click('[data-action=undo-plan]'); s = await S(p); ok('Zurückgeholt', s.days.mo.items[0].exId === 'back_squat' && s.undoPlan === null);
     await p.click('[data-action=clear-plan]'); await p.click('[data-action=undo-plan]'); ok('Leeren rückgängig', (await S(p)).days.mo.items.length === 7);
     ok('keine Fehler (Start)', !pe(a).length, pe(a).join()); await a.done();
@@ -145,7 +145,7 @@ const T = {
     await swipe(row('b'), -60, 0, 60); ok('Kurz gewischt: bleibt, öffnet nichts', await ids() === 'abc' && !(await p.locator('.modal').count()) && !(await p.locator('.swiping').count()));
     await swipe(row('b'), -220, 5, 25, 'wischen'); ok('Weit gewischt: entfernt', await L.bis(async () => await ids() === 'ac') && !(await p.locator('.modal').count()), await ids()); await shot(p, 'gewischt');
     await p.click('.toast.undo button'); ok('Rückgängig an alter Stelle', await ids() === 'abc');
-    const y0 = await p.evaluate(() => { scrollTo(0, 0); return scrollY; }); await swipe(row('a'), -20, -200); ok('Senkrecht scrollt, entfernt nichts', await ids() === 'abc' && await p.evaluate(() => scrollY) > y0);
+    const y0 = await p.evaluate(() => { const s = document.getElementById('scroll'); s.scrollTo(0, 0); return s.scrollTop; }); await swipe(row('a'), -20, -200); ok('Senkrecht scrollt, entfernt nichts', await ids() === 'abc' && await p.evaluate(() => document.getElementById('scroll').scrollTop) > y0);
     await swipe(row('sp'), -220, 0); ok('Sport wegwischen', await L.bis(async () => !(await day()).sport.length)); await p.click('.toast.undo button'); ok('Sport zurück', (await day()).sport.length === 1);
     for (const u of 'abc') await swipe(row(u), -220, 0); ok('Tag leer', (await day()).title === 'Ruhetag' && (await p.locator('.toast.undo').count()) === 1); await p.click('.toast.undo button'); ok('Letzte zurück mit Titel', await ids() === 'c' && (await day()).title === 'Ganzkörper');
     await p.click(`${row('c')} [data-action=edit-item]`); ok('Antippen öffnet weiter', await p.isVisible('#f-sets')); await p.click('[data-action=del-item]'); ok('Entfernen im Fenster auch mit Rückgängig', await p.isVisible('.toast.undo')); ok('keine Fehler (Wischen)', !pe(a).length, pe(a).join()); await a.done();
@@ -194,9 +194,9 @@ const T = {
   },
   async lieblingssport() { // Stern auch bei Sportarten
     const a = await L.open({ state: L.st({ sports: [{ id: 's_rad', name: 'Einrad', muscles: ['quads'] }] }) }), p = a.page, favs = async () => (await S(p)).favSports.join(), star = id => `.fav-btn[data-action=fav-sport][data-id=${id}]`;
-    await p.click('[data-tab=library]'); await p.click('[data-g=sport]'); await p.locator(star('swim')).scrollIntoViewIfNeeded(); const y = await p.evaluate(() => scrollY);
-    await p.click(star('swim')); ok('Sport favorisiert, Liste bleibt stehen', await favs() === 'swim' && await p.innerText(star('swim')) === '★' && !(await p.isVisible('.modal')) && Math.abs(await p.evaluate(() => scrollY) - y) < 3); ok('Zahl nur für Sport', /· 1$/.test(await p.innerText('[data-m=fav]')));
-    await p.click(star('s_rad')); await p.evaluate(() => scrollTo(0, 0)); await p.click('[data-g=sport]'); ok('Lieblingssport oben, nicht doppelt', /^Favoriten · 2/i.test(await p.innerText('.lib-h >> nth=0')) && await p.getAttribute('.sport-item >> nth=0', 'data-id') === 's_rad' && await p.locator('.sport-item[data-id=swim]').count() === 1); await shot(p, 'sport-favoriten');
+    await p.click('[data-tab=library]'); await p.click('[data-g=sport]'); await p.locator(star('swim')).scrollIntoViewIfNeeded(); const y = await p.evaluate(() => document.getElementById('scroll').scrollTop);
+    await p.click(star('swim')); ok('Sport favorisiert, Liste bleibt stehen', await favs() === 'swim' && await p.innerText(star('swim')) === '★' && !(await p.isVisible('.modal')) && Math.abs(await p.evaluate(() => document.getElementById('scroll').scrollTop) - y) < 3); ok('Zahl nur für Sport', /· 1$/.test(await p.innerText('[data-m=fav]')));
+    await p.click(star('s_rad')); await p.evaluate(() => document.getElementById('scroll').scrollTo(0, 0)); await p.click('[data-g=sport]'); ok('Lieblingssport oben, nicht doppelt', /^Favoriten · 2/i.test(await p.innerText('.lib-h >> nth=0')) && await p.getAttribute('.sport-item >> nth=0', 'data-id') === 's_rad' && await p.locator('.sport-item[data-id=swim]').count() === 1); await shot(p, 'sport-favoriten');
     await p.click('[data-m=fav]'); ok('Nur Lieblingssport', await p.locator('.sport-item').count() === 2); await p.click('[data-g=""]'); await p.click('[data-g=""]'); ok('Unter Alle bei den Favoriten', /^Favoriten · 4/i.test(await p.innerText('.lib-h >> nth=0')) && await p.locator('.sport-item').count() === 2); await shot(p, 'favoriten-gemischt');
     await p.click('[data-m=fav]'); ok('Filter zeigt Übungen und Sport', await p.locator('.lib-item:not(.sport-item)').count() === 2 && await p.locator('.sport-item').count() === 2); await p.click(star('swim')); ok('Stern wieder weg', await favs() === 's_rad' && await p.locator('.sport-item').count() === 1); await p.click('[data-m=fav]');
     await p.click('[data-tab=plan]'); await p.click(`[data-action=add-ex][data-day=${L.tk}]`); await p.click('[data-action=add-sport]'); ok('Beim Eintragen zuerst', /Einrad\s*★/i.test(await p.innerText('[data-action=pick-sport] >> nth=0'))); await shot(p, 'sport-waehlen');
@@ -204,9 +204,12 @@ const T = {
   },
   async schnell() {
     const a = await L.open({ state: L.st() }), p = a.page; await p.click('[data-tab=library]'); const zeile = p.locator('.lib-item[data-id=leg_curl]'); await zeile.scrollIntoViewIfNeeded();
-    await p.evaluate(() => document.fonts.ready); await zeile.scrollIntoViewIfNeeded(); const y = await p.evaluate(() => scrollY); // erst messen, wenn die Schriften da sind, sonst rutscht die Liste noch
-    await p.click('.lib-item[data-id=leg_curl] .add-btn'); ok('+ fragt nur nach dem Tag', (await p.locator('[data-action=pick]').count()) === 7); await p.click('[data-action=pick][data-day=so]'); let s = await S(p); ok('+ fügt hinzu, Liste bleibt stehen', s.days.so.items.at(-1).exId === 'leg_curl' && Math.abs(await p.evaluate(() => scrollY) - y) < 3, `${y} ${await p.evaluate(() => scrollY)}`); await shot(p, 'schnell'); const n = s.days.so.items.length;
-    await p.click('.toast.undo button'); ok('+ rückgängig', (await S(p)).days.so.items.length === n - 1); await p.evaluate(() => scrollTo(0, 0));
+    // iOS lässt fixierte Leisten beim Scrollen des Dokuments manchmal mitwandern: Es darf nur #scroll scrollen
+    await p.mouse.move(195, 400); await p.mouse.wheel(0, 700); await p.waitForTimeout(150);
+    ok('Nur der Inhalt scrollt, Reiter bleiben unten', await p.evaluate(() => scrollY === 0 && document.getElementById('scroll').scrollTop > 0 && Math.abs(document.querySelector('nav.tabs').getBoundingClientRect().bottom - innerHeight) < 1));
+    await p.evaluate(() => document.fonts.ready); await zeile.scrollIntoViewIfNeeded(); const y = await p.evaluate(() => document.getElementById('scroll').scrollTop); // erst messen, wenn die Schriften da sind, sonst rutscht die Liste noch
+    await p.click('.lib-item[data-id=leg_curl] .add-btn'); ok('+ fragt nur nach dem Tag', (await p.locator('[data-action=pick]').count()) === 7); await p.click('[data-action=pick][data-day=so]'); let s = await S(p); ok('+ fügt hinzu, Liste bleibt stehen', s.days.so.items.at(-1).exId === 'leg_curl' && Math.abs(await p.evaluate(() => document.getElementById('scroll').scrollTop) - y) < 3, `${y} ${await p.evaluate(() => document.getElementById('scroll').scrollTop)}`); await shot(p, 'schnell'); const n = s.days.so.items.length;
+    await p.click('.toast.undo button'); ok('+ rückgängig', (await S(p)).days.so.items.length === n - 1); await p.evaluate(() => document.getElementById('scroll').scrollTo(0, 0));
     await p.click('[data-g=sport]'); await shot(p, 'sportliste'); await p.click('[data-action=sport-day][data-id=swim]'); await p.click('[data-action=pick-sport][data-day=mi]'); await p.click('[data-action=save-sport]'); s = await S(p); ok('Sport von der Übungsseite', s.days.mi.sport[0]?.id === 'swim' && await p.isVisible('[data-action=sport-day]'));
     await p.click('[data-action=new-sport]'); await p.fill('#sp-name', 'Einrad'); await p.click('[data-action=save-own-sport]'); await p.click('[data-action=pick-sport][data-day=sa]'); await p.click('[data-action=save-sport]'); s = await S(p); ok('Eigene Sportart von dort', s.days.sa.sport[0]?.id === s.sports[0].id && await p.isVisible('text=Einrad'));
     await p.click('[data-g=""]'); await p.fill('#lib-q', 'klettern'); ok('Suche findet Sport', await p.isVisible('[data-action=sport-day][data-id=climb]')); await p.click('[data-g=strength]'); ok('Gruppen gehen weiter', (await p.locator('.chips.subs button').count()) > 3); ok('keine Fehler (Übungsseite)', !pe(a).length && await wide(p) <= 0, pe(a).join()); await a.done();
