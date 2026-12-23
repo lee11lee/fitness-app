@@ -5,13 +5,16 @@ Persönlicher Wochenplan als Web-App (PWA), läuft komplett im Browser und koste
 ## Funktionen
 - **Übungsbibliothek** mit 90 Übungen: Bilder, Ausgangsposition, Schritt-für-Schritt-Ausführung, „Darauf achten", häufige Fehler, YouTube-Link (Suche oder eigener eingebetteter Link). Eigene Übungen anlegbar.
 - **Wochenplan** Mo–So mit Sätzen, Wiederholungen, Gewicht, Pause und Notiz pro Übung.
+- **Wochen einzeln planen**: unten zwischen früheren, dieser und den nächsten zwei Wochen blättern. Eine leere Woche plant der Coach mit dir, oder du kopierst die Vorwoche. Am Montag rückt der vorbereitete Plan nach, frühere Wochen bleiben gespeichert.
 - **Balance-Check**: Sätze pro Muskelgruppe und Woche, Bewegungsmuster (Kniebeuge, Hinge, einbeinig, Drücken/Ziehen horizontal und vertikal, Core), Drücken-vs-Ziehen- und Vorder-vs-Rückseite-Verhältnis, Vorschläge mit einem Tipp zum Hinzufügen.
 - **Sport im Wochenplan**: Bouldern, Schwimmen, Laufen und mehr oder eine eigene Sportart mit Dauer und Intensität eintragen. Die Belastung ist grob geschätzt (`js/sports.js`), zählt im Balance-Check mit, zeigt passende Ausgleichsübungen, und der Coach plant drumherum.
 - **Training-Modus**: Satz für Satz, Gewicht/Wdh. eintragen, Pausen-Timer. Beim ersten Satz einer Übung am Tag wird vorgelesen, wie man sich hinstellt und worauf man achten muss.
-- **Aufwärmen**: pro Tag eine kurze, zu den Muskeln passende Übungsliste (`js/warmup.js`), dazu Aufwärmsätze vor einzelnen Übungen. Zählt nicht in Balance und Verlauf.
-- **Startpläne und Teilen**: fertige Pläne (`js/plans.js`), eigener Plan als Link. Der Plan steckt hinter dem `#` im Link und geht an keinen Server.
+- **Aufwärmen**: pro Tag eine kurze, zu den Muskeln passende Übungsliste (`js/warmup.js`), an reinen Sporttagen passend zur Sportart und ohne Geräte, dazu Aufwärmsätze vor einzelnen Übungen. Zählt nicht in Balance und Verlauf.
+- **Startpläne und Teilen**: fertige Pläne (`js/plans.js`), Ganzkörpertage immer mit Kniebeuge, Hüftbeuge sowie Drücken und Ziehen horizontal und vertikal, Schweres zuerst mit Aufwärmsatz, eigener Plan als Link. Der Plan steckt hinter dem `#` im Link und geht an keinen Server.
 - **Steigerung und Rückblick**: Vorschlag fürs nächste Gewicht, wenn alle Sätze das obere Ziel erreicht haben, Kalender mit Wochenwerten und Bestwerten.
 - **Coach-Chat** mit Google Gemini (Standard, kostenloser Schlüssel von aistudio.google.com) oder Anthropic Claude (Opus 5.5, eigener API-Schlüssel): bewertet den Plan mit Profil, Balance-Check und Trainingsverlauf und kann einen neuen Plan vorschlagen, den man mit einem Tipp übernimmt. Schlüssel werden nur im Browser gespeichert.
+
+- **Muskelwissen**: Ursprung, Ansatz und Funktion (`js/anatomy.js`) sowie Bewegungstabelle und Regeln zum Ableiten von Übungen (`js/anatomy-coach.js`), abgeglichen mit DocCheck Flexikon und Kenhub. Beides bekommt der Coach mit jeder Anfrage.
 
 ## iPhone und Audio im Hintergrund
 - In Safari öffnen → Teilen → „Zum Home-Bildschirm".
@@ -41,4 +44,4 @@ Laufen auf GitHub bei jedem Pull Request (`.github/workflows/tests.yml`). Einzel
 Bilder: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense / Public Domain).
 Körperkarte: [js-rich-body-highlighter](https://github.com/crmapache/js-rich-body-highlighter) (MIT), Bilder in `img/anatomy/`, Umrisse in `js/bodypaths.js`.
 Schrift: [Barlow](https://github.com/jpt/barlow) (SIL Open Font License), liegt in `fonts/`.
-Vorschaubilder in `img/thumb/` (und `img/3d/`): aus dem 3D-Muskelmodell gerendert, BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan (vereinfacht), Bilder unter derselben Lizenz.
+Vorschaubilder in `img/thumb/`, `img/sport/` (gebaut mit `tools/sportbilder/bauen.js`) und `img/3d/`: aus dem 3D-Muskelmodell gerendert, BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan (vereinfacht), Bilder unter derselben Lizenz.

@@ -14,12 +14,12 @@ const T = {
     ok('Begrüßung beim ersten Start', await p.isVisible('text=Willkommen')); await shot(p, 'willkommen');
     await p.click('[data-action=welcome-done][data-next=plans]'); await shot(p, 'plaene');
     await p.click('[data-action=plan-show][data-id=gk3]'); await shot(p, 'vorschau'); await p.click('[data-action=plan-take]');
-    let s = await S(p); ok('Startplan übernommen', s.days.mo.items.length === 5 && s.days.fr.items.length === 6 && s.settings.welcomed && !s.undoPlan); await shot(p, 'plan');
+    let s = await S(p); ok('Startplan übernommen', s.days.mo.items.length === 7 && s.days.fr.items.length === 7 && s.days.mo.items[0].exId === 'back_squat' && s.days.mo.items[0].warm === 1 && s.settings.welcomed && !s.undoPlan); await shot(p, 'plan');
     await p.reload(); await p.waitForTimeout(300); ok('Begrüßung nur einmal', !(await p.locator('.modal').count()));
     await p.click('.plan-foot [data-action=plans]'); await p.click('[data-action=plan-show][data-id=home]'); await p.click('[data-action=plan-take]');
-    ok('Zweiter Plan mit Zurückholen', (await S(p)).days.mo.items[0].exId === 'pushup' && await p.isVisible('[data-action=undo-plan]')); await p.evaluate(() => scrollTo(0, 0)); await shot(p, 'zurueckholen');
-    await p.click('[data-action=undo-plan]'); s = await S(p); ok('Zurückgeholt', s.days.mo.items[0].exId === 'goblet_squat' && s.undoPlan === null);
-    await p.click('[data-action=clear-plan]'); await p.click('[data-action=undo-plan]'); ok('Leeren rückgängig', (await S(p)).days.mo.items.length === 5);
+    ok('Zweiter Plan mit Zurückholen', (await S(p)).days.mo.items[2].exId === 'pushup' && await p.isVisible('[data-action=undo-plan]')); await p.evaluate(() => scrollTo(0, 0)); await shot(p, 'zurueckholen');
+    await p.click('[data-action=undo-plan]'); s = await S(p); ok('Zurückgeholt', s.days.mo.items[0].exId === 'back_squat' && s.undoPlan === null);
+    await p.click('[data-action=clear-plan]'); await p.click('[data-action=undo-plan]'); ok('Leeren rückgängig', (await S(p)).days.mo.items.length === 7);
     ok('keine Fehler (Start)', !pe(a).length, pe(a).join()); await a.done();
   },
   async link() {
@@ -51,6 +51,24 @@ const T = {
     ok('Training fertig', await p.isVisible('.done-n') && (await S(p)).log.length === 3); await p.click('[data-tab=plan]'); await p.click('.warm-row'); await p.click('[data-action=warmup-clear]'); ok('Aufwärmen entfernt', !(await S(p)).days[L.tk].warmup.length && !(await p.locator('.warm-row').count()));
     ok('keine Fehler (Aufwärmen)', !pe(a).length, pe(a).join()); await a.done();
   },
+  // Nur Sport am Tag: passend zur Sportart und ohne Geräte, auch wenn im Profil ein Studio steht
+  async sportwarm() {
+    const gear = ['band_pull_apart', 'surf_band_er', 'dead_hang', 'tibialis_raise'];
+    const st = L.st(); st.profile = { equipment: 'Fitnessstudio' }; st.sports = [{ id: 'sp_rad', name: 'Einrad', muscles: ['quads'] }];
+    st.days[L.tk] = { title: 'Ruhetag', items: [], sport: [{ uid: 's1', id: 'boulder', min: 90, level: 2 }] };
+    st.days.fr = { title: 'Ruhetag', items: [], sport: [{ uid: 's2', id: 'run', min: 40, level: 2 }, { uid: 's3', id: 'swim', min: 40, level: 2 }] };
+    st.days.sa = { title: 'Ruhetag', items: [], sport: [{ uid: 's4', id: 'sp_rad', min: 40, level: 2 }] };
+    const a = await L.open({ state: st }), p = a.page, warm = async k => (await S(p)).days[k].warmup;
+    await p.click(`[data-action=warmup-add][data-day=${L.tk}]`); ok('Aufwärmen fürs Bouldern', (await warm(L.tk)).join() === 'surf_scap_pushup,yoga_downdog,surf_cossack,surf_mountain_climber', await warm(L.tk));
+    await p.click('.warm-row'); const t = await p.innerText('.modal'); ok('Text zum Bouldern', /Aufwärmen für Bouldern/i.test(t) && /ohne Geräte/.test(t) && /leichte Boulder/.test(t) && !/Rudergerät/.test(t), t); await shot(p, 'aufwaermen-sport');
+    const seen = new Set(); for (let i = 0; i < 14; i++) { await p.click('[data-action=warmup-swap] >> nth=0'); (await warm(L.tk)).forEach(x => seen.add(x)); }
+    for (let i = 0; i < 14; i++) await p.click('[data-action=warmup-more]'); (await warm(L.tk)).forEach(x => seen.add(x)); ok('Tauschen und mehr: nie ein Gerät', seen.size > 6 && !gear.some(x => seen.has(x)), [...seen]);
+    await p.click('[data-action=warmup-new]'); ok('Neu zum Sport passend', (await warm(L.tk)).length === 4); await p.click('.modal .big[data-action=close]');
+    await p.click('[data-action=warmup-add][data-day=fr]'); ok('Zwei Sportarten gemischt', (await warm('fr')).join() === 'achilles_slow_straight,surf_scap_pushup,reverse_lunge,yoga_cat_cow', await warm('fr'));
+    await p.click('.warm-row[data-day=fr]'); const u = await p.innerText('.modal'); ok('Einstieg für beide', /Laufen:/.test(u) && /Schwimmen:/.test(u), u); await p.click('.modal .big[data-action=close]');
+    await p.click('[data-action=warmup-add][data-day=sa]'); const own = await warm('sa'); ok('Eigene Sportart über die Muskeln, ohne Geräte', own.length === 4 && !gear.some(x => own.includes(x)), own);
+    ok('keine Fehler (Aufwärmen Sport)', !pe(a).length, pe(a).join()); await a.done();
+  },
   async superset() {
     for (const rep of [false, true]) {
       const st = L.st(); st.days[L.tk].items = [L.it('db_bench', 'a', 3, '10', 20), L.it('db_row', 'b', 2, '10', 20), L.it('plank', 'c', 1, '30 Sek')];
@@ -72,15 +90,44 @@ const T = {
     await p.click('[data-action=rev-month] >> nth=0'); await p.click('[data-action=rev-month] >> nth=0'); await p.click('[data-action=rev-month] >> nth=1'); ok('Monate blättern', !pe(a).length && await wide(p) <= 0, pe(a).join()); await p.click('[data-action=rev-off]'); ok('zurück zum Plan-Check', await p.isVisible('.score-plate')); await a.done();
   },
   async zuklappen() {
-    const st = L.st(), other = L.tk === 'mo' ? 'di' : 'mo'; st.days[other] = { title: 'Beine', items: [L.it('goblet_squat', 'x')] };
+    const st = L.st(), other = 'fr'; st.days[other] = { title: 'Beine', items: [L.it('goblet_squat', 'x')] };
     const a = await L.open({ state: st }), p = a.page, rows = () => p.locator('.day .ex-row').count(), one = k => p.click(`.fold[data-day=${k}]`);
     ok('Offen am Anfang', await rows() === 4); await one(other); ok('Tag zu', await rows() === 3 && await p.locator('.day.folded .kind-dot').count() === 1); await shot(p, 'zugeklappt');
     await p.reload(); ok('Bleibt nach Neustart zu', await L.bis(async () => await rows() === 3));
     await p.click('[data-action=fold-all]'); ok('Alle zu', await rows() === 0 && !(await p.locator('.day-foot').count())); await p.click(`.dname[data-day=${other}]`); ok('Tag auf', await rows() === 1);
     // Der heutige Tag geht am nächsten Morgen, also mit altem Datum, von selbst wieder auf
-    await p.evaluate(k => { const s = JSON.parse(localStorage.getItem('fitnessapp.v1')); s.folded = { [k]: '2020-01-01' }; localStorage.setItem('fitnessapp.v1', JSON.stringify(s)); }, L.tk); await p.reload(); ok('Heute ist wieder offen', await L.bis(async () => await rows() === 4));
+    await p.evaluate(k => { const s = JSON.parse(localStorage.getItem('fitnessapp.v1')); s.folded = { [k]: '2020-01-01' }; localStorage.setItem('fitnessapp.v1', JSON.stringify(s)); }, iso(0)); await p.reload(); ok('Heute ist wieder offen', await L.bis(async () => await rows() === 4));
     await one(other); await p.click('[data-tab=library]'); await p.click('.add-btn >> nth=0'); await p.click(`.modal [data-day=${other}]`); await p.click('[data-tab=plan]').catch(() => { }); ok('Neue Übung klappt den Tag auf', await L.bis(async () => await rows() === 5));
     ok('keine Fehler (Zuklappen)', !pe(a).length && await wide(p) <= 0, pe(a).join()); await a.done();
+  },
+  async wochen() {
+    const st = L.st(); st.days.mo = { title: 'Montag', items: [L.it('goblet_squat', 'm')], sport: [{ uid: 'sp', id: 'swim', min: 30, level: 1 }] }; st.log = [{ id: 'x', date: iso(2), day: 'mo', uid: 'm', exId: 'goblet_squat', set: 1, reps: '10', weight: 20 }];
+    const a = await L.open({ state: st }), p = a.page, rows = () => p.locator('.day .ex-row').count(), vor = '[aria-label="Woche vor"]', zurueck = '[aria-label="Woche zurück"]', now = await S(p);
+    ok('Vergangener Tag ist zu und zeigt Geschafftes', await rows() === 3 && /✓ 1 SATZ/i.test(await p.innerText('.day.folded'))); await p.click('.fold[data-day=mo]'); ok('Vergangenen Tag öffnen', await rows() === 5);
+    ok('Kein Zurück ohne frühere Woche', await p.isDisabled(zurueck));
+    await p.click(vor); ok('Nächste Woche leer, ohne Starten', await rows() === 0 && await p.isVisible('[data-action=plan-coach]') && !(await p.locator('[data-action=start]').count())); await shot(p, 'woche-leer');
+    await p.click('[data-action=copy-week]'); ok('Vorwoche kopiert', await rows() === 5, await rows()); await shot(p, 'woche-kopiert');
+    await p.click('[data-action=edit-item] >> nth=0'); await p.fill('#f-sets', '7'); await p.click('[data-action=save-item]'); let s = await S(p); const mon = Object.keys(s.weeks)[0];
+    ok('Ändern gilt nur für diese Woche', s.weeks[mon].mo.items[0].sets === 7 && s.days.mo.items[0].sets === 3 && s.weeks[mon].mo.items[0].uid !== 'm', JSON.stringify(s.weeks[mon].mo.items[0]));
+    await p.click('[data-action=clear-plan]'); s = await S(p); ok('Leeren lässt die laufende Woche stehen', !s.weeks[mon][L.tk].items.length && s.days[L.tk].items.length === 3); await p.click('[data-action=undo-plan]'); s = await S(p); ok('Zurückholen', s.weeks[mon][L.tk].items.length === 3);
+    await p.click(vor); ok('Weiter als zwei Wochen geht nicht', await p.isDisabled(vor)); await p.click('[data-tab=workout]'); await p.click('[data-tab=plan]'); ok('Nach Tabwechsel wieder diese Woche', /DIESE WOCHE/i.test(await p.innerText('.week-bar')));
+    await p.click('[data-tab=library]'); await p.click('.add-btn >> nth=0'); await p.click('.week-pick [data-n="2"]'); await p.click('.modal [data-day=so]'); s = await S(p); ok('Übung für übernächste Woche', Object.values(s.weeks).some(w => w.so.items.length === 1) && !s.days.so.items.length);
+    // Sieben Tage später: der vorbereitete Plan rückt nach, die alte Woche bleibt
+    const spaeter = async n => { await p.evaluate(n => { const s = JSON.parse(localStorage.getItem('fitnessapp.v1')), back = k => { const d = new Date(k + 'T12:00'); d.setDate(d.getDate() - 7 * n); return d.toLocaleDateString('sv'); }; s.weekOf = back(s.weekOf); s.weeks = Object.fromEntries(Object.entries(s.weeks).map(([k, w]) => [back(k), w])); localStorage.setItem('fitnessapp.v1', JSON.stringify(s)); }, n); await p.click('[data-tab=plan]'); await p.reload(); await p.waitForSelector('.week-bar'); };
+    await spaeter(1); s = await S(p); ok('Montag: vorbereitete Woche rückt nach', s.days.mo.items[0].sets === 7 && Object.values(s.weeks).some(w => w.mo.items[0]?.uid === 'm'));
+    await p.click(zurueck); ok('Zurückblättern, nur ansehen', /LETZTE WOCHE/i.test(await p.innerText('.week-bar')) && !(await p.locator('.day-foot, .grip, .add, [data-swipe]').count())); await shot(p, 'woche-frueher');
+    await spaeter(5); s = await S(p); ok('Lange weg: leer, aber nichts gelöscht', !s.days.mo.items.length && Object.values(s.weeks).filter(w => Object.values(w).some(d => d.items.length)).length === 3); ok('Ältere Woche als Vorlage', /WOCHE AB .* KOPIEREN/i.test(await p.innerText('main')));
+    await p.click('[data-action=plan-coach]'); ok('Coach ohne Schlüssel: Nachricht liegt bereit', /gemeinsam die Woche/.test(await p.inputValue('#chat-in'))); ok('keine Fehler (Wochen)', !pe(a).length && await wide(p) <= 0, pe(a).join()); await a.done();
+  },
+  async verschieben() {
+    const st = L.st(); st.days.mi.sport = [{ uid: 'sp', id: 'swim', min: 30, level: 1 }]; st.days.mi.warmup = ['open_book']; st.days.fr = { title: 'Beine', items: [L.it('rdl', 'x')] };
+    const a = await L.open({ state: st }), p = a.page, ids = d => d.items.map(i => i.uid).join(''), open = async () => { await p.click('[data-action=day-more][data-day=mi]'); await p.click('[data-action=move-day]'); };
+    await open(); ok('Nur Tage ab heute zur Wahl', (await p.locator('[data-action=move-to]').count()) === 4); await shot(p, 'verschieben'); await p.click('[data-to=do]'); let s = await S(p);
+    ok('Tag verschoben, mit Sport und Aufwärmen', ids(s.days.do) === 'abc' && s.days.do.sport.length === 1 && s.days.do.warmup.length === 1 && s.days.do.title === 'Ganzkörper' && !s.days.mi.items.length && !s.days.mi.sport.length && s.days.mi.title === 'Ruhetag');
+    await p.click('.toast.undo button'); s = await S(p); ok('Verschieben rückgängig', ids(s.days.mi) === 'abc' && !s.days.do.items.length);
+    await open(); await p.click('[data-to=fr]'); s = await S(p); ok('Belegter Tag tauscht', ids(s.days.fr) === 'abc' && ids(s.days.mi) === 'x' && s.days.mi.title === 'Beine');
+    await open(); await p.click('.week-pick [data-n="1"]'); ok('Nächste Woche: alle Tage', (await p.locator('[data-action=move-to]').count()) === 7); await p.click('[data-to=mo]'); s = await S(p); ok('In die nächste Woche verschoben', ids(Object.values(s.weeks)[0].mo) === 'x' && !s.days.mi.items.length);
+    ok('keine Fehler (Verschieben)', !pe(a).length && await wide(p) <= 0, pe(a).join()); await a.done();
   },
   async sortieren() {
     const st = L.st(); st.days[L.tk].items.push(L.it('pushup', 'd')); // Hoher Bildschirm: Am Rand scrollt die Liste mit, dann hinge das Ergebnis vom Tempo des Rechners ab
@@ -123,7 +170,7 @@ const T = {
     const a = await L.open({ state: L.st() }), p = a.page; await p.click('[data-tab=library]'); await p.click('.lib-item[data-id=goblet_squat]'); await p.waitForTimeout(300);
     const y = await p.evaluate(() => ['.m3d', '.actions', '.facts', '.safety', '.steps', '.ticks.bad', '.video', '.more:not(.alts)'].map(q => Math.round(document.querySelector('.modal ' + q).getBoundingClientRect().top)));
     ok('Reihenfolge der Detailseite', y.every((v, i) => !i || v > y[i - 1]), y.join()); ok('Knöpfe ohne Scrollen sichtbar', y[1] < await p.evaluate(() => innerHeight), y[1]);
-    ok('Erklärung zur Figur nur auf Antippen', !(await p.isVisible('.m3d-key'))); await p.waitForSelector('.m3d-stage canvas', { timeout: 20000 }); await p.click('[data-m3d-info]'); ok('Erklärung offen', await p.isVisible('.m3d-key')); await p.click('[data-m3d-speed]'); await p.click('[data-m3d-play]'); ok('Tempo und Pause', await p.innerText('[data-m3d-speed]') === '1×' && await p.getAttribute('[data-m3d-play]', 'aria-label') === 'Weiter');
+    ok('Erklärung zur Figur nur auf Antippen', !(await p.isVisible('.m3d-key'))); await p.waitForSelector('.m3d-stage canvas'); await p.click('[data-m3d-info]'); ok('Erklärung offen', await p.isVisible('.m3d-key')); await p.click('[data-m3d-speed]'); await p.click('[data-m3d-play]'); ok('Tempo und Pause', await p.innerText('[data-m3d-speed]') === '1×' && await p.getAttribute('[data-m3d-play]', 'aria-label') === 'Weiter');
     ok('Muskeln zu', !(await p.isVisible('.modal .anat'))); await p.click('[data-sec=muskeln] > summary'); ok('Muskeln auf', await p.isVisible('.modal .anat'));
     await p.click('.modal [data-action=anat-m] >> nth=0'); ok('Muskel zeigt Ursprung', await p.isVisible('.modal .anat-part')); await p.click('.modal [data-action=fav]'); await p.waitForTimeout(100); ok('bleibt offen', await p.isVisible('.modal .anat')); await shot(p, 'detail');
     await p.click('[data-action=close]'); await p.click('.lib-item[data-id=pullup]'); ok('andere Übung beginnt zu', !(await p.isVisible('.modal .anat'))); ok('keine Fehler (Detail)', !pe(a).length, pe(a).join()); await a.done();
@@ -133,7 +180,7 @@ const T = {
     await p.click('[data-tab=workout]'); await p.click('[data-action=start]'); await p.click('[data-action=set-done]'); await p.click('[data-action=rest-skip]'); await p.click('[data-action=alts]'); await shot(p, 'ersatz-training');
     ok('Kurzhanteln zuerst', await p.getAttribute('[data-action=swap-today] >> nth=0', 'data-id') === 'db_bench'); await p.click('[data-action=swap-today] >> nth=0');
     let i = (await items())[0]; ok('Nur heute getauscht, Rest der Sätze', i.exId === 'db_bench' && i.uid === 'a' && i.sets === 2 && i.swap.exId === 'bench_press' && i.swap.sets === 3, JSON.stringify(i)); ok('Training geht weiter', /statt Bankdrücken/.test(await p.innerText('.wo-ex')) && /1\s*\/ 2/.test(await p.innerText('.target'))); await shot(p, 'ersatz-aktiv');
-    await p.click('[data-action=set-done]'); await p.click('[data-tab=plan]'); ok('Im Plan markiert', /Nur heute statt/.test(await p.innerText('.day.today'))); await shot(p, 'ersatz-plan');
+    await p.click('[data-action=set-done]'); await p.click('[data-tab=plan]'); ok('Im Plan markiert', await L.bis(async () => /Nur heute statt/.test(await p.innerText('.day.today')))); await shot(p, 'ersatz-plan');
     await p.click('[data-tab=workout]'); await p.click('[data-action=rest-skip]'); await p.click('[data-action=swap-back]'); i = (await items())[0]; ok('Zurück', i.exId === 'bench_press' && i.sets === 3 && i.weight === 60 && i.note === 'Griff eng' && !i.swap, JSON.stringify(i));
     await p.click('[data-action=alts]'); await p.click('[data-action=swap-today] >> nth=1'); await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('fitnessapp.v1')); for (const d of Object.values(s.days)) for (const x of d.items) if (x.swap) x.swap.date = '2020-01-01'; localStorage.setItem('fitnessapp.v1', JSON.stringify(s)); });
     await p.reload(); await p.waitForTimeout(400); await p.click('[data-tab=plan]'); i = (await items())[0]; ok('Am nächsten Tag wieder wie geplant', i.exId === 'bench_press' && !i.swap);
@@ -144,6 +191,16 @@ const T = {
     const a = await L.open({ state: L.st() }), p = a.page; ok('Plan ohne Favoriten', !/FAVORITEN/i.test(await p.innerText('main')));
     await p.click('[data-tab=library]'); await shot(p, 'favoriten'); ok('Favoriten oben bei den Übungen, nicht doppelt', /^Favoriten · 2/i.test((await p.innerText('.lib-h >> nth=0')).trim()) && (await p.locator('.lib-item[data-id=pullup]').count()) === 1 && (await p.locator('.lib-item').first().getAttribute('data-id')) === 'pullup');
     await p.fill('#lib-q', 'rudern'); ok('Suche ohne Favoriten-Abschnitt', !/FAVORITEN ·|ALLE ANDEREN/i.test(await p.innerText('#lib-list'))); ok('keine Fehler (Favoriten)', !pe(a).length, pe(a).join()); await a.done();
+  },
+  async lieblingssport() { // Stern auch bei Sportarten
+    const a = await L.open({ state: L.st({ sports: [{ id: 's_rad', name: 'Einrad', muscles: ['quads'] }] }) }), p = a.page, favs = async () => (await S(p)).favSports.join(), star = id => `.fav-btn[data-action=fav-sport][data-id=${id}]`;
+    await p.click('[data-tab=library]'); await p.click('[data-g=sport]'); await p.locator(star('swim')).scrollIntoViewIfNeeded(); const y = await p.evaluate(() => scrollY);
+    await p.click(star('swim')); ok('Sport favorisiert, Liste bleibt stehen', await favs() === 'swim' && await p.innerText(star('swim')) === '★' && !(await p.isVisible('.modal')) && Math.abs(await p.evaluate(() => scrollY) - y) < 3); ok('Zahl nur für Sport', /· 1$/.test(await p.innerText('[data-m=fav]')));
+    await p.click(star('s_rad')); await p.evaluate(() => scrollTo(0, 0)); await p.click('[data-g=sport]'); ok('Lieblingssport oben, nicht doppelt', /^Favoriten · 2/i.test(await p.innerText('.lib-h >> nth=0')) && await p.getAttribute('.sport-item >> nth=0', 'data-id') === 's_rad' && await p.locator('.sport-item[data-id=swim]').count() === 1); await shot(p, 'sport-favoriten');
+    await p.click('[data-m=fav]'); ok('Nur Lieblingssport', await p.locator('.sport-item').count() === 2); await p.click('[data-g=""]'); await p.click('[data-g=""]'); ok('Unter Alle bei den Favoriten', /^Favoriten · 4/i.test(await p.innerText('.lib-h >> nth=0')) && await p.locator('.sport-item').count() === 2); await shot(p, 'favoriten-gemischt');
+    await p.click('[data-m=fav]'); ok('Filter zeigt Übungen und Sport', await p.locator('.lib-item:not(.sport-item)').count() === 2 && await p.locator('.sport-item').count() === 2); await p.click(star('swim')); ok('Stern wieder weg', await favs() === 's_rad' && await p.locator('.sport-item').count() === 1); await p.click('[data-m=fav]');
+    await p.click('[data-tab=plan]'); await p.click(`[data-action=add-ex][data-day=${L.tk}]`); await p.click('[data-action=add-sport]'); ok('Beim Eintragen zuerst', /Einrad\s*★/i.test(await p.innerText('[data-action=pick-sport] >> nth=0'))); await shot(p, 'sport-waehlen');
+    await p.click('[data-action=pick-sport] >> nth=0'); await p.click('[data-action=del-own-sport]'); ok('Gelöschte Sportart ist kein Favorit mehr', await favs() === ''); ok('keine Fehler (Lieblingssport)', !pe(a).length && await wide(p) <= 0, pe(a).join()); await a.done();
   },
   async schnell() {
     const a = await L.open({ state: L.st() }), p = a.page; await p.click('[data-tab=library]'); const zeile = p.locator('.lib-item[data-id=leg_curl]'); await zeile.scrollIntoViewIfNeeded();
@@ -161,8 +218,8 @@ const T = {
   },
   async tagleeren() {
     const st = L.st(); st.days[L.tk].warmup = ['dead_bug']; st.days[L.tk].sport = [{ uid: 'sp', id: 'boulder', min: 60, level: 2 }]; const a = await L.open({ state: st }), p = a.page, day = async () => (await S(p)).days[L.tk];
-    await p.click('[data-action=day-more]'); await shot(p, 'tag-mehr'); await p.click('[data-action=clear-day]'); let d = await day(); ok('Tag leer, Sport bleibt', !d.items.length && !d.warmup.length && d.title === 'Ruhetag' && d.sport.length === 1);
-    await p.click('.toast.undo button'); d = await day(); ok('Tag zurück', d.items.length === 3 && d.warmup.length === 1 && d.title === 'Ganzkörper');
+    await p.click('[data-action=day-more]'); await shot(p, 'tag-mehr'); await p.click('[data-action=clear-day]'); let d = await day(); ok('Tag leer, auch der Sport', !d.items.length && !d.warmup.length && d.title === 'Ruhetag' && !d.sport.length);
+    await p.click('.toast.undo button'); d = await day(); ok('Tag zurück', d.items.length === 3 && d.sport[0]?.uid === 'sp' && d.warmup.length === 1 && d.title === 'Ganzkörper');
     await p.click('[data-action=start]'); await p.click('[data-tab=plan]'); await p.click('[data-action=day-more]'); await p.click('[data-action=clear-day]'); await p.click('[data-tab=workout]'); ok('Laufendes Training endet nach Nachfrage', /Training/.test(p.dialogs?.at(-1)) && !(await p.locator('.wo-top').count())); await p.click('[data-tab=plan]'); await p.click('.toast.undo button'); await p.click('[data-action=day-more]'); await p.click('[data-action=copy-day]'); ok('Kopieren geht noch', (await p.locator('[data-action=copy-to]').count()) === 6); ok('keine Fehler (Tag leeren)', !pe(a).length, pe(a).join()); await a.done();
   },
   async android() {
@@ -178,4 +235,4 @@ const T = {
     const a = await L.open({ state: st, ctx: { viewport: { width: 320, height: 568 } } }), p = a.page; const w = []; for (const t of ['plan', 'library', 'balance', 'workout', 'chat']) { await p.click(`[data-tab=${t}]`); w.push(await wide(p)); } await p.click('[data-tab=balance]'); await p.click('[data-action=rev-on]'); w.push(await wide(p)); await p.click('[data-tab=plan]'); await p.locator('.day.today').scrollIntoViewIfNeeded(); await shot(p, 'schmal'); ok('320 px ohne Überbreite', w.every(x => x <= 0), w.join()); ok('keine Fehler (schmal)', !pe(a).length, pe(a).join()); await a.done();
   },
 };
-(async () => { if (SHOT) fs.mkdirSync(SHOT, { recursive: true }); const w = process.argv.slice(2); await Promise.all((w.length ? w : Object.keys(T)).map(k => T[k]().catch(e => { bad++; console.log('FAIL', k, e.message.slice(0, 500)); }))); console.log(bad ? bad + ' FEHLER' : 'ALLES OK'); process.exit(bad ? 1 : 0); })();
+(async () => { if (SHOT) fs.mkdirSync(SHOT, { recursive: true }); const w = process.argv.slice(2); await L.alle(T, w.length ? w : Object.keys(T), (k, e) => { bad++; console.log('FAIL', k, e.message.slice(0, 500)); }); console.log(bad ? bad + ' FEHLER' : 'ALLES OK'); process.exit(bad ? 1 : 0); })();
