@@ -1954,11 +1954,12 @@ function removeFromDay(dayKey, list, itemUid) {
 }
 function dayMoreModal(dayKey) {
   const day = store.weekDays()[dayKey], n = day.items.length;
+  const gone = [`${n} ${n === 1 ? 'Übung' : 'Übungen'}`, day.sport.length && 'Sport', day.warmup.length && 'Aufwärmen'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' und $1');
   openModal(`${DAYS.find(d => d.key === dayKey).name}: ${day.title}`, `<div class="btn-list"><button data-action="copy-day" data-day="${dayKey}">Auf einen anderen Tag kopieren<span class="chev" style="margin-left:auto">›</span></button>
     <button data-action="move-day" data-day="${dayKey}" data-n="${store.week()}">Auf einen anderen Tag verschieben<span class="chev" style="margin-left:auto">›</span></button>
     ${store.dayDate(dayKey) === today() ? `<button data-action="short" data-day="${dayKey}">Heute wenig Zeit<span class="x">nur das Wichtigste</span></button>` : ''}
-    <button class="danger" data-action="clear-day" data-day="${dayKey}">Tag leeren<span class="x">${n} ${n === 1 ? 'Übung' : 'Übungen'}${day.warmup.length ? ' und Aufwärmen' : ''}</span></button></div>
-    <p class="note">Beim Leeren bleiben ${day.sport.length ? 'der Sport an diesem Tag und ' : ''}deine bisher abgehakten Sätze.</p>`);
+    <button class="danger" data-action="clear-day" data-day="${dayKey}">Tag leeren<span class="x">${gone}</span></button></div>
+    <p class="note">Was du schon abgehakt hast, bleibt beim Leeren im Verlauf.</p>`);
 }
 // Ganzen Tag verschieben: Übungen, Sport und Aufwärmen. Belegte Tage tauschen, damit nichts verloren geht. n: Woche des Ziels
 function moveDayModal(dayKey, n) {
@@ -1980,15 +1981,15 @@ function moveDay(dayKey, toKey, n) {
     store.swapDays(from, to); stay();
   });
 }
-// Alle Übungen und das Aufwärmen eines Tages entfernen
+// Übungen, Sport und Aufwärmen eines Tages entfernen. Erledigtes bleibt in log und sportLog
 function clearDay(dayKey) {
   if (!store.week() && session?.day === dayKey) { if (!confirm('An diesem Tag läuft gerade ein Training. Beenden und den Tag leeren?')) return; endSession(); }
-  const start = store.weekStart(), { title, items, warmup } = store.weekDays()[dayKey], put = v => { update(() => Object.assign(store.weekDays(start)[dayKey], v)); const y = window.scrollY; render(); window.scrollTo(0, y); };
+  const start = store.weekStart(), { title, items, sport, warmup } = store.weekDays()[dayKey], put = v => { update(() => Object.assign(store.weekDays(start)[dayKey], v)); const y = window.scrollY; render(); window.scrollTo(0, y); };
   closeModal();
-  put({ title: 'Ruhetag', items: [], warmup: [] });
+  put({ title: 'Ruhetag', items: [], sport: [], warmup: [] });
   undoToast(`${DAYS.find(d => d.key === dayKey).name} geleert`, () => {
-    if (store.weekDays(start)[dayKey].items.length && !confirm('An dem Tag stehen schon neue Übungen. Durch die alten ersetzen?')) return;
-    put({ title, items, warmup });
+    if (store.hasPlan({ x: store.weekDays(start)[dayKey] }) && !confirm('An dem Tag steht schon etwas Neues. Durch das Alte ersetzen?')) return;
+    put({ title, items, sport, warmup });
   });
 }
 installSwipe($view, row => removeFromDay(row.dataset.day, row.dataset.swipe, row.dataset.uid));
