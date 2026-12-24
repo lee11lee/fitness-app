@@ -2236,8 +2236,11 @@ audio.applyAudioSession();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 
 // ---------------------------------------------------------------- Letzte Updates
+const BUGS = 'https://trello.com/b/6b2d96a645265e73339672e6'; // Link zum Trello-Board (nicht der Einladungslink: das Repo ist öffentlich, damit käme jeder ins Board)
 function newsModal() {
-  openModal('Letzte Updates', `${UPDATES.map(u => `<div class="news-item"><div class="lead">${esc(u.t)}</div><p>${esc(u.x)}</p><p class="muted small">${u.d} · v${u.v}</p></div>`).join('')}`);
+  openModal('Letzte Updates', `<div class="btn-row"><a class="btn" id="bug-new" href="${BUGS}" target="_blank" rel="noopener">Fehler melden</a></div>
+    <p class="muted small">Öffnet das Trello-Board. Schreib am besten Version ${APP_VERSION} dazu.</p>
+    ${UPDATES.map(u => `<div class="news-item"><div class="lead">${esc(u.t)}</div><p>${esc(u.x)}</p><p class="muted small">${u.d} · v${u.v}</p></div>`).join('')}`);
 }
 
 // ---------------------------------------------------------------- Version / Update
