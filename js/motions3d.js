@@ -98,17 +98,17 @@ M.deadlift = {
 };
 
 // Hip Thrust: oberer Rücken auf der Bankkante (Bank quer, Kante bei y = 380)
-const htTop = place([-90, 0, 0], HIP, [0, -90, 540]);
-const htBot = place([-58, 0, 0], HIP, [0, -100, 258]);
+const htTop = place([-83, 0, 0], HIP, [0, -90, 468]);
+const htBot = place([-45, 0, 0], HIP, [0, -28, 162]);
 const htLeg = { L: { t: [150, -470, 54], foot: [0, 0, 10], pole: [0.3, 0, 1] } };
 const htArm = (y, z) => ({ L: { t: [380, y, z], pole: [0.5, 0, -1] } });
 M.hip_thrust = {
   view: 70, el: 12, props: [{ k: 'barbell' }, { k: 'box', box: [[-600, 380, -14], [600, 700, 420]] }],
   keys: [
-    { d: 0.6, label: 'Unten: Schulterblätter an der Bankkante, Kinn zur Brust', pose: { root: htBot, neck: [25, 0, 0], arm: htArm(-166, 364), leg: htLeg } },
-    { d: 1.0, label: 'Hüfte hochdrücken, bis Oberkörper und Oberschenkel eine Linie bilden', pose: { root: htTop, neck: [25, 0, 0], arm: htArm(-90, 664), leg: htLeg } },
-    { d: 0.6, label: 'Oben: Gesäß fest anspannen, nicht ins Hohlkreuz', pose: { root: htTop, neck: [25, 0, 0], arm: htArm(-90, 664), leg: htLeg } },
-    { d: 1.2, label: 'Langsam ablassen', pose: { root: htBot, neck: [25, 0, 0], arm: htArm(-166, 364), leg: htLeg } },
+    { d: 0.6, label: 'Unten: Schulterblätter an der Bankkante, Kinn zur Brust', pose: { root: htBot, neck: [25, 0, 0], arm: htArm(-108, 262), leg: htLeg } },
+    { d: 1.0, label: 'Hüfte hochdrücken, bis Oberkörper und Oberschenkel eine Linie bilden', pose: { root: htTop, neck: [25, 0, 0], arm: htArm(-104, 592), leg: htLeg } },
+    { d: 0.6, label: 'Oben: Gesäß fest anspannen, nicht ins Hohlkreuz', pose: { root: htTop, neck: [25, 0, 0], arm: htArm(-104, 592), leg: htLeg } },
+    { d: 1.2, label: 'Langsam ablassen', pose: { root: htBot, neck: [25, 0, 0], arm: htArm(-108, 262), leg: htLeg } },
   ],
 };
 
