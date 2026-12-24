@@ -1,4 +1,4 @@
-// Trainingsziele, Supersätze, Dauer und das 8-Wochen-Programm
+// Trainingsziele, Dauer und das 8-Wochen-Programm
 const L = require('./lib.js'); let bad = 0; const ok = (n, c, x = '') => { console.log(`${c ? 'ok' : 'FEHLER'} ${n}${c ? '' : ' ' + x}`); if (!c) bad++; };
 const read = p => p.evaluate(() => JSON.parse(localStorage.getItem('fitnessapp.v1')));
 const pic = (p, n) => (process.env.SHOTS ? p.screenshot({ path: `${process.env.SHOTS}/${n}.png` }) : 0);
@@ -15,7 +15,6 @@ const T = {
     await p.click('[data-action=goal-info]'); await p.click('[data-goal=own]'); ok('Eigene Werte zurück', await L.bis(async () => { const x = await it(0), d = await day(); return x.sets === 5 && x.reps === '9' && x.weight === 60 && !d.goal; }));
     await goal('pow'); await p.click('[data-action=boom]'); ok('Explosive Variante', await L.bis(async () => (await day()).items.some(x => x.exId === 'surf_squat_jump')));
     await goal('hyp'); ok('Zurück zur normalen Übung', await L.bis(async () => (await day()).items.some(x => x.exId === 'back_squat') && !(await day()).items.some(x => x.exId === 'surf_squat_jump')));
-    await p.click('[data-action=ss-day]'); ok('Supersätze an', await L.bis(async () => (await day()).items.filter(x => x.ss).length === 2) && /Supersätze an/.test(await p.innerText('.goal-line'))); await pic(p, 'ziel-supersatz');
     await p.reload(); ok('Ziel bleibt nach Neustart', await p.getAttribute('.goals .on', 'data-goal') === 'hyp');
     await p.click('[data-action=start]'); await p.waitForSelector('.wo-ex'); ok('Aufwärmsatz im Training', /Aufwärmsatz/i.test(await p.innerText('.wo-ex')));
     await p.click('[data-action=warm-skip]'); ok('Ziel im Training', /Hypertrophie/.test(await p.innerText('.goal-hint'))); await pic(p, 'ziel-training');

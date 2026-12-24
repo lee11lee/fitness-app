@@ -335,7 +335,7 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .goals button + button { border-left: 0; } @media (max-width: 349px) { .goals { grid-template-columns: 1fr 1fr; } .goals button:nth-child(3) { border-left: 1px solid var(--hair-strong); } .goals button:nth-child(n+3) { border-top: 0; } } .goals button.off { opacity: .45; }
 .goals button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .goal-line { display: flex; align-items: center; gap: 6px; padding-top: 6px; font-size: 13.5px; color: var(--ink-dim); }
-.goal-line button { min-height: 36px; padding: 6px 10px; font: 600 13px/1 var(--semi); letter-spacing: 0; text-transform: none; } .goal-line button.on { border-color: var(--accent); color: var(--accent); }
+.goal-line button { min-height: 36px; padding: 6px 10px; font: 600 13px/1 var(--semi); letter-spacing: 0; text-transform: none; }
 .goal-ask { margin-top: 8px; padding: 9px 10px; border: 1px dashed var(--hair-strong); font-size: 14px; } .goal-ask .note { margin: 6px 0; }
 .goal-hint { margin: 8px 0; color: var(--ink-dim); } .goal-hint b, .other, .miss-txt { color: var(--accent); }
 .modal .goals { margin: 10px 0; }

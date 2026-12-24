@@ -1,5 +1,5 @@
 // Trainingsziele und die eine zentrale Reihenfolge-Logik. Aus Ziel und Position im Tag folgen Sätze, Wiederholungen, Pause und Aufwärmsätze.
-import { exById, partner, uid, lastTime, history } from './store.js';
+import { exById, partner, lastTime, history } from './store.js';
 import { repsUnit } from './format.js';
 import { groupsOf } from './exercises.js';
 import { traits, BASICS } from './traits.js';
@@ -13,7 +13,7 @@ export const GOALS = {
     text: 'Wenige schwere Wiederholungen mit langen Pausen machen dich bei den Grundübungen stärker. Beende den Satz, solange noch ein bis drei saubere Wiederholungen übrig wären.' },
   end: { name: 'Kraftausdauer', load: '30–60 % vom Maximum', reserve: 'leicht und zügig',
     proof: 'Dünn belegt: Die ACSM nennt 2026 zu wenig Daten für genaue Vorgaben. Die Werte hier sind Konvention.',
-    text: 'Viele Wiederholungen mit leichtem Gewicht und kurzen Pausen lassen dich länger durchhalten. Supersätze passen hier besonders gut.' },
+    text: 'Viele Wiederholungen mit leichtem Gewicht und kurzen Pausen lassen dich länger durchhalten. Nimm ein Gewicht, mit dem alle Wiederholungen sauber bleiben.' },
   pow: { name: 'Schnellkraft', load: '30–60 % vom Maximum', reserve: 'weit weg vom Limit',
     proof: 'Gut belegt: 30 bis 70 % und so schnell wie möglich, höchstens 24 Wiederholungen je Übung. Pausenlänge ist Konvention.',
     text: 'Beweg ein leichtes Gewicht so schnell und sauber wie möglich. Beende den Satz, sobald du langsamer wirst.' },
@@ -154,22 +154,3 @@ export function weightHints(day) {
     return Math.abs(to - from) < step ? null : { uid: it.uid, ex, from, to };
   }).filter(Boolean);
 }
-
-// ---------------------------------------------------------------- Supersätze
-const AUTO = 'auto_'; // so beginnen Paare, die die App gebildet hat
-export const hasAuto = items => items.some(it => it.ss?.startsWith(AUTO));
-// Ab der dritten Übung Drücken und Ziehen paaren. Gibt eine neue Liste zurück, die ersten zwei bleiben allein.
-export function pairUp(items) {
-  const out = items.slice(0, 2).map(it => ({ ...it })), rest = items.slice(2).map(it => ({ ...it }));
-  while (rest.length) {
-    const a = rest.shift(), ex = exById(a.exId), s = ex && !a.ss && !rehab(ex) && side(ex);
-    out.push(a);
-    if (!s) continue;
-    const fit = rest.filter(b => { const e = exById(b.exId), z = e && !b.ss && !rehab(e) && side(e); return z && z !== s && traits(e).multi === traits(ex).multi; });
-    const b = fit.find(b => exById(b.exId).pattern?.[0] === ex.pattern?.[0]) || fit[0];
-    if (!b) continue;
-    rest.splice(rest.indexOf(b), 1); a.ss = b.ss = AUTO + uid(); out.push(b);
-  }
-  return out;
-}
-export const unpair = items => items.map(it => (it.ss?.startsWith(AUTO) ? { ...it, ss: undefined } : it));

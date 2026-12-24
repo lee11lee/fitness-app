@@ -22,7 +22,7 @@ import { esc, decimal, repsUnit, dateDe, setTxt, weightTxt, FEEL } from './forma
 import { PLANS, planDays, planFor, startWeight } from './plans.js';
 import { sportOnly, sportWarm, suggestWarmup, warmAmount, warmGear, warmMinutes, warmSets } from './warmup.js';
 import { suggestion, effort } from './progress.js';
-import { GOALS, DEFAULT_GOAL, setGoal, canGoal, goalOk, goalValues, weightHints, explosiveSwaps, sortItems, pairUp, unpair, hasAuto } from './goals.js';
+import { GOALS, DEFAULT_GOAL, setGoal, canGoal, goalOk, goalValues, weightHints, explosiveSwaps, sortItems } from './goals.js';
 import { traits, equal, MOVES, BASICS, GRADE } from './traits.js';
 import { reviewHtml, shiftMonth } from './review.js';
 import * as planlink from './planlink.js';
@@ -225,15 +225,13 @@ function programModal() {
     <button class="danger" style="width:100%" data-action="prog-end">Programm beenden</button>
     <p class="note">Beim Beenden bleiben alle geplanten Wochen stehen, es kommen nur keine neuen dazu.</p>`);
 }
-// Trainingsziel eines Tages, geschätzte Dauer und Supersätze
+// Trainingsziel eines Tages und geschätzte Dauer
 const dayMinutes = day => minutes(day.items, {}) + (day.warmup.length ? warmMinutes(day.warmup.filter(exById).length) : 0);
 function goalBar(day, dayKey) {
   if (!day.items.length || !canGoal(day)) return '';
-  const on = hasAuto(day.items), pairs = on ? null : pairUp(day.items), saves = on ? minutes(unpair(day.items), {}) - minutes(day.items, {}) : hasAuto(pairs) ? minutes(day.items, {}) - minutes(pairs, {}) : 0;
   const hints = day.askW ? weightHints(day) : [], boom = day.goal === 'pow' ? explosiveSwaps(day) : [];
   return `<div class="goal-box"><div class="goals" role="group" aria-label="Trainingsziel">${Object.entries(GOALS).map(([g, x]) => `<button data-action="goal" data-day="${dayKey}" data-goal="${g}" class="${day.goal === g ? 'on' : goalOk(day, g) ? '' : 'off'}" aria-pressed="${day.goal === g}">${x.name}</button>`).join('')}</div>
     <div class="goal-line"><span class="grow">ca. ${dayMinutes(day)} Min${day.goal ? '' : ' · eigene Werte'}</span>
-      ${on || saves > 0 ? `<button class="${on ? 'on' : ''}" data-action="ss-day" data-day="${dayKey}" aria-pressed="${on}">${on ? `Supersätze an${saves > 0 ? ` (−${saves} Min)` : ''}` : `Supersätze (−${saves} Min)`}</button>` : ''}
       <button data-action="goal-info" data-day="${dayKey}" aria-label="Was bedeuten die Ziele?">i</button></div>
     ${hints.length ? `<div class="goal-ask"><b>Gewichte zum Ziel</b>${hints.map(h => `<div class="row small"><span class="grow">${esc(h.ex.name)}</span><span>${fmt(h.from)} → <b class="up">${fmt(h.to)} kg</b></span></div>`).join('')}
       <p class="note">Vorsichtig geschätzt aus deinem Verlauf oder dem Plangewicht. Fühlt es sich zu schwer an, nimm weniger.</p>
@@ -1767,7 +1765,6 @@ document.addEventListener('click', e => {
     case 'w-no': update(() => { store.weekDays()[d.day].askW = undefined; }); { const y = $scroll.scrollTop; render(); $scroll.scrollTo(0, y); } break;
     case 'w-take': changeDay(d.day, 'Gewichte übernommen', day => { for (const h of weightHints(day)) { day.items.find(it => it.uid === h.uid).weight = h.to; if (session && !store.week()) delete session.weights[h.uid]; } day.askW = undefined; }); break;
     case 'boom': changeDay(d.day, 'Explosive Varianten eingesetzt', day => { for (const b of explosiveSwaps(day)) { const it = day.items.find(x => x.uid === b.uid); it.plain = { exId: it.exId, weight: it.weight }; it.exId = b.to; it.weight = startWeight(exById(b.to)); } day.items = sortItems(day.items); }); break;
-    case 'ss-day': { const on = hasAuto(store.weekDays()[d.day].items); changeDay(d.day, on ? 'Supersätze aus' : 'Supersätze an', day => { day.items = on ? unpair(day.items) : pairUp(day.items); }); break; }
     case 'sort-day': closeModal(); changeDay(d.day, 'Nach den Regeln sortiert', day => { day.items = sortItems(day.items); }); break;
     case 'move-day': moveDayModal(d.day, +d.n); break;
     case 'move-to': moveDay(d.day, d.to, +d.n); break;

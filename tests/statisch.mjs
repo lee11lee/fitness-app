@@ -33,7 +33,6 @@ const warm = Object.fromEntries(['hyp', 'max', 'end', 'pow'].map(g => [g, daysOf
 ok('Aufwärmsätze aus Ziel und Position', warm.hyp === '2111000' && warm.max === '3111000' && warm.end === '1000000' && warm.pow === '3111000', JSON.stringify(warm));
 const long = gym.flatMap(p => daysOf(p)).filter(d => minutes(d.items, {}) > 60); ok('Kein Tag über 60 Minuten', !long.length, long.map(d => d.title).join());
 const maxDay = daysOf(PLANS[2], 'max'); ok('Maximalkraft: 3-5 nur bei schweren Grundübungen, Isolation 6-10', maxDay.flatMap(d => d.items).every(it => it.reps !== '3-5' || T(it).heavy) && maxDay[2].items.find(it => it.exId === 'db_curl').reps === '6-10');
-const pairs = G.pairUp(full[0].items); ok('Supersätze ab Position 3 aus Push und Pull', !pairs[0].ss && !pairs[1].ss && pairs[2].ss && pairs[2].ss === pairs[3].ss && G.side(exById(pairs[2].exId)) !== G.side(exById(pairs[3].exId)) && !G.hasAuto(G.unpair(pairs)));
 const sets = {}; for (const it of daysOf(PLANS[2]).flatMap(d => d.items)) { const s = G.side(exById(it.exId)); if (T(it).multi && s) sets[s] = (sets[s] || 0) + it.sets; } ok('Drücken zu Ziehen 1:1', sets.push === sets.pull, JSON.stringify(sets));
 const day = { goal: undefined, items: [{ uid: 'a', exId: 'back_squat', sets: 5, reps: '9', rest: 77, warm: 0, weight: 60 }] };
 G.setGoal(day, 'max'); const m = { ...day.items[0] }; G.setGoal(day, 'own');
