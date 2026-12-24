@@ -1,5 +1,6 @@
 // Womit lässt sich eine Übung ersetzen, wenn das Gerät fehlt oder besetzt ist?
 import { allExercises, exById, get } from './store.js';
+import { equal } from './traits.js';
 
 // Was eine Übung braucht: mehrere Möglichkeiten, jede eine Liste von Geräten (Namen wie unter „Über dich“, 'Maschine' gibt es nur im Studio).
 // Schlüssel ist die Geräteangabe der Übung. Neue Geräteangabe hier ergänzen (tests/statisch.mjs prüft das).
@@ -80,7 +81,7 @@ export function alternatives(id, skip = [], n = 5) {
     // Maschinen sind verschiedene Geräte: nur dieselbe Angabe zählt als dasselbe Gerät
     const left = !opts ? null : opts.filter(o => !o.some(g => g !== 'Maschine' && missing.has(g)));
     if (left && !left.length || (e.equipment === ex.equipment && !free)) return null;
-    return { ex: e, s: Math.max(score(ex, e) - (e.custom ? 0.2 : 0) - (e.groups?.includes('surf') && !surf ? 1.5 : 0), extra.includes(e.id) ? 3.5 - extra.indexOf(e.id) / 10 : 0), ok: !left || left.some(o => o.every(has)) };
-  }).filter(x => x && x.s >= 3).sort((a, b) => b.s - a.s);
+    return { ex: e, same: equal(ex, e), s: Math.max(score(ex, e) - (e.custom ? 0.2 : 0) - (e.groups?.includes('surf') && !surf ? 1.5 : 0), extra.includes(e.id) ? 3.5 - extra.indexOf(e.id) / 10 : 0), ok: !left || left.some(o => o.every(has)) };
+  }).filter(x => x && x.s >= 3).sort((a, b) => b.same - a.same || b.s - a.s); // Gleichwertiges zuerst
   return { fits: list.filter(x => x.ok).slice(0, n).map(x => x.ex), others: list.filter(x => !x.ok).slice(0, 3).map(x => x.ex) };
 }

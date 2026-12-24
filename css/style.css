@@ -328,6 +328,19 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .last-time button, .last-set button { flex: none; padding: 8px 10px; font-size: 14px; }
 .hist { border-top: 1px solid var(--hair); padding: 10px 0; } .hist .up { color: var(--accent); font-weight: 600; }
 .hist-sets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .hist-sets button { font: 500 14px/1 'Barlow', sans-serif; text-transform: none; padding: 9px 10px; }
+/* Trainingsziel und Programm */
+.goal-box { margin: 6px 0; }
+.goals { display: grid; grid-template-columns: repeat(4, 1fr); }
+.goals button { min-width: 0; min-height: 40px; padding: 4px 2px; font: 600 12.5px/1.1 var(--semi); letter-spacing: 0; text-transform: none; }
+.goals button + button { border-left: 0; } @media (max-width: 349px) { .goals { grid-template-columns: 1fr 1fr; } .goals button:nth-child(3) { border-left: 1px solid var(--hair-strong); } .goals button:nth-child(n+3) { border-top: 0; } } .goals button.off { opacity: .45; }
+.goals button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.goal-line { display: flex; align-items: center; gap: 6px; padding-top: 6px; font-size: 13.5px; color: var(--ink-dim); }
+.goal-line button { min-height: 36px; padding: 6px 10px; font: 600 13px/1 var(--semi); letter-spacing: 0; text-transform: none; } .goal-line button.on { border-color: var(--accent); color: var(--accent); }
+.goal-ask { margin-top: 8px; padding: 9px 10px; border: 1px dashed var(--hair-strong); font-size: 14px; } .goal-ask .note { margin: 6px 0; }
+.goal-hint { margin: 8px 0; color: var(--ink-dim); } .goal-hint b, .other, .miss-txt { color: var(--accent); }
+.modal .goals { margin: 10px 0; }
+.prog-row { display: flex; width: 100%; align-items: center; gap: 8px; margin-bottom: 8px; padding: 10px 12px; justify-content: flex-start; text-transform: none; letter-spacing: 0; font: 500 14px/1.2 'Barlow', sans-serif; color: var(--ink-dim); }
+.prog-row b { font: 600 15px/1.1 var(--cond); color: var(--ink); } .prog-row .chev { margin-left: auto; }
 /* Aufwärmen, Supersatz, Sortieren */
 .warm-row { display: flex; width: calc(100% - 38px); margin: 4px 0 4px 38px; justify-content: flex-start; padding: 8px 10px; border: 1px dashed var(--hair-strong); font: 500 13px/1.2 'Barlow', sans-serif; letter-spacing: 0; text-transform: none; color: var(--ink-dim); }
 .warm-row b { font: 600 15px/1.1 var(--cond); text-transform: uppercase; } .warm-row .chev { margin-left: auto; }

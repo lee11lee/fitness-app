@@ -25,6 +25,7 @@ function defaultState() {
     custom: [],            // eigene Übungen
     sports: [],            // eigene Sportarten { id, name, muscles }
     sportLog: [],          // erledigter Sport { date, uid, id, min, level }
+    program: null,         // laufendes Programm { name, start: Montag, weeks: 8, ease: sanfter Einstieg }, siehe Abschnitt Programm
     favs: [],              // Favoriten (Übungs-IDs)
     favSports: [],         // Lieblingssportarten (IDs aus js/sports.js oder sports)
     videos: {},            // exId -> eigener YouTube-Link
@@ -80,13 +81,19 @@ export const cleanSport = a => ({ uid: okId(a.uid) ? a.uid : uid(), id: a.id, mi
 const cleanSwap = w => (okId(w?.exId) && /^\d{4}-\d\d-\d\d$/.test(w.date) ? { date: w.date, n: w.n === undefined ? undefined : Math.round(num(w.n, 1, 1, 30)), exId: w.exId, ...cleanSets(w), note: str(w.note, 500), warm: Math.round(num(w.warm, 0, 0, 4)) } : undefined);
 // Wenig Zeit: so viele Sätze je Übung (uid) nur an diesem Datum, 0 = Übung fällt aus
 const cleanShort = x => (isObj(x?.sets) && /^\d{4}-\d\d-\d\d$/.test(x.date) ? { date: x.date, sets: Object.fromEntries(Object.entries(x.sets).filter(([k]) => okId(k)).map(([k, n]) => [k, Math.round(num(n, 0, 0, 30))])) } : undefined);
+// Trainingsziel eines Tages und die gemerkten Werte je Ziel (js/goals.js)
+const GOAL_KEYS = ['hyp', 'max', 'end', 'pow'];
+export const cleanGoal = g => (GOAL_KEYS.includes(g) ? g : undefined);
+const cleanVals = v => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([g, m]) => (g === 'own' || cleanGoal(g)) && isObj(m)).map(([g, m]) => [g, Object.fromEntries(Object.entries(m).filter(([id, x]) => okId(id) && isObj(x)).map(([id, x]) => [id, { ...cleanSets(x), warm: Math.round(num(x.warm, 0, 0, 4)), ease: x.ease ? 1 : undefined }]))])) : undefined);
+const cleanProgram = p => (isObj(p) && /^\d{4}-\d\d-\d\d$/.test(p.start) ? { name: str(p.name, 80) || 'Mein Plan', start: p.start, weeks: Math.round(num(p.weeks, 8, 8, 52)), ease: !!p.ease } : null);
 // Ein Tag im Wochenplan. warmup: Übungs-IDs zum Aufwärmen, warm: Aufwärmsätze, ss: gleicher Wert bei zwei Nachbarn = Supersatz
 export const cleanDay = d => ({
   title: str(d.title, 80) || 'Ruhetag',
   sport: list(d.sport).filter(a => okId(a?.id)).map(cleanSport),
   warmup: [...new Set(list(d.warmup).filter(okId))].slice(0, 12),
   short: cleanShort(d.short),
-  items: list(d.items).filter(it => okId(it?.exId)).map(it => ({ ...it, uid: okId(it.uid) ? it.uid : uid(), ...cleanSets(it), note: str(it.note, 500), warm: Math.round(num(it.warm, 0, 0, 4)), ss: okId(it.ss) ? it.ss : undefined, swap: cleanSwap(it.swap) })),
+  goal: cleanGoal(d.goal), vals: cleanVals(d.vals), askW: d.askW ? true : undefined,
+  items: list(d.items).filter(it => okId(it?.exId)).map(it => ({ ...it, uid: okId(it.uid) ? it.uid : uid(), ...cleanSets(it), note: str(it.note, 500), warm: Math.round(num(it.warm, 0, 0, 4)), ss: okId(it.ss) ? it.ss : undefined, swap: cleanSwap(it.swap), ease: it.ease ? 1 : undefined, plain: okId(it.plain?.exId) ? { exId: it.plain.exId, weight: num(it.plain.weight, 0, 0, 1000) } : undefined })),
 });
 // Seit v1.46.0 sind mehrere Angaben wählbar: alte Sammeltexte in einzelne Häkchen übersetzen
 const OLD_PROFILE = Object.assign(Object.create(null), {
@@ -104,7 +111,8 @@ function clean(s) {
   const days = obj(s.days);
   s.days = Object.fromEntries(DAYS.filter(d => isObj(days[d.key])).map(({ key }) => [key, cleanDay(days[key])]));
   const old = obj(s.undoPlan);
-  s.undoPlan = isObj(old.days) ? { label: str(old.label, 60), at: num(old.at, 0, 0, 1e14), of: isDate(old.of) ? old.of : '', days: Object.fromEntries(DAYS.map(({ key }) => [key, cleanDay(obj(old.days[key]))])) } : null;
+  s.undoPlan = isObj(old.days) ? { label: str(old.label, 60), at: num(old.at, 0, 0, 1e14), of: isDate(old.of) ? old.of : '', ...('program' in old && { program: cleanProgram(old.program) }), days: Object.fromEntries(DAYS.map(({ key }) => [key, cleanDay(obj(old.days[key]))])) } : null;
+  s.program = cleanProgram(s.program);
   s.folded = Object.fromEntries(Object.entries(obj(s.folded)).filter(([k, v]) => isDate(k) && isDate(String(v).replace('+', ''))));
   s.custom = list(s.custom).filter(ex => okId(ex?.id)).map(cleanExercise);
   s.sports = list(s.sports).filter(x => okId(x?.id)).map(x => ({ id: x.id, name: str(x.name, 60) || 'Sport', muscles: list(x.muscles).filter(m => Object.hasOwn(MUSCLES, m)) }));
@@ -155,7 +163,7 @@ function merge(s) {
 function adopt(s) {
   if (!s.custom.some(ex => MERGED[ex.id])) return s;
   const to = id => MERGED[id] || id;
-  for (const day of [...allWeeks(s), s.undoPlan?.days || {}].flatMap(Object.values)) { for (const it of day.items) it.exId = to(it.exId); day.warmup = day.warmup.map(to); }
+  for (const day of [...allWeeks(s), s.undoPlan?.days || {}].flatMap(Object.values)) { for (const it of day.items) { it.exId = to(it.exId); if (it.plain) it.plain.exId = to(it.plain.exId); } day.warmup = day.warmup.map(to); }
   for (const l of s.log) l.exId = to(l.exId);
   s.favs = [...new Set(s.favs.map(to))];
   for (const d in s.spoken) s.spoken[d] = [...new Set(s.spoken[d].map(to))];
@@ -219,9 +227,38 @@ export function rollWeek() {
   s.folded = Object.fromEntries(Object.entries(s.folded).filter(([k]) => k >= now));
   if (s.undoPlan && (s.undoPlan.of || '') < now) s.undoPlan = null;
   s.weekOf = now; view = 0;
+  if (programWeek(now)) continueProgram(now);
   save();
   return true;
 }
+// ---------------------------------------------------------------- Programm
+// Ein Plan läuft über mindestens 8 Wochen. Jede neue Woche entsteht montags aus der letzten geplanten: mit allen Änderungen und den zuletzt
+// benutzten Gewichten. Selbst geplante Wochen bleiben, wie sie sind. Nach Woche 8 läuft es weiter, bis man etwas anderes wählt.
+export const PROGRAM_WEEKS = 8, EASE_WEEKS = 2;
+export const programWeek = (start = weekStart()) => { const p = state.program; return p && start >= p.start ? Math.round((Date.parse(start) - Date.parse(p.start)) / (7 * 864e5)) + 1 : 0; };
+export const easyWeek = (start = weekStart()) => { const n = programWeek(start); return !!state.program?.ease && n > 0 && n <= EASE_WEEKS; };
+export function startProgram(name, ease = false, start = weekStart()) { update(s => { s.program = { name, start, weeks: PROGRAM_WEEKS, ease }; }); }
+export function endProgram() { update(s => { s.program = null; }); }
+// Füllt eine Woche ohne Übungen aus der letzten geplanten. Gibt zurück, ob etwas dazukam.
+export function continueProgram(start) {
+  const src = allPlanned().filter(w => w.of < start).at(-1), to = weekDays(start);
+  if (!src || Object.values(to).some(d => d.items.length)) return false;
+  const grow = !easyWeek(start), more = x => { if (grow && x.ease) { x.sets = Math.min(30, Number(x.sets) + 1); delete x.ease; } return x; };
+  for (const { key } of DAYS) {
+    const d = JSON.parse(JSON.stringify(src.days[key])), ids = {};
+    if (!d.items.length) continue;
+    const items = d.items.map(old => {
+      const it = more({ ...planned(old), uid: uid() }), used = state.log.findLast(l => l.uid === old.uid && l.exId === it.exId);
+      ids[old.uid] = it.uid;
+      return used && Number(used.weight) ? { ...it, weight: used.weight } : it;
+    });
+    const vals = d.vals && Object.fromEntries(Object.entries(d.vals).map(([g, m]) => [g, Object.fromEntries(Object.entries(m).filter(([id]) => ids[id]).map(([id, x]) => [ids[id], more(x)]))]));
+    Object.assign(to[key], { title: d.title, warmup: d.warmup, items, goal: d.goal, vals, askW: undefined, short: undefined });
+  }
+  return true;
+}
+// Alle Wochen mit Übungen, älteste zuerst
+const allPlanned = () => [...Object.entries(state.weeks).map(([of, days]) => ({ of, days })), { of: weekStart(0), days: state.days }].filter(w => Object.values(w.days).some(d => d.items.length)).sort((a, b) => (a.of < b.of ? -1 : 1));
 // Jüngste Woche mit Inhalt vor start: { of, days } oder null
 export function weekBefore(start = weekStart()) {
   const all = savedWeeks().map(of => ({ of, days: state.weeks[of] }));
@@ -231,8 +268,9 @@ export function weekBefore(start = weekStart()) {
 export function copyWeek(start = weekStart()) {
   const src = weekBefore(start);
   if (!src || hasPlan(weekDays(start))) return; // nie etwas Geplantes überschreiben
+  if (programWeek(start) && continueProgram(start)) return save(); // im Programm: ohne Sport, mit den letzten Gewichten
   const to = weekDays(start), copy = JSON.parse(JSON.stringify(src.days));
-  update(() => { for (const { key } of DAYS) { const d = copy[key]; to[key] = { title: d.title, warmup: d.warmup, sport: d.sport.map(a => ({ ...a, uid: uid() })), items: d.items.map(it => ({ ...planned(it), uid: uid() })) }; } });
+  update(() => { for (const { key } of DAYS) { const d = copy[key]; to[key] = { title: d.title, warmup: d.warmup, goal: d.goal, sport: d.sport.map(a => ({ ...a, uid: uid() })), items: d.items.map(it => ({ ...planned(it), uid: uid() })) }; } });
 }
 
 // Zwei Tage tauschen ihren ganzen Inhalt, auch über Wochen hinweg. Ist einer leer, ist das ein Verschieben. a, b: { start, key }
@@ -242,24 +280,28 @@ export function swapDays(a, b) {
 }
 
 // Ersetzt den Plan einer Woche (Startplan, Link, Coach, leeren). Sport bleibt stehen, der alte Plan lässt sich zurückholen.
-export function setPlan(days, label, start = weekStart()) {
+// program: undefined = laufendes Programm bleibt, null = endet, sonst { name, ease } = beginnt in dieser Woche
+export function setPlan(days, label, start = weekStart(), program) {
   const to = weekDays(start);
   update(s => {
-    if (Object.values(to).some(d => d.items.length)) s.undoPlan = { label, at: Date.now(), of: start, days: JSON.parse(JSON.stringify(to)) };
-    for (const { key } of DAYS) Object.assign(to[key], { title: 'Ruhetag', items: [], short: undefined }, days[key]);
+    if (Object.values(to).some(d => d.items.length)) s.undoPlan = { label, at: Date.now(), of: start, days: JSON.parse(JSON.stringify(to)), ...(program !== undefined && { program: s.program }) };
+    if (program !== undefined) s.program = program && { name: program.name, start, weeks: PROGRAM_WEEKS, ease: !!program.ease };
+    for (const { key } of DAYS) Object.assign(to[key], { title: 'Ruhetag', items: [], short: undefined, goal: undefined, vals: undefined, askW: undefined }, days[key]);
   });
 }
 export function undoPlan() {
   const to = weekDays(state.undoPlan.of || weekStart(0));
-  update(s => { for (const { key } of DAYS) { const { title, items, warmup } = s.undoPlan.days[key]; Object.assign(to[key], { title, items, warmup, short: undefined }); } s.undoPlan = null; });
+  update(s => { for (const { key } of DAYS) { const { title, items, warmup, goal, vals } = s.undoPlan.days[key]; Object.assign(to[key], { title, items, warmup, goal, vals, askW: undefined, short: undefined }); }
+    if ('program' in s.undoPlan) s.program = s.undoPlan.program; s.undoPlan = null; });
 }
 // Übung nur für heute ersetzen. Schon geschaffte Sätze zählen mit: Von der neuen kommt nur noch der Rest.
-export function swapToday(dayKey, itemUid, exId, weight) {
+// keep: Wiederholungen und Pause des Ziels für gleichwertigen Ersatz
+export function swapToday(dayKey, itemUid, exId, weight, keep) {
   const items = state.days[dayKey].items, i = items.findIndex(x => x.uid === itemUid), it = items[i];
   if (!it) return;
   const now = shortSets(dayKey), n = now?.[itemUid], done = dayProgress(dayKey).done[i];
   const left = Math.max(1, Number(it.sets) - done), { swap, uid: _, ss, ...plan } = it, neu = newItem(exId);
-  update(() => { Object.assign(it, neu, { uid: itemUid, sets: left, weight, warm: 0, swap: swap || { ...plan, date: trainDay(), n } }); if (n) now[itemUid] = Math.max(1, n - done); });
+  update(() => { Object.assign(it, neu, { uid: itemUid, sets: left, weight, warm: 0, ease: undefined, plain: undefined, ...keep, swap: swap || { ...plan, date: trainDay(), n } }); if (n) now[itemUid] = Math.max(1, n - done); });
 }
 // So steht die Übung wirklich im Plan, auch wenn sie heute getauscht ist
 export const planned = it => { if (!it.swap) return it; const { date, n, ...old } = it.swap; return { ...it, ...old, swap: undefined }; };
