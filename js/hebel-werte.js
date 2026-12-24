@@ -181,11 +181,11 @@ export const LEVERS = {
   achilles_iso: { b: B, list: calf(none) },
   achilles_slow_straight: { b: B, list: calf(none) },
   achilles_slow_bent: { b: B, list: calf(none) },
-  achilles_eccentric: { b: B, list: calf(none) },
+  achilles_eccentric: { b: B, down: true, list: calf(none) },
   tibialis_raise: { b: B, list: [{ j: 'ankle', m: 'shin', s: -1, f: c => [push(c.s.heel, c.body * G / 2)] }] },
   // Rumpf
   plank: { b: B, list: plank(c => c.L.el, c => c.L.ball) },
-  ab_wheel: { b: B, list: plank(c => c.bar, c => c.L.kn) },
+  ab_wheel: { b: B, drive: { j: 'shoulder', s: 1 }, list: plank(c => c.bar, c => c.L.kn) },
   side_plank: { b: B, list: [{ j: 'back', m: 'obliques', ax: 'y', s: 1, f: c => { const f = whole(c); return [push(c.L.el, share(f, c.L.el, c.L.an, 'x')), ...weigh(chest(c), c.body)]; } }] },
   hanging_leg_raise: { b: B, list: raise },
   hollow_hold: { b: B, list: raise },
@@ -247,4 +247,71 @@ export function compute(entry, i, J, sol, set) {
   }
   const K = I.clone().addScaledVector(pullDir, -v.dot(pullDir)), k = K.distanceTo(O);
   return { O, app, dir, foot, n, lever: foot.distanceTo(O), signed, torque, A, U, k, F: K, I, E: I.clone().addScaledVector(pullDir, clamp(U.distanceTo(A) * 0.9, 110, 260)), force: torque / (k / 1000), angle: ang, support: shown !== F || F.every(x => x.main) };
+}
+
+// ---- Widerstandskurve: Drehmoment über den Bewegungsweg statt über die Zeit ----
+// Weg = Drehung im Gelenk in Zugrichtung des Muskels, 0: Muskel lang, 1: Muskel kurz. Hin- und Rückweg liegen damit auf derselben Kurve.
+const BONES = { elbow: ['hum', 'fore'], shoulder: ['thorax', 'hum'], knee: ['femur', 'tibia'], hip: ['pelvis', 'femur'], ankle: ['tibia', 'foot'], back: ['pelvis', 'thorax'] };
+const turn = (a, b) => { // Drehung von Lage a nach b als Vektor (Achse × Winkel)
+  const [p, q] = [a, b].map(m => new T.Quaternion().setFromRotationMatrix(m)), r = q.multiply(p.invert()), s = r.w < 0 ? -1 : 1;
+  return V(r.x, r.y, r.z).multiplyScalar(2 * s);
+};
+function angles(entry, d, sols, res) {
+  const side = entry.side || 'L', M = (s, b) => s.M[/^(pelvis|thorax)$/.test(b) ? b : `${b}_${side}`], [up, low] = BONES[d.j], out = [0];
+  for (let q = 1; q < sols.length; q++) out.push(out[q - 1] + turn(M(sols[q - 1], low), M(sols[q], low)).sub(turn(M(sols[q - 1], up), M(sols[q], up))).dot(res ? res[q].n : X) * d.s * 180 / Math.PI);
+  return out;
+}
+// sols: Haltungen über eine Wiederholung. Ergebnis: tq (Drehmoment 0…1 an 41 Stellen), at(q): Stelle zu Zeitpunkt q, time(x): Zeitpunkt zur Stelle, peak in Nm.
+// hold: Es bewegt sich kaum etwas, dann läuft die Kurve über die Zeit
+export function resistance(entry, i, J, sols, set) {
+  const all = entry.list.map((_, k) => sols.map(s => compute(entry, k, J, s, set))), tor = all[i].map(c => c.torque), peak = Math.max(...tor, 0.001), N = sols.length - 1;
+  const ways = entry.drive ? all.map(() => angles(entry, entry.drive, sols)) : all.map((r, k) => angles(entry, entry.list[k], sols, r)), span = w => Math.max(...w) - Math.min(...w);
+  // Bewegt sich dieses Gelenk kaum (Rücken beim Kreuzheben), gibt das beweglichste der Übung den Weg vor
+  const w = span(ways[i]) > 15 ? ways[i] : ways.reduce((a, b) => (span(b) > span(a) ? b : a)), lo = Math.min(...w), hi = Math.max(...w), hold = hi - lo < 15;
+  if (hold) return { hold, peak, tq: Array.from({ length: 41 }, (_, k) => tor[Math.round(k / 40 * N)] / peak), at: q => q / N, time: x => x };
+  // Der Hinweg des Muskels: von der längsten zur kürzesten Stelle, notfalls über das Ende der Wiederholung hinweg. down: Rückweg, wenn nur der belastet ist
+  const from = entry.down ? w.reduce((a, v, q) => (v - lo < 1 && tor[q] > tor[a] ? q : a), w.lastIndexOf(lo)) : w.lastIndexOf(lo), step = entry.down ? N - 1 : 1, seq = []; let best = -1;
+  for (let k = 0; k <= N; k++) { const q = (from + k * step) % N, x = (w[q] - lo) / (hi - lo); if (x > best) { seq.push([x, q]); best = x; } if (x >= 0.9999) break; }
+  const pick = x => { const f0 = seq.findIndex(s => s[0] >= x - 1e-9), k = f0 < 0 ? seq.length - 1 : Math.max(1, f0), a = seq[k - 1], b = seq[k] || a, f = b[0] > a[0] ? clamp((x - a[0]) / (b[0] - a[0]), 0, 1) : 0; return [a[1], b[1], f]; };
+  return { hold, peak, at: q => clamp((w[q] - lo) / (hi - lo), 0, 1),
+    tq: Array.from({ length: 41 }, (_, k) => { const [a, b, f] = pick(k / 40); return (tor[a] * (1 - f) + tor[b] * f) / peak; }),
+    time: x => { const [a, b, f] = pick(x); const far = b - a; return ((a + (Math.abs(far) > N / 2 ? far - Math.sign(far) * N : far) * f + N) % N) / N; } };
+}
+
+// So lässt sich der Widerstand verschieben oder erleichtern
+const BAND = 'Ein Band wird schwerer, je weiter du es dehnst. Näher am Anker wird vor allem der Anfang leichter.', LUNGE = 'Ein kürzerer Schritt belastet mehr das Knie, ein längerer mehr die Hüfte.', ROW = 'Etwas weniger hoch ziehen nimmt die schwerste Stelle weg.';
+const SQUAT = 'Auf eine Box setzen nimmt den tiefen, schweren Teil weg. Bänder oder Ketten machen den Stand schwerer.', ROLL = 'Gerechnet mit runder Rolle, darum ist die Kurve gerade.', HEEL = 'Ohne Stufe fällt der schwerste Teil weg.', LEGS = 'Knie beugen verkürzt den Lastarm und macht es leichter.';
+const TIPS = {
+  db_curl: 'Auf der Scottbank wird der Anfang schwerer und das Ende leichter.', hammer_curl: 'Auf der Scottbank wird der Anfang schwerer und das Ende leichter.',
+  triceps_pushdown: 'Einen Schritt weiter weg vom Kabelturm wird das Ende schwerer.', oh_triceps: 'Die Höhe der Umlenkrolle verschiebt die schwerste Stelle.',
+  lateral_raise: 'Am Kabel mit der Rolle auf Handhöhe wird der Anfang schwerer und das Ende leichter.', ohp: 'Nur bis Kinnhöhe absenken nimmt die schwerste Stelle weg.', db_ohp: 'Hanteln unten nah an der Schulter halten verkürzt den Lastarm.',
+  reverse_fly: 'Mehr gebeugte Ellbogen machen es oben leichter. Am Kabel ist auch der Anfang schwer.', face_pull: 'Die Höhe der Umlenkrolle verschiebt die schwerste Stelle.', band_face_pull: BAND, band_pull_apart: 'Das Band breiter fassen macht es überall leichter.', surf_band_er: 'Das Band breiter fassen macht es überall leichter.',
+  bench_press: 'Ein Brett auf der Brust nimmt die schwerste Stelle weg. Bänder oder Ketten machen das Ende schwerer.', db_bench: 'Am Kabel bleibt auch oben Widerstand.', incline_db: 'Am Kabel bleibt auch oben Widerstand.', pushup: 'Hände erhöht macht es überall leichter. Ein Band über dem Rücken macht das Ende schwerer.', dips: 'Ein Band unter den Knien hilft am meisten unten, wo es am schwersten ist.', cable_fly: 'Die Lage der Umlenkrolle verschiebt die schwerste Stelle.',
+  pullup: 'Ein Band unter den Füßen hilft unten am meisten und oben am wenigsten.', chinup: 'Ein Band unter den Füßen hilft unten am meisten und oben am wenigsten.', lat_pulldown: 'Die Lage der Umlenkrolle verschiebt die schwerste Stelle.', band_pulldown: BAND,
+  bb_row: ROW, db_row: ROW, cable_row: 'Die Höhe der Umlenkrolle verschiebt die schwerste Stelle.', inverted_row: 'Aufrechter hängen macht es überall leichter.', band_row: BAND, seated_band_row: BAND, surf_band_pull: BAND,
+  back_squat: SQUAT, front_squat: SQUAT, goblet_squat: SQUAT, yoga_chair: 'Weniger tief sitzen macht es leichter.', wall_sit: 'Weniger tief sitzen macht es leichter.', leg_press: 'Füße höher auf der Platte belastet mehr die Hüfte und weniger das Knie.',
+  bulgarian: LUNGE, reverse_lunge: LUNGE, step_up: 'Eine niedrigere Stufe macht den Weg kürzer und leichter.', rdl: 'Stange nah am Bein halten verkürzt den Lastarm. Weniger tief gehen nimmt die schwerste Stelle weg.', deadlift: 'Stange auf Blöcke legen nimmt die schwerste Stelle weg.', single_leg_rdl: 'Weniger tief gehen nimmt die schwerste Stelle weg.', back_ext: 'Hände vor der Brust statt hinter dem Kopf macht es leichter.',
+  hip_thrust: 'Füße weiter weg belastet mehr den hinteren Oberschenkel.', glute_bridge: 'Füße weiter weg belastet mehr den hinteren Oberschenkel.', yoga_bridge: 'Füße weiter weg belastet mehr den hinteren Oberschenkel.',
+  leg_ext: `${ROLL} Der Quadrizeps ist kurz vor der Streckung schwächer, dort hilft ein kleiner Exzenterradius.`, leg_curl: `${ROLL} Der hintere Oberschenkel ist bei stark gebeugtem Knie schwächer, dort hilft ein kleiner Exzenterradius.`,
+  nordic_curl: 'Ein Band um die Brust hilft am meisten unten, wo es am schwersten ist.', copenhagen_plank: 'Das Knie statt den Fuß auflegen verkürzt den Lastarm.', calf_raise: HEEL, achilles_iso: 'Auf beiden Füßen ist es halb so schwer wie auf einem.', achilles_slow_straight: HEEL, achilles_slow_bent: HEEL, achilles_eccentric: 'Weniger tief absenken nimmt die schwerste Stelle weg.', tibialis_raise: 'Füße näher an die Wand macht es leichter.',
+  plank: 'Auf den Knien ist der Hebel kürzer und es wird leichter.', ab_wheel: 'Nur so weit rollen, wie der Rücken gerade bleibt. Eine Wand davor stoppt vor der schwersten Stelle.', side_plank: 'Auf den Knien ist der Hebel kürzer und es wird leichter.', hanging_leg_raise: LEGS, hollow_hold: LEGS, yoga_boat: LEGS, dead_bug: LEGS,
+};
+// Schwerer Bereich: Stellen rund um die Spitze mit mindestens 85 % des Höchstwerts
+export function heavy(tq) {
+  let a = tq.indexOf(Math.max(...tq)), b = a;
+  while (a && tq[a - 1] >= 0.85) a--; while (b < tq.length - 1 && tq[b + 1] >= 0.85) b++;
+  return [a, b];
+}
+// Kurve in Worten: Wo ist es schwer, wo leicht, und was heißt das für einen Exzenter?
+export function explain(key, { tq, hold }) {
+  const low = Math.min(...tq), last = tq.length - 1, [a, b] = heavy(tq), when = x => `, wenn der Muskel ${x} ist`;
+  let where, cam = '';
+  if (hold && low > 0.85) where = 'Halteübung: Der Widerstand bleibt gleich.';
+  else if (b - a > 0.7 * last) where = 'Fast überall gleich schwer.';
+  else {
+    const zone = [0.25, 0.42, 0.58, 0.75].filter(x => (a + b) / 2 / last > x).length;
+    where = `Am schwersten${[when('lang'), when('eher lang'), ' in der Mitte', when('eher kurz'), when('kurz')][zone]}. Am leichtesten${when(tq[0] < tq[last] ? 'lang' : 'kurz')}.`;
+    cam = 'Auf einer Maschine entlastet an der schweren Stelle ein Exzenter mit kleinem Radius.';
+  }
+  return { where, cam, tip: TIPS[key] || '' };
 }

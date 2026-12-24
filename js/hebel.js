@@ -1,6 +1,6 @@
 // Last- und Kraftarm im 3D-Modell: Anzeige. Gerechnet wird in hebel-werte.js.
 import * as T from './vendor/three.min.js';
-import { LEVERS, setup, compute, names } from './hebel-werte.js';
+import { LEVERS, setup, compute, names, resistance, heavy, explain } from './hebel-werte.js';
 
 const G = 9.81;
 const VS = 'varying vec3 n; varying vec3 v; void main(){ n=normalize(normalMatrix*normal); vec4 p=modelViewMatrix*vec4(position,1.); v=p.xyz; gl_Position=projectionMatrix*p; }';
@@ -46,30 +46,36 @@ const N = 60;
 
 const BEHIND = ['rearDelt', 'lats', 'spine', 'glutes', 'cuff'];
 
-// Einblenden in der Übungsansicht. opts: { kg, body } aus Plan und Profil. seek(t): Stelle der Bewegung anfahren.
+// Einblenden in der Übungsansicht. Im Mittelpunkt steht die Form der Widerstandskurve, denn Längen und Nm sind bei jedem Körper anders.
+// opts: { kg, body, nums } aus Plan, Profil und Einstellungen, nums: cm und Nm dazu. seek(t): Stelle der Bewegung anfahren.
 // look({ az, el }): Blickwinkel setzen, az fehlt, wenn die Hebel am besten von oben zu sehen sind
 export function mountLevers({ el, stage, sc, key, J, opts, seek, look }) {
   const entry = LEVERS[key], list = entry.list.map(d => ({ ...d, ...names(d) })), ov = makeOverlay(sc.scene), zoom = new T.PerspectiveCamera(9, 1, 10, 40000);
   const kg = entry.what ? opts.kg || entry.kg || 0 : 0, body = opts.body || 75;
   const sols = Array.from({ length: N + 1 }, (_, i) => sc.pose(Math.min(i / N, 0.9999)).sol), set = setup(entry, J, sols, kg, body);
-  let ji = 0, peak = 1, y = () => 0, on = false, left = false, said = '', nums = '', mean = null;
+  let ji = 0, peak = 1, res = null, y = () => 0, on = false, left = false, said = '', nums = '', mean = null;
   const layer = document.createElement('div'); layer.className = 'lv-layer'; layer.hidden = true;
   layer.innerHTML = '<div class="lv-lens"><span></span></div><div class="lv-tag lv-l"></div><div class="lv-tag lv-f"></div><div class="lv-pt">U</div><div class="lv-pt lv-a">A</div>';
   stage.append(layer);
   const [lens, tl, tf, pU, pA] = layer.children, panel = el.querySelector('.lever'), say = el.querySelector('.lv-say');
   panel.innerHTML = `${list.length > 1 ? `<div class="lv-joints">${list.map((d, i) => `<button data-j="${i}">${d.joint}</button>`).join('')}</div>` : ''}
+    <div class="lv-title"><b>Widerstandskurve</b><span></span></div>
     <div class="lv-plot"><svg aria-hidden="true"></svg><input type="range" min="0" max="1000" value="0" aria-label="Stelle der Bewegung"></div>
-    <div class="lv-cap"><span>Drehmoment über eine Wiederholung</span><span></span></div>
-    <div class="lv-nums"></div>`;
-  const svg = panel.querySelector('svg'), range = panel.querySelector('input'), cap = panel.querySelector('.lv-cap').lastChild, out = panel.querySelector('.lv-nums');
+    <div class="lv-cap"><span></span><span></span></div>
+    <div class="lv-nums"${opts.nums ? '' : ' hidden'}></div>
+    <p class="lv-where"></p><p class="lv-tip"></p>`;
+  const svg = panel.querySelector('svg'), range = panel.querySelector('input'), cap = panel.querySelector('.lv-cap').children, title = panel.querySelector('.lv-title span'), where = panel.querySelector('.lv-where'), tip = panel.querySelector('.lv-tip'), out = panel.querySelector('.lv-nums');
   const calc = sol => compute(entry, ji, J, sol, set);
   function plot() {
-    const all = sols.map(calc), tq = all.map(c => c.torque), w = svg.clientWidth || 300, h = 64; peak = Math.max(...tq, 1);
+    const all = sols.map(calc), w = svg.clientWidth || 300, h = 92; res = resistance(entry, ji, J, sols, set); peak = res.peak;
     mean = all.reduce((a, c) => a.add(c.O).add(c.foot).add(c.U), new T.Vector3()).multiplyScalar(1 / 3 / all.length);
-    y = v => h - 1 - v / peak * (h - 10);
-    const line = tq.map((v, i) => `${i ? 'L' : 'M'}${(i / N * w).toFixed(1)} ${y(v).toFixed(1)}`).join('');
-    svg.innerHTML = `<path class="fill" d="${line}L${w} ${h}L0 ${h}Z"/><path class="line" d="${line}"/><line y1="0" y2="${h}"/><circle r="5"/>`;
-    cap.textContent = `höchstens ${de(peak)} Nm`;
+    const tq = res.tq, M = tq.length - 1, px = i => (i / M * w).toFixed(1), path = (i0, i1) => tq.slice(i0, i1 + 1).map((v, i) => `${i ? 'L' : 'M'}${px(i0 + i)} ${y(v).toFixed(1)}`).join('');
+    y = v => h - 1 - v * (h - 10);
+    const [i0, i1] = heavy(tq); // hervorgehoben, nur wenn sich die Kurve überhaupt ändert
+    const zone = Math.min(...tq) < 0.85;
+    svg.innerHTML = `<path class="fill" d="${path(0, M)}L${w} ${h}L0 ${h}Z"/>${zone ? `<path class="hard" d="${path(i0, i1)}L${px(i1)} ${h}L${px(i0)} ${h}Z"/>` : ''}<path class="line" d="${path(0, M)}"/><line y1="0" y2="${h}"/><circle r="5"/>`;
+    title.textContent = opts.nums ? `höchstens ${de(peak)} Nm` : ''; cap[0].textContent = res.hold ? 'Anfang' : 'Muskel lang'; cap[1].textContent = res.hold ? 'Ende' : 'Muskel kurz';
+    const ex = explain(key, res); where.textContent = ex.where; tip.textContent = [ex.cam, ex.tip].filter(Boolean).join(' ');
     panel.querySelectorAll('[data-j]').forEach((b, i) => { b.classList.toggle('on', i === ji); b.setAttribute('aria-pressed', i === ji); });
     lens.firstChild.textContent = `Lupe: ${list[ji].joint.replace('Unterer ', '')}`;
   }
@@ -82,7 +88,7 @@ export function mountLevers({ el, stage, sc, key, J, opts, seek, look }) {
     look({ az: Math.hypot(n.x, n.y) > 0.4 ? Math.atan2(n.x, n.y) : null, el: Math.max(0.1, Math.min(0.95, Math.asin(n.z))) });
   }
   panel.addEventListener('click', e => { const b = e.target.closest('[data-j]'); if (b) { ji = +b.dataset.j; plot(); face(); } });
-  range.addEventListener('input', () => seek(Math.min(0.9999, range.value / 1000)));
+  range.addEventListener('input', () => seek(Math.min(0.9999, res.time(range.value / 1000))));
   const ro = new ResizeObserver(() => { if (on) plot(); }); ro.observe(panel);
   const at = (m, x, y1) => { m.style.transform = `translate(${x}px,${y1}px)`; }, v3 = new T.Vector3();
 
@@ -100,7 +106,7 @@ export function mountLevers({ el, stage, sc, key, J, opts, seek, look }) {
     R.setScissorTest(true); R.setScissor(x, up, size, size); R.setViewport(x, up, size, size); R.render(sc.scene, zoom); R.setScissorTest(false); R.setViewport(0, 0, W, H);
     lens.style.width = lens.style.height = size + 'px';
     // Beschriftung: nicht aus dem Bild, nicht unter die Lupe, nicht auf Ansatz oder Ursprung
-    tl.textContent = `Lastarm ${de(c.lever / 10)} cm`; tf.textContent = `Kraftarm ${de(c.k / 10, 1)} cm`; tf.hidden = !works;
+    tl.textContent = opts.nums ? `Lastarm ${de(c.lever / 10)} cm` : 'Lastarm'; tf.textContent = opts.nums ? `Kraftarm ${de(c.k / 10, 1)} cm` : 'Kraftarm'; tf.hidden = !works;
     const o = scr(c.O), f = scr(c.foot), u = scr(c.U), i = scr(c.A), n = Math.hypot(i[0] - u[0], i[1] - u[1]) || 1, a = [i[0] + (i[0] - u[0]) / n * 14, i[1] + (i[1] - u[1]) / n * 14];
     const taken = [u, a].map(p => [p[0] - 11, p[1] - 11, 22, 22]), hit = (b, l) => l.some(q => b[0] < q[0] + q[2] && q[0] < b[0] + b[2] && b[1] < q[1] + q[3] && q[1] < b[1] + b[3]);
     const put = (m, spots) => {
@@ -114,17 +120,23 @@ export function mountLevers({ el, stage, sc, key, J, opts, seek, look }) {
     put(tl, [24, -24, 48, -48, 72, -72, 96, -96].map(q => by(mid, q, tl.offsetWidth)));
     if (works) { const w = tf.offsetWidth / 2 + 14, sd = lx < 0 ? 1 : -1; put(tf, [[sd, -18], [sd, 18], [sd, -44], [sd, 44], [-sd, -44], [-sd, 44], [sd, -70], [sd, 70], [sd, -96], [sd, -122]].map(([q, dy]) => [o[0] + q * w, o[1] + dy])); }
     at(pU, ...u); at(pA, ...a);
-    const [ln0, dot] = svg.querySelectorAll('line, circle'), px = t * svg.clientWidth;
-    ln0.setAttribute('x1', px); ln0.setAttribute('x2', px); dot.setAttribute('cx', px); dot.setAttribute('cy', y(c.torque));
-    if (document.activeElement !== range || Math.abs(range.value / 1000 - t) > 0.002) range.value = t * 1000;
+    const [ln0, dot] = svg.querySelectorAll('line, circle'), q = t * N, x0 = res.at(Math.floor(q)), xt = x0 + (res.at(Math.min(N, Math.ceil(q))) - x0) * (q % 1), M = res.tq.length - 1, i0 = Math.floor(xt * M), v = res.tq[i0] + ((res.tq[i0 + 1] ?? res.tq[i0]) - res.tq[i0]) * (xt * M - i0), px = xt * svg.clientWidth;
+    ln0.setAttribute('x1', px); ln0.setAttribute('x2', px); dot.setAttribute('cx', px); dot.setAttribute('cy', y(v));
+    if (document.activeElement !== range || Math.abs(range.value / 1000 - xt) > 0.02) range.value = xt * 1000;
+    if (opts.nums) numbers(c, works);
+    const text = opts.nums ? numText(c, works, d) : 'Gelb: Lastarm, der Abstand der Last vom Gelenk. Blau: Kraftarm, der Abstand des Muskelzugs vom Gelenk. Je länger der Lastarm, desto schwerer. Deine genauen Maße weichen ab, die Form der Kurve bleibt ähnlich. U: Ursprung, A: Ansatz.';
+    if (text !== said) say.textContent = said = text;
+  }
+  function numbers(c, works) {
     const html = [['l', 'Lastarm', `${de(c.lever / 10)} cm`], ['f', 'Kraftarm', works ? `${de(c.k / 10, 1)} cm` : '–'], ['m', 'Drehmoment', `${de(c.torque)} Nm`]].map(([k, name, v]) => `<div><b>${v}</b><span><i class="lv-${k}"></i>${name}</span></div>`).join('');
     if (html !== nums) out.innerHTML = nums = html;
+  }
+  function numText(c, works, d) {
     const F = c.force / G, round = F < 100 ? Math.round(F / 5) * 5 : Math.round(F / 10) * 10;
     const load = [kg && `${de(kg, kg % 1 ? 1 : 0)} kg ${entry.what}`, entry.band && `einem angenommenen Bandzug von höchstens ${entry.band} kg`, entry.b && `${de(body)} kg Körpergewicht`].filter(Boolean).join(' und ');
-    const text = (works ? `${d.the} müsste hier mit rund ${de(round)} kg ziehen.` : 'Die Last zieht hier auf der anderen Seite am Gelenk vorbei, der Muskel hat gerade nichts zu halten.')
+    return (works ? `${d.the} müsste hier mit rund ${de(round)} kg ziehen.` : 'Die Last zieht hier auf der anderen Seite am Gelenk vorbei, der Muskel hat gerade nichts zu halten.')
       + (c.support ? ' Weiße Linie: Gegenkraft von Boden, Griff oder Wand.' : '')
       + ` Gerechnet mit ${load}, ohne Schwung und als würde der Muskel allein arbeiten. Kraftarme sind Näherungen. U: Ursprung, A: Ansatz.`;
-    if (text !== said) say.textContent = said = text;
   }
   function toggle(v) { on = v; layer.hidden = panel.hidden = say.hidden = !v; if (v) { plot(); face(); } else ov.draw(false); }
   return { render, toggle, dispose() { ro.disconnect(); ov.dispose(); } };
