@@ -674,12 +674,12 @@ function detailModal(id) {
       <div class="m3d-ctrl">
         <button data-m3d-play aria-label="Pause"></button>
         <button data-m3d-speed aria-label="Tempo ändern">½×</button>
-        ${leverFor(ex) ? '<button class="wide" data-m3d-lever aria-pressed="false" hidden>Hebel</button>' : ''}
         <span class="grow"></span>
+        <button data-m3d-full aria-label="Vollbild"></button>
         <button data-m3d-info aria-label="Farben und Bewegung erklären" aria-expanded="false">i</button>
       </div>
       </div>
-      ${leverFor(ex) ? '<div class="lever" hidden></div>' : ''}
+      ${leverFor(ex) ? '<div class="lever-bar" hidden><div class="lv-key"></div><button data-m3d-lever></button></div><div class="lever" hidden></div>' : ''}
     </div>` : ''}
     <div class="media-alt"${mo && view3d ? ' hidden' : ''}>
     ${clip ? `<div class="ex-imgs anim loop ex-clip" data-clip="${clip.v}" data-s="${clip.s}" data-e="${clip.e}"><span class="badge">Video</span>${imgTags(ex)}<div class="clip-slot"></div></div>
@@ -1576,7 +1576,7 @@ function settingsModal(sec) {
 
     <h3>3D-Modell</h3>
     <label class="toggle"><input type="checkbox" id="s-levers" ${s.settings.levers ? 'checked' : ''}> Hebel und Widerstandskurve anzeigen</label>
-    <p class="muted small">Bei Übungen mit klarem Hebel erscheint am 3D-Modell der Knopf „Hebel“. Er zeigt Lastarm, Kraftarm und die Widerstandskurve: wo die Übung schwer ist und wo leicht. Bei Dehnungen, Sprüngen und Übungen mit Schwung gibt es ihn nicht.</p>
+    <p class="muted small">Bei Übungen mit klarem Hebel zeigt das 3D-Modell Lastarm, Kraftarm und die Widerstandskurve: wo die Übung schwer ist und wo leicht. Unter dem Modell kannst du das jederzeit aus- und einblenden. Bei Dehnungen, Sprüngen und Übungen mit Schwung gibt es keine Hebel.</p>
     <label class="toggle"><input type="checkbox" id="s-levernums" ${s.settings.leverNums ? 'checked' : ''}> Dazu Längen und Nm anzeigen</label>
     <p class="muted small">Nur Richtwerte: Sie hängen von Körperbau und Gewicht ab und sind bei jedem anders.</p>
 
