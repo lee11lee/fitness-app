@@ -1,19 +1,20 @@
 // Übungen eines Tages am Griff (.grip) ziehen. onMove(Tag, von, nach) wird erst beim Loslassen gerufen.
 // Zeiger-Ereignisse statt HTML-Drag-and-drop, das es auf dem Handy nicht gibt.
 export function installSort(root, onMove) {
+  const scroller = document.getElementById('scroll') || document.scrollingElement; // der scrollende Bereich
   root.addEventListener('pointerdown', e => {
     const grip = e.target.closest?.('.grip');
     if (!grip || e.button) return;
     e.preventDefault();
     const row = grip.closest('.ex-row'), rows = [...row.parentElement.querySelectorAll('.ex-row[data-uid]')].filter(r => r.querySelector('.grip'));
-    const from = rows.indexOf(row), box = rows.map(r => { const b = r.getBoundingClientRect(); return { top: b.top + scrollY, h: b.height }; });
+    const from = rows.indexOf(row), box = rows.map(r => { const b = r.getBoundingClientRect(); return { top: b.top + scroller.scrollTop, h: b.height }; });
     const step = box[from].h + (parseFloat(getComputedStyle(row).marginTop) || 0); // Zeilenhöhe samt Abstand
-    const startY = e.clientY + scrollY;
+    const startY = e.clientY + scroller.scrollTop;
     let to = from, y = e.clientY, frame = 0;
     try { grip.setPointerCapture(e.pointerId); } catch { }
     row.classList.add('drag'); document.body.classList.add('sorting');
     const place = () => {
-      const dy = Math.min(box.at(-1).top + box.at(-1).h - box[from].top - box[from].h + 8, Math.max(box[0].top - box[from].top - 8, y + scrollY - startY));
+      const dy = Math.min(box.at(-1).top + box.at(-1).h - box[from].top - box[from].h + 8, Math.max(box[0].top - box[from].top - 8, y + scroller.scrollTop - startY));
       const mid = box[from].top + box[from].h / 2 + dy;
       // Ziel: so viele Nachbarn, wie die Mitte der gezogenen Zeile überquert hat
       to = from;
@@ -25,7 +26,7 @@ export function installSort(root, onMove) {
     // Eine Zeile nah am Rand soll nicht schon beim Anfassen losrollen.
     const loop = () => {
       const edge = 110, moved = y - e.clientY, v = y < edge && moved < -20 ? y - edge : y > innerHeight - edge && moved > 20 ? y - innerHeight + edge : 0;
-      if (v) { scrollBy(0, v / 8); place(); }
+      if (v) { scroller.scrollBy(0, v / 8); place(); }
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);

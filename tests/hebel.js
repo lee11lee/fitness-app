@@ -13,24 +13,32 @@ const L = require('./lib');
   const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('fitnessapp.v1')).settings);
   ok('Einstellung gespeichert', await L.bis(async () => (await saved()).levers === true));
   await open('back_squat');
+  ok('Kurve ohne Zahlen', await L.bis(async () => /Am schwersten, wenn der Muskel lang ist/.test(await p.textContent('.lv-where'))) && await p.isHidden('.lv-nums') && !/\d/.test(await p.textContent('.lever')) && await p.textContent('.lv-l') === 'Lastarm', await p.textContent('.lever'));
+  if (process.env.BILD) { await p.waitForTimeout(700); await p.locator('.m3d').screenshot({ path: process.env.BILD + '-kurve.png' }); }
+  await p.evaluate(() => { document.querySelector('[data-action=close]').click(); document.querySelector('[data-action=settings]').click(); });
+  await p.locator('#s-levernums').check(); await L.bis(async () => (await saved()).leverNums === true);
+  await open('back_squat');
   const nums = () => p.evaluate(() => [...document.querySelectorAll('.lv-nums b')].map(b => b.textContent).join(' '));
   ok('Hebel erscheinen', await L.bis(async () => /cm .* Nm/.test(await nums())), await nums());
   const seek = t => p.evaluate(t => { const r = document.querySelector('.lv-plot input'); r.value = t; r.dispatchEvent(new Event('input')); }, t);
-  await seek(620);
-  ok('Knie unten', await L.bis(async () => /^11 cm 3,2 cm 91 Nm$/.test(await nums())), await nums());
+  await seek(0);
+  ok('Knie unten', await L.bis(async () => /^15 cm 3,2 cm 126 Nm$/.test(await nums())), await nums());
   ok('Gewicht aus Plan und Profil', /100 kg auf der Stange und 80 kg/.test(await p.textContent('.lv-say')), await p.textContent('.lv-say'));
   await p.click('.lv-joints [data-j="1"]');
-  ok('Hüfte unten', await L.bis(async () => /^27 cm 3,2 cm 205 Nm$/.test(await nums())), await nums());
-  ok('nicht zu breit', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  ok('Hüfte unten', await L.bis(async () => /^23 cm 3,3 cm 173 Nm$/.test(await nums())), await nums());
+  ok('nicht zu breit', await p.evaluate(() => document.getElementById('scroll').scrollWidth <= innerWidth));
   if (process.env.BILD) await p.screenshot({ path: process.env.BILD + '-kniebeuge.png' });
   await p.click('[data-m3d-lever]');
   ok('Ausblenden wird gemerkt', await p.isHidden('.lever') && await p.isHidden('.lv-layer') && (await saved()).leversHidden === true);
   await open('lateral_raise');
   ok('bleibt ausgeblendet', await L.bis(() => p.isVisible('[data-m3d-lever]')) && await p.isHidden('.lever'));
-  await p.click('[data-m3d-lever]'); await seek(500);
+  await p.click('[data-m3d-lever]'); await seek(1000);
   ok('Seitheben oben', await L.bis(async () => /^57 cm 2,9 cm 3\d Nm$/.test(await nums())), await nums());
   if (process.env.BILD) { await p.screenshot({ path: process.env.BILD + '-seitheben.png' }); await open('db_curl'); await L.bis(async () => /cm/.test(await nums())); await seek(280); await p.waitForTimeout(700); await p.screenshot({ path: process.env.BILD + '-curl.png' }); await p.click('[data-m3d-info]'); await p.waitForTimeout(300); await p.screenshot({ path: process.env.BILD + '-info.png' }); }
-  await open('plank');
+  await open('pushup');
+  ok('Liegestütz mit Körpergewicht', await L.bis(async () => /mit 80 kg Körpergewicht/.test(await p.textContent('.lv-say')) && /cm .* Nm/.test(await nums())), await p.textContent('.lv-say'));
+  if (process.env.BILD) { await seek(0); await p.waitForTimeout(700); await p.screenshot({ path: process.env.BILD + '-liegestuetz.png' }); }
+  await open('yoga_tree');
   ok('Übung ohne Hebel hat keinen Knopf', await ready() && !await p.$('[data-m3d-lever]'));
   const e = a.errs.filter(e => (/^PE/.test(e) && !/Access is denied/.test(e)) || /Shader|Hebel/.test(e)); ok('keine Fehler', !e.length, e.join());
   await a.done(); console.log(bad ? `${bad} FEHLER` : 'ALLES OK'); process.exit(bad ? 1 : 0);

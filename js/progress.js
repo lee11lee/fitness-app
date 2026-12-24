@@ -23,7 +23,9 @@ export function effort(sets) {
 }
 // Letztes Mal in allen Sätzen das obere Ziel geschafft? Dann { weight } oder { reps } fürs nächste Mal, sonst null.
 // War es hart, bleibt alles gleich. War es leicht, reicht bei Gewichten schon das untere Ziel, und der Sprung darf doppelt so groß sein.
-export function suggestion(it) {
+// goal 'pow': Schnellkraft bleibt leicht, da zählt das Tempo und nicht mehr Gewicht.
+export function suggestion(it, goal) {
+  if (goal === 'pow') return null;
   const ex = exById(it.exId), last = lastTime(it.exId), m = /(\d+)(?:\s*[-–]\s*(\d+))?/.exec(it.reps);
   if (!ex || !last || !m || ex.stretch || groupsOf(ex).includes('mobility') || Date.now() - dateOf(last.date) > 35 * DAY) return null;
   const unit = repsUnit(it.reps), top = Number(m[2] || m[1]), felt = effort(last.sets);

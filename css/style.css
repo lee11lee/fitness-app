@@ -29,11 +29,13 @@ html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4
 html { min-height: calc(100lvh + 1px); }
 /* iOS 26/27 legt in Home-Screen-Apps eine Unschärfe unter die Statusleiste, außer ganz oben liegt ein
    festes (position: fixed), deckendes, volle Breite einnehmendes Element ohne backdrop-filter. Deshalb ist
-   die Kopfzeile fixiert und der Inhalt mit --hdr-h (per JS gemessen) nach unten versetzt. Das Dokument
-   scrollt normal, so nutzt die App die volle Bildschirmhöhe (100dvh ist in iOS-Web-Apps zu kurz). */
-body { padding-top: var(--hdr-h, calc(64px + var(--safe-t))); padding-bottom: calc(64px + var(--safe-b)); }
+   die Kopfzeile fixiert und der Inhalt beginnt bei --hdr-h (per JS gemessen).
+   Gescrollt wird nur #scroll, nie das Dokument: iOS verliert beim Scrollen des Dokuments manchmal fixierte
+   Leisten, dann wandern Kopfzeile und Reiter mit dem Inhalt mit. #scroll reicht hinter die Reiter bis zur
+   Bildschirmkante; --short ist das Stück, um das iOS (oder eine Browserleiste) den Bereich verkürzt. */
+#scroll { position: absolute; top: var(--hdr-h, calc(64px + var(--safe-t))); left: 0; right: 0; height: calc(100lvh - var(--hdr-h, calc(64px + var(--safe-t)))); overflow: hidden auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scroll-padding-bottom: calc(var(--nav-h, 42px) + var(--short)); }
 /* Farben: Graphit & Messing (dunkelgrauer Grund, warme Schrift, ein Akzent). */
-:root { --pad-x: max(16px, calc((100% - 728px) / 2)); --gap-b: 0px; }
+:root { --pad-x: max(16px, calc((100% - 728px) / 2)); --gap-b: 0px; --short: calc(100lvh - 100dvh); }
 /* iOS 27 (Home-Bildschirm-App, black-translucent): Der Layout-Bereich ist um die Statusleisten-Höhe
    zu kurz (innerHeight 793 statt 852), gezeichnet wird aber ab Bildschirmoberkante. Fixierte Elemente
    unten (bottom: 0) enden deshalb 59 pt zu früh. 100lvh ist die echte Höhe, 100dvh die gemeldete. */
@@ -56,7 +58,7 @@ header.top .gear.refresh.has-update { color: var(--accent); border-color: var(--
 header.top .gear.refresh.has-update::after { content: ""; position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; background: var(--accent); }
 header.top .gear.refresh.spin svg { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-main { width: 100%; padding: 12px var(--pad-x) 24px; }
+main { width: 100%; padding: 12px var(--pad-x) calc(88px + var(--safe-b) + var(--short)); }
 
 /* Tab-Leiste: nur Text, aktiver Tab mit Akzentstrich oben */
 nav.tabs { position: fixed; left: 0; right: 0; bottom: calc(0px - var(--gap-b)); z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg); border-top: 1px solid var(--hair); padding-bottom: var(--safe-b); }
@@ -171,7 +173,7 @@ details[open] > summary::after { content: " –"; }
 .week-bar { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h, 42px) - var(--gap-b) - 8px); padding-bottom: 8px; /* ragt unter die Tabs, sonst blitzt Text durch */ z-index: 19; display: grid; grid-template-columns: 56px 1fr 56px; background: var(--bg); border-top: 1px solid var(--hair); }
 .week-bar button { border: 0; justify-content: center; align-items: center; gap: 8px; height: 38px; padding: 0; } .week-bar button:not(.now) { font-size: 22px; color: var(--accent); } .week-bar button:disabled { opacity: .25; }
 .week-bar b { font: 600 15px/1 var(--cond); } .week-bar span { font: 500 12.5px/1 var(--semi); letter-spacing: 0; text-transform: none; color: var(--ink-dim); }
-main:has(> .week-bar) { padding-bottom: 64px; }
+main:has(> .week-bar) { padding-bottom: calc(128px + var(--safe-b) + var(--short)); }
 .btn-list .dt { font: 500 13px/1.2 'Barlow', sans-serif; letter-spacing: 0; color: var(--ink-dim); min-width: 38px; }
 .dname small { display: block; margin-top: 3px; font: 500 10.5px/1 var(--semi); letter-spacing: 0; color: var(--ink-dim); }
 .week-head { display: flex; align-items: center; justify-content: space-between; min-height: 30px; } .week-head .section-label { margin: 0; }
@@ -221,8 +223,9 @@ main:has(> .week-bar) { padding-bottom: 64px; }
 /* Auf dem Handy ist das Fenster eine normale Seite im Dokument (kein fixiertes Scroll-Fenster):
    iOS 27 trifft in fixierten Scroll-Fenstern Eingabefelder und Auswahllisten oft nicht. */
 @media (max-width: 799px) {
-  body.modal-open { padding-top: 0; padding-bottom: 0; }
-  body.modal-open > header.top, body.modal-open > main, body.modal-open.tab-chat > main, body.modal-open > nav.tabs, body.modal-open > #speak-stop { display: none; }
+  body.modal-open #scroll { top: 0; height: 100lvh; scroll-padding-bottom: 0; }
+  body.modal-open::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--bg); z-index: 40; } /* gegen die Unschärfe, siehe oben */
+  body.modal-open > header.top, body.modal-open main, body.modal-open.tab-chat main, body.modal-open > nav.tabs, body.modal-open > #speak-stop { display: none; }
   body.modal-open .modal-bg { position: static; display: block; min-height: 100lvh; }
   body.modal-open .modal { height: auto; overflow: visible; margin: 0 auto; }
 }
@@ -325,6 +328,19 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .last-time button, .last-set button { flex: none; padding: 8px 10px; font-size: 14px; }
 .hist { border-top: 1px solid var(--hair); padding: 10px 0; } .hist .up { color: var(--accent); font-weight: 600; }
 .hist-sets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .hist-sets button { font: 500 14px/1 'Barlow', sans-serif; text-transform: none; padding: 9px 10px; }
+/* Trainingsziel und Programm */
+.goal-box { margin: 6px 0; }
+.goals { display: grid; grid-template-columns: repeat(4, 1fr); }
+.goals button { min-width: 0; min-height: 40px; padding: 4px 2px; font: 600 12.5px/1.1 var(--semi); letter-spacing: 0; text-transform: none; }
+.goals button + button { border-left: 0; } @media (max-width: 349px) { .goals { grid-template-columns: 1fr 1fr; } .goals button:nth-child(3) { border-left: 1px solid var(--hair-strong); } .goals button:nth-child(n+3) { border-top: 0; } } .goals button.off { opacity: .45; }
+.goals button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.goal-line { display: flex; align-items: center; gap: 6px; padding-top: 6px; font-size: 13.5px; color: var(--ink-dim); }
+.goal-line button { min-height: 36px; padding: 6px 10px; font: 600 13px/1 var(--semi); letter-spacing: 0; text-transform: none; }
+.goal-ask { margin-top: 8px; padding: 9px 10px; border: 1px dashed var(--hair-strong); font-size: 14px; } .goal-ask .note { margin: 6px 0; }
+.goal-hint { margin: 8px 0; color: var(--ink-dim); } .goal-hint b, .other, .miss-txt { color: var(--accent); }
+.modal .goals { margin: 10px 0; }
+.prog-row { display: flex; width: 100%; align-items: center; gap: 8px; margin-bottom: 8px; padding: 10px 12px; justify-content: flex-start; text-transform: none; letter-spacing: 0; font: 500 14px/1.2 'Barlow', sans-serif; color: var(--ink-dim); }
+.prog-row b { font: 600 15px/1.1 var(--cond); color: var(--ink); } .prog-row .chev { margin-left: auto; }
 /* Aufwärmen, Supersatz, Sortieren */
 .warm-row { display: flex; width: calc(100% - 38px); margin: 4px 0 4px 38px; justify-content: flex-start; padding: 8px 10px; border: 1px dashed var(--hair-strong); font: 500 13px/1.2 'Barlow', sans-serif; letter-spacing: 0; text-transform: none; color: var(--ink-dim); }
 .warm-row b { font: 600 15px/1.1 var(--cond); text-transform: uppercase; } .warm-row .chev { margin-left: auto; }
@@ -389,11 +405,9 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .msg.a p { margin: 0 0 8px; } .msg.a p:last-child { margin: 0; }
 .msg.a ul { margin: 4px 0 8px; padding-left: 20px; }
 /* Coach: Eingabefeld klebt immer direkt auf der Tab-Leiste, auch bei kurzem Chat; darunter scheint nichts durch. */
-body.tab-chat { padding-bottom: var(--nav-h, calc(42px + var(--safe-b))); }
-body.tab-chat.modal-open { padding-bottom: 0; }
-body.tab-chat main { display: flex; flex-direction: column; min-height: calc(100lvh + 1px - var(--hdr-h, 64px) - var(--nav-h, 42px)); padding-bottom: 0; }
+body.tab-chat main { display: flex; flex-direction: column; min-height: 100%; padding-bottom: calc(var(--nav-h, calc(42px + var(--safe-b))) + var(--short)); }
 .chat-clear { align-self: center; }
-.chat-input { position: sticky; bottom: calc(var(--nav-h, calc(42px + var(--safe-b))) - 1px); z-index: 10; display: flex; gap: 0; padding: 10px 0; margin-top: auto; background: var(--bg); }
+.chat-input { position: sticky; bottom: calc(var(--nav-h, calc(42px + var(--safe-b))) + var(--short) - 1px); z-index: 10; display: flex; gap: 0; padding: 10px 0; margin-top: auto; background: var(--bg); }
 .chat-input::before { content: ""; position: absolute; left: 0; right: 0; top: -14px; height: 14px; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
 .chat { padding-bottom: 10px; }
 .chat-input textarea { min-height: 46px; max-height: 140px; border-right: 0; resize: none; }
@@ -491,8 +505,10 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: calc(100
 .lv-lens { position: absolute; right: 7px; bottom: 58px; border: 1px solid rgba(236, 231, 220, .5); } .lv-lens.left { right: auto; left: 7px; } .lv-lens span { position: absolute; left: 0; right: 0; bottom: 100%; padding-bottom: 3px; font: 500 12px/1 'Barlow', sans-serif; text-align: center; color: #ece7dc; }
 .lever { padding: 12px; border-top: 1px solid var(--hair); }
 .lv-joints { display: flex; margin-bottom: 12px; } .lv-joints button { flex: 1; min-height: 44px; } .lv-joints button + button { border-left: 0; } .lv-joints button.on { color: var(--on-accent); border-color: var(--accent); background: var(--accent); }
-.lv-plot { position: relative; height: 64px; } .lv-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; } .lv-plot input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; } .lv-plot:focus-within { outline: 1px solid var(--hair-strong); outline-offset: 4px; }
-.lv-plot .fill { fill: #ff4f6d; opacity: .22; } .lv-plot .line { fill: none; stroke: #ff4f6d; stroke-width: 2; } .lv-plot line { stroke: var(--ink); } .lv-plot circle { fill: var(--ink); }
+.lv-title { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; } .lv-title b { font: 600 17px/1.2 var(--semi); } .lv-title span { font-size: 13px; color: var(--muted); }
+.lv-where { margin: 12px 0 0; font-weight: 600; } .lv-tip { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+.lv-plot { position: relative; height: 92px; } .lv-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; } .lv-plot input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; } .lv-plot:focus-within { outline: 1px solid var(--hair-strong); outline-offset: 4px; }
+.lv-plot .fill { fill: #ff4f6d; opacity: .22; } .lv-plot .hard { fill: #ff4f6d; opacity: .45; } .lv-plot .line { fill: none; stroke: #ff4f6d; stroke-width: 2; } .lv-plot line { stroke: var(--ink); } .lv-plot circle { fill: var(--ink); }
 .lv-cap { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: 13px; color: var(--muted); }
-.lv-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; } .lv-nums b { display: block; font: 600 24px/1.1 var(--semi); font-variant-numeric: tabular-nums; } .lv-nums span { font-size: 13px; } .lv-nums i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; }
+.lv-nums:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; } .lv-nums b { display: block; font: 600 24px/1.1 var(--semi); font-variant-numeric: tabular-nums; } .lv-nums span { font-size: 13px; } .lv-nums i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; }
 .lv-say { margin: 8px 0 0; font: 500 13px/1.35 'Barlow', sans-serif; }

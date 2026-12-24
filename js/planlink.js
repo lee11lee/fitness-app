@@ -24,7 +24,7 @@ export async function planUrl(personal) {
   for (const { key } of DAYS) {
     const d = weekDays()[key];
     if (!d.items.length) continue;
-    days[key] = { t: d.title, w: d.warmup, i: d.items.map(planned).map(it => { used.add(it.exId); return { x: it.exId, s: it.sets, r: it.reps, p: it.rest, a: it.warm || undefined, g: it.ss, ...(personal && { k: it.weight, n: it.note || undefined }) }; }) };
+    days[key] = { t: d.title, z: d.goal, w: d.warmup, i: d.items.map(planned).map(it => { used.add(it.exId); return { x: it.exId, s: it.sets, r: it.reps, p: it.rest, a: it.warm || undefined, g: it.ss, ...(personal && { k: it.weight, n: it.note || undefined }) }; }) };
     d.warmup.forEach(id => used.add(id));
   }
   // Eigene Übungen reisen mit, sonst fehlten sie beim Empfänger
@@ -51,8 +51,8 @@ export async function readPlan(code) {
     const src = data.d?.[key], items = (Array.isArray(src?.i) ? src.i : []).slice(0, 40);
     const known = items.filter(it => find(it?.x));
     missing += items.length - known.length;
-    const day = cleanDay({ title: src?.t, warmup: src?.w, items: known.map(it => ({ uid: uid(), exId: it.x, sets: it.s, reps: it.r, rest: it.p, warm: it.a, ss: it.g, weight: it.k ?? startWeight(find(it.x)), note: it.n })) });
-    days[key] = { title: day.items.length ? day.title : 'Ruhetag', items: day.items, warmup: day.warmup.filter(find) };
+    const day = cleanDay({ title: src?.t, goal: src?.z, warmup: src?.w, items: known.map(it => ({ uid: uid(), exId: it.x, sets: it.s, reps: it.r, rest: it.p, warm: it.a, ss: it.g, weight: it.k ?? startWeight(find(it.x)), note: it.n })) });
+    days[key] = { title: day.items.length ? day.title : 'Ruhetag', items: day.items, goal: day.items.length ? day.goal : undefined, warmup: day.warmup.filter(find) };
   }
   if (!Object.values(days).some(d => d.items.length)) throw new Error('leer');
   return { days, custom, missing };

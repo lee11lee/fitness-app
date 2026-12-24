@@ -14,13 +14,30 @@ const missing = js.filter(f => !core.includes('js/' + f)), gone = core.filter(f 
 ok('Offline-Liste vollständig', !missing.length && !gone.length, `fehlt: ${missing} / gibt es nicht: ${gone}`);
 const { exById, allExercises } = await import('../js/store.js'), { MUSCLES } = await import('../js/exercises.js'), { safetyFor } = await import('../js/safety.js');
 const { PLANS } = await import('../js/plans.js'), { SPORTS } = await import('../js/sports.js'), { warmAmount, POOL, SPORT_WARM } = await import('../js/warmup.js');
-const refs = [...PLANS.flatMap(p => Object.values(p.days).flatMap(d => d[1].map(x => x[0]))), ...SPORTS.flatMap(s => s.help), ...POOL.map(p => p.id)];
+const refs = [...PLANS.flatMap(p => Object.values(p.days).flatMap(d => d[1].map(x => [].concat(x)[0]))), ...SPORTS.flatMap(s => s.help), ...POOL.map(p => p.id)];
 ok('Übungen in Startplänen, Sport und Aufwärmen', refs.every(exById), refs.filter(id => !exById(id)).join());
-// Lees Regel: jeder Ganzkörpertag mit allen sechs Mustern, Schweres zuerst und mit Aufwärmsatz
-const BIG = ['squat', 'hinge', 'hpush', 'vpush', 'hpull', 'vpull'], pat = x => exById(x[0])?.pattern;
-const full = PLANS.flatMap(p => Object.values(p.days)).filter(d => /^Ganzkörper/.test(d[0]));
-const badFull = full.filter(([, l]) => BIG.some(b => !l.some(x => pat(x) === b)) || !['squat', 'hinge'].includes(pat(l[0])) || !['squat', 'hinge'].includes(pat(l[1])) || l.slice(0, 6).some(x => !BIG.includes(pat(x))) || l.slice(0, 4).some(x => !x[4]));
-ok('Ganzkörpertage: sechs Muster, Schweres zuerst, Aufwärmsatz', full.length === 5 && !badFull.length, badFull.map(d => d[0]).join());
+// Lees Regeln für Startpläne: sechs Grundmuster je Ganzkörpertag, beide Beinmuster je Unterkörpertag, Reihenfolge aus einer Logik
+const { planDays } = await import('../js/plans.js'), G = await import('../js/goals.js'), { inTable, traits, equal, BASICS } = await import('../js/traits.js'), { minutes } = await import('../js/short.js');
+const noTrait = allExercises().filter(e => !e.stretch && !inTable(e.id)); ok('Merkmale bei jeder Kraftübung', !noTrait.length, noTrait.map(e => e.id).join());
+const gym = PLANS.filter(p => !p.body), daysOf = (p, g) => Object.values(planDays(p, g)).filter(d => d.items.length), T = it => traits(exById(it.exId));
+const full = gym.flatMap(p => daysOf(p)).filter(d => /^Ganzkörper/.test(d.title)), legs = gym.flatMap(p => daysOf(p)).filter(d => /^Unterkörper/.test(d.title));
+const badFull = full.filter(d => G.missingBasics(d.items).length || d.items.slice(0, 2).some(it => !['knee', 'hip'].includes(T(it).move)) || d.items[1].sets >= d.items[0].sets);
+ok('Ganzkörpertage: sechs Muster, zweite Beinübung mit weniger Sätzen', full.length === 5 && !badFull.length, badFull.map(d => d.title).join());
+ok('Unterkörpertage: Knie und Hüfte', legs.length === 2 && !legs.some(d => G.missingBasics(d.items, ['knee', 'hip']).length));
+ok('Schwerpunkt wechselt', gym.every(p => { const l = daysOf(p).filter(d => !/^Oberk/.test(d.title)).map(d => T(d.items[0]).move); return l.every((m, i) => !i || m !== l[i - 1]); }));
+const order = gym.flatMap(p => daysOf(p)).filter(d => { const t = d.items.map(it => G.tier(exById(it.exId))); return t.some((x, i) => i && x < t[i - 1]); });
+ok('Reihenfolge: Schweres zuerst, Rumpf zuletzt', !order.length, order.map(d => d.title).join());
+const mess = G.sortItems(['plank', 'db_curl', 'cable_row', 'db_bench', 'back_squat'].map((exId, i) => ({ exId, uid: 'u' + i }))).map(x => x.exId).join();
+ok('Sortierlogik', mess === 'back_squat,cable_row,db_bench,db_curl,plank', mess);
+const warm = Object.fromEntries(['hyp', 'max', 'end', 'pow'].map(g => [g, daysOf(PLANS[1], g)[0].items.map(it => it.warm).join('')]));
+ok('Aufwärmsätze aus Ziel und Position', warm.hyp === '2111000' && warm.max === '3111000' && warm.end === '1000000' && warm.pow === '3111000', JSON.stringify(warm));
+const long = gym.flatMap(p => daysOf(p)).filter(d => minutes(d.items, {}) > 60); ok('Kein Tag über 60 Minuten', !long.length, long.map(d => d.title).join());
+const maxDay = daysOf(PLANS[2], 'max'); ok('Maximalkraft: 3-5 nur bei schweren Grundübungen, Isolation 6-10', maxDay.flatMap(d => d.items).every(it => it.reps !== '3-5' || T(it).heavy) && maxDay[2].items.find(it => it.exId === 'db_curl').reps === '6-10');
+const sets = {}; for (const it of daysOf(PLANS[2]).flatMap(d => d.items)) { const s = G.side(exById(it.exId)); if (T(it).multi && s) sets[s] = (sets[s] || 0) + it.sets; } ok('Drücken zu Ziehen 1:1', sets.push === sets.pull, JSON.stringify(sets));
+const day = { goal: undefined, items: [{ uid: 'a', exId: 'back_squat', sets: 5, reps: '9', rest: 77, warm: 0, weight: 60 }] };
+G.setGoal(day, 'max'); const m = { ...day.items[0] }; G.setGoal(day, 'own');
+ok('Ziel umschalten und eigene Werte zurück', m.reps === '3-5' && m.warm === 3 && day.items[0].sets === 5 && day.items[0].reps === '9' && day.items[0].rest === 77 && !day.goal, JSON.stringify([m, day.items[0]]));
+ok('Gleichwertiger Ersatz', equal(exById('back_squat'), exById('front_squat')) && !equal(exById('pullup'), exById('band_row')) && !equal(exById('rdl'), exById('back_ext')));
 const { warmSets } = await import('../js/warmup.js'), kg = (exId, weight, warm = 1) => warmSets({ exId, reps: '8', weight, warm }).map(w => w.weight).join();
 ok('Aufwärmsatz leicht, nie unter der leeren Stange', kg('back_squat', 100) === '40' && kg('back_squat', 30) === '20' && kg('back_squat', 20) === '0' && kg('goblet_squat', 10) === '4' && kg('back_squat', 60, 2) === '30,45', [kg('back_squat', 100), kg('back_squat', 30), kg('back_squat', 20), kg('goblet_squat', 10)].join(' / '));
 const ms = [...SPORTS.flatMap(s => Object.keys(s.load)), ...POOL.flatMap(p => Object.keys(p.for)), ...allExercises().flatMap(e => [...e.primary, ...(e.secondary || [])])];
@@ -42,4 +59,26 @@ ok('Quelle bei jedem Muskel', !noSrc.length, noSrc.map(p => p.latin).join());
 ok('Tiefe Muskeln bei gültigen Übungen', DEEP_IDS.every(exById), DEEP_IDS.filter(id => !exById(id)).join());
 const noKey = Object.keys(MUSCLES).filter(m => !ANATOMY[m]), wrongKey = [...anatomyText().matchAll(/\(([a-z]+)\)/g)].map(m => m[1]).filter(m => !MUSCLES[m]);
 ok('Coach kennt jede Muskelgruppe', !noKey.length && !wrongKey.length, `${noKey} / ${wrongKey}`);
+// Last- und Kraftarm: jede Übung durchrechnen. Referenzwerte von Hand: Curl 10 kg × 9,81 × 34 cm, Beinstrecker 15 kg × 9,81 × 36 cm, Seitheben 6 kg × 9,81 × 57 cm
+const { unpack } = await import('../js/modell.js'), { makeRig, sample, prepare } = await import('../js/rig3d.js'), { MOTIONS3D } = await import('../js/motions3d.js'), { COACH3D } = await import('../js/motions3d-coach.js');
+await import('../js/motions3d-flow.js'); const { LEVERS, setup, compute, resistance, explain } = await import('../js/hebel-werte.js');
+const bin = fs.readFileSync(new URL('models/figur2.bin', root)), model = unpack(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length)), rig = makeRig(model.joints), moves = { ...COACH3D, ...MOTIONS3D };
+const on = Object.keys(moves).filter(k => moves[k].levers), off = [...on.filter(k => !LEVERS[moves[k].levers]), ...Object.keys(LEVERS).filter(k => moves[k]?.levers !== k)];
+ok('Hebel: Übungen und Einträge passen zusammen', on.length > 60 && !off.length, off.join());
+const peak = {}, odd = [], shape = {};
+for (const id of Object.keys(LEVERS)) {
+  const mo = prepare(rig, moves[id], model.bones), sols = Array.from({ length: 41 }, (_, i) => rig.solve(sample(mo, Math.min(i / 40, 0.9999)).pose, model.bones)), e = LEVERS[id], set = setup(e, model.joints, sols, e.kg || 0, 75);
+  e.list.forEach((d, i) => {
+    const w = resistance(e, i, model.joints, sols, set), x = explain(id, w); shape[`${id} ${d.j}`] = w.tq;
+    if (!w.tq.every(v => v >= 0 && v <= 1.001) || ![0, 0.3, 0.7, 1].every(v => Math.abs(w.at(Math.round(w.time(v) * 40)) - v) < 0.2) || !x.where || !x.tip) odd.push(`${id} ${d.j} Kurve`);
+    const r = sols.map(s => compute(e, i, model.joints, s, set)), top = peak[`${id} ${d.j}`] = Math.max(...r.map(c => c.torque));
+    if (!r.every(c => [c.lever, c.k, c.force, c.E.x, c.foot.y].every(Number.isFinite) && c.k > 12 && c.k < 125 && c.lever < 1100) || top < 8 || top > 320) odd.push(`${id} ${d.j} ${top.toFixed()} Nm`);
+  });
+}
+ok('Hebel: Werte in plausiblen Grenzen', !odd.length, odd.join());
+const near = (k, v) => Math.abs(peak[k] - v) < v * 0.03;
+ok('Hebel: von Hand nachgerechnet', near('db_curl elbow', 33.4) && near('leg_ext knee', 53) && near('lateral_raise shoulder', 33.6), JSON.stringify([peak['db_curl elbow'], peak['leg_ext knee'], peak['lateral_raise shoulder']]));
+const top = k => shape[k].indexOf(Math.max(...shape[k])) / 40;
+ok('Hebel: Kniebeuge unten, Curl in der Mitte, Seitheben oben am schwersten', top('back_squat hip') < 0.1 && Math.abs(top('db_curl elbow') - 0.6) < 0.2 && top('lateral_raise shoulder') > 0.9, [top('back_squat hip'), top('db_curl elbow'), top('lateral_raise shoulder')].join());
+ok('Hebel: Hip Thrust wird wie gemessen zum Ende hin deutlich leichter', top('hip_thrust hip') < 0.15 && shape['hip_thrust hip'][40] > 0.25 && shape['hip_thrust hip'][40] < 0.5, shape['hip_thrust hip'][40]);
 process.exit(bad ? 1 : 0);

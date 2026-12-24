@@ -2,6 +2,8 @@
 import { MUSCLES, PATTERNS, EXERCISES } from './exercises.js';
 import { planned, DAYS, exById, partner } from './store.js';
 import { weekLoad, sportText } from './sports.js';
+import { traits, BASICS, MOVES } from './traits.js';
+import { GOALS, fullBody, missingBasics } from './goals.js';
 
 // Richtwerte für harte Sätze pro Woche (Einsteiger bis Mittel). Nur diese Muskeln zählen in der Bewertung, das Schienbein nicht. Kleine Muskeln brauchen weniger direkte Arbeit.
 export const TARGET = {
@@ -23,6 +25,7 @@ export function countMuscles(list) {
 export function analyze(days) {
   const sets = countMuscles(DAYS.flatMap(d => (days[d.key]?.items || []).map(it => [exById(it.exId), Number(it.sets) || 0])));
   const patterns = Object.fromEntries(Object.keys(PATTERNS).map(k => [k, 0]));
+  const basics = Object.fromEntries(BASICS.map(k => [k, 0])); // nur mehrgelenkige Übungen
   let trainingDays = 0, totalSets = 0;
   for (const d of DAYS) {
     const items = days[d.key]?.items || [];
@@ -32,6 +35,8 @@ export function analyze(days) {
       if (!ex || ex.stretch) continue;
       const n = Number(it.sets) || 0;
       totalSets += n;
+      const t = traits(ex);
+      if (t.multi && t.move in basics) basics[t.move] += n;
       if (ex.pattern && ex.pattern in patterns) patterns[ex.pattern] += n;
     }
   }
@@ -56,6 +61,17 @@ export function analyze(days) {
   if (sets.reardelt < 3 && push > 6) warnings.push('Die hintere Schulter wird kaum trainiert, obwohl du viel drückst. Face Pulls oder Band Pull-Aparts helfen gegen nach vorne gezogene Schultern.');
   if (trainingDays > 0 && trainingDays < 2) warnings.push('Mit nur einem Trainingstag pro Woche ist jeder Muskel nur einmal dran. Zwei bis vier Tage bringen deutlich mehr.');
 
+  const legs = basics.knee + basics.hip;
+  if (legs >= 6 && basics.hip < basics.knee * 0.5) warnings.push(`Kniedominante Übungen überwiegen (${fmt(basics.knee)} Sätze gegenüber ${fmt(basics.hip)} hüftdominanten). Plane mehr Hüftbeuge ein, zum Beispiel Rumänisches Kreuzheben oder Hip Thrust.`);
+  if (legs >= 6 && basics.knee < basics.hip * 0.5) warnings.push(`Hüftdominante Übungen überwiegen (${fmt(basics.hip)} Sätze gegenüber ${fmt(basics.knee)} kniedominanten). Plane mehr Kniebeugen ein, zum Beispiel Goblet Squat oder Beinpresse.`);
+  if (pull + sport.pull > (push + sport.push) * 1.5 && push > 0 && sport.pull < 3) warnings.push(`Du ziehst deutlich mehr als du drückst (${fmt(pull)} zu ${fmt(push)} Sätzen). Etwa gleich viel ist ein guter Richtwert.`);
+  // Ganzkörpertage brauchen alle sechs Grundmuster, Unterkörpertage beide Beinmuster
+  const gaps = DAYS.map(d => {
+    const day = days[d.key], items = day?.items || [], legDay = /unterk|bein/i.test(day?.title || '');
+    const miss = !items.length ? [] : /ganzk/i.test(day.title) || fullBody(items) ? missingBasics(items) : legDay ? missingBasics(items, ['knee', 'hip']) : [];
+    return { key: d.key, name: d.name, title: day?.title, missing: miss.map(b => ({ key: b, name: MOVES[b], options: EXERCISES.filter(e => { const t = traits(e); return t.move === b && t.multi && !t.explosive; }).slice(0, 3).map(e => e.id) })) };
+  }).filter(g => g.missing.length);
+
   const suggestions = [];
   for (const p of missingPatterns) {
     suggestions.push({ type: 'pattern', key: p, title: PATTERNS[p].name, why: PATTERNS[p].why, options: EXERCISES.filter(e => e.pattern === p).slice(0, 4).map(e => e.id) });
@@ -73,7 +89,7 @@ export function analyze(days) {
   const okCount = muscles.filter(m => m.status === 'ok' || m.status === 'high').length;
   const score = Math.round(100 * (okCount / muscles.length) * 0.6 + 100 * (1 - missingPatterns.length / (Object.keys(PATTERNS).length - 1)) * 0.4);
 
-  return { sets, patterns, muscles, missingPatterns, warnings, suggestions, score, trainingDays, totalSets, push, pull, sport, sportHelp };
+  return { sets, patterns, basics, gaps, muscles, missingPatterns, warnings, suggestions, score, trainingDays, totalSets, push, pull, sport, sportHelp };
 }
 
 export function fmt(n) { return String(Math.round(n * 100) / 100).replace('.', ','); }
@@ -84,7 +100,7 @@ export function planAsText(days) {
     const day = days[d.key];
     const sport = (day?.sport || []).map(a => `  - Sport: ${sportText(a)}`);
     if (!day?.items?.length) { lines.push(`${d.name}: ${sport.length ? 'kein Krafttraining' : 'Ruhetag'}`, ...sport); continue; }
-    lines.push(`${d.name}: ${day.title}`, ...sport);
+    lines.push(`${d.name}: ${day.title}${day.goal ? ` (Ziel ${GOALS[day.goal].name})` : ''}`, ...sport);
     if (day.warmup?.length) lines.push(`  - Aufwärmen: ${day.warmup.map(id => exById(id)?.name).filter(Boolean).join(', ')}`);
     for (const [i, it] of day.items.map(planned).entries()) {
       const ex = exById(it.exId);
