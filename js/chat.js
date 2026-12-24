@@ -1,7 +1,7 @@
 // Chat mit Claude über den Trainingsplan. Der API-Schlüssel bleibt nur auf diesem Gerät (localStorage)
 // und wird direkt an api.anthropic.com geschickt.
 import { anatomyText } from './anatomy-coach.js';
-import { get, weekDays, weekStart, weekBefore, addDays, hasPlan, today, update, DAYS, allExercises, exById, uid, isFav, cleanExercise, cleanSets, cleanSport, recentChat, programWeek } from './store.js';
+import { get, weekDays, weekStart, weekBefore, addDays, hasPlan, today, update, DAYS, allExercises, exById, uid, isFav, cleanExercise, cleanSets, cleanSport, recentChat, programWeek, previewWeek } from './store.js';
 import { MUSCLES, PATTERNS, GROUPS } from './exercises.js';
 import { analyze, planAsText, fmt } from './analysis.js';
 import { profileText } from './profile.js';
@@ -26,7 +26,7 @@ async function client() {
   return clientPromise;
 }
 
-const WEEKS = { diese: 0, naechste: 1, uebernaechste: 2 };
+const WEEKS = { diese: 0, naechste: 1, uebernaechste: 2, in_3_wochen: 3, in_4_wochen: 4, in_5_wochen: 5, in_6_wochen: 6, in_7_wochen: 7 };
 const WEEK_PARAM = { type: 'string', enum: Object.keys(WEEKS), description: 'Für welche Woche. Jede Woche hat einen eigenen Plan.' };
 const startOf = woche => weekStart(WEEKS[woche] ?? 0);
 const range = start => `${start} bis ${addDays(start, 6)}`;
@@ -211,11 +211,11 @@ function toolLabel(name, a) {
   return { info: name };
 }
 
-// Alle Wochen als Text: die letzte als Vorlage, dann diese und die nächsten beiden
+// Alle Wochen als Text: die letzte als Vorlage, dann diese und die kommenden
 function weekTexts() {
   const lastWeek = weekBefore(weekStart(0)), out = [];
   if (lastWeek) out.push(`### Letzter Plan davor (${range(lastWeek.of)})\n${planAsText(lastWeek.days)}`);
-  for (const [key, n] of Object.entries(WEEKS)) { const days = weekDays(weekStart(n)); out.push(`### woche: ${key} (${range(weekStart(n))})\n${hasPlan(days) ? planAsText(days) : 'noch leer'}`); }
+  for (const [key, n] of Object.entries(WEEKS)) { const days = weekDays(weekStart(n)); out.push(`### woche: ${key} (${range(weekStart(n))})\n${hasPlan(days) ? planAsText(days) : previewWeek(weekStart(n)) ? 'noch nicht angelegt, entsteht montags von selbst aus der letzten geplanten Woche (Programm)' : 'noch leer'}`); }
   return out.join('\n\n');
 }
 

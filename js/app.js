@@ -110,7 +110,7 @@ function headerMeta() {
   const s = get();
   if (tab === 'plan') { const d = new Date(); return `${DAYS.find(x => x.key === todayKey())?.short || ''} · ${d.getDate()}.${d.getMonth() + 1}. · v${APP_VERSION}`; }
   if (tab === 'library') return `${allExercises().length} Übungen`;
-  if (tab === 'balance') return `${DAYS.filter(d => store.weekDays()[d.key].items.length).length} Trainingstage`;
+  if (tab === 'balance') return `${DAYS.filter(d => store.shownDays()[d.key].items.length).length} Trainingstage`;
   if (tab === 'workout') return session ? 'läuft' : '';
   if (tab === 'chat') return chat.providerName();
   return '';
@@ -133,10 +133,14 @@ function render() {
 }
 
 // ---------------------------------------------------------------- Plan
-const filledDays = () => DAYS.map(d => d.key).filter(k => store.weekDays()[k].items.length || store.weekDays()[k].sport.length);
+const filledDays = (days = store.shownDays()) => DAYS.map(d => d.key).filter(k => days[k].items.length || days[k].sport.length);
 const WEEK_NAMES = ['Diese Woche', 'Nächste Woche', 'Übernächste Woche'];
-const weekName = n => WEEK_NAMES[n] || (n === -1 ? 'Letzte Woche' : `Vor ${-n} Wochen`);
+const weekName = n => WEEK_NAMES[n] || (n > 0 ? `In ${n} Wochen` : n === -1 ? 'Letzte Woche' : `Vor ${-n} Wochen`);
 const shortDate = iso => { const [, m, d] = iso.split('-'); return `${+d}.${+m}.`; };
+const lower = t => t[0].toLowerCase() + t.slice(1);
+const weekRef = n => (WEEK_NAMES[n] ? lower(WEEK_NAMES[n]) : `die Woche ab ${shortDate(store.weekStart(n))}`); // im Satz
+// Wochenauswahl in einem Fenster. data: weitere Attribute der Knöpfe
+const weekPick = (cur, action, data) => `<div class="chips week-pick">${Array.from({ length: store.WEEKS_AHEAD + 1 }, (_, i) => `<button class="${i === cur ? 'on' : ''}" data-action="${action}" data-n="${i}" ${data}>${WEEK_NAMES[i] || `Ab ${shortDate(store.weekStart(i))}`}</button>`).join('')}</div>`;
 const weekRange = start => `${shortDate(start)} – ${shortDate(store.addDays(start, 6))}`;
 const weekBar = () => { const n = store.week(); return `<div class="week-bar"><button data-action="week" data-n="${n - 1}" ${n > store.firstWeek() ? '' : 'disabled'} aria-label="Woche zurück">‹</button><button class="now" data-action="week" data-n="0" aria-live="polite" aria-label="${weekName(n)}, ${weekRange(store.weekStart())}. Zu dieser Woche"><b>${weekName(n)}</b> <span>${weekRange(store.weekStart())}</span></button><button data-action="week" data-n="${n + 1}" ${n < store.WEEKS_AHEAD ? '' : 'disabled'} aria-label="Woche vor">›</button></div>`; };
 // Leere Woche: gemeinsam mit dem Coach planen, die Vorwoche kopieren oder einen Startplan nehmen
@@ -150,40 +154,41 @@ function emptyWeekHtml() {
 const dayDots = day => `<span class="dots">${[...new Set([...day.sport.map(() => 'sport'), ...day.items.map(it => exById(it.exId)).filter(Boolean).map(kindOf)])].map(k => `<i class="kind-dot" data-kind="${k}"></i>`).join('')}</span>`;
 function renderPlan() {
   const live = !store.week(), old = store.week() < 0; // trainieren geht nur in der laufenden Woche, frühere kann man nur ansehen
-  const full = filledDays(), empty = !full.length, allFolded = full.every(store.isFolded);
-  $view.innerHTML = backupHtml() + undoPlanHtml() + programHtml(empty) + (empty && !store.programWeek() ? emptyWeekHtml() : '') + `<div class="week-head"><span class="section-label">${full.length ? `${full.length} ${full.length === 1 ? 'Tag' : 'Tage'} geplant` : 'Tage'}</span>${full.length > 1 ? `<button class="ghost small" data-action="fold-all">${allFolded ? 'Alle aufklappen' : 'Alle zuklappen'}</button>` : ''}</div>` + DAYS.map(d => {
-    const day = store.weekDays()[d.key], date = store.dayDate(d.key), isToday = date === today(), did = store.isPast(date) ? get().log.filter(l => l.date === date).length : 0, filled = full.includes(d.key), folded = filled && store.isFolded(d.key);
+  const pre = store.previewWeek(), days = pre || store.weekDays(), look = old || !!pre; // look: nur ansehen
+  const full = filledDays(days), empty = !full.length, allFolded = full.every(store.isFolded);
+  $view.innerHTML = backupHtml() + undoPlanHtml() + programHtml(empty, !!pre) + (empty && !store.programWeek() ? emptyWeekHtml() : '') + `<div class="week-head"><span class="section-label">${full.length ? `${full.length} ${full.length === 1 ? 'Tag' : 'Tage'} geplant` : 'Tage'}</span>${full.length > 1 ? `<button class="ghost small" data-action="fold-all">${allFolded ? 'Alle aufklappen' : 'Alle zuklappen'}</button>` : ''}</div>` + DAYS.map(d => {
+    const day = days[d.key], date = store.dayDate(d.key), isToday = date === today(), did = store.isPast(date) ? get().log.filter(l => l.date === date).length : 0, filled = full.includes(d.key), folded = filled && store.isFolded(d.key);
     const items = folded ? '' : day.items.map((it, i) => {
       const ex = exById(it.exId);
       if (!ex) return '';
-      const mate = partner(day.items, i), up = old ? null : suggestion(it, day.goal);
-      return `<div class="ex-row ${mate < 0 ? '' : mate > i ? 'ss ss-a' : 'ss ss-b'}" data-kind="${kindOf(ex)}" data-uid="${it.uid}" ${old ? '' : 'data-swipe="items"'} data-day="${d.key}">
+      const mate = partner(day.items, i), up = look ? null : suggestion(it, day.goal);
+      return `<div class="ex-row ${mate < 0 ? '' : mate > i ? 'ss ss-a' : 'ss ss-b'}" data-kind="${kindOf(ex)}" data-uid="${it.uid}" ${look ? '' : 'data-swipe="items"'} data-day="${d.key}">
         <img src="${thumb(ex)}" alt="" loading="lazy" data-action="detail" data-id="${ex.id}">
-        <div class="grow" ${old ? `data-action="detail" data-id="${ex.id}"` : `data-action="edit-item" data-day="${d.key}" data-uid="${it.uid}"`}>
+        <div class="grow" ${look ? `data-action="detail" data-id="${ex.id}"` : `data-action="edit-item" data-day="${d.key}" data-uid="${it.uid}"`}>
           <div class="name">${esc(ex.name)}</div>${it.swap ? `<div class="meta swap">Nur heute statt ${esc(exById(it.swap.exId)?.name || 'der geplanten Übung')}</div>` : ''}
           <div class="meta"><span class="n">${esc(it.sets)} × ${esc(it.reps)}</span> · ${weightTxt(it.weight)} · ${mate > i ? 'ohne Pause weiter' : `Pause ${esc(it.rest)}s`}${it.warm ? ` · ${it.warm} Aufwärm${it.warm > 1 ? 'sätze' : 'satz'}` : ''}${it.note ? ' · ' + esc(it.note) : ''}${up ? ` <span class="up">↑ ${esc(upTxt(up))}</span>` : ''}</div>
         </div>
-        ${day.items.length > 1 && !old ? `<button class="ghost grip" data-day="${d.key}" data-i="${i}" aria-label="${esc(ex.name)} verschieben, Pfeiltasten oder ziehen"><svg viewBox="0 0 20 14" width="20" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 2h18M1 7h18M1 12h18"/></svg></button>` : ''}
+        ${day.items.length > 1 && !look ? `<button class="ghost grip" data-day="${d.key}" data-i="${i}" aria-label="${esc(ex.name)} verschieben, Pfeiltasten oder ziehen"><svg viewBox="0 0 20 14" width="20" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 2h18M1 7h18M1 12h18"/></svg></button>` : ''}
       </div>`;
     }).join('');
     const sets = day.items.reduce((n, it) => n + (Number(it.sets) || 0), 0);
     return `<div class="day ${isToday ? 'today' : ''} ${live && isDone(d.key) ? 'done' : ''} ${filled ? '' : 'rest'} ${folded ? 'folded' : ''}">
       <div class="day-head">
         <span class="dname" ${filled ? `data-action="fold" data-day="${d.key}"` : ''}>${d.short}<small>${shortDate(date)}</small></span>
-        <input class="grow" value="${esc(!day.items.length && day.sport.length && day.title === 'Ruhetag' ? 'Sport' : day.title)}" data-action="day-title" data-day="${d.key}" ${old ? 'readonly' : ''} aria-label="Titel ${d.name}">
+        <input class="grow" value="${esc(!day.items.length && day.sport.length && day.title === 'Ruhetag' ? 'Sport' : day.title)}" data-action="day-title" data-day="${d.key}" ${look ? 'readonly' : ''} aria-label="Titel ${d.name}">
         ${folded ? dayDots(day) : ''}
         ${folded && live && isDone(d.key) ? '<span class="cnt" aria-label="Erledigt">✓</span>' : ''}
         ${isToday ? '<span class="pill fill">Heute</span>' : (did ? `<span class="cnt">✓ ${did} ${did === 1 ? 'Satz' : 'Sätze'}</span>` : day.items.length ? `<span class="cnt">${day.items.length} Üb${folded ? '' : ` · ${sets} Sätze`}</span>` : '')}
-        ${day.items.length || old ? '' : `<button class="add" data-action="add-ex" data-day="${d.key}" aria-label="Übung hinzufügen">+ Übung</button>`}
+        ${day.items.length || look ? '' : `<button class="add" data-action="add-ex" data-day="${d.key}" aria-label="Übung hinzufügen">+ Übung</button>`}
         ${filled ? `<button class="ghost fold" data-action="fold" data-day="${d.key}" aria-expanded="${!folded}" aria-label="${d.name} ${folded ? 'aufklappen' : 'zuklappen'}"><svg viewBox="0 0 16 10" width="16" height="10" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 2l6 6 6-6"/></svg></button>` : ''}
       </div>${folded ? '' : `
       ${live ? dayBanner(d.key) : ''}
-      ${old ? '' : goalBar(day, d.key)}
-      ${old ? '' : warmupRow(day, d.key)}
+      ${look ? '' : goalBar(day, d.key)}
+      ${look ? '' : warmupRow(day, d.key)}
       ${day.sport.map(a => sportRow(a, d.key, isToday, old)).join('')}
       ${items}
-      ${!day.items.length && day.sport.length && !day.warmup.length && !old ? `<div class="day-foot"><button data-action="warmup-add" data-day="${d.key}">+ Aufwärmen</button><button data-action="move-day" data-day="${d.key}" data-n="${store.week()}">Verschieben</button></div>` : ''}
-      ${day.items.length && !old ? `<div class="day-foot">
+      ${!day.items.length && day.sport.length && !day.warmup.length && !look ? `<div class="day-foot"><button data-action="warmup-add" data-day="${d.key}">+ Aufwärmen</button><button data-action="move-day" data-day="${d.key}" data-n="${store.week()}">Verschieben</button></div>` : ''}
+      ${day.items.length && !look ? `<div class="day-foot">
         <button data-action="add-ex" data-day="${d.key}">+ Übung</button>
         ${day.warmup.length ? '' : `<button data-action="warmup-add" data-day="${d.key}">+ Aufwärmen</button>`}
         <button data-action="day-more" data-day="${d.key}">Mehr</button>
@@ -191,7 +196,7 @@ function renderPlan() {
         ${live ? `<button class="primary" data-action="start" data-day="${d.key}">${isPartial(d.key) ? 'Weitermachen' : isDone(d.key) ? 'Nochmal trainieren' : 'Starten'}</button>` : ''}
       </div>` : ''}`}
     </div>`;
-  }).join('') + (old ? '<p class="note">Frühere Wochen bleiben gespeichert, zum Nachschauen. Was du genau trainiert hast, steht unter Balance im Rückblick.</p>' : `<p class="note">Tippe auf eine Übung, um Sätze, Wiederholungen und Gewicht zu ändern. Tippe aufs Bild für die Anleitung. Am Griff rechts ziehst du Übungen in eine andere Reihenfolge, nach links gewischt verschwinden sie vom Tag.</p>
+  }).join('') + (old ? '<p class="note">Frühere Wochen bleiben gespeichert, zum Nachschauen. Was du genau trainiert hast, steht unter Balance im Rückblick.</p>' : `<p class="note">${pre ? 'Tippe aufs Bild für die Anleitung. Zum Ändern tippst du oben auf „Jetzt anpassen“.' : 'Tippe auf eine Übung, um Sätze, Wiederholungen und Gewicht zu ändern. Tippe aufs Bild für die Anleitung. Am Griff rechts ziehst du Übungen in eine andere Reihenfolge, nach links gewischt verschwinden sie vom Tag.'}</p>
     <div class="plan-foot"><button data-action="plans">Startpläne</button>${DAYS.some(d => store.weekDays()[d.key].items.length) ? `${get().program || store.week() < 0 ? '' : '<button data-action="prog-start">Als 8-Wochen-Programm</button>'}<button data-action="share-plan">Plan teilen</button><button class="danger" data-action="clear-plan">Woche leeren</button>` : ''}</div>`) + weekBar();
 }
 function undoPlanHtml() {
@@ -204,11 +209,11 @@ const upTxt = up => (up.weight ? `${fmt(up.weight)} kg` : up.reps);
 
 // ---------------------------------------------------------------- Aufwärmen
 // Laufendes Programm: Zeile oben im Plan, nach Woche 8 die Frage, wie es weitergeht
-function programHtml(empty) {
+function programHtml(empty, pre) {
   const p = get().program, n = store.programWeek();
   if (!p || !n) return '';
-  if (empty && store.week() >= 0) return `<div class="intro"><div class="lead">${esc(p.name)} · Woche ${n}</div>${store.week() ? 'Diese Woche entsteht am Montag von selbst aus deiner letzten, mit deinen Änderungen und aktuellen Gewichten.' : 'Für diese Woche steht noch nichts im Plan.'}
-    <div class="btn-row"><button data-action="plan-coach">Mit dem Coach planen</button><button class="primary" data-action="copy-week">Jetzt anlegen</button></div></div>`;
+  if (pre || empty && store.week() >= 0) return `<div class="intro"><div class="lead">${esc(p.name)} · Woche ${n}${n > p.weeks ? '' : ` von ${p.weeks}`}</div>${pre ? `Vorschau: Die Woche entsteht am Montag, ${shortDate(store.weekStart())}, von selbst. Deine Änderungen und Gewichte bis dahin kommen mit.` : 'Für diese Woche steht noch nichts im Plan.'}
+    <div class="btn-row"><button data-action="plan-coach">Mit dem Coach planen</button><button class="${pre ? '' : 'primary'}" data-action="copy-week">${pre ? 'Jetzt anpassen' : 'Jetzt anlegen'}</button></div></div>`;
   if (!store.week() && n > p.weeks) return `<div class="intro"><div class="lead">${p.weeks} Wochen geschafft</div>${esc(p.name)} läuft weiter, bis du etwas anderes wählst. Ein neues Ziel stellst du oben am Trainingstag ein.
     <div class="btn-row"><button data-action="plans">Anderer Plan</button><button class="primary" data-action="prog-again">Nochmal 8 Wochen</button></div></div>`;
   return `<button class="prog-row" data-action="program"><b>${esc(p.name)}</b><span>Woche ${n}${n > p.weeks ? '' : ` von ${p.weeks}`}${store.easyWeek() ? ' · Einstieg' : ''}</span><span class="chev">›</span></button>`;
@@ -218,7 +223,7 @@ function programModal() {
   const n = store.programWeek(store.weekStart(0));
   openModal(p.name, `<div class="progress"><i style="width:${Math.min(100, Math.max(0, n) / p.weeks * 100)}%"></i></div>
     <p>${n ? `Woche ${n} von ${p.weeks}` : 'Beginnt'}${n ? ', begonnen' : ''} am ${dateDe(p.start).replace(/\.$/, '')}.</p>
-    <p>Jeden Montag entsteht die neue Woche aus deiner letzten, mit deinen Änderungen und den zuletzt benutzten Gewichten. Wochen, die du selbst geplant hast, bleiben.</p>
+    <p>Jeden Montag entsteht die neue Woche aus deiner letzten, mit deinen Änderungen und den zuletzt benutzten Gewichten. Im Wochenplan blätterst du bis zu 8 Wochen voraus. Wochen, die du selbst geplant hast, bleiben.</p>
     ${p.ease ? '<p>In den ersten zwei Wochen haben die ersten zwei Übungen einen Satz weniger. Ab Woche 3 kommt der volle Umfang.</p>' : ''}
     <p>Schaffst du überall die obere Wiederholungszahl, schlägt dir die App mehr Gewicht vor.</p>
     <p class="note">Schrittweise steigern ist gut begründet. Der sanfte Einstieg und die Dauer von 8 Wochen sind Trainingskonvention.</p>
@@ -456,6 +461,7 @@ function sameTarget(dayKey, itemUid, exId) {
   return { reps: it.reps, rest: it.rest };
 }
 function addToDay(dayKey, exId) {
+  store.keepPreview();
   store.fold([dayKey], false); // sonst sähe man die neue Übung nicht
   update(() => {
     const day = store.weekDays()[dayKey], it = newItem(exId);
@@ -791,7 +797,7 @@ function balanceRow(id) {
 function renderBalance() {
   const seg = `<div class="media-switch"><button class="${reviewDay ? '' : 'on'}" data-action="rev-off">Plan</button><button class="${reviewDay ? 'on' : ''}" data-action="rev-on">Rückblick</button></div>`;
   if (reviewDay) { $view.innerHTML = seg + reviewHtml(reviewDay); return; }
-  const a = analyze(store.weekDays());
+  const a = analyze(store.shownDays());
   const color = a.score >= 80 ? 'var(--ink)' : a.score >= 55 ? 'var(--accent)' : 'var(--bad)';
   $view.innerHTML = `${seg}
     <div class="score-plate">
@@ -831,16 +837,17 @@ function renderBalance() {
 
 function sportDayModal(id) {
   if (store.week() < 0) store.setWeek(0);
-  openModal(`${sports.sportName(id)} hinzufügen`, `<span class="section-label">An welchem Tag?</span><div class="chips week-pick">${WEEK_NAMES.map((w, i) => `<button class="${i === store.week() ? 'on' : ''}" data-action="pick-week" data-n="${i}" data-id="${id}" data-kind-of="sport">${w}</button>`).join('')}</div><div class="btn-list">
-    ${DAYS.map(d => `<button class="${store.dayDate(d.key) === today() ? 'on' : ''}" data-action="pick-sport" data-day="${d.key}" data-id="${id}"><span class="d">${d.short}</span> <span class="dt">${shortDate(store.dayDate(d.key))}</span> ${esc(store.weekDays()[d.key].title)} <span class="x">${store.weekDays()[d.key].sport.map(a => esc(sports.sportName(a.id))).join(', ')}</span></button>`).join('')}</div>
+  const days = store.shownDays();
+  openModal(`${sports.sportName(id)} hinzufügen`, `<span class="section-label">An welchem Tag?</span>${weekPick(store.week(), 'pick-week', `data-id="${id}" data-kind-of="sport"`)}<div class="btn-list">
+    ${DAYS.map(d => `<button class="${store.dayDate(d.key) === today() ? 'on' : ''}" data-action="pick-sport" data-day="${d.key}" data-id="${id}"><span class="d">${d.short}</span> <span class="dt">${shortDate(store.dayDate(d.key))}</span> ${esc(days[d.key].title)} <span class="x">${days[d.key].sport.map(a => esc(sports.sportName(a.id))).join(', ')}</span></button>`).join('')}</div>
     <p class="note">Danach gibst du Dauer und Anstrengung an.</p>`);
 }
 function addFromDetailModal(id) {
   if (store.week() < 0) store.setWeek(0);
-  const ex = exById(id);
-  openModal(`${ex.name} hinzufügen`, `<span class="section-label">An welchem Tag?</span><div class="chips week-pick">${WEEK_NAMES.map((w, i) => `<button class="${i === store.week() ? 'on' : ''}" data-action="pick-week" data-n="${i}" data-id="${id}" data-kind-of="ex">${w}</button>`).join('')}</div><div class="btn-list">
+  const ex = exById(id), days = store.shownDays();
+  openModal(`${ex.name} hinzufügen`, `<span class="section-label">An welchem Tag?</span>${weekPick(store.week(), 'pick-week', `data-id="${id}" data-kind-of="ex"`)}<div class="btn-list">
     ${DAYS.map(d => `<button class="${store.dayDate(d.key) === today() ? 'on' : ''}" data-action="pick" data-day="${d.key}" data-id="${id}" data-swap="">
-      <span class="d">${d.short}</span> <span class="dt">${shortDate(store.dayDate(d.key))}</span> ${esc(store.weekDays()[d.key].title)} <span class="x">${store.weekDays()[d.key].items.length} Übungen</span></button>`).join('')}</div>`);
+      <span class="d">${d.short}</span> <span class="dt">${shortDate(store.dayDate(d.key))}</span> ${esc(days[d.key].title)} <span class="x">${days[d.key].items.length} Übungen</span></button>`).join('')}</div>`);
 }
 
 // ---------------------------------------------------------------- Training
@@ -1483,7 +1490,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && voi
 // text: Nachricht, sonst Inhalt des Eingabefelds. retry: letzte unbeantwortete Anfrage erneut schicken.
 // Die angesehene Woche gemeinsam mit dem Coach planen. Ohne Schlüssel oder mitten in einer Antwort steht die Nachricht zum Abschicken bereit.
 function planWithCoach() {
-  const msg = `Lass uns gemeinsam die Woche ${weekRange(store.weekStart())} planen (${WEEK_NAMES[store.week()].toLowerCase()}).`, ready = chat.hasKey() && !chatBusy && !voiceState;
+  const msg = `Lass uns gemeinsam die Woche ${weekRange(store.weekStart())} planen (${lower(weekName(store.week()))}).`, ready = chat.hasKey() && !chatBusy && !voiceState;
   if (!ready) chatDraft = msg;
   go('chat');
   if (ready) sendChat(msg);
@@ -1642,6 +1649,7 @@ function settingsModal(sec) {
 function openModal(title, html) {
   $modal.innerHTML = `<div class="modal-bg" data-action="modal-bg"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <div class="mh"><h2>${esc(title)}</h2><button data-action="close" aria-label="Schließen">✕</button></div>${html}</div></div>`;
+  $modal.querySelector('.week-pick .on')?.scrollIntoView({ inline: 'center', block: 'nearest' }); // acht Wochen passen nicht nebeneinander
   // Android: Die Zurück-Taste schließt das Fenster statt die App (CloseWatcher kennt nur Chrome, iOS braucht es nicht)
   if ('CloseWatcher' in window && !closer) { closer = new CloseWatcher(); closer.onclose = () => { closer = null; closeModal(); }; }
   if (mobileModal()) {
@@ -1746,7 +1754,7 @@ document.addEventListener('click', e => {
     case 'fold-all': { const k = filledDays(); store.fold(k, !k.every(store.isFolded)); renderPlan(); break; }
     case 'week': store.setWeek(d.n); render(); $scroll.scrollTo(0, 0); break;
     case 'pick-week': store.setWeek(d.n); if (d.kindOf === 'sport') sportDayModal(d.id); else addFromDetailModal(d.id); break;
-    case 'copy-week': store.copyWeek(); render(); toast('Kopiert. Jetzt kannst du die Woche anpassen.'); break;
+    case 'copy-week': store.copyWeek(); render(); toast('Angelegt. Jetzt kannst du die Woche anpassen.'); break;
     case 'plan-coach': planWithCoach(); break;
     case 'day-more': dayMoreModal(d.day); break;
     case 'program': programModal(); break;
@@ -2036,10 +2044,10 @@ document.addEventListener('click', e => {
     case 'chat-discard': chat.discardUnanswered(); chatError = ''; renderChat(); break;
     case 'chat-clear': if (confirm('Chatverlauf löschen?')) { chat.clearChat(); pendingProposal = null; chatError = ''; renderChat(); } break;
     case 'apply-proposal': {
-      const { days, start } = pendingProposal, n = [0, 1, 2].find(i => store.weekStart(i) === start);
+      const { days, start } = pendingProposal, n = Array.from({ length: store.WEEKS_AHEAD + 1 }, (_, i) => i).find(i => store.weekStart(i) === start);
       if (n === undefined) { toast('Diese Woche ist schon vorbei'); break; }
       setPlan(days, 'Neuer Plan vom Coach', start, get().program ? undefined : { name: 'Plan vom Coach' }); // ein laufendes Programm läuft mit dem neuen Plan weiter
-      pendingProposal = null; toast(`Übernommen für ${WEEK_NAMES[n].toLowerCase()}`); renderChat(); break;
+      pendingProposal = null; toast(`Übernommen für ${weekRef(n)}`); renderChat(); break;
     }
     case 'discard-proposal': pendingProposal = null; renderChat(); break;
     // Einstellungen
@@ -2103,16 +2111,16 @@ function dayMoreModal(dayKey) {
 }
 // Ganzen Tag verschieben: Übungen, Sport und Aufwärmen. Belegte Tage tauschen, damit nichts verloren geht. n: Woche des Ziels
 function moveDayModal(dayKey, n) {
-  const start = store.weekStart(n), days = store.weekDays(start), own = store.dayDate(dayKey);
+  const start = store.weekStart(n), days = store.shownDays(start), own = store.dayDate(dayKey);
   const free = DAYS.filter(d => { const date = store.dayDate(d.key, start); return date !== own && !store.isPast(date); });
-  openModal(`${DAYS.find(d => d.key === dayKey).name} verschieben`, `<div class="chips week-pick">${WEEK_NAMES.map((w, i) => `<button class="${i === n ? 'on' : ''}" data-action="move-day" data-day="${dayKey}" data-n="${i}">${w}</button>`).join('')}</div>
+  openModal(`${DAYS.find(d => d.key === dayKey).name} verschieben`, `${weekPick(n, 'move-day', `data-day="${dayKey}"`)}
     ${free.length ? `<div class="btn-list">${free.map(d => { const day = days[d.key], full = day.items.length || day.sport.length; return `<button data-action="move-to" data-day="${dayKey}" data-to="${d.key}" data-n="${n}"><span class="d">${d.short}</span> <span class="dt">${shortDate(store.dayDate(d.key, start))}</span> ${esc(full && day.title === 'Ruhetag' ? 'Sport' : day.title)}<span class="x">${full ? 'tauscht' : 'frei'}</span></button>`; }).join('')}</div>` : '<p class="empty">In dieser Woche ist kein Tag mehr übrig.</p>'}
     <p class="note">Übungen, Sport und Aufwärmen ziehen zusammen um. Steht am anderen Tag schon etwas, tauschen die beiden Tage.</p>`);
 }
 function moveDay(dayKey, toKey, n) {
   if (!store.week() && session?.day === dayKey || !n && session?.day === toKey) { toast('An dem Tag läuft gerade ein Training'); return; }
   const from = { start: store.weekStart(), key: dayKey }, to = { start: store.weekStart(n), key: toKey }, stay = () => { const y = $scroll.scrollTop; render(); $scroll.scrollTo(0, y); };
-  const swapped = store.hasPlan({ x: store.weekDays(to.start)[toKey] });
+  const swapped = store.hasPlan({ x: store.shownDays(to.start)[toKey] });
   store.swapDays(from, to); closeModal();
   if (n === store.week()) store.fold([toKey], false);
   stay();
