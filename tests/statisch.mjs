@@ -80,4 +80,5 @@ const near = (k, v) => Math.abs(peak[k] - v) < v * 0.03;
 ok('Hebel: von Hand nachgerechnet', near('db_curl elbow', 33.4) && near('leg_ext knee', 53) && near('lateral_raise shoulder', 33.6), JSON.stringify([peak['db_curl elbow'], peak['leg_ext knee'], peak['lateral_raise shoulder']]));
 const top = k => shape[k].indexOf(Math.max(...shape[k])) / 40;
 ok('Hebel: Kniebeuge unten, Curl in der Mitte, Seitheben oben am schwersten', top('back_squat hip') < 0.1 && Math.abs(top('db_curl elbow') - 0.6) < 0.2 && top('lateral_raise shoulder') > 0.9, [top('back_squat hip'), top('db_curl elbow'), top('lateral_raise shoulder')].join());
+ok('Hebel: Hip Thrust wird wie gemessen zum Ende hin deutlich leichter', top('hip_thrust hip') < 0.15 && shape['hip_thrust hip'][40] > 0.25 && shape['hip_thrust hip'][40] < 0.5, shape['hip_thrust hip'][40]);
 process.exit(bad ? 1 : 0);
