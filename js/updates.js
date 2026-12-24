@@ -2,7 +2,7 @@
 // (tests/statisch.mjs prüft das) und unten den ältesten streichen, zehn reichen.
 // v: Version, d: Datum, t: kurzer Titel, x: was sich für Lee ändert.
 export const UPDATES = [
-  { v: '1.69.0', d: '24.12.', t: 'Aufgeräumt', x: 'Der Code ist neu geordnet, an der Bedienung ändert sich nichts. Die Vorschau der Startpläne nennt wieder die richtige Woche.' },
+  { v: '1.69.0', d: '24.12.', t: 'Schneller und aufgeräumt', x: 'Der Plan ist beim Öffnen schneller da. Der Code ist neu geordnet, an der Bedienung ändert sich nichts. Die Vorschau der Startpläne nennt wieder die richtige Woche.' },
   { v: '1.68.0', d: '24.12.', t: 'Vollbild und ruhigere Hebel', x: 'Das 3D-Modell geht jetzt ins Vollbild, dort kannst du zoomen. Last- und Kraftarm sind nur noch farbige Linien, die Legende steht darunter. Daneben blendest du alles aus oder ein.' },
   { v: '1.67.0', d: '24.12.', t: 'Fehler melden', x: 'Oben in diesem Fenster öffnet „Fehler melden“ das gemeinsame Trello-Board.' },
   { v: '1.66.0', d: '24.12.', t: 'Letzte Updates', x: 'Der i-Knopf neben „Aktualisieren“ zeigt, was sich zuletzt geändert hat.' },

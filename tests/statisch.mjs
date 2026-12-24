@@ -14,6 +14,11 @@ ok('Letzte Updates: aktuelle Version steht oben (js/updates.js)', UPDATES[0].v =
 const core = [...read('sw.js').match(/const CORE = \[(.*?)\];/s)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
 const missing = js.filter(f => !core.includes('js/' + f)), gone = core.filter(f => f !== './' && !fs.existsSync(new URL(f, root)));
 ok('Offline-Liste vollständig', !missing.length && !gone.length, `fehlt: ${missing} / gibt es nicht: ${gone}`);
+// Beim Start lädt alles gleichzeitig, was app.js fest importiert (modulepreload in index.html)
+const start = new Set(), importsOf = f => [...read(f).matchAll(/^(?:import '|(?:import|export)\b[^'"]*?from ')(\.[^']+)'/gm)].map(m => new URL(m[1], new URL(f, root)).href.slice(root.href.length));
+(function collect(f) { if (!start.has(f)) { start.add(f); importsOf(f).forEach(collect); } })('js/app.js'); start.delete('js/app.js');
+const preload = [...read('index.html').matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(m => m[1]), late = [...start].filter(f => !preload.includes(f)), extra = preload.filter(f => !start.has(f));
+ok('Startdateien in index.html (modulepreload) vollständig', !late.length && !extra.length, `fehlt: ${late} / zu viel: ${extra}`);
 const { exById, allExercises } = await import('../js/store.js'), { MUSCLES } = await import('../js/exercises.js'), { safetyFor } = await import('../js/safety.js');
 const { PLANS } = await import('../js/plans.js'), { SPORTS } = await import('../js/sports.js'), { warmAmount, POOL, SPORT_WARM } = await import('../js/warmup.js');
 const refs = [...PLANS.flatMap(p => Object.values(p.days).flatMap(d => d[1].map(x => [].concat(x)[0]))), ...SPORTS.flatMap(s => s.help), ...POOL.map(p => p.id)];

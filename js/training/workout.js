@@ -74,6 +74,10 @@ class Workout {
     this.#saveListeners.forEach(listener => listener());
   }
 
+  // Lief beim Schließen der App noch ein Training?
+  get hasSaved() {
+    return !!localStorage.getItem(STORAGE_KEY);
+  }
   // Laufendes Training nach dem Neuladen wiederherstellen
   restore() {
     try {

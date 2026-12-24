@@ -315,8 +315,6 @@ class WorkoutView extends View {
 }
 
 export const workoutView = new WorkoutView();
-router.add('workout', workoutView);
-router.onGo(() => { workout.finished = null; });
 workout.attach(workoutView);
 
 // ---------------------------------------------------------------- Aktionen

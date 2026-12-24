@@ -42,8 +42,9 @@ class Router {
     this.#goListeners.add(listener);
   }
 
-  // Wechselt den Reiter
+  // Wechselt den Reiter. Lädt er beim Start noch, dann gleich danach
   go(tab) {
+    if (!this.#views.has(tab)) return actions.whenReady.then(() => this.go(tab), () => {});
     this.#goListeners.forEach(listener => listener(tab, this.tab));
     this.tab = tab;
     history.replaceState(null, '', '#' + tab);

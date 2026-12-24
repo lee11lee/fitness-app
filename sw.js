@@ -4,7 +4,7 @@ const MEDIA = 'training-media'; // Bilder und 3D-Modell, bleibt bei Updates erha
 const CORE = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/ruecken-192.png', 'icons/ruecken-512.png', 'icons/ruecken-180.png',
   'js/alternatives.js', 'js/analysis.js', 'js/anatomy-coach.js', 'js/anatomy.js', 'js/app.js', 'js/audio.js', 'js/backup.js', 'js/bodypaths.js',
-  'js/channels.js', 'js/clips.js', 'js/dates.js', 'js/exercises-flow.js', 'js/exercises.js', 'js/find.js', 'js/format.js', 'js/goals.js',
+  'js/channels.js', 'js/clips.js', 'js/dates.js', 'js/exercises-flow.js', 'js/exercises.js', 'js/extras.js', 'js/find.js', 'js/format.js', 'js/goals.js',
   'js/hands3d.js', 'js/hebel-werte.js', 'js/hebel.js', 'js/log.js', 'js/modell.js', 'js/motions3d-coach.js', 'js/motions3d-extra.js',
   'js/motions3d-flow.js', 'js/motions3d.js', 'js/muscle3d.js', 'js/photodb.js', 'js/photomatch.js', 'js/photos.js', 'js/planlink.js', 'js/plans.js',
   'js/player.js', 'js/profile.js', 'js/progress.js', 'js/rig3d.js', 'js/safety.js', 'js/share.js', 'js/short.js', 'js/siri.js', 'js/sports.js',

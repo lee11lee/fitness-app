@@ -1,50 +1,31 @@
-// Start der App: Reiter anmelden, Dienste starten, auf Ereignisse des Geräts reagieren. Die Inhalte stehen in
-// views/ (Reiter) und dialogs/ (Fenster), die Trainingssteuerung in training/, der Coach in coach/.
+// Start der App. Zuerst nur der Plan, damit er schnell da ist, direkt danach alles andere (extras.js).
+// Die Inhalte stehen in views/ (Reiter) und dialogs/ (Fenster), die Trainingssteuerung in training/, der Coach in coach/.
 import { get, onStorageFull } from './store.js';
 import { rollWeek, setWeek } from './weeks.js';
 import { unswap } from './today.js';
 import { applyAudioSession, keepAwake, onSpeakingChange, stopSpeaking, unlock } from './audio.js';
 import { offline } from './system/offline.js';
-import * as voice from './voice.js';
-import { installHaptics } from './ui/haptics.js';
-import { APP_VERSION } from './version.js';
 import { updater } from './system/updater.js';
+import { APP_VERSION } from './version.js';
 import { workout } from './training/workout.js';
 import { actions } from './ui/actions.js';
 import { router } from './ui/router.js';
 import { toast } from './ui/notify.js';
+import { installHaptics } from './ui/haptics.js';
 import { installTouch } from './ui/touch.js';
 import { installImageFallback } from './ui/exercise-media.js';
 import { planView } from './views/plan-view.js';
-import { libraryView } from './views/library-view.js';
-import { workoutView } from './views/workout-view.js';
-import { balanceView } from './views/balance-view.js';
-import { chatView } from './views/chat-view.js';
-import { forgetOfferedPlan, takePlanLink } from './dialogs/plan-dialogs.js';
-import { findMissingPhotos } from './dialogs/exercise-dialog.js';
-import { openWelcome } from './dialogs/welcome-dialog.js';
-import { installSiri } from './dialogs/siri-dialog.js';
-// Diese Fenster öffnen sich nur über ihre Knöpfe (actions.register)
-import './dialogs/custom-exercise.js';
-import './dialogs/day-dialogs.js';
-import './dialogs/sport-dialog.js';
-import './dialogs/today-dialogs.js';
-import './dialogs/warmup-dialog.js';
+
+let extras = null; // Inhalt von extras.js, null = lädt noch
 
 // ---------------------------------------------------------------- Reiter
 router.add('plan', planView);
-router.add('library', libraryView);
-router.add('workout', workoutView);
-router.add('balance', balanceView);
-router.add('chat', chatView);
-
 router.beforeRender = () => {
-  if (!workout.session && rollWeek()) forgetOfferedPlan(); // eine neue Woche hat begonnen
+  if (!workout.session && rollWeek()) extras?.forgetOfferedPlan(); // eine neue Woche hat begonnen
   unswap(); // gestern getauschte Übungen stehen heute wieder wie geplant da
 };
 router.onGo((to, from) => {
   workout.finished = null;
-  if (to !== 'chat') voice.cancel();
   if (to !== from) setWeek(0); // anderswo gilt immer die laufende Woche
 });
 
@@ -64,18 +45,6 @@ installHaptics();
 installTouch();
 installImageFallback();
 installStopButton();
-
-// ---------------------------------------------------------------- Training fortsetzen
-workout.restore();
-if (workout.session) {
-  // Nach einem App-Neustart ist der Ton gesperrt, bis man einmal tippt.
-  const wakeUp = () => {
-    unlock();
-    keepAwake(true);
-  };
-  document.addEventListener('click', wakeUp, { once: true, capture: true });
-}
-installSiri();
 applyAudioSession();
 
 // ---------------------------------------------------------------- Speicher und Updates
@@ -85,28 +54,58 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 updater.check();
 
 // ---------------------------------------------------------------- Erste Anzeige
-router.startAt(location.hash.slice(1));
-router.render();
-window.addEventListener('hashchange', takePlanLink); // ein Plan-Link, während die App schon offen ist
-if (!takePlanLink() && !get().settings.welcomed) openWelcome();
-if (router.tab === 'chat') {
-  chatView.scrollToEnd();
-  document.fonts?.ready.then(() => chatView.scrollToEnd());
+// Reicht der Plan für den ersten Blick? Die anderen Reiter und ein laufendes Training brauchen extras.js.
+const isPlanEnough = !/^#(library|workout|balance|chat)$/.test(location.hash) && !workout.hasSaved;
+if (isPlanEnough) router.render();
+
+// Setzt ein Training fort, das beim Schließen der App noch lief
+function resumeWorkout() {
+  workout.restore();
+  if (!workout.session) return;
+  // Nach einem App-Neustart ist der Ton gesperrt, bis man einmal tippt.
+  const wakeUp = () => {
+    unlock();
+    keepAwake(true);
+  };
+  document.addEventListener('click', wakeUp, { once: true, capture: true });
 }
+
+// Alles Weitere, sobald extras.js da ist
+function startExtras(module) {
+  extras = module;
+  const { chatView, installSiri, openWelcome, takePlanLink } = extras;
+  if (!isPlanEnough) {
+    resumeWorkout();
+    router.startAt(location.hash.slice(1));
+    router.render();
+  }
+  installSiri();
+  window.addEventListener('hashchange', takePlanLink); // ein Plan-Link, während die App schon offen ist
+  if (!takePlanLink() && !get().settings.welcomed) openWelcome();
+  if (router.tab === 'chat') {
+    chatView.scrollToEnd();
+    document.fonts?.ready.then(() => chatView.scrollToEnd());
+  }
+}
+actions.whenReady = import('./extras.js').then(startExtras);
+actions.whenReady.catch(error => {
+  console.error(error);
+  toast('Die App ist nicht ganz geladen. Bitte mit Internet neu öffnen.');
+});
 
 // ---------------------------------------------------------------- Im Hintergrund
 // Bilder und 3D-Modell im Hintergrund aufs Gerät laden
 function loadOffline() {
   if (offline.state(APP_VERSION) !== 'done') offline.preload(APP_VERSION);
 }
-setTimeout(findMissingPhotos, 3000);
+setTimeout(() => extras?.findMissingPhotos(), 3000);
 setTimeout(loadOffline, 6000);
 window.addEventListener('online', () => setTimeout(loadOffline, 3000));
 
 // Die App bleibt auf dem iPhone oft tagelang offen: beim Zurückkommen nachholen, was fehlt
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return chatView.stopVoice(); // iOS schaltet das Mikrofon ab: mit dem bisher Gesagten weitermachen
+  if (document.hidden) return extras?.chatView.stopVoice(); // iOS schaltet das Mikrofon ab: mit dem bisher Gesagten weitermachen
   workout.resume();
-  findMissingPhotos();
+  extras?.findMissingPhotos();
   if (!workout.session) updater.checkIfDue(); // nie im Training
 });
