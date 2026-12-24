@@ -35,14 +35,27 @@ const SPECIAL = { copenhagen_plank: 'iso', surf_stance: 'knee', surf_popup: 'hpu
 export const inTable = id => Object.hasOwn(TABLE, id);
 // { move, multi, cns, skill, explosive, heavy }. Eigene Übungen und Coach-Übungen werden aus Muster und Gerät geschätzt.
 export function traits(ex) {
-  const move = SPECIAL[ex.id] || MOVE[ex.pattern] || 'iso', t = Object.hasOwn(TABLE, ex.id) ? TABLE[ex.id] : null;
-  if (t) return { move, multi: t[0] === 'M', cns: +t[1], skill: +t[2], explosive: t.includes('x'), heavy: t.includes('s') };
-  const multi = BASICS.includes(move), gear = ex.equipment || '', bar = /langhantel/i.test(gear), free = /körpergewicht|matte|wand|boden|band/i.test(gear);
-  return { move, multi, cns: !multi || free ? 1 : bar ? 3 : 2, skill: /fortgeschr/i.test(ex.level || '') ? 3 : multi && !free ? 2 : 1, explosive: false, heavy: multi && !free && !!gear };
+  const move = SPECIAL[ex.id] || MOVE[ex.pattern] || 'iso';
+  if (!inTable(ex.id)) return guessTraits(ex, move);
+  const code = TABLE[ex.id];
+  return { move, multi: code[0] === 'M', cns: Number(code[1]), skill: Number(code[2]), explosive: code.includes('x'), heavy: code.includes('s') };
 }
-// Gleichwertiger Ersatz: gleiches Muster, gleiche Gelenkbeteiligung, ähnlich anstrengend fürs Nervensystem. Er kann an derselben Stelle stehen bleiben.
+function guessTraits(ex, move) {
+  const multi = BASICS.includes(move);
+  const gear = ex.equipment || '';
+  const isLoaded = multi && !/körpergewicht|matte|wand|boden|band/i.test(gear);
+  let cns = 1;
+  if (isLoaded) cns = /langhantel/i.test(gear) ? 3 : 2;
+  let skill = isLoaded ? 2 : 1;
+  if (/fortgeschr/i.test(ex.level || '')) skill = 3;
+  return { move, multi, cns, skill, explosive: false, heavy: isLoaded && !!gear };
+}
+// Gleichwertiger Ersatz: gleiches Muster, gleiche Gelenkbeteiligung, ähnlich anstrengend fürs Nervensystem.
+// Er kann an derselben Stelle stehen bleiben.
 export function equal(a, b) {
-  const x = traits(a), y = traits(b);
+  const x = traits(a);
+  const y = traits(b);
   if (x.move !== y.move || x.multi !== y.multi || Math.abs(x.cns - y.cns) > 1 || !!a.stretch !== !!b.stretch) return false;
-  return x.move !== 'iso' || (a.primary || []).some(m => (b.primary || []).includes(m)); // Isolation: auch derselbe Muskel
+  const sharesMuscle = (a.primary || []).some(muscle => (b.primary || []).includes(muscle));
+  return x.move !== 'iso' || sharesMuscle; // Isolation: auch derselbe Muskel
 }

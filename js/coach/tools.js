@@ -1,0 +1,267 @@
+// Werkzeuge, mit denen der Coach etwas in der App tun kann. Jedes hat eine Beschreibung für das Modell (name, description,
+// input_schema), eine Funktion run(args, onProposal), die { ok, text } für das Modell liefert, und eine Zeile für den Chat (label).
+import { update, allExercises, exById, isFav } from '../store.js';
+import { weekDays, weekStart } from '../weeks.js';
+import { DAYS } from '../dates.js';
+import { uid, cleanDay, cleanExercise, cleanSets, cleanSport } from '../validate.js';
+import { MUSCLES, PATTERNS, GROUPS } from '../exercises.js';
+import { LEVELS, findSport, newSport, sportById } from '../sports.js';
+
+// Name der Woche für das Modell -> Abstand zur laufenden Woche
+export const WEEKS = { diese: 0, naechste: 1, uebernaechste: 2, in_3_wochen: 3, in_4_wochen: 4, in_5_wochen: 5, in_6_wochen: 6, in_7_wochen: 7 };
+const WEEK_PARAM = { type: 'string', enum: Object.keys(WEEKS), description: 'Für welche Woche. Jede Woche hat einen eigenen Plan.' };
+const startOf = week => weekStart(WEEKS[week] ?? 0);
+const MUSCLE_KEYS = Object.keys(MUSCLES);
+const list = value => (Array.isArray(value) ? value : []);
+const done = text => ({ ok: true, text });
+const failed = text => ({ ok: false, text });
+
+// ---------------------------------------------------------------- Plan vorschlagen
+const GOAL_KEYS = { hypertrophie: 'hyp', maximalkraft: 'max', kraftausdauer: 'end', schnellkraft: 'pow' };
+
+// Wandelt den vorgeschlagenen Tag in das Format der App um
+function toDay(day) {
+  const known = list(day?.uebungen).filter(x => exById(x?.id));
+  if (!known.length) return { title: 'Ruhetag', items: [], goal: undefined };
+  const { title, goal, items } = cleanDay({
+    title: String(day.titel || 'Training'),
+    goal: GOAL_KEYS[day.ziel],
+    items: known.map(x => ({
+      exId: x.id,
+      ...cleanSets({ sets: x.saetze, reps: x.wdh, weight: x.gewicht, rest: x.pause }),
+      note: x.notiz,
+      warm: x.aufwaermsaetze,
+    })),
+  });
+  // Supersatz: eine Übung und die nächste bekommen dieselbe Kennung
+  items.forEach((it, i) => {
+    if (known[i].supersatz === true && items[i + 1] && !it.ss) it.ss = items[i + 1].ss = uid();
+  });
+  return { title, items, goal };
+}
+
+const planTool = {
+  name: 'plan_vorschlagen',
+  description: 'Schlägt den Plan für eine Woche vor. Der Nutzer sieht den Vorschlag und entscheidet selbst, ob er ihn übernimmt. Nur verwenden, wenn der Nutzer Änderungen möchte oder zustimmt. Immer den vollständigen Plan für alle 7 Tage schicken (Ruhetage mit leerer Liste).',
+  input_schema: {
+    type: 'object',
+    properties: {
+      woche: WEEK_PARAM,
+      zusammenfassung: { type: 'string', description: 'Kurz, was sich ändert und warum.' },
+      tage: {
+        type: 'object',
+        description: 'Schlüssel: mo, di, mi, do, fr, sa, so',
+        properties: Object.fromEntries(DAYS.map(d => [d.key, {
+          type: 'object',
+          properties: {
+            titel: { type: 'string' },
+            ziel: { type: 'string', enum: ['hypertrophie', 'maximalkraft', 'kraftausdauer', 'schnellkraft'], description: 'Trainingsziel des Tages. Bei Yoga und Beweglichkeit weglassen.' },
+            uebungen: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string', description: 'Übungs-ID aus der Liste im Systemprompt' },
+                  saetze: { type: 'integer' },
+                  wdh: { type: 'string', description: 'z. B. "8-10" oder "30 Sek"' },
+                  gewicht: { type: 'number', description: 'kg, 0 = Körpergewicht' },
+                  pause: { type: 'integer', description: 'Sekunden' },
+                  notiz: { type: 'string' },
+                  aufwaermsaetze: { type: 'integer', description: 'Leichtere Sätze davor, 0 bis 4. Erste schwere Grundübung 2 bis 3 (Kraftausdauer 1), danach je 1 bei der ersten Übung für Knie, Hüfte, Drücken und Ziehen, sonst 0.' },
+                  supersatz: { type: 'boolean', description: 'true = im Wechsel mit der nächsten Übung in der Liste' },
+                },
+                required: ['id', 'saetze', 'wdh', 'gewicht', 'pause'],
+              },
+            },
+          },
+          required: ['titel', 'uebungen'],
+        }])),
+        required: DAYS.map(d => d.key),
+      },
+    },
+    required: ['woche', 'zusammenfassung', 'tage'],
+  },
+
+  run(args, onProposal) {
+    if (!args.tage) return failed('Ungültiger Plan, Feld tage fehlt.');
+    const days = Object.fromEntries(DAYS.map(({ key }) => [key, toDay(args.tage[key])]));
+    const wanted = DAYS.flatMap(({ key }) => list(args.tage[key]?.uebungen).map(x => x?.id));
+    const unknown = wanted.filter(id => !exById(id));
+    onProposal({ summary: String(args.zusammenfassung || ''), days, start: startOf(args.woche) });
+    const note = unknown.length ? ` Unbekannte IDs wurden weggelassen: ${unknown.join(', ')}` : '';
+    return done('Vorschlag wurde dem Nutzer mit einem Übernehmen-Button angezeigt. Er entscheidet selbst.' + note);
+  },
+  label: args => ({ plan: args.zusammenfassung || '' }),
+};
+
+// ---------------------------------------------------------------- Übung anlegen
+const exerciseTool = {
+  name: 'uebung_anlegen',
+  description: 'Legt eine neue Übung in der Übungsbibliothek des Nutzers an, mit vollständiger, detaillierter Anleitung. Nur für Übungen, die es in der Liste noch nicht gibt. Gibt die neue Übungs-ID zurück, die danach in plan_vorschlagen verwendet werden kann.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      name: { type: 'string', description: 'Deutscher Name der Übung' },
+      name_englisch: { type: 'string', description: 'Englischer Name, wird für die YouTube-Suche verwendet' },
+      ausruestung: { type: 'string' },
+      niveau: { type: 'string', enum: ['Einsteiger', 'Mittel', 'Fortgeschritten'] },
+      muster: { type: 'string', enum: [...Object.keys(PATTERNS), 'keins'], description: 'Bewegungsmuster für den Balance-Check' },
+      hauptmuskeln: { type: 'array', items: { type: 'string', enum: MUSCLE_KEYS } },
+      hilfsmuskeln: { type: 'array', items: { type: 'string', enum: MUSCLE_KEYS } },
+      warum: { type: 'string', description: '2-3 Sätze: warum die Bewegung so ist, wie sie ist. Erkläre sie aus Ursprung, Ansatz und Funktion der Hauptmuskeln (welches Gelenk sie überqueren, in welche Richtung sie ziehen). Nutze dafür nur den Abschnitt Anatomie.' },
+      gruppe: { type: 'string', enum: Object.keys(GROUPS), description: 'Untergruppe in der Übungsliste: strength = Kraft, yoga, surf = Surf-Vorbereitung, mobility = Mobilität und Reha' },
+      anspannen: { type: 'string', description: 'Pflicht, 1-2 Sätze: welche Muskeln man vor und während der Bewegung anspannt, um Rücken und Gelenke zu schützen (z. B. Bauch rundum, Gesäß, Schulterblätter)' },
+      ruecken: { type: 'string', description: 'Pflicht, 1-2 Sätze: wie man Rücken und Nacken bei genau dieser Übung hält und woran man merkt, dass es falsch wird (z. B. Hohlkreuz, runder Rücken)' },
+      ausgangsposition: { type: 'string', description: '2-3 Sätze: wie man sich hinstellt bzw. einrichtet' },
+      schritte: { type: 'array', items: { type: 'string' }, description: '3-5 Schritte der Ausführung' },
+      darauf_achten: { type: 'array', items: { type: 'string' }, description: '2-4 Technikhinweise' },
+      haeufige_fehler: { type: 'array', items: { type: 'string' }, description: '2-3 typische Fehler' },
+      audio: { type: 'string', description: 'Kurze gesprochene Anleitung (3-4 Sätze) für den ersten Satz: Hinstellen und worauf achten. Beginnt mit dem Namen.' },
+      saetze: { type: 'integer' }, wdh: { type: 'string' }, gewicht: { type: 'number' }, pause: { type: 'integer' },
+      favorit: { type: 'boolean', description: 'true, wenn der Nutzer die Übung in seinen Favoriten haben möchte. favorit_setzen ist dann nicht mehr nötig.' },
+    },
+    required: ['name', 'name_englisch', 'ausruestung', 'niveau', 'muster', 'hauptmuskeln', 'hilfsmuskeln', 'warum', 'gruppe', 'anspannen', 'ruecken', 'ausgangsposition', 'schritte', 'darauf_achten', 'haeufige_fehler', 'audio', 'saetze', 'wdh', 'gewicht', 'pause'],
+  },
+
+  run(args) {
+    if (!args.name) return failed('Name fehlt.');
+    const favourite = args.favorit ? ', ist jetzt Favorit' : '';
+    const existing = allExercises().find(ex => ex.name.toLowerCase() === args.name.toLowerCase());
+    if (existing) {
+      if (args.favorit && !isFav(existing.id)) update(s => s.favs.push(existing.id));
+      return done(`Gibt es schon, ID: ${existing.id}${favourite}`);
+    }
+    // Falsche Muskeln, Muster und Gruppen sortiert cleanExercise aus
+    const ex = cleanExercise({
+      id: 'c_' + uid(),
+      byCoach: true,
+      name: args.name,
+      en: args.name_englisch,
+      equipment: args.ausruestung,
+      level: args.niveau,
+      pattern: args.muster,
+      primary: args.hauptmuskeln,
+      secondary: args.hilfsmuskeln,
+      groups: [args.gruppe],
+      tense: args.anspannen,
+      back: args.ruecken,
+      why: args.warum,
+      setup: args.ausgangsposition,
+      steps: args.schritte,
+      cues: args.darauf_achten,
+      mistakes: args.haeufige_fehler,
+      audio: args.audio,
+      video: '', // sucht die App, bevorzugt auf Lees Kanälen
+      defaults: { sets: args.saetze, reps: args.wdh, weight: args.gewicht, rest: args.pause },
+    });
+    update(s => {
+      s.custom.push(ex);
+      if (args.favorit) s.favs.push(ex.id);
+    });
+    return done(`Angelegt mit ID: ${ex.id}${favourite}`);
+  },
+  label: args => ({ info: `Neue Übung angelegt${args.favorit ? ' und favorisiert' : ''}: ${args.name || ''}`, exName: args.name }),
+};
+
+// ---------------------------------------------------------------- Favorit
+const favouriteTool = {
+  name: 'favorit_setzen',
+  description: 'Fügt eine Übung oder eine Sportart zu den Favoriten des Nutzers hinzu oder entfernt sie.',
+  input_schema: {
+    type: 'object',
+    properties: { id: { type: 'string', description: 'Übungs-ID, bei Sport der Name aus den bekannten Sportarten' }, favorit: { type: 'boolean' } },
+    required: ['id', 'favorit'],
+  },
+
+  run(args) {
+    const ex = exById(args.id);
+    const target = ex || findSport(args.id);
+    if (!target) return failed(`Unbekannte ID ${args.id}`);
+    const listName = ex ? 'favs' : 'favSports';
+    update(s => {
+      s[listName] = s[listName].filter(id => id !== target.id);
+      if (args.favorit) s[listName].push(target.id);
+    });
+    return done('Erledigt.');
+  },
+  label(args) {
+    const name = exById(args.id)?.name || findSport(args.id)?.name || args.id;
+    return { info: `${args.favorit ? '⭐ Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt'}: ${name}` };
+  },
+};
+
+// ---------------------------------------------------------------- Sport
+// Neue Sportart, die es in der Liste noch nicht gibt
+function createSport(name, muscles) {
+  const id = 's_' + uid();
+  update(s => {
+    s.sports.push({ id, name, muscles: list(muscles).filter(m => MUSCLE_KEYS.includes(m)) });
+  });
+  return sportById(id);
+}
+
+const sportTool = {
+  name: 'sport_eintragen',
+  description: 'Trägt einen Sport neben dem Krafttraining (z. B. Bouldern, Schwimmen) an einem Tag in den Plan einer Woche ein, ändert ihn oder entfernt ihn (minuten 0). Nur nutzen, wenn der Nutzer sagt, dass er diesen Sport in der Woche macht oder das ändern will. Für mehrere Wochen einmal je Woche aufrufen. Kein Krafttraining, dafür ist plan_vorschlagen da.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      woche: WEEK_PARAM,
+      tag: { type: 'string', enum: DAYS.map(d => d.key) },
+      sport: { type: 'string', description: 'Name der Sportart auf Deutsch' },
+      minuten: { type: 'integer', description: 'Dauer, 0 = entfernen' },
+      intensitaet: { type: 'string', enum: Object.values(LEVELS) },
+      hauptmuskeln: { type: 'array', items: { type: 'string', enum: MUSCLE_KEYS }, description: 'Nur bei Sportarten, die nicht in der Liste stehen: die am stärksten belasteten Muskeln' },
+    },
+    required: ['woche', 'tag', 'sport', 'minuten', 'intensitaet'],
+  },
+
+  run(args) {
+    const day = DAYS.find(d => d.key === args.tag);
+    const name = String(args.sport || '').trim().slice(0, 60);
+    if (!day || !name) return failed('Tag oder Sport fehlt.');
+    const plan = weekDays(startOf(args.woche))[day.key];
+    const known = findSport(name);
+    const minutes = Number(args.minuten);
+    if (!(minutes > 0)) {
+      if (!plan.sport.some(a => a.id === known?.id)) return failed(`${name} steht am ${day.name} nicht im Plan.`);
+      update(() => { plan.sport = plan.sport.filter(a => a.id !== known.id); });
+      return done('Entfernt.');
+    }
+    const sport = known || createSport(name, args.hauptmuskeln);
+    const level = Number(Object.keys(LEVELS).find(key => LEVELS[key] === args.intensitaet)) || 2;
+    update(() => {
+      const entry = cleanSport(newSport(sport.id, minutes, level));
+      const i = plan.sport.findIndex(a => a.id === sport.id);
+      if (i >= 0) plan.sport[i] = { ...entry, uid: plan.sport[i].uid };
+      else plan.sport.push(entry);
+    });
+    return done(`Eingetragen: ${day.name}, ${sport.name}. Bezieh das ab jetzt in den Plan ein.`);
+  },
+  label(args) {
+    const day = DAYS.find(d => d.key === args.tag)?.name || '';
+    return { info: `${Number(args.minuten) > 0 ? 'Sport eingetragen' : 'Sport entfernt'}: ${args.sport || ''}, ${day}` };
+  },
+};
+
+// ---------------------------------------------------------------- Für die Gespräche
+const TOOLS = [planTool, exerciseTool, favouriteTool, sportTool];
+const toolByName = name => TOOLS.find(tool => tool.name === name);
+
+// Beschreibungen im Format von Claude. Gemini nennt das Feld für die Parameter anders.
+export const claudeTools = TOOLS.map(({ name, description, input_schema }) => ({ name, description, input_schema }));
+export const geminiTools = [{
+  functionDeclarations: TOOLS.map(({ name, description, input_schema }) => ({ name, description, parameters: input_schema })),
+}];
+
+// Führt ein Werkzeug aus. Unerwartete Argumente vom Modell dürfen den Chat nicht abbrechen: Der Fehler geht als Ergebnis zurück.
+export function runTool(name, args, onProposal) {
+  try {
+    return toolByName(name)?.run(args || {}, onProposal) || failed('Unbekanntes Werkzeug');
+  } catch (e) {
+    console.error(e);
+    return failed(`Fehler im Werkzeug: ${e?.message || e}`);
+  }
+}
+// Anzeige eines Werkzeugaufrufs im Chat: { plan } oder { info, exName }
+export const toolLabel = (name, args) => toolByName(name)?.label(args || {}) || { info: name };

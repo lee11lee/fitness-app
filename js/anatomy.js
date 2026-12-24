@@ -204,23 +204,30 @@ export const ANATOMY = {
   },
 };
 
-// Welche Ansichten eine Übung braucht und welche Umrisse wie stark markiert werden.
+// Welche Ansichten eine Übung braucht und welche Umrisse wie stark markiert werden:
+// { level: Umriss-ID -> 2 (Hauptmuskel) oder 1 (Hilfsmuskel), views: ['front'] oder ['back'] oder beide }
 export function bodyMapFor(ex) {
-  const prim = ex.primary || [], sec = (ex.secondary || []).filter(m => !prim.includes(m));
-  const level = {}; // Umriss-ID -> 2 (Haupt) / 1 (Hilf)
-  const mark = (m, v) => { const a = ANATOMY[m]; if (!a) return; for (const id of [...a.front, ...a.back]) level[id] = Math.max(level[id] || 0, v); };
-  prim.forEach(m => mark(m, 2)); sec.forEach(m => mark(m, 1));
-  const all = [...prim, ...sec].filter(m => ANATOMY[m]);
-  // Rückseite nur, wenn ein Hauptmuskel hinten liegt oder es gar keine Vorderseiten-Muskeln gibt.
-  const back = prim.some(m => ANATOMY[m]?.needs === 'back') || (all.length && all.every(m => ANATOMY[m].needs === 'back'));
-  const front = all.some(m => ANATOMY[m].needs === 'front') || !back;
-  const views = [front && 'front', back && 'back'].filter(Boolean);
-  // Mit der Seite beginnen, auf der der erste Hauptmuskel liegt (Klimmzug: hinten).
-  if (views.length > 1 && ANATOMY[prim[0]]?.needs === 'back') views.reverse();
+  const primary = (ex.primary || []).filter(muscle => ANATOMY[muscle]);
+  const secondary = (ex.secondary || []).filter(muscle => ANATOMY[muscle] && !primary.includes(muscle));
+  const level = {};
+  const mark = (muscles, value) => {
+    for (const id of muscles.flatMap(pathsOf)) level[id] = Math.max(level[id] || 0, value);
+  };
+  mark(primary, 2);
+  mark(secondary, 1);
+  const isBack = muscle => ANATOMY[muscle].needs === 'back';
+  const all = [...primary, ...secondary];
+  // Rückseite nur, wenn ein Hauptmuskel hinten liegt oder es gar keine Vorderseiten-Muskeln gibt
+  const showBack = primary.some(isBack) || (all.length > 0 && all.every(isBack));
+  const showFront = all.some(muscle => ANATOMY[muscle].needs === 'front') || !showBack;
+  const views = [showFront && 'front', showBack && 'back'].filter(Boolean);
+  // Mit der Seite beginnen, auf der der erste Hauptmuskel liegt (Klimmzug: hinten)
+  if (views.length > 1 && ANATOMY[ex.primary[0]]?.needs === 'back') views.reverse();
   return { level, views };
 }
+const pathsOf = muscle => [...ANATOMY[muscle].front, ...ANATOMY[muscle].back];
 
 // Welche Muskelgruppe gehört zu einem Umriss (für Antippen auf der Karte)? Hauptmuskeln zuerst.
 export function groupForPath(ex, pathId) {
-  return [...(ex.primary || []), ...(ex.secondary || [])].find(m => ANATOMY[m] && [...ANATOMY[m].front, ...ANATOMY[m].back].includes(pathId));
+  return [...(ex.primary || []), ...(ex.secondary || [])].find(muscle => ANATOMY[muscle] && pathsOf(muscle).includes(pathId));
 }

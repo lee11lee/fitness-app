@@ -63,64 +63,104 @@ export const SPORT_WARM = {
   walk: { go: 'Kreise kurz Fußgelenke, Hüfte und Schultern.', end: 'Geh die ersten 5 Minuten gemütlich.', ids: ['achilles_slow_straight', 'reverse_lunge', 'surf_sl_rdl', 'yoga_low_lunge'] },
 };
 const OWN_SPORT = { go: 'Komm 2 bis 3 Minuten locker in Bewegung, zum Beispiel mit zügigem Gehen, und kreise Arme und Hüfte.', end: 'Fang danach locker an und steigere dich langsam.', ids: [] };
+const POOL_BY_ID = new Map(POOL.map(entry => [entry.id, entry]));
+
 export const sportOnly = day => !day.items.length && day.sport.length > 0;
 // Verschiedene Sportarten des Tages mit ihrem Aufwärmen: [{ name, go, end, ids }]. Eigene Sportarten laufen über ihre Muskeln
-export const sportWarm = day => [...new Set(day.sport.map(a => a.id))].map(sportById).filter(Boolean).map(s => ({ name: s.name, ...(SPORT_WARM[s.id] || OWN_SPORT) }));
-export const warmAmount = id => POOL.find(p => p.id === id)?.amt || '8 ×';
-export const warmGear = id => !!POOL.find(p => p.id === id)?.need; // etwa Band aus einer älteren Liste
-export const warmMinutes = n => Math.round(2 + n * 0.75);
+export function sportWarm(day) {
+  const sports = [...new Set(day.sport.map(entry => entry.id))].map(sportById).filter(Boolean);
+  return sports.map(sport => ({ name: sport.name, ...(SPORT_WARM[sport.id] || OWN_SPORT) }));
+}
+export const warmAmount = id => POOL_BY_ID.get(id)?.amt || '8 ×';
+export const warmGear = id => !!POOL_BY_ID.get(id)?.need; // etwa Band aus einer älteren Liste
+export const warmMinutes = count => Math.round(2 + count * 0.75);
 
+// ---------------------------------------------------------------- Übungsliste für den Tag
+// Wie stark der Tag jeden Muskel fordert, in Sätzen
 function dayMuscles(day) {
-  const out = {};
-  const add = (m, n) => { out[m] = (out[m] || 0) + n; };
+  const load = {};
+  const add = (muscle, sets) => {
+    load[muscle] = (load[muscle] || 0) + sets;
+  };
   for (const it of day.items) {
     const ex = exById(it.exId);
-    for (const m of ex?.primary || []) add(m, Number(it.sets));
-    for (const m of ex?.secondary || []) add(m, Number(it.sets) / 2);
+    for (const muscle of ex?.primary || []) add(muscle, Number(it.sets));
+    for (const muscle of ex?.secondary || []) add(muscle, Number(it.sets) / 2);
   }
-  for (const a of day.sport) for (const [m, n] of Object.entries(sportById(a.id)?.load || {})) add(m, n * a.min / 60);
-  return out;
+  for (const entry of day.sport) {
+    for (const [muscle, perHour] of Object.entries(sportById(entry.id)?.load || {})) add(muscle, (perHour * entry.min) / 60);
+  }
+  return load;
+}
+// Prüft, ob eine Übung aus POOL am Tag machbar ist
+function usableOn(day) {
+  // Nur Sport am Tag: draußen, am Strand oder in der Halle ist kein Gerät da, egal was im Profil steht
+  if (sportOnly(day)) return entry => !entry.need;
+  // Tag ganz ohne Geräte (zu Hause, Yoga): dann auch beim Aufwärmen keins verlangen
+  const needsNoGear = it => /^(Körpergewicht|Matte|Wand|Stufe|Box)/.test(exById(it.exId)?.equipment || 'Matte');
+  const isBare = day.items.length && day.items.every(needsNoGear);
+  const own = get().profile.equipment || '';
+  const inGym = !isBare && /studio|gym/i.test(own);
+  const have = { band: inGym || /band|bänder/i.test(own), bar: inGym || /klimmzug|stange/i.test(own), wall: true };
+  return entry => !entry.sport && (!entry.need || have[entry.need]);
 }
 // Beste Übungen für den Tag. have: schon gewählte, avoid: nicht (nochmal) vorschlagen
-export function suggestWarmup(day, n = 4, have = [], avoid = []) {
-  const need = dayMuscles(day), only = sportOnly(day), gear = get().profile.equipment || '';
-  // Tag ganz ohne Geräte (zu Hause, Yoga): dann auch beim Aufwärmen keins verlangen
-  const bare = day.items.length && day.items.every(it => /^(Körpergewicht|Matte|Wand|Stufe|Box)/.test(exById(it.exId)?.equipment || 'Matte'));
-  const gym = !bare && /studio|gym/i.test(gear), can = { band: gym || /band|bänder/i.test(gear), bar: gym || /klimmzug|stange/i.test(gear), wall: true };
-  // Nur Sport am Tag: draußen, am Strand oder in der Halle ist kein Gerät da, egal was im Profil steht
-  const usable = p => (only ? !p.need : !p.sport && (!p.need || can[p.need]));
+export function suggestWarmup(day, count = 4, have = [], avoid = []) {
+  const need = dayMuscles(day);
+  const isSportOnly = sportOnly(day);
+  const isUsable = usableOn(day);
+  const taken = new Set([...day.items.map(it => it.exId), ...have, ...avoid]);
+  const chosen = [];
   // Was schon vorbereitet ist, zählt weniger: So deckt die Liste den ganzen Tag ab statt viermal dasselbe
-  const cover = p => { for (const m in p.for) if (need[m]) need[m] *= 1 - Math.min(0.75, p.for[m] * 0.25); };
-  const planned = new Set([...day.items.map(it => it.exId), ...have, ...avoid]);
-  POOL.filter(p => have.includes(p.id)).forEach(cover);
-  const out = [];
-  if (only) { // zuerst, was zur Sportart gehört; bei mehreren Sportarten reihum
-    const lists = sportWarm(day).map(s => s.ids);
-    for (let i = 0; i < 12; i++) for (const l of lists) if (l[i] && out.length < n && !planned.has(l[i])) { out.push(l[i]); planned.add(l[i]); cover(POOL.find(p => p.id === l[i])); }
-    if (out.length === n) return out;
+  const cover = entry => {
+    for (const muscle in entry.for) if (need[muscle]) need[muscle] *= 1 - Math.min(0.75, entry.for[muscle] * 0.25);
+  };
+  const choose = entry => {
+    chosen.push(entry.id);
+    taken.add(entry.id);
+    cover(entry);
+  };
+  const score = entry => Object.entries(entry.for).reduce((sum, [muscle, effect]) => sum + (need[muscle] || 0) * effect, 0);
+
+  POOL.filter(entry => have.includes(entry.id)).forEach(cover);
+  if (isSportOnly) { // zuerst, was zur Sportart gehört; bei mehreren Sportarten reihum
+    const lists = sportWarm(day).map(sport => sport.ids);
+    const longest = Math.max(0, ...lists.map(ids => ids.length));
+    for (let i = 0; i < longest; i++) {
+      for (const ids of lists) if (ids[i] && chosen.length < count && !taken.has(ids[i])) choose(POOL_BY_ID.get(ids[i]));
+    }
   }
-  while (out.length < n) {
-    const score = p => Object.entries(p.for).reduce((s, [m, w]) => s + (need[m] || 0) * w, 0);
-    const best = POOL.filter(p => !planned.has(p.id) && usable(p) && (!only || score(p) > 0)).sort((a, b) => score(b) - score(a))[0];
-    if (!best) break;
-    out.push(best.id); planned.add(best.id); cover(best);
+  while (chosen.length < count) {
+    const open = POOL.filter(entry => !taken.has(entry.id) && isUsable(entry) && (!isSportOnly || score(entry) > 0));
+    if (!open.length) break;
+    choose(open.reduce((best, entry) => (score(entry) > score(best) ? entry : best)));
   }
-  // Vom Rumpf nach außen: in der Reihenfolge der Liste oben
-  return have.length || only ? out : out.sort((a, b) => POOL.findIndex(p => p.id === a) - POOL.findIndex(p => p.id === b));
+  if (have.length || isSportOnly) return chosen;
+  return POOL.map(entry => entry.id).filter(id => chosen.includes(id)); // vom Rumpf nach außen, wie in POOL
 }
 
-// Aufwärmsätze vor einer Übung: [{ reps, weight }], immer schwerer und immer weniger Wiederholungen
-// Ein einzelner Aufwärmsatz ist bewusst leicht. Mit der Langhantel geht es nicht unter die leere Stange (20 kg):
-// Ist schon der Arbeitssatz so leicht, wird ohne Gewicht aufgewärmt.
-const BAR = 20;
+// ---------------------------------------------------------------- Aufwärmsätze
+// Anteile am Arbeitsgewicht je Zahl der Aufwärmsätze: immer schwerer und immer weniger Wiederholungen.
+// Ein einzelner Aufwärmsatz ist bewusst leicht.
 const STEPS = { 1: [0.4], 2: [0.5, 0.75], 3: [0.4, 0.6, 0.8], 4: [0.3, 0.5, 0.7, 0.85] };
+const STEP_REPS = [8, 5, 3, 2];
+const BAR = 20; // leere Langhantelstange in kg
+
+// Aufwärmsätze vor einer Übung: [{ reps, weight }]
 export function warmSets(it, weight = Number(it.weight)) {
-  const unit = repsUnit(it.reps), half = Math.max(1, Math.round((parseInt(it.reps) || 10) / 2)); // „pro Seite“ gilt auch hier
-  const bar = /Langhantel/.test(exById(it.exId)?.equipment || '');
-  const side = /pro \S+/.exec(it.reps)?.[0] || '';
-  return (STEPS[it.warm] || []).map((f, i) => {
-    const w = weight * f, step = weight >= 30 ? 2.5 : 1;
-    const reps = weight && unit === 'Wdh.' ? Math.min([8, 5, 3, 2][i], parseInt(it.reps) || 10) : half;
-    return { reps: [reps, unit === 'Wdh.' ? '' : unit, side].filter(Boolean).join(' '), weight: !weight || (bar && weight <= BAR) ? 0 : Math.max(bar ? BAR : step, Math.round(w / step) * step) };
-  });
+  const unit = repsUnit(it.reps);
+  const reps = parseInt(it.reps) || 10;
+  const side = /pro \S+/.exec(it.reps)?.[0] || ''; // „pro Seite“ gilt auch hier
+  const usesBar = /Langhantel/.test(exById(it.exId)?.equipment || '');
+  const step = weight >= 30 ? 2.5 : 1;
+  const amount = i => (weight && unit === 'Wdh.' ? Math.min(STEP_REPS[i], reps) : Math.max(1, Math.round(reps / 2)));
+  const load = share => {
+    // Mit der Langhantel geht es nicht unter die leere Stange: Ist schon der Arbeitssatz so leicht, wird ohne Gewicht aufgewärmt
+    if (!weight || (usesBar && weight <= BAR)) return 0;
+    return Math.max(usesBar ? BAR : step, Math.round((weight * share) / step) * step);
+  };
+  return (STEPS[it.warm] || []).map((share, i) => ({
+    reps: [amount(i), unit === 'Wdh.' ? '' : unit, side].filter(Boolean).join(' '),
+    weight: load(share),
+  }));
 }

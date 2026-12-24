@@ -61,9 +61,10 @@ export const REPLACED = {
   'kbzYML05Vac': '7hrTiJIqvr4',
 };
 
+// Geprüftes Video (YouTube-ID) zum Namen der Übung oder null
 export function knownVideo(ex) {
-  const names = [ex.en, ex.name].filter(Boolean).map(s => s.toLowerCase());
-  return KNOWN.find(([re]) => names.some(n => re.test(n)))?.[1] || null;
+  const names = [ex.en, ex.name].filter(Boolean).map(name => name.toLowerCase());
+  return KNOWN.find(([pattern]) => names.some(name => pattern.test(name)))?.[1] || null;
 }
 
 // Andere übliche Namen für Einträge der Sammlung, die der Wortvergleich nicht findet.
@@ -71,20 +72,22 @@ const ALIAS = { 'glute bridge': 'Butt_Lift_Bridge', 'child pose': 'Childs_Pose',
 const FILLER = new Set(['the', 'a', 'an', 'with', 'on', 'to', 'of', 'using', 'and', 'exercise', 'medium', 'grip']);
 const JOIN = [[/\bpush[\s-]?ups?\b/g, 'pushup'], [/\bpull[\s-]?ups?\b/g, 'pullup'], [/\bchin[\s-]?ups?\b/g, 'chinup'], [/\bsit[\s-]?ups?\b/g, 'situp'], [/\bstep[\s-]?ups?\b/g, 'stepup'], [/\bpull[\s-]?downs?\b/g, 'pulldown'], [/\bpush[\s-]?downs?\b/g, 'pushdown'], [/\bdb\b/g, 'dumbbell'], [/\bkb\b/g, 'kettlebell'], [/\bbb\b/g, 'barbell']];
 
-const words = s => {
-  s = s.toLowerCase().replace(/_/g, ' ').replace(/['’]s\b/g, '').replace(/\(.*?\)/g, ' ');
-  for (const [re, to] of JOIN) s = s.replace(re, to);
-  return s.split(/[^a-z0-9]+/).filter(w => w && !FILLER.has(w)).map(w => w.length > 3 && !w.endsWith('ss') ? w.replace(/s$/, '') : w);
-};
-const keyOf = s => [...new Set(words(s))].sort().join(' ');
+// Bedeutungstragende Wörter eines Namens: vereinheitlicht, ohne Füllwörter und Mehrzahl-s
+function wordsOf(name) {
+  let text = name.toLowerCase().replace(/_/g, ' ').replace(/['’]s\b/g, '').replace(/\(.*?\)/g, ' ');
+  for (const [pattern, joined] of JOIN) text = text.replace(pattern, joined);
+  const singular = word => (word.length > 3 && !word.endsWith('ss') ? word.replace(/s$/, '') : word);
+  return text.split(/[^a-z0-9]+/).filter(word => word && !FILLER.has(word)).map(singular);
+}
+const keyOf = name => [...new Set(wordsOf(name))].sort().join(' ');
 
-// Foto nur, wenn alle bedeutungstragenden Wörter übereinstimmen (Reihenfolge egal).
+// Foto nur, wenn alle bedeutungstragenden Wörter übereinstimmen (Reihenfolge egal), sonst null
 export function photoByName(ex, ids) {
-  for (const n of [ex.en, ex.name].filter(Boolean)) {
-    const plain = words(n).join(' ');
-    if (ALIAS[plain]) return ALIAS[plain];
-    const k = keyOf(n);
-    const hit = k && ids.find(id => keyOf(id) === k);
+  for (const name of [ex.en, ex.name].filter(Boolean)) {
+    const alias = ALIAS[wordsOf(name).join(' ')];
+    if (alias) return alias;
+    const key = keyOf(name);
+    const hit = key && ids.find(id => keyOf(id) === key);
     if (hit) return hit;
   }
   return null;

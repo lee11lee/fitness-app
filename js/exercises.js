@@ -1048,34 +1048,39 @@ for (const [g, list] of Object.entries({
   mobility: 'surf_band_er surf_ytw surf_scap_pushup yoga_downdog yoga_cobra yoga_child yoga_cat_cow yoga_camel yoga_triangle yoga_low_lunge yoga_pigeon yoga_happy_baby yoga_forward_fold yoga_seated_fold',
 })) for (const id of list.split(' ')) (ALSO_IN[id] ||= []).push(g);
 
+// Alle Gruppen einer Übung: strength, yoga, surf, mobility
 export function groupsOf(ex) {
-  const own = ownGroups(ex), more = ALSO_IN[ex.id];
+  const own = ownGroups(ex);
+  const more = ALSO_IN[ex.id];
   return more ? [...new Set([...own, ...more])] : own;
 }
+// Eigene Übungen ohne Angabe werden am Namen erkannt
+const GROUP_WORDS = {
+  yoga: /yoga|asana|\b(cobra|kobra|child'?s? pose|kindhaltung|pigeon pose|taube|krieger|warrior|downward dog|herabschauend)/,
+  surf: /surf|paddel|paddling|pop-?up|take-?off/,
+  mobility: /dehn|stretch|mobil|open.?book|cat.?cow|katze|reha|rotation|clam.?shell|wall.?angel|wandengel|knee.?to.?wall|knie.?(zur|an die).?wand|achilles/,
+};
 function ownGroups(ex) {
   if (ex.groups?.length) return ex.groups;
   if (ex.id.startsWith('achilles_')) return ['mobility'];
   if (!ex.custom) return ['strength'];
-  const n = `${ex.name} ${ex.en || ''}`.toLowerCase(), g = [];
-  if (/yoga|asana|\b(cobra|kobra|child'?s? pose|kindhaltung|pigeon pose|taube|krieger|warrior|downward dog|herabschauend)/.test(n)) g.push('yoga');
-  if (/surf|paddel|paddling|pop-?up|take-?off/.test(n)) g.push('surf');
-  if (/dehn|stretch|mobil|open.?book|cat.?cow|katze|reha|rotation|clam.?shell|wall.?angel|wandengel|knee.?to.?wall|knie.?(zur|an die).?wand|achilles/.test(n)) g.push('mobility');
-  return g.length ? g : ['strength'];
+  const name = `${ex.name} ${ex.en || ''}`.toLowerCase();
+  const groups = Object.keys(GROUP_WORDS).filter(group => GROUP_WORDS[group].test(name));
+  return groups.length ? groups : ['strength'];
 }
 
-export const IMG_BASE = 'img/';
 // Fotos für eigene Übungen kommen direkt aus der freien Sammlung (feste Version, damit Links nicht brechen).
-export const PHOTO_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1/exercises/';
+const PHOTO_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1/exercises/';
+// Adressen der Fotos: Anfang und Ende der Bewegung, bei einem eigenen Bild nur eins
 export function imgUrls(ex) {
-  if (ex.custom) {
-    if (ex.imageUrl) return [ex.imageUrl];
-    return ex.photo ? [0, 1].map(i => `${PHOTO_BASE}${encodeURIComponent(ex.photo)}/${i}.jpg`) : [];
-  }
-  return [`${IMG_BASE}${ex.img}/0.jpg`, `${IMG_BASE}${ex.img}/1.jpg`];
+  if (!ex.custom) return [`img/${ex.img}/0.jpg`, `img/${ex.img}/1.jpg`];
+  if (ex.imageUrl) return [ex.imageUrl];
+  return ex.photo ? [0, 1].map(i => `${PHOTO_BASE}${encodeURIComponent(ex.photo)}/${i}.jpg`) : [];
 }
+// Suche nach einer Anleitung, wenn kein Video hinterlegt ist
 export function youtubeSearchUrl(ex) {
-  const q = ex.en ? `${ex.en} proper form` : `${ex.name} richtige Ausführung`;
-  return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
+  const query = ex.en ? `${ex.en} proper form` : `${ex.name} richtige Ausführung`;
+  return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(query);
 }
 
 // Passende Anleitungsvideos (YouTube) für die eingebauten Übungen, kuratiert.

@@ -1,0 +1,231 @@
+// Prüft alles, was von außen in den Speicher kommt: Sicherungsdateien, Plan-Links, Antworten vom Coach und Daten
+// alter App-Versionen. Richtige Typen, sinnvolle Grenzen, keine Links mit Code. So kann eine kaputte Datei die App
+// nicht lahmlegen. Neue Felder im Zustand hier eintragen.
+import { MUSCLES, PATTERNS, GROUPS } from './exercises.js';
+import { DAYS, isIsoDate } from './dates.js';
+
+// ---------------------------------------------------------------- Bausteine
+export const uid = () => Math.random().toString(36).slice(2, 10);
+export const isObject = value => !!value && typeof value === 'object' && !Array.isArray(value);
+const object = value => (isObject(value) ? value : {});
+const list = value => (Array.isArray(value) ? value : []);
+const isId = value => typeof value === 'string' && /^[\w-]{1,64}$/.test(value);
+const idOrNew = value => (isId(value) ? value : uid());
+const uniqueIds = value => [...new Set(list(value).filter(isId))];
+
+function text(value, max = 4000) {
+  if (typeof value === 'number') return String(value);
+  return typeof value === 'string' ? value.slice(0, max) : '';
+}
+const textLines = value => list(value).map(x => text(x)).filter(Boolean);
+
+// Zahl zwischen min und max. Unlesbares wird zu fallback.
+function number(value, fallback, min, max) {
+  const n = typeof value === 'string' ? parseFloat(value.replace(',', '.')) : value;
+  return typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+const integer = (...args) => Math.round(number(...args));
+
+// Behält nur passende Einträge eines Objekts und wandelt ihre Werte um
+const mapEntries = (value, keep, convert) => Object.fromEntries(
+  Object.entries(object(value)).filter(([key, x]) => keep(key, x)).map(([key, x]) => [key, convert(x)]),
+);
+
+// ---------------------------------------------------------------- Links
+// Video-ID aus einem YouTube-Link, sonst null
+export function ytId(url) {
+  return String(url || '').match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/)?.[1] || null;
+}
+export const ytUrl = id => 'https://www.youtube.com/watch?v=' + id;
+// Nur echte Webadressen, sonst ''. „youtu.be/…“ ohne https:// wird ergänzt.
+export function cleanUrl(value) {
+  let url = text(value, 2000).trim();
+  if (url && !/^[a-z][a-z\d+.-]*:/i.test(url) && ytId(url)) url = 'https://' + url;
+  try {
+    return /^https?:$/.test(new URL(url).protocol) ? url : '';
+  } catch {
+    return '';
+  }
+}
+
+// ---------------------------------------------------------------- Übungen
+const cleanMuscles = value => list(value).filter(m => Object.hasOwn(MUSCLES, m));
+
+// Sätze, Wiederholungen, Gewicht und Pause einer Übung
+export const cleanSets = d => ({
+  sets: integer(d?.sets, 3, 1, 30),
+  reps: text(d?.reps, 40) || '10',
+  weight: number(d?.weight, 0, 0, 1000),
+  rest: integer(d?.rest, 90, 0, 3600),
+});
+
+// Eigene Übung, von Hand oder vom Coach angelegt
+export function cleanExercise(ex) {
+  return {
+    ...ex,
+    custom: true,
+    name: text(ex.name, 120) || 'Ohne Namen',
+    en: text(ex.en, 120),
+    equipment: text(ex.equipment, 200),
+    level: text(ex.level, 40),
+    pattern: typeof ex.pattern === 'string' && Object.hasOwn(PATTERNS, ex.pattern) ? ex.pattern : null,
+    primary: cleanMuscles(ex.primary),
+    secondary: cleanMuscles(ex.secondary),
+    groups: list(ex.groups).filter(g => Object.hasOwn(GROUPS, g)),
+    tense: text(ex.tense),
+    back: text(ex.back),
+    why: text(ex.why),
+    setup: text(ex.setup),
+    audio: text(ex.audio),
+    steps: textLines(ex.steps),
+    cues: textLines(ex.cues),
+    mistakes: textLines(ex.mistakes),
+    imageUrl: cleanUrl(ex.imageUrl),
+    video: cleanUrl(ex.video),
+    photo: typeof ex.photo === 'string' && /^[\w-]+$/.test(ex.photo) ? ex.photo : null,
+    defaults: cleanSets(ex.defaults),
+  };
+}
+
+// ---------------------------------------------------------------- Plan
+// Sporteintrag im Plan: uid, Sportart, Minuten, Intensität 1 bis 3
+export const cleanSport = a => ({ uid: idOrNew(a.uid), id: a.id, min: integer(a.min, 60, 5, 600), level: integer(a.level, 2, 1, 3) });
+
+const cleanWarm = value => integer(value, 0, 0, 4); // Zahl der Aufwärmsätze
+
+// Nur für heute getauscht: swap merkt sich Datum und die Übung, die eigentlich im Plan steht
+function cleanSwap(swap) {
+  if (!isId(swap?.exId) || !isIsoDate(swap.date)) return undefined;
+  const n = swap.n === undefined ? undefined : integer(swap.n, 1, 1, 30);
+  return { date: swap.date, n, exId: swap.exId, ...cleanSets(swap), note: text(swap.note, 500), warm: cleanWarm(swap.warm) };
+}
+
+// Wenig Zeit: so viele Sätze je Übung (uid) nur an diesem Datum, 0 = Übung fällt aus
+function cleanShort(short) {
+  if (!isObject(short?.sets) || !isIsoDate(short.date)) return undefined;
+  return { date: short.date, sets: mapEntries(short.sets, isId, n => integer(n, 0, 0, 30)) };
+}
+
+// Trainingsziel eines Tages (js/goals.js)
+const GOAL_KEYS = ['hyp', 'max', 'end', 'pow'];
+const cleanGoal = goal => (GOAL_KEYS.includes(goal) ? goal : undefined);
+// Gemerkte Werte je Ziel: Ziel -> uid -> Sätze, 'own' = eigene Werte vor der ersten Auswahl
+function cleanGoalValues(values) {
+  if (!isObject(values)) return undefined;
+  const cleanValues = x => ({ ...cleanSets(x), warm: cleanWarm(x.warm), ease: x.ease ? 1 : undefined });
+  return mapEntries(
+    values,
+    (goal, items) => (goal === 'own' || cleanGoal(goal)) && isObject(items),
+    items => mapEntries(items, (id, x) => isId(id) && isObject(x), cleanValues),
+  );
+}
+
+// Übung im Plan. ss: gleicher Wert bei zwei Nachbarn = Supersatz, ease: Einstiegswochen, plain: vor der explosiven Variante
+function cleanItem(it) {
+  return {
+    ...it,
+    uid: idOrNew(it.uid),
+    ...cleanSets(it),
+    note: text(it.note, 500),
+    warm: cleanWarm(it.warm),
+    ss: isId(it.ss) ? it.ss : undefined,
+    swap: cleanSwap(it.swap),
+    ease: it.ease ? 1 : undefined,
+    plain: isId(it.plain?.exId) ? { exId: it.plain.exId, weight: number(it.plain.weight, 0, 0, 1000) } : undefined,
+  };
+}
+
+// Ein Tag im Wochenplan. warmup: Übungs-IDs zum Aufwärmen, askW: nach passenden Gewichten fragen
+export const cleanDay = d => ({
+  title: text(d.title, 80) || 'Ruhetag',
+  sport: list(d.sport).filter(a => isId(a?.id)).map(cleanSport),
+  warmup: uniqueIds(d.warmup).slice(0, 12),
+  short: cleanShort(d.short),
+  goal: cleanGoal(d.goal),
+  vals: cleanGoalValues(d.vals),
+  askW: d.askW ? true : undefined,
+  items: list(d.items).filter(it => isId(it?.exId)).map(cleanItem),
+});
+
+const emptyDay = () => ({ title: 'Ruhetag', items: [], sport: [], warmup: [] });
+export const emptyWeek = () => Object.fromEntries(DAYS.map(d => [d.key, emptyDay()]));
+
+// Nur die Tage, die in den Daten stehen
+function cleanDays(week) {
+  const known = DAYS.filter(d => isObject(week[d.key]));
+  return Object.fromEntries(known.map(({ key }) => [key, cleanDay(week[key])]));
+}
+
+function cleanProgram(p) {
+  if (!isObject(p) || !isIsoDate(p.start)) return null;
+  return { name: text(p.name, 80) || 'Mein Plan', start: p.start, weeks: integer(p.weeks, 8, 8, 52), ease: !!p.ease };
+}
+
+// Der vorherige Plan für „Zurückholen“
+function cleanUndoPlan(value) {
+  const undo = object(value);
+  if (!isObject(undo.days)) return null;
+  return {
+    label: text(undo.label, 60),
+    at: number(undo.at, 0, 0, 1e14),
+    of: isIsoDate(undo.of) ? undo.of : '',
+    ...('program' in undo && { program: cleanProgram(undo.program) }),
+    days: Object.fromEntries(DAYS.map(({ key }) => [key, cleanDay(object(undo.days[key]))])),
+  };
+}
+
+// ---------------------------------------------------------------- Verlauf, Profil, Einstellungen
+const cleanLogEntry = l => ({
+  ...l,
+  id: idOrNew(l.id),
+  reps: text(l.reps, 40),
+  weight: number(l.weight, 0, 0, 1000),
+  feel: [1, 2, 3].includes(l.feel) ? l.feel : undefined,
+});
+
+// Videoausschnitt: Start und Ende in Sekunden oder ein gemerkter Fehlversuch
+const isClip = c => /^[\w-]{11}$/.test(c?.v) && (c.fail || (Number.isFinite(c.s) && Number.isFinite(c.e)));
+
+// Seit v1.46.0 sind mehrere Angaben wählbar: alte Sammeltexte in einzelne Häkchen übersetzen
+const OLD_PROFILE = new Map([
+  ['Muskelaufbau und allgemeine Fitness', 'Muskeln aufbauen; Fit und gesund bleiben'],
+  ['Zu Hause: Kurzhanteln und Bank', 'Kurzhanteln; Hantelbank'],
+  ['Zu Hause: Kurzhanteln, Bänder und Klimmzugstange', 'Kurzhanteln; Klimmzugstange; Widerstandsbänder'],
+  ['Zu Hause: nur Widerstandsband', 'Widerstandsbänder'],
+  ['Draußen: Klimmzugstange und Barren', 'Klimmzugstange; Barren'],
+]);
+
+const TEXT_SETTINGS = ['apiKey', 'geminiKey', 'geminiModel', 'geminiVoice', 'provider'];
+function cleanSettings(value) {
+  const settings = { ...object(value) };
+  for (const key of TEXT_SETTINGS) if (key in settings) settings[key] = text(settings[key], 300);
+  if ('speechRate' in settings) settings.speechRate = number(settings.speechRate, 1, 1, 2);
+  if (settings.siriTopic && !isId(settings.siriTopic)) delete settings.siriTopic;
+  return settings;
+}
+
+// ---------------------------------------------------------------- Ganzer Zustand
+export function cleanState(value) {
+  const s = { ...object(value) };
+  const always = () => true;
+  s.weekOf = isIsoDate(s.weekOf) ? s.weekOf : '';
+  s.weeks = mapEntries(s.weeks, (start, week) => isIsoDate(start) && isObject(week), week => ({ ...emptyWeek(), ...cleanDays(week) }));
+  s.days = cleanDays(object(s.days));
+  s.undoPlan = cleanUndoPlan(s.undoPlan);
+  s.program = cleanProgram(s.program);
+  s.folded = mapEntries(s.folded, (date, mark) => isIsoDate(date) && isIsoDate(String(mark).replace('+', '')), mark => mark);
+  s.custom = list(s.custom).filter(ex => isId(ex?.id)).map(cleanExercise);
+  s.sports = list(s.sports).filter(x => isId(x?.id)).map(x => ({ id: x.id, name: text(x.name, 60) || 'Sport', muscles: cleanMuscles(x.muscles) }));
+  s.sportLog = list(s.sportLog).filter(a => isId(a?.id) && isIsoDate(a.date)).map(a => ({ ...cleanSport(a), date: a.date }));
+  s.favs = uniqueIds(s.favs);
+  s.favSports = uniqueIds(s.favSports);
+  s.log = list(s.log).filter(l => isId(l?.exId) && isIsoDate(l.date)).map(cleanLogEntry);
+  s.videos = mapEntries(s.videos, (id, url) => isId(id) && cleanUrl(url), cleanUrl);
+  if (s.clips) s.clips = mapEntries(s.clips, (id, clip) => isId(id) && isClip(clip), clip => clip);
+  s.spoken = mapEntries(s.spoken, always, ids => list(ids).filter(isId));
+  s.profile = mapEntries(s.profile, always, v => OLD_PROFILE.get(v) || text(v, 2000));
+  s.settings = cleanSettings(s.settings);
+  s.chat = list(s.chat).filter(m => m?.role && Array.isArray(m.content));
+  s.gchat = list(s.gchat).filter(m => m?.role && Array.isArray(m.parts));
+  return s;
+}

@@ -2,7 +2,8 @@
 // oder fest vorgegeben: [ID, Sätze, Wiederholungen, Pause, Notiz]. Die Reihenfolge ordnet sortItems(), die Liste hier bestimmt den Schwerpunkt.
 // Ganzkörpertage: immer alle sechs Grundmuster mit einer mehrgelenkigen Übung, Knie- und Hüftschwerpunkt im Wechsel.
 // Unterkörpertage: immer knie- und hüftdominant. tests/statisch.mjs prüft das.
-import { exById, newItem, DAYS } from './store.js';
+import { exById, newItem } from './store.js';
+import { DAYS } from './dates.js';
 import { sortItems, goalValues, DEFAULT_GOAL } from './goals.js';
 
 const NO_WEIGHT = 'Ohne Gewicht, Arme nach vorn strecken';
@@ -30,34 +31,43 @@ export const PLANS = [
     sa: ['Yoga: Beine und Balance', [['yoga_bridge', 2, '30-45 s', 15], ['yoga_triangle', 2, '30-45 s pro Seite', 15], ['yoga_tree', 2, '30-45 s pro Seite', 15], ['yoga_seated_fold', 2, '30-45 s', 15], ['yoga_happy_baby', 2, '30-45 s', 15]]] } },
 ];
 
-// Startplan passend zu den Angaben unter „Über dich“, null = zu wenig bekannt oder keiner passt
-export function planFor(p) {
-  const goals = String(p.goal || '').split('; ').filter(Boolean), gear = String(p.equipment || '').split('; ').filter(Boolean), gym = gear.includes('Fitnessstudio');
-  if (goals.includes('Beweglicher werden') && goals.every(g => ['Beweglicher werden', 'Stress abbauen', 'Besseres Gleichgewicht'].includes(g))) return 'yogasurf';
-  if (!gym && gear.length && gear.every(g => g === 'Nur Körpergewicht' || g === 'Matte')) return 'home';
-  const days = parseInt(p.days);
-  if (!gym || !days) return null;
-  return days >= 4 && /^(Mittel|Fortgeschritten|Sehr erfahren)/.test(p.level) ? 'ul4' : days >= 3 ? 'gk3' : 'gk2';
+// Startplan (ID) passend zu den Angaben unter „Über dich“, null = zu wenig bekannt oder keiner passt
+export function planFor(profile) {
+  const listOf = text => String(text || '').split('; ').filter(Boolean);
+  const goals = listOf(profile.goal);
+  const gear = listOf(profile.equipment);
+  const wantsOnlyCalm = goals.every(goal => ['Beweglicher werden', 'Stress abbauen', 'Besseres Gleichgewicht'].includes(goal));
+  if (goals.includes('Beweglicher werden') && wantsOnlyCalm) return 'yogasurf';
+  if (gear.length && gear.every(name => name === 'Nur Körpergewicht' || name === 'Matte')) return 'home';
+  const days = parseInt(profile.days);
+  if (!gear.includes('Fitnessstudio') || !days) return null;
+  if (days >= 4 && /^(Mittel|Fortgeschritten|Sehr erfahren)/.test(profile.level)) return 'ul4';
+  return days >= 3 ? 'gk3' : 'gk2';
 }
 
 // Vorsichtiges Startgewicht: etwa die Hälfte der üblichen Empfehlung, die Langhantelstange wiegt schon 20 kg
 export function startWeight(ex) {
-  const w = Number(ex?.defaults?.weight) || 0;
-  if (!w) return 0;
-  const half = w >= 40 ? Math.round(w / 2 / 2.5) * 2.5 : Math.max(1, Math.round(w / 2));
+  const usual = Number(ex?.defaults?.weight) || 0;
+  if (!usual) return 0;
+  const half = usual >= 40 ? Math.round(usual / 2 / 2.5) * 2.5 : Math.max(1, Math.round(usual / 2));
   return /^Langhantel/.test(ex.equipment || '') ? Math.max(20, half) : half;
 }
-// goal: gewähltes Ziel, easy: Einstiegswochen des Programms
-export function planDays(p, want = DEFAULT_GOAL, easy = false) {
-  const days = {};
-  for (const { key } of DAYS) {
-    const [title, list] = p.days[key] || ['Ruhetag', []], goal = list.length && !p.noGoal ? want : undefined;
-    const order = p.noGoal ? x => x : sortItems, items = order(list.map(x => {
-      const [id, sets, reps, rest, note = ''] = [].concat(x), it = { ...newItem(id), warm: 0, note, weight: p.body ? 0 : startWeight(exById(id)) };
-      return sets ? { ...it, sets, reps, rest } : it;
-    }));
-    if (goal && (!p.body || goal !== DEFAULT_GOAL)) goalValues(items, goal, easy).forEach((v, i) => Object.assign(items[i], v));
-    days[key] = { title, warmup: [], items, goal };
-  }
-  return days;
+
+// Die Tage eines Startplans, fertig zum Übernehmen. goal: gewähltes Ziel, easy: Einstiegswochen des Programms
+export function planDays(plan, goal = DEFAULT_GOAL, easy = false) {
+  return Object.fromEntries(DAYS.map(({ key }) => [key, planDay(plan, key, goal, easy)]));
+}
+function planDay(plan, key, wantedGoal, easy) {
+  const [title, list] = plan.days[key] || ['Ruhetag', []];
+  const goal = list.length && !plan.noGoal ? wantedGoal : undefined;
+  let items = list.map(entry => planItem(entry, plan.body));
+  if (!plan.noGoal) items = sortItems(items);
+  const keepsFixed = plan.body && goal === DEFAULT_GOAL; // feste Werte aus der Liste gelten
+  if (goal && !keepsFixed) goalValues(items, goal, easy).forEach((values, i) => Object.assign(items[i], values));
+  return { title, warmup: [], items, goal };
+}
+function planItem(entry, isBodyweight) {
+  const [id, sets, reps, rest, note = ''] = [].concat(entry);
+  const it = { ...newItem(id), warm: 0, note, weight: isBodyweight ? 0 : startWeight(exById(id)) };
+  return sets ? { ...it, sets, reps, rest } : it;
 }

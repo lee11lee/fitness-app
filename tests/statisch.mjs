@@ -4,7 +4,7 @@ import { execSync } from 'node:child_process';
 const root = new URL('../', import.meta.url), read = f => fs.readFileSync(new URL(f, root), 'utf8');
 globalThis.localStorage = { getItem() { }, setItem() { } };
 let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, c ? '' : x); };
-const js = fs.readdirSync(new URL('js/', root)).filter(f => f.endsWith('.js'));
+const js = fs.readdirSync(new URL('js/', root), { recursive: true }).filter(f => f.endsWith('.js') && !f.startsWith('vendor/')).sort();
 const broken = [...js.map(f => 'js/' + f), 'sw.js'].filter(f => { try { execSync(`node --check "${new URL(f, root).pathname}"`, { stdio: 'pipe' }); } catch { return true; } });
 ok('Syntax', !broken.length, broken.join());
 const { APP_VERSION } = await import('../js/version.js');

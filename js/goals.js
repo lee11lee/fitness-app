@@ -1,5 +1,8 @@
 // Trainingsziele und die eine zentrale Reihenfolge-Logik. Aus Ziel und Position im Tag folgen Sätze, Wiederholungen, Pause und Aufwärmsätze.
-import { exById, partner, lastTime, history } from './store.js';
+import { exById } from './store.js';
+import { partner } from './today.js';
+import { lastTime, history } from './log.js';
+import { DAY_MS } from './dates.js';
 import { repsUnit } from './format.js';
 import { groupsOf } from './exercises.js';
 import { traits, BASICS } from './traits.js';
@@ -20,11 +23,16 @@ export const GOALS = {
 };
 export const DEFAULT_GOAL = 'hyp';
 
-const LEGS = ['knee', 'hip'], PUSH = ['hpush', 'vpush'], PULL = ['hpull', 'vpull'];
-const SIZE = { quads: 0, hamstrings: 0, glutes: 0, chest: 1, lats: 1, upperback: 1, lowerback: 1, adductors: 1, frontdelt: 2, sidedelt: 2, reardelt: 2 }; // sonst 3: Arme, Waden
-const isEasy = ex => ex.stretch || (groupsOf(ex)[0] === 'mobility');
-const rehab = ex => isEasy(ex) || /^achilles_/.test(ex.id); // feste Vorgaben, die kein Ziel ändert
-const both = it => ({ it, ex: exById(it.exId) });
+const LEGS = ['knee', 'hip'];
+const PUSH = ['hpush', 'vpush'];
+const PULL = ['hpull', 'vpull'];
+// Größe des Hauptmuskels, 0 = groß. Alles Übrige ist 3: Arme, Waden
+const SIZE = { quads: 0, hamstrings: 0, glutes: 0, chest: 1, lats: 1, upperback: 1, lowerback: 1, adductors: 1, frontdelt: 2, sidedelt: 2, reardelt: 2 };
+
+const exOf = it => exById(it.exId);
+const isEasy = ex => ex.stretch || groupsOf(ex)[0] === 'mobility';
+const isRehab = ex => isEasy(ex) || /^achilles_/.test(ex.id); // feste Vorgaben, die kein Ziel ändert
+const isBasic = t => t.multi && BASICS.includes(t.move);
 
 // ---------------------------------------------------------------- Reihenfolge
 // 1 explosiv oder technisch schwer, 2 schwere Grundübung, 3 leichtere Grundübung, 4 Isolation, 5 Rumpf, 6 Dehnen
@@ -33,124 +41,236 @@ export function tier(ex) {
   const t = traits(ex);
   if (t.explosive || (t.multi && t.cns === 3 && t.skill === 3)) return 1;
   if (t.move === 'core') return 5;
-  return !t.multi || t.move === 'iso' ? 4 : t.cns >= 2 ? 2 : 3;
+  if (!t.multi || t.move === 'iso') return 4;
+  return t.cns >= 2 ? 2 : 3;
 }
 // Bei Grundübungen zählt nur Beine vor Oberkörper: Wer dort vorn steht, darf der Plan bestimmen (wechselnder Schwerpunkt)
-const size = ex => { const t = traits(ex); return t.multi && BASICS.includes(t.move) ? (LEGS.includes(t.move) ? 0 : 1) : SIZE[ex.primary?.[0]] ?? 3; };
+function size(ex) {
+  const t = traits(ex);
+  if (isBasic(t)) return LEGS.includes(t.move) ? 0 : 1;
+  return SIZE[ex.primary?.[0]] ?? 3;
+}
+// Gehört die Übung zum Drücken ('push'), zum Ziehen ('pull') oder zu keinem von beiden ('')?
 export function side(ex) {
-  const { move } = traits(ex), m = ex.primary?.[0];
+  const { move } = traits(ex);
+  const muscle = ex.primary?.[0];
   if (PUSH.includes(move)) return 'push';
   if (PULL.includes(move)) return 'pull';
   if (move !== 'iso') return '';
-  return ['chest', 'triceps', 'frontdelt', 'sidedelt'].includes(m) ? 'push' : ['lats', 'upperback', 'reardelt', 'biceps'].includes(m) ? 'pull' : '';
+  if (['chest', 'triceps', 'frontdelt', 'sidedelt'].includes(muscle)) return 'push';
+  return ['lats', 'upperback', 'reardelt', 'biceps'].includes(muscle) ? 'pull' : '';
 }
+
 // Sortiert einen Tag. Rumpf und unterer Rücken kommen dadurch nie vor Kniebeugen, Bizeps nie vor schweres Ziehen.
-// Supersätze bleiben zusammen und stehen dort, wo ihre wichtigere Übung hingehört.
 export function sortItems(items) {
-  const blocks = [];
-  items.forEach((it, i) => { const j = partner(items, i); if (j < i && j >= 0) return; blocks.push(j > i ? [it, items[j]] : [it]); });
-  const key = b => b.map(it => exById(it.exId)).map(ex => (ex ? tier(ex) * 10 + size(ex) : 99)).sort((a, z) => a - z)[0];
-  const list = blocks.map((b, i) => ({ b, i, k: key(b), side: b.length > 1 ? '' : side(exById(b[0].exId) || {}), plane: exById(b[0].exId)?.pattern?.[0] })).sort((a, z) => a.k - z.k || a.i - z.i);
-  const out = [];
-  while (list.length) { // Bei Gleichstand Drücken und Ziehen abwechseln, möglichst in derselben Ebene
-    const last = out.at(-1), same = list.filter(x => x.k === list[0].k), other = last?.side ? same.filter(x => x.side && x.side !== last.side) : [];
-    const next = other.find(x => x.plane === last.plane) || other[0] || same[0];
-    list.splice(list.indexOf(next), 1); out.push(next);
+  const left = blocksOf(items).map(describeBlock).sort((a, b) => a.rank - b.rank || a.index - b.index);
+  const sorted = [];
+  while (left.length) {
+    const next = nextBlock(left, sorted.at(-1));
+    left.splice(left.indexOf(next), 1);
+    sorted.push(next);
   }
-  return out.flatMap(x => x.b);
+  return sorted.flatMap(entry => entry.block);
+}
+// Supersätze bleiben zusammen, jede andere Übung steht für sich
+function blocksOf(items) {
+  const blocks = [];
+  items.forEach((it, i) => {
+    const mate = partner(items, i);
+    const isSecond = mate >= 0 && mate < i;
+    if (!isSecond) blocks.push(mate > i ? [it, items[mate]] : [it]);
+  });
+  return blocks;
+}
+// rank: Ein Supersatz steht dort, wo seine wichtigere Übung hingehört. side und plane: für das Abwechseln
+function describeBlock(block, index) {
+  const first = exOf(block[0]);
+  const rankOf = ex => (ex ? tier(ex) * 10 + size(ex) : 99);
+  return {
+    block, index,
+    rank: Math.min(...block.map(it => rankOf(exOf(it)))),
+    side: block.length > 1 ? '' : side(first || {}),
+    plane: first?.pattern?.[0],
+  };
+}
+// Bei Gleichstand Drücken und Ziehen abwechseln, möglichst in derselben Ebene
+function nextBlock(left, last) {
+  const equal = left.filter(entry => entry.rank === left[0].rank);
+  const opposite = last?.side ? equal.filter(entry => entry.side && entry.side !== last.side) : [];
+  return opposite.find(entry => entry.plane === last.plane) || opposite[0] || equal[0];
+}
+
+// ---------------------------------------------------------------- Aufbau eines Tages
+// Ein Ganzkörpertag trainiert Beine, Drücken und Ziehen. Damit er nicht ausufert, bekommen dort nur die ersten zwei Übungen
+// den vollen Umfang.
+export function fullBody(items) {
+  const moves = items.map(exOf).filter(Boolean).map(traits).filter(t => t.multi).map(t => t.move);
+  return [LEGS, PUSH, PULL].every(group => group.some(move => moves.includes(move)));
+}
+// Welche der sechs Grundmuster fehlen? Es zählen nur mehrgelenkige Übungen
+export function missingBasics(items, need = BASICS) {
+  const trained = items.map(exOf).filter(ex => ex && !ex.stretch).map(traits).filter(t => t.multi).map(t => t.move);
+  return need.filter(move => !trained.includes(move));
 }
 
 // ---------------------------------------------------------------- Zielwerte
-// Ein Ganzkörpertag trainiert Beine, Drücken und Ziehen. Damit er nicht ausufert, bekommen dort nur die ersten zwei Übungen den vollen Umfang.
-export function fullBody(items) {
-  const m = items.map(it => exById(it.exId)).filter(Boolean).map(ex => traits(ex)).filter(t => t.multi).map(t => t.move);
-  return [LEGS, PUSH, PULL].every(g => g.some(x => m.includes(x)));
-}
-// Welche der sechs Grundmuster fehlen? Es zählen nur mehrgelenkige Übungen
-export const missingBasics = (items, need = BASICS) => need.filter(b => !items.some(it => { const ex = exById(it.exId), t = ex && !ex.stretch && traits(ex); return t && t.multi && t.move === b; }));
-
-//        [Sätze erste, zweite, weitere, weitere am Ganzkörpertag], Pause [erste zwei, weitere, Isolation], Aufwärmsätze der ersten
+// sets: Sätze der ersten, zweiten und jeder weiteren Übung, dann jeder weiteren am Ganzkörpertag
+// rest: Pause der ersten zwei, der weiteren und der Isolationsübungen. warm: Aufwärmsätze der ersten Übung
 const RULE = {
   hyp: { sets: [4, 3, 3, 2], rest: [120, 90, 60], warm: 2 },
   max: { sets: [4, 3, 3, 2], rest: [240, 120, 90], warm: 3 },
   end: { sets: [3, 2, 2, 2], rest: [60, 45, 30], warm: 1 },
   pow: { sets: [4, 3, 3, 2], rest: [180, 120, 60], warm: 3 },
 };
-function repsFor(goal, t, main, own) { // own: eigenes Körpergewicht als Last (Klimmzüge, Dips)
-  if (own && goal === 'hyp') return '6-10';
-  if (own && goal === 'end') return '8-15';
-  if (goal === 'hyp') return !t.multi ? '10-15' : t.cns === 3 ? '6-8' : '8-12';
-  if (goal === 'max') return !t.multi ? '6-10' : main && t.heavy ? '3-5' : '6-8';
-  if (goal === 'end') return !t.multi ? '15-25' : t.skill === 3 ? '15' : '15-20'; // schwierige Technik nicht bis zur Erschöpfung
-  return !t.multi ? '8-10' : '3-5';
-}
 const FAMILY = { knee: 'knee', hip: 'hip', hpush: 'push', vpush: 'push', hpull: 'pull', vpull: 'pull' };
-// Werte aller Übungen eines Tages für ein Ziel: Liste von { sets, reps, rest, warm }, null = Übung bleibt, wie sie ist
+
+// t: Merkmale der Übung. isMain: eine der ersten zwei. usesBody: eigenes Körpergewicht als Last (Klimmzüge, Dips)
+function repsFor(goal, t, isMain, usesBody) {
+  switch (goal) {
+    case 'hyp':
+      if (usesBody) return '6-10';
+      if (!t.multi) return '10-15';
+      return t.cns === 3 ? '6-8' : '8-12';
+    case 'max':
+      if (!t.multi) return '6-10';
+      return isMain && t.heavy ? '3-5' : '6-8';
+    case 'end':
+      if (usesBody) return '8-15';
+      if (!t.multi) return '15-25';
+      return t.skill === 3 ? '15' : '15-20'; // schwierige Technik nicht bis zur Erschöpfung
+    default:
+      return t.multi ? '3-5' : '8-10';
+  }
+}
+
+// Werte aller Übungen eines Tages für ein Ziel: Liste von { sets, reps, rest, warm, ease }, null = Übung bleibt, wie sie ist.
 // easy: Einstiegswochen eines Programms, die ersten zwei Übungen haben einen Satz weniger (ease merkt sich das)
 export function goalValues(items, goal, easy = false) {
-  const r = RULE[goal], full = fullBody(items), warmed = new Set();
-  let n = 0; // wievielte Grundübung
-  return items.map(both).map(({ it, ex }) => {
-    if (!ex || rehab(ex)) return null;
-    const t = traits(ex), basic = t.multi && BASICS.includes(t.move), pos = basic ? n++ : 9, main = pos < 2;
-    const less = easy && main && r.sets[pos] > 2;
-    const sets = main ? r.sets[pos] - less : full ? r.sets[3] : goal === 'pow' && !basic ? 2 : r.sets[2];
-    const each = /pro \S+/.exec(it.reps)?.[0], unit = repsUnit(it.reps);
-    if (t.move === 'core' || unit !== 'Wdh.') return { sets: Math.min(Number(ex.defaults?.sets) || 3, sets), reps: it.reps, rest: Math.min(Number(it.rest) || 45, 60), warm: 0, ease: undefined };
-    const noLoad = !Number(it.weight) && (Number(ex.defaults?.weight) || !t.heavy);
-    let warm = 0;
-    if (basic && t.cns >= 2 && !warmed.has(FAMILY[t.move])) warm = !warmed.size ? r.warm : goal === 'end' ? 0 : 1;
-    if (basic) warmed.add(FAMILY[t.move]);
-    return { sets, reps: repsFor(goal, t, main, t.heavy && !Number(ex.defaults?.weight)) + (each ? ` ${each}` : ''), rest: r.rest[main ? 0 : basic ? 1 : 2], warm: noLoad ? Math.min(warm, t.explosive ? 1 : 0) : warm, ease: less ? 1 : undefined };
+  const rule = RULE[goal];
+  const isFull = fullBody(items);
+  const warmed = new Set(); // Bewegungen, die schon aufgewärmt sind
+  let basicCount = 0;
+  return items.map(it => {
+    const ex = exOf(it);
+    if (!ex || isRehab(ex)) return null;
+    const t = traits(ex);
+    const basic = isBasic(t);
+    const pos = basic ? basicCount++ : Infinity; // wievielte Grundübung
+    const isMain = pos < 2;
+    const isEased = easy && isMain && rule.sets[pos] > 2;
+    let sets = rule.sets[2];
+    if (isMain) sets = rule.sets[pos] - (isEased ? 1 : 0);
+    else if (isFull) sets = rule.sets[3];
+    else if (goal === 'pow' && !basic) sets = 2;
+
+    if (t.move === 'core' || repsUnit(it.reps) !== 'Wdh.') { // Rumpf und alles auf Zeit oder Strecke
+      return { sets: Math.min(Number(ex.defaults?.sets) || 3, sets), reps: it.reps, rest: Math.min(Number(it.rest) || 45, 60), warm: 0, ease: undefined };
+    }
+    const usuallyLoaded = Number(ex.defaults?.weight);
+    const isUnloaded = !Number(it.weight) && (usuallyLoaded || !t.heavy);
+    const each = /pro \S+/.exec(it.reps)?.[0]; // „pro Seite“ bleibt stehen
+    const warm = basic ? warmSetsFor(goal, t, warmed) : 0;
+    let rest = rule.rest[2];
+    if (isMain) rest = rule.rest[0];
+    else if (basic) rest = rule.rest[1];
+    return {
+      sets,
+      reps: repsFor(goal, t, isMain, t.heavy && !usuallyLoaded) + (each ? ` ${each}` : ''),
+      rest,
+      warm: isUnloaded ? Math.min(warm, t.explosive ? 1 : 0) : warm,
+      ease: isEased ? 1 : undefined,
+    };
   });
 }
-const NUMS = ['sets', 'reps', 'rest', 'warm', 'weight'];
-const pick = it => Object.fromEntries(NUMS.map(k => [k, it[k] ?? 0]).concat([['ease', it.ease]]));
-// Schaltet einen Tag auf ein Ziel um. Die bisherigen Werte bleiben je Ziel gespeichert (vals), 'own' sind die Werte vor der ersten Auswahl.
+// Die erste Grundübung wärmt am meisten auf, danach reicht ein Satz je neuer Bewegung. Merkt sich die Bewegung in warmed
+function warmSetsFor(goal, t, warmed) {
+  const family = FAMILY[t.move];
+  const isFirst = !warmed.size;
+  const isNew = !warmed.has(family);
+  warmed.add(family);
+  if (t.cns < 2 || !isNew) return 0;
+  if (isFirst) return RULE[goal].warm;
+  return goal === 'end' ? 0 : 1;
+}
+
+// ---------------------------------------------------------------- Ziel umschalten
+const NUMBERS = ['sets', 'reps', 'rest', 'warm', 'weight'];
+const valuesOf = it => ({ ...Object.fromEntries(NUMBERS.map(key => [key, it[key] ?? 0])), ease: it.ease });
+
+// Schaltet einen Tag auf ein Ziel um. Die bisherigen Werte bleiben je Ziel gespeichert (vals), 'own' sind die Werte vor der
+// ersten Auswahl.
 export function setGoal(day, goal, easy = false) {
   const from = day.goal || 'own';
   if (from === goal) return;
-  day.vals = { ...day.vals, [from]: Object.fromEntries(day.items.map(it => [it.uid, pick(it)])) };
-  for (const it of day.items) if (it.plain) { Object.assign(it, it.plain); delete it.plain; } // explosive Varianten gibt es nur bei Schnellkraft
-  const saved = day.vals[goal] || {}, calc = goal === 'own' ? [] : goalValues(day.items, goal, easy);
-  day.items.forEach((it, i) => Object.assign(it, saved[it.uid] || calc[i] || {}));
+  day.vals = { ...day.vals, [from]: Object.fromEntries(day.items.map(it => [it.uid, valuesOf(it)])) };
+  for (const it of day.items) {
+    if (!it.plain) continue;
+    Object.assign(it, it.plain); // explosive Varianten gibt es nur bei Schnellkraft
+    delete it.plain;
+  }
+  const saved = day.vals[goal] || {};
+  const calculated = goal === 'own' ? [] : goalValues(day.items, goal, easy);
+  day.items.forEach((it, i) => Object.assign(it, saved[it.uid] || calculated[i] || {}));
   day.goal = goal === 'own' ? undefined : goal;
   day.askW = day.goal && weightHints(day).length ? true : undefined;
 }
 // Ziele sind nur sinnvoll, wo es Kraftübungen gibt. Maximalkraft braucht etwas zum Beladen.
-export const canGoal = day => day.items.some(it => { const ex = exById(it.exId); return ex && !rehab(ex); });
-export const goalOk = (day, goal) => goal !== 'max' || day.items.some(it => { const ex = exById(it.exId); return ex && traits(ex).heavy; });
+export const canGoal = day => day.items.some(it => {
+  const ex = exOf(it);
+  return ex && !isRehab(ex);
+});
+export const goalOk = (day, goal) => goal !== 'max' || day.items.some(it => {
+  const ex = exOf(it);
+  return ex && traits(ex).heavy;
+});
 
 // Schnellkraft: explosive Varianten für die erste Knie- und die erste Hüftübung, [{ uid, to }]
 const JUMP = { knee: 'surf_squat_jump', hip: 'kb_swing' };
 export function explosiveSwaps(day) {
-  const out = [];
+  const swaps = [];
   for (const [move, to] of Object.entries(JUMP)) {
-    const its = day.items.filter(it => { const ex = exById(it.exId), t = ex && traits(ex); return t?.multi && t.move === move; });
-    if (its.length && !its.some(it => traits(exById(it.exId)).explosive)) out.push({ uid: its[0].uid, to });
+    const found = day.items.filter(exOf).map(it => ({ uid: it.uid, ...traits(exOf(it)) })).filter(t => t.multi && t.move === move);
+    if (found.length && !found.some(t => t.explosive)) swaps.push({ uid: found[0].uid, to });
   }
-  return out;
+  return swaps;
 }
 
 // ---------------------------------------------------------------- Gewicht
-const topReps = r => { const m = /(\d+)(?:\s*[-–]\s*(\d+))?/.exec(r); return m ? Number(m[2] || m[1]) : 0; };
-// Geschätztes Maximum (Formel von Epley). Aus dem letzten Training der vergangenen 90 Tage, sonst aus dem Gewicht vor der Umstellung. Eine Schätzung, kein Test.
-function estimateMax(it, before) {
-  const seen = lastTime(it.exId) || history(it.exId)[0], last = seen && Date.now() - Date.parse(seen.date) < 90 * 864e5 ? seen : null, sets = (last?.sets || []).filter(l => Number(l.weight) && (l.unit || 'Wdh.') === 'Wdh.' && parseFloat(l.reps) > 0);
-  if (sets.length) return Math.max(...sets.map(l => Number(l.weight) * (1 + Math.min(15, parseFloat(l.reps)) / 30)));
-  const w = Number(before?.weight), r = topReps(before?.reps || '');
-  return w && r && repsUnit(before.reps) === 'Wdh.' ? w * (1 + Math.min(15, r + 2) / 30) : 0;
+const MAX_AGE = 90 * DAY_MS; // ältere Trainings sagen nichts mehr über das heutige Maximum
+
+function topReps(text) {
+  const range = /(\d+)(?:\s*[-–]\s*(\d+))?/.exec(text);
+  return range ? Number(range[2] || range[1]) : 0;
 }
+// Geschätztes Maximum nach der Formel von Epley, über 15 Wiederholungen wird sie zu ungenau
+const epley = (weight, reps) => weight * (1 + Math.min(15, reps) / 30);
+
+// Aus dem letzten Training der vergangenen 90 Tage, sonst aus dem Gewicht vor der Umstellung (before). Eine Schätzung, kein Test.
+function estimateMax(it, before) {
+  const last = lastTime(it.exId) || history(it.exId)[0];
+  const isRecent = last && Date.now() - Date.parse(last.date) < MAX_AGE;
+  const sets = (isRecent ? last.sets : []).filter(entry => Number(entry.weight) && (entry.unit || 'Wdh.') === 'Wdh.' && parseFloat(entry.reps) > 0);
+  if (sets.length) return Math.max(...sets.map(entry => epley(Number(entry.weight), parseFloat(entry.reps))));
+  const weight = Number(before?.weight);
+  const reps = topReps(before?.reps || '');
+  return weight && reps && repsUnit(before.reps) === 'Wdh.' ? epley(weight, reps + 2) : 0; // +2: Wiederholungen in Reserve
+}
+
 // Vorschläge für passende Gewichte: [{ uid, ex, from, to }]. Übernommen wird nur auf Knopfdruck.
 export function weightHints(day) {
   if (!day.goal) return [];
   const before = day.vals?.own || day.vals?.hyp || {};
-  return day.items.map(both).map(({ it, ex }) => {
-    if (!ex || rehab(ex) || !Number(it.weight) || repsUnit(it.reps) !== 'Wdh.') return null;
-    const max = estimateMax(it, before[it.uid]); if (!max) return null;
-    const t = traits(ex), share = day.goal === 'pow' && t.multi ? 0.45 : 1 / (1 + (topReps(it.reps) + 2) / 30);
-    const bar = /^Langhantel/.test(ex.equipment || ''), step = bar || max * share >= 30 ? 2.5 : 1;
-    const to = Math.max(bar ? 20 : 1, Math.floor(max * share / step + 1e-6) * step), from = Number(it.weight);
-    return Math.abs(to - from) < step ? null : { uid: it.uid, ex, from, to };
-  }).filter(Boolean);
+  return day.items.map(it => weightHint(it, day.goal, before[it.uid])).filter(Boolean);
+}
+function weightHint(it, goal, before) {
+  const ex = exOf(it);
+  if (!ex || isRehab(ex) || !Number(it.weight) || repsUnit(it.reps) !== 'Wdh.') return null;
+  const max = estimateMax(it, before);
+  if (!max) return null;
+  const share = goal === 'pow' && traits(ex).multi ? 0.45 : 1 / (1 + (topReps(it.reps) + 2) / 30);
+  const isBarbell = /^Langhantel/.test(ex.equipment || '');
+  const step = isBarbell || max * share >= 30 ? 2.5 : 1;
+  const to = Math.max(isBarbell ? 20 : 1, Math.floor((max * share) / step + 1e-6) * step);
+  const from = Number(it.weight);
+  return Math.abs(to - from) < step ? null : { uid: it.uid, ex, from, to };
 }

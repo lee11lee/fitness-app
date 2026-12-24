@@ -1,0 +1,303 @@
+// Reiter „Coach“: Chat mit Gemini oder Claude, Spracheingabe und Planvorschläge
+import { get } from '../store.js';
+import * as weeks from '../weeks.js';
+import { planAsText } from '../analysis.js';
+import { conversation, isCoachBusy, usesGemini } from '../coach/conversation.js';
+import * as voice from '../voice.js';
+import { esc, clock } from '../format.js';
+import { $scroll, $view, byId } from '../ui/dom.js';
+import { actions } from '../ui/actions.js';
+import { router, View } from '../ui/router.js';
+import { toast } from '../ui/notify.js';
+import { weekNameInText, weekRange, weekRef } from '../ui/week-texts.js';
+import { findMissingPhotos } from '../dialogs/exercise-dialog.js';
+
+const MIC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg>';
+const VOICE_HINT = { start: 'Mikrofon startet …', rec: 'Ich höre zu …', busy: 'Schreibe mit …' };
+// Vorschläge für die erste Nachricht: [Knopf, Nachricht]
+const QUESTIONS = [
+  ['Nächste Woche planen', 'Lass uns gemeinsam die nächste Woche planen.'],
+  ['Macht mein Plan Sinn?', 'Macht mein Plan Sinn? Was würdest du verbessern?'],
+  ['Was fehlt mir?', 'Welche Übungen fehlen mir für einen guten Ganzkörperausgleich? Schlag mir einen verbesserten Plan vor.'],
+  ['Wie steigern?', 'Wie sollte ich Gewicht und Wiederholungen in den nächsten Wochen steigern?'],
+  ['Nur 45 Minuten', 'Ich habe nur 45 Minuten pro Training. Passt das so?'],
+];
+const KEY_HELP = {
+  gemini: 'Für den Chat brauchst du einen kostenlosen Gemini-Schlüssel: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com</a> → „Get API key" → „Create API key".',
+  claude: 'Für den Chat mit Claude brauchst du einen Anthropic-API-Schlüssel (console.anthropic.com → API Keys).',
+};
+
+// Einfache Formatierung der Antworten: fett, Überschriften, Aufzählungen
+const richText = text => esc(text)
+  .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+  .replace(/^#{1,4} (.+)$/gm, '<b>$1</b>')
+  .replace(/^[-*] (.+)$/gm, '• $1');
+const secondsSince = time => Math.round((Date.now() - time) / 1000);
+
+class ChatView extends View {
+  title = 'Coach';
+  #draft = ''; // angefangene Nachricht, übersteht Tabwechsel und Neuzeichnen
+  #error = '';
+  #proposal = null; // Planvorschlag, wartet auf „Übernehmen“: { days, start, summary }
+  #reply = null; // Antwort, die gerade entsteht: { text, startedAt, abort }
+  #voice = { state: '', startedAt: 0 }; // state: '' | 'start' | 'rec' | 'busy'
+
+  meta() {
+    return conversation().name;
+  }
+  onShow() {
+    this.scrollToEnd();
+  }
+  // Frei für eine neue Nachricht?
+  get isReady() {
+    return !!conversation().key && !isCoachBusy() && !this.#voice.state;
+  }
+
+  // ------------------------------------------------------------ Aufbau
+  render() {
+    const messages = conversation().displayMessages();
+    const hasKey = !!conversation().key;
+    const bubbles = messages.map(this.#bubbleHtml);
+    if (isCoachBusy()) bubbles.push(`<div class="msg a" id="stream">${this.#streamHtml()}</div>`);
+    $view.innerHTML = `
+    ${hasKey ? '' : `<div class="card warn small">${KEY_HELP[usesGemini() ? 'gemini' : 'claude']} Er wird nur auf diesem Gerät gespeichert.<br><button class="primary" style="margin-top:10px" data-action="settings" data-sec="set-key">Schlüssel eintragen</button></div>`}
+    ${messages.length ? this.#clearButtonHtml() : this.#introHtml(hasKey)}
+    <div class="chat">${bubbles.join('')}</div>
+    ${this.#errorHtml()}
+    ${this.#proposalHtml()}
+    <div class="chat-input">${this.#inputHtml(hasKey)}</div>`;
+    this.#connectInput(byId('chat-in'));
+  }
+  #bubbleHtml = ({ role, text, plan, info, exName }) => {
+    if (plan !== undefined) return `<div class="msg a small muted">Planvorschlag erstellt${plan ? ': ' + esc(plan) : ''}</div>`;
+    if (info !== undefined) {
+      const link = exName ? `data-action="detail-name" data-name="${esc(exName)}" style="cursor:pointer"` : '';
+      return `<div class="msg a small muted" ${link}>${esc(info)}${exName ? ' ›' : ''}</div>`;
+    }
+    return `<div class="msg ${role}">${role === 'u' ? esc(text) : richText(text)}</div>`;
+  };
+  #clearButtonHtml() {
+    return isCoachBusy() ? '' : '<button class="ghost small muted chat-clear" data-action="chat-clear">Verlauf löschen</button>';
+  }
+  #introHtml(hasKey) {
+    if (!hasKey) return '<p class="muted small">Mit Schlüssel beantwortet der Coach Fragen zu deinem Plan, schlägt einen neuen vor, legt Übungen mit Anleitung an und trägt Sport ein. Alles andere in der App geht auch ohne.</p>';
+    const button = ([label, question]) => `<button data-action="quick" data-q="${question}">${label}</button>`;
+    return `<button style="width:100%;margin-bottom:12px" data-action="profile">Über dich: Ziele und Angaben für den Coach</button><span class="section-label">Frag zum Beispiel</span><div class="quick">
+      ${QUESTIONS.map(button).join('')}
+    </div>`;
+  }
+  #errorHtml() {
+    const open = !isCoachBusy() && conversation().unanswered();
+    if (!this.#error && !open) return '';
+    return `<div class="card warn small" id="chat-err" style="margin-top:10px"><b>${this.#error ? 'Fehler' : 'Keine Antwort erhalten'}</b><br>${esc(this.#error || 'Die letzte Anfrage wurde unterbrochen.')}
+      ${open === 'tools' ? '<br><span class="muted">Was oben als erledigt steht, ist gespeichert.</span>' : ''}
+      ${open ? '<div class="btn-row" style="margin-top:10px"><button data-action="chat-discard">Verwerfen</button><button class="primary" data-action="chat-retry">Nochmal versuchen</button></div>' : ''}</div>`;
+  }
+  #proposalHtml() {
+    if (!this.#proposal) return '';
+    const { start, summary, days } = this.#proposal;
+    return `<div class="card proposal" style="margin-top:12px"><span class="section-label">Planvorschlag · ${weekRange(start)}</span><p class="small">${esc(summary)}</p>
+      <pre class="small muted" style="white-space:pre-wrap">${esc(planAsText(days))}</pre>
+      <div class="btn-row"><button data-action="discard-proposal">Verwerfen</button><button class="primary" data-action="apply-proposal">Übernehmen</button></div></div>`;
+  }
+
+  // ------------------------------------------------------------ Eingabefeld
+  #inputHtml(hasKey) {
+    const { state } = this.#voice;
+    const busy = isCoachBusy();
+    const field = `<textarea id="chat-in" rows="1" placeholder="${VOICE_HINT[state] || 'Frag deinen Coach…'}" ${busy || state ? 'disabled' : ''}></textarea>`;
+    if (busy) return field + '<button data-action="chat-stop">Stopp</button>';
+    if (state === 'rec') return field + `<button class="mic rec" data-action="voice" aria-label="Aufnahme beenden">Fertig <span id="rec-t">${this.#recordingTime()}</span></button>`;
+    const mic = voice.canRecord() ? `<button class="mic" data-action="voice" aria-label="Spracheingabe" ${state ? 'disabled' : ''}>${MIC_ICON}</button>` : '';
+    return field + mic + `<button class="primary" data-action="chat-send" ${hasKey && !state ? '' : 'disabled'}>Senden</button>`;
+  }
+  #connectInput(input) {
+    const grow = () => {
+      input.style.height = 'auto';
+      input.style.height = input.scrollHeight + 2 + 'px';
+    };
+    input.value = this.#draft;
+    grow();
+    input.addEventListener('input', () => {
+      this.#draft = input.value;
+      grow();
+    });
+    input.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+      e.preventDefault();
+      this.sendDraft();
+    });
+  }
+
+  // ------------------------------------------------------------ Scrollen
+  // Ans Ende springen, nochmal nach dem Layout, falls Schrift oder Höhen erst dann feststehen
+  scrollToEnd() {
+    const toEnd = () => {
+      if (router.tab === 'chat' && !document.body.classList.contains('modal-open')) $scroll.scrollTo(0, $scroll.scrollHeight);
+    };
+    toEnd();
+    requestAnimationFrame(toEnd);
+  }
+  // Ändert die Anzeige und bleibt am Ende, wenn der Chat schon dort war
+  #keepAtEnd(change) {
+    const wasAtEnd = $scroll.clientHeight + $scroll.scrollTop > $scroll.scrollHeight - 120;
+    change();
+    if (wasAtEnd) this.scrollToEnd();
+  }
+  #refreshAtEnd() {
+    if (router.tab !== 'chat') return;
+    this.render();
+    this.scrollToEnd();
+  }
+
+  // ------------------------------------------------------------ Senden
+  sendDraft() {
+    const text = byId('chat-in').value.trim();
+    if (!text || !this.#canSend()) return;
+    this.#draft = '';
+    this.send(text);
+  }
+  #canSend() {
+    return !isCoachBusy() && !this.#voice.state;
+  }
+  // text null: die letzte unbeantwortete Anfrage erneut schicken
+  async send(text) {
+    if (!this.#canSend()) return;
+    this.#error = '';
+    const reply = (this.#reply = { text: '', startedAt: Date.now(), abort: new AbortController() });
+    const setText = value => {
+      reply.text = value;
+      this.#showStream();
+    };
+    const ticker = setInterval(() => reply.text.trim() || this.#showStream(), 1000); // „Denkt nach … 5 s“
+    try {
+      const done = conversation().send(text, {
+        signal: reply.abort.signal,
+        onText: part => this.#keepAtEnd(() => setText(reply.text + part)),
+        onRestart: () => setText(''),
+        // Werkzeug ausgeführt: Ergebnis sofort im Verlauf zeigen, dann kommt die nächste Runde
+        onStep: () => {
+          reply.text = '';
+          this.#refreshAtEnd();
+        },
+        onProposal: proposal => { this.#proposal = proposal; },
+      });
+      this.#refreshAtEnd();
+      await done;
+    } catch (e) {
+      this.#error = `${e?.name && e.name !== 'Error' ? e.name + ': ' : ''}${e?.message || e}`;
+      console.error(e);
+    }
+    clearInterval(ticker);
+    this.#reply = null;
+    this.#refreshAtEnd();
+    findMissingPhotos(); // der Coach kann neue Übungen angelegt haben
+  }
+  stop() {
+    this.#reply?.abort.abort();
+  }
+  #streamHtml() {
+    const { text, startedAt } = this.#reply;
+    return text.trim() ? richText(text) : `<span class="muted">Denkt nach … ${secondsSince(startedAt)} s</span>`;
+  }
+  #showStream() {
+    const box = byId('stream');
+    if (box) box.innerHTML = this.#streamHtml();
+  }
+  discardUnanswered() {
+    conversation().discardUnanswered();
+    this.#error = '';
+    this.render();
+  }
+  clear() {
+    if (!confirm('Chatverlauf löschen?')) return;
+    conversation().clear();
+    this.#proposal = null;
+    this.#error = '';
+    this.render();
+  }
+
+  // ------------------------------------------------------------ Planvorschlag
+  applyProposal() {
+    const { days, start } = this.#proposal;
+    const upcoming = Array.from({ length: weeks.WEEKS_AHEAD + 1 }, (_, n) => n);
+    const n = upcoming.find(offset => weeks.weekStart(offset) === start);
+    if (n === undefined) return toast('Diese Woche ist schon vorbei');
+    const program = get().program ? undefined : { name: 'Plan vom Coach' }; // ein laufendes Programm läuft mit dem neuen Plan weiter
+    weeks.setPlan(days, 'Neuer Plan vom Coach', start, program);
+    toast(`Übernommen für ${weekRef(n)}`);
+    this.discardProposal();
+  }
+  discardProposal() {
+    this.#proposal = null;
+    this.render();
+  }
+
+  // ------------------------------------------------------------ Aus anderen Reitern
+  // Die angesehene Woche gemeinsam planen. Ohne Schlüssel oder mitten in einer Antwort steht die Nachricht zum Abschicken bereit.
+  planWeek() {
+    const text = `Lass uns gemeinsam die Woche ${weekRange(weeks.weekStart())} planen (${weekNameInText(weeks.week())}).`;
+    const { isReady } = this;
+    if (!isReady) this.#draft = text;
+    router.go('chat');
+    if (isReady) this.send(text);
+  }
+  // Den Plan besprechen. In einem schon begonnenen Gespräch fragt der Nutzer selbst
+  discussPlan() {
+    router.go('chat');
+    const chat = conversation();
+    if (chat.key && !chat.displayMessages().length) this.send('Macht mein Plan Sinn für einen guten Ganzkörperausgleich? Was fehlt oder ist zu viel?');
+  }
+
+  // ------------------------------------------------------------ Spracheingabe
+  // Erster Tipp startet, zweiter beendet. Der Text landet zum Prüfen im Eingabefeld.
+  toggleVoice() {
+    if (this.#voice.state === 'rec') this.stopVoice();
+    else if (this.#canSend()) this.#recordVoice();
+  }
+  stopVoice() {
+    if (this.#voice.state !== 'rec') return;
+    this.#setVoice('busy');
+    voice.stop();
+  }
+  async #recordVoice() {
+    this.#error = '';
+    this.#setVoice('start');
+    const ticker = setInterval(() => {
+      const time = byId('rec-t');
+      if (time) time.textContent = this.#recordingTime();
+    }, 500);
+    try {
+      const text = await voice.record(() => this.#setVoice('rec'));
+      if (text) this.#draft = [this.#draft.trim(), text].filter(Boolean).join(' ');
+    } catch (e) {
+      this.#error = e?.message || String(e);
+      console.error(e);
+    }
+    clearInterval(ticker);
+    this.#setVoice('');
+  }
+  #setVoice(state) {
+    this.#voice = { state, startedAt: Date.now() };
+    if (router.tab === 'chat') this.#keepAtEnd(() => this.render());
+  }
+  #recordingTime() {
+    return clock(secondsSince(this.#voice.startedAt));
+  }
+}
+
+export const chatView = new ChatView();
+
+actions.register({
+  'chat-send': () => chatView.sendDraft(),
+  quick: data => chatView.send(data.q),
+  'chat-stop': () => chatView.stop(),
+  'chat-retry': () => chatView.send(null),
+  'chat-discard': () => chatView.discardUnanswered(),
+  'chat-clear': () => chatView.clear(),
+  'apply-proposal': () => chatView.applyProposal(),
+  'discard-proposal': () => chatView.discardProposal(),
+  voice: () => chatView.toggleVoice(),
+  'plan-coach': () => chatView.planWeek(),
+  'ask-coach': () => chatView.discussPlan(),
+});
