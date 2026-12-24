@@ -515,7 +515,7 @@ function leverFor(ex) {
   const s = get();
   if (!s.settings.levers || !motionFor(ex)?.levers) return null;
   const kg = Object.values(s.days).flatMap(d => d.items).find(i => i.exId === ex.id && i.weight > 0)?.weight || ex.defaults?.weight;
-  return { kg: Number(kg) || 0, body: Number(s.profile.weight) || 0, on: !s.settings.leversHidden, save: on => update(x => { x.settings.leversHidden = !on; }) };
+  return { kg: Number(kg) || 0, body: Number(s.profile.weight) || 0, nums: !!s.settings.leverNums, on: !s.settings.leversHidden, save: on => update(x => { x.settings.leversHidden = !on; }) };
 }
 
 const poster = ex => `<img class="m3d-poster" src="${thumb(ex)}" alt="">`;
@@ -1482,8 +1482,10 @@ function settingsModal(sec) {
     <button style="width:100%" data-action="siri">${s.settings.siriOn ? 'Eingerichtet · Anleitung und Test' : 'Einrichten'}</button>` : ''}
 
     <h3>3D-Modell</h3>
-    <label class="toggle"><input type="checkbox" id="s-levers" ${s.settings.levers ? 'checked' : ''}> Hebel und Drehmoment anzeigen</label>
-    <p class="muted small">Bei Übungen mit klarem Hebel erscheint am 3D-Modell der Knopf „Hebel“. Er zeigt Lastarm, Kraftarm und Drehmoment. Bisher bei Bizepscurl, Kniebeuge mit Langhantel und Seitheben.</p>
+    <label class="toggle"><input type="checkbox" id="s-levers" ${s.settings.levers ? 'checked' : ''}> Hebel und Widerstandskurve anzeigen</label>
+    <p class="muted small">Bei Übungen mit klarem Hebel erscheint am 3D-Modell der Knopf „Hebel“. Er zeigt Lastarm, Kraftarm und die Widerstandskurve: wo die Übung schwer ist und wo leicht. Bei Dehnungen, Sprüngen und Übungen mit Schwung gibt es ihn nicht.</p>
+    <label class="toggle"><input type="checkbox" id="s-levernums" ${s.settings.leverNums ? 'checked' : ''}> Dazu Längen und Nm anzeigen</label>
+    <p class="muted small">Nur Richtwerte: Sie hängen von Körperbau und Gewicht ab und sind bei jedem anders.</p>
 
     <h3 id="set-key">Coach</h3>
     <label class="f"><span>Gemini-Schlüssel (kostenlos)</span><input id="s-gkey" class="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" value="${esc(s.settings.geminiKey)}" placeholder="AIza…"></label>
@@ -1535,7 +1537,7 @@ function settingsModal(sec) {
 `);
   if (sec) document.getElementById(sec)?.scrollIntoView();
   remoteVersion().then(v => { const el = document.getElementById('ver-remote'); if (el && v) el.textContent = v === APP_VERSION ? '(aktuell)' : `(neu verfügbar: ${v})`; });
-  for (const id of ['s-intro', 's-mix', 's-wake', 's-levers', 's-gvoice', 's-rate', 's-gkey', 's-key', 's-gmodel', 's-prov'])
+  for (const id of ['s-intro', 's-mix', 's-wake', 's-levers', 's-levernums', 's-gvoice', 's-rate', 's-gkey', 's-key', 's-gmodel', 's-prov'])
     document.getElementById(id).addEventListener('change', () => { saveSettings(); render(); toast('Gespeichert'); });
   for (const id of ['s-gvoice', 's-rate']) document.getElementById(id).addEventListener('change', () => document.querySelector('[data-action="test-voice"]').click());
   document.getElementById('import').addEventListener('change', async e => {
@@ -2098,7 +2100,7 @@ async function exportBackup() {
 
 function saveSettings() {
   update(s => {
-    Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), levers: c('s-levers'), geminiVoice: v('s-gvoice'), speechRate: Number(v('s-rate')), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
+    Object.assign(s.settings, { audioIntro: c('s-intro'), bgTimer: !c('s-mix'), wakeLock: c('s-wake'), levers: c('s-levers'), leverNums: c('s-levernums'), geminiVoice: v('s-gvoice'), speechRate: Number(v('s-rate')), apiKey: v('s-key').trim(), provider: v('s-prov'), geminiKey: v('s-gkey').trim(), geminiModel: v('s-gmodel').trim() || 'gemini-flash-latest' });
   });
   audio.applyAudioSession();
 }

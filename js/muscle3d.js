@@ -501,8 +501,8 @@ export async function mount3d(el, ex, onFail, alive = () => true, idle = null, l
   const lb = el.querySelector('[data-m3d-lever]');
   if (lb && lever) import('./hebel.js').then(({ mountLevers }) => {
     if (stopped) return;
-    lev = mountLevers({ el, stage, sc, key: mo.levers, J: model.meta.joints, opts: lever, seek(t) { tt = t; setPlaying(false); } });
-    const set = v => { levOn = v; lev.toggle(v); lb.classList.toggle('on', v); lb.setAttribute('aria-pressed', v); if (v) az = lev.view; };
+    lev = mountLevers({ el, stage, sc, key: mo.levers, J: model.meta.joints, opts: lever, seek(t) { tt = t; setPlaying(false); }, look(v) { az = v.az ?? view.az; el0 = v.el; } });
+    const set = v => { levOn = v; lev.toggle(v); lb.classList.toggle('on', v); lb.setAttribute('aria-pressed', v); if (!v) el0 = view.el; };
     set(lever.on); lb.hidden = false;
     lb.onclick = () => { set(!levOn); lever.save(levOn); };
   }).catch(e => console.warn('Hebel', e));

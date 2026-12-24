@@ -274,7 +274,7 @@ M.surf_paddle = {
 
 // Gestreckte Arme von vorn oben zur Hüfte
 const bpBody = { root: { p: [0, 150, -70], r: [38, 0, 0] }, spine: [-4, 0, 0], neck: [-20, 0, 0], leg: STAND(120) };
-const bpArm = (deg, o = {}) => { const a = deg * Math.PI / 180; return { L: { f: 't', t: [200, -74 - 545 * Math.sin(a), 1326 - 545 * Math.cos(a)], pole: [1, 0.6, 0], grip: X_, ...o } }; };
+const bpArm = (deg, o = {}) => { const a = deg * Math.PI / 180; return { L: { f: 't', t: [200, -74 - 545 * Math.sin(a), 1326 - 545 * Math.cos(a)], pole: [1, 0.6, 0], grip: X_, bow: 1, ...o } }; };
 M.surf_band_pull = {
   view: 80, el: 8, props: [{ k: 'band', anchors: [[0, -1150, 1650], [0, -1150, 1650]] }, { k: 'bar', a: [0, -1175, -14], b: [0, -1175, 1950], r: 30 }],
   keys: [
@@ -376,3 +376,12 @@ M.surf_cossack = COACH3D.cossack_squat;
 M.surf_sl_rdl = COACH3D.single_leg_rdl;
 M.surf_hollow = COACH3D.hollow_hold;
 M.surf_scap_pushup = COACH3D.scap_pushup;
+
+// Last- und Kraftarm: Bei diesen Bewegungen lassen sie sich einblenden (Einträge in hebel-werte.js). Ohne klaren oder ruhigen Hebel
+// (Dehnungen, Sprünge, Schwünge, Tragen, Drehungen, Seitwechsel) und bei Schrittstellungen, in denen der seitliche Schub der Füße unbekannt ist, bleibt der Knopf weg.
+const LEVER = ['db_curl', 'hammer_curl', 'triceps_pushdown', 'oh_triceps', 'lateral_raise', 'ohp', 'db_ohp', 'reverse_fly', 'face_pull', 'band_pull_apart', 'surf_band_er', 'bench_press', 'db_bench', 'incline_db', 'pushup', 'dips', 'cable_fly',
+  'pullup', 'chinup', 'lat_pulldown', 'bb_row', 'db_row', 'cable_row', 'inverted_row', 'surf_band_pull', 'back_squat', 'front_squat', 'goblet_squat', 'yoga_chair', 'leg_press', 'bulgarian', 'reverse_lunge', 'step_up', 
+  'rdl', 'deadlift', 'back_ext', 'hip_thrust', 'yoga_bridge', 'leg_ext', 'leg_curl', 'copenhagen_plank', 'calf_raise', 'achilles_iso', 'achilles_slow_straight', 'achilles_slow_bent', 'achilles_eccentric', 'plank', 'ab_wheel', 'side_plank', 'hanging_leg_raise', 'yoga_boat', 'dead_bug'];
+const LEVER_COACH = ['band_face_pull', 'band_pulldown', 'band_row', 'seated_band_row', 'wall_sit', 'single_leg_rdl', 'glute_bridge', 'nordic_curl', 'tibialis_raise', 'hollow_hold'];
+for (const id of LEVER) MOTIONS3D[id].levers = id;
+for (const id of LEVER_COACH) COACH3D[id].levers = id;
