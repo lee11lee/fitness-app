@@ -113,7 +113,7 @@ const siriHtml = settings => (IOS ? `<h3>Satz per Siri abschließen</h3>
 // Abschnitt zum 3D-Modell
 const modelHtml = settings => `<h3>3D-Modell</h3>
     ${toggle('s-levers', settings.levers, 'Hebel und Widerstandskurve anzeigen')}
-    ${hint('Bei Übungen mit klarem Hebel erscheint am 3D-Modell der Knopf „Hebel“. Er zeigt Lastarm, Kraftarm und die Widerstandskurve: wo die Übung schwer ist und wo leicht. Bei Dehnungen, Sprüngen und Übungen mit Schwung gibt es ihn nicht.')}
+    ${hint('Bei Übungen mit klarem Hebel zeigt das 3D-Modell Lastarm, Kraftarm und die Widerstandskurve: wo die Übung schwer ist und wo leicht. Unter dem Modell kannst du das jederzeit aus- und einblenden. Bei Dehnungen, Sprüngen und Übungen mit Schwung gibt es keine Hebel.')}
     ${toggle('s-levernums', settings.leverNums, 'Dazu Längen und Nm anzeigen')}
     ${hint('Nur Richtwerte: Sie hängen von Körperbau und Gewicht ab und sind bei jedem anders.')}`;
 // Abschnitt zum Coach und seinem Schlüssel

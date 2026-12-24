@@ -2,6 +2,7 @@
 import { get, update } from '../store.js';
 import { backupLater } from '../backup.js';
 import { UPDATES } from '../updates.js';
+import { APP_VERSION } from '../version.js';
 import { bindProfile, profileHtml } from '../profile.js';
 import { esc } from '../format.js';
 import { byId } from '../ui/dom.js';
@@ -73,10 +74,15 @@ function finishWelcome(next) {
 }
 
 // ---------------------------------------------------------------- Letzte Updates
-// Liste der letzten Updates
+// Link zum Trello-Board (nicht der Einladungslink: das Repo ist öffentlich, damit käme jeder ins Board)
+const BUG_BOARD = 'https://trello.com/b/6b2d96a645265e73339672e6';
+
+// „Fehler melden“ und die Liste der letzten Updates
 function openNews() {
   const item = ({ v, d, t, x }) => `<div class="news-item"><div class="lead">${esc(t)}</div><p>${esc(x)}</p><p class="muted small">${d} · v${v}</p></div>`;
-  modal.open('Letzte Updates', UPDATES.map(item).join(''));
+  modal.open('Letzte Updates', `<div class="btn-row"><a class="btn" id="bug-new" href="${BUG_BOARD}" target="_blank" rel="noopener">Fehler melden</a></div>
+    <p class="muted small">Öffnet das Trello-Board. Schreib am besten Version ${APP_VERSION} dazu.</p>
+    ${UPDATES.map(item).join('')}`);
 }
 
 actions.register({

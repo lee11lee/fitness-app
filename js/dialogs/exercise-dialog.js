@@ -210,7 +210,8 @@ class ExercisePage {
   }
   // Rahmen für das 3D-Modell mit seinen Knöpfen
   #modelHtml(ex, show3d) {
-    const hasLever = !!leverFor(ex);
+    // Last- und Kraftarm: Legende mit Knopf, darunter Kurve und Werte (gefüllt von hebel.js)
+    const leverHtml = '<div class="lever-bar" hidden><div class="lv-key"></div><button data-m3d-lever></button></div><div class="lever" hidden></div>';
     return `<div class="m3d${show3d ? '' : ' off'}">
       <div class="m3d-view">
       <div class="m3d-stage"></div>
@@ -218,12 +219,12 @@ class ExercisePage {
       <div class="m3d-ctrl">
         <button data-m3d-play aria-label="Pause"></button>
         <button data-m3d-speed aria-label="Tempo ändern">½×</button>
-        ${hasLever ? '<button class="wide" data-m3d-lever aria-pressed="false" hidden>Hebel</button>' : ''}
         <span class="grow"></span>
+        <button data-m3d-full aria-label="Vollbild"></button>
         <button data-m3d-info aria-label="Farben und Bewegung erklären" aria-expanded="false">i</button>
       </div>
       </div>
-      ${hasLever ? '<div class="lever" hidden></div>' : ''}
+      ${leverFor(ex) ? leverHtml : ''}
     </div>`;
   }
   // Farben im 3D-Modell. Muskeln, die zugleich trainiert werden, bleiben orange und werden so benannt.
@@ -261,7 +262,7 @@ class ExercisePage {
       <button class="primary" data-action="add-from-detail" data-id="${ex.id}">+ Zum Plan</button>
       <button class="ic${fav ? ' on' : ''}" data-action="fav" data-id="${ex.id}" data-detail="1" aria-label="Favorit" aria-pressed="${fav}">${fav ? '★' : '☆'}</button>
       <button class="ic" data-action="speak" data-id="${ex.id}" aria-label="Anleitung anhören">${SPEAKER_ICON}</button>
-      ${trained ? `<button class="ic" data-action="history" data-id="${ex.id}" aria-label="Verlauf, ${trained} Trainings">${CHART_ICON}</button>` : ''}
+      ${trained ? `<button class="ic" data-action="history" data-id="${ex.id}" aria-label="Verlauf, ${trained === 1 ? '1 Training' : `${trained} Trainings`}">${CHART_ICON}</button>` : ''}
     </div>`;
   }
   // Ersatz, falls das Gerät fehlt
