@@ -43,7 +43,7 @@ E.ab_wheel = {
 };
 
 // ---------- Reverse Flys, vorgebeugt mit Kurzhanteln ----------
-const rfBody = { root: { p: [0, 200, -100], r: [68, 0, 0] }, spine: [-4, 0, 0], neck: [-22, 0, 0], leg: { L: FOOT(120, -52, 10, [0.15, -1, 0]) } };
+const rfBody = { root: { p: [0, 250, -112], r: [68, 0, 0] }, spine: [-4, 0, 0], neck: [-22, 0, 0], leg: { L: FOOT(120, -52, 10, [0.15, -1, 0]) } };
 const rfDown = { ...rfBody, arm: { L: { hang: [-20, -20], pole: [1, 0.4, 0.2], pro: 12, bow: 1, grip: Y_ } } };
 const rfUp = { ...rfBody, arm: { L: { f: 't', t: [725, -55, 1300], pole: [0.1, 1, 0.1], pro: -18, bow: 1, grip: Z_ } } };
 E.reverse_fly = {
@@ -90,7 +90,7 @@ E.chinup = {
 const fsArm = a => { const c = Math.cos(a * Math.PI / 180), n = Math.sin(a * Math.PI / 180); return { L: { f: 't', t: [225, -172, 1362], flat: 1, palm: [0, n, -c], fdir: [0.35, c, n], pole: [0.38, -1, -0.35], shrug: 8, pro: 14 } }; };
 const fsFoot = { L: FOOT(150, -52, 18, [0.35, -1, 0]) };
 const fsTop = { root: { p: [0, 0, -6], r: [1, 0, 0] }, spine: [-3, 0, 0], arm: fsArm(0), leg: fsFoot };
-const fsLow = { root: { p: [0, 150, -415], r: [27, 0, 0] }, spine: [-3, 0, 0], neck: [-16, 0, 0], arm: fsArm(25), leg: fsFoot };
+const fsLow = { root: { p: [0, 190, -415], r: [27, 0, 0] }, spine: [-3, 0, 0], neck: [-16, 0, 0], arm: fsArm(25), leg: fsFoot };
 E.front_squat = {
   view: 125, el: 8, props: [{ k: 'barbell' }],
   keys: [

@@ -278,7 +278,10 @@ export function resistance(entry, i, J, sols, set) {
     time: x => { const [a, b, f] = pick(x); const far = b - a; return ((a + (Math.abs(far) > N / 2 ? far - Math.sign(far) * N : far) * f + N) % N) / N; } };
 }
 
-// So lässt sich der Widerstand verschieben oder erleichtern
+// So lässt sich der Widerstand verschieben oder erleichtern. Mit Studien verglichen (24.12.2026):
+// Scottbank PMC7460162, Seitheben Kabel/Hantel PMC12277279, Beinstrecker Folland & Morris 2008, Beinbeuger PMC6816295, Bankdrücken PMC7862765 und PubMed 2779404,
+// Kniebeuge PMC8217455 und Bänder PMC7675618, Ausfallschritt PMC10667687, Beinpresse PMC7369968, Hip Thrust PubMed 33780488 und 30335717, Bänder an der Schulter PMC6262970.
+// Übrige Tipps folgen aus den Hebeln und sind nicht einzeln belegt.
 const BAND = 'Ein Band wird schwerer, je weiter du es dehnst. Näher am Anker wird vor allem der Anfang leichter.', LUNGE = 'Ein kürzerer Schritt belastet mehr das Knie, ein längerer mehr die Hüfte.', ROW = 'Etwas weniger hoch ziehen nimmt die schwerste Stelle weg.';
 const SQUAT = 'Auf eine Box setzen nimmt den tiefen, schweren Teil weg. Bänder oder Ketten machen den Stand schwerer.', ROLL = 'Gerechnet mit runder Rolle, darum ist die Kurve gerade.', HEEL = 'Ohne Stufe fällt der schwerste Teil weg.', LEGS = 'Knie beugen verkürzt den Lastarm und macht es leichter.';
 const TIPS = {
@@ -291,8 +294,8 @@ const TIPS = {
   bb_row: ROW, db_row: ROW, cable_row: 'Die Höhe der Umlenkrolle verschiebt die schwerste Stelle.', inverted_row: 'Aufrechter hängen macht es überall leichter.', band_row: BAND, seated_band_row: BAND, surf_band_pull: BAND,
   back_squat: SQUAT, front_squat: SQUAT, goblet_squat: SQUAT, yoga_chair: 'Weniger tief sitzen macht es leichter.', wall_sit: 'Weniger tief sitzen macht es leichter.', leg_press: 'Füße höher auf der Platte belastet mehr die Hüfte und weniger das Knie.',
   bulgarian: LUNGE, reverse_lunge: LUNGE, step_up: 'Eine niedrigere Stufe macht den Weg kürzer und leichter.', rdl: 'Stange nah am Bein halten verkürzt den Lastarm. Weniger tief gehen nimmt die schwerste Stelle weg.', deadlift: 'Stange auf Blöcke legen nimmt die schwerste Stelle weg.', single_leg_rdl: 'Weniger tief gehen nimmt die schwerste Stelle weg.', back_ext: 'Hände vor der Brust statt hinter dem Kopf macht es leichter.',
-  hip_thrust: 'Füße weiter weg belastet mehr den hinteren Oberschenkel.', glute_bridge: 'Füße weiter weg belastet mehr den hinteren Oberschenkel.', yoga_bridge: 'Füße weiter weg belastet mehr den hinteren Oberschenkel.',
-  leg_ext: `${ROLL} Der Quadrizeps ist kurz vor der Streckung schwächer, dort hilft ein kleiner Exzenterradius.`, leg_curl: `${ROLL} Der hintere Oberschenkel ist bei stark gebeugtem Knie schwächer, dort hilft ein kleiner Exzenterradius.`,
+  hip_thrust: 'In Messungen wird es zum Ende hin leichter, als die Kurve zeigt. Füße weiter weg belastet mehr den hinteren Oberschenkel.', glute_bridge: 'Füße weiter weg belastet mehr den hinteren Oberschenkel.', yoga_bridge: 'Füße weiter weg belastet mehr den hinteren Oberschenkel.',
+  leg_ext: `${ROLL} Der Quadrizeps ist bei etwa 60 bis 80° Beugung am stärksten. Zu beiden Enden hin hilft ein kleinerer Exzenterradius.`, leg_curl: `${ROLL} Der hintere Oberschenkel wird schwächer, je weiter das Knie gebeugt ist. Zum Ende hin hilft ein kleinerer Exzenterradius.`,
   nordic_curl: 'Ein Band um die Brust hilft am meisten unten, wo es am schwersten ist.', copenhagen_plank: 'Das Knie statt den Fuß auflegen verkürzt den Lastarm.', calf_raise: HEEL, achilles_iso: 'Auf beiden Füßen ist es halb so schwer wie auf einem.', achilles_slow_straight: HEEL, achilles_slow_bent: HEEL, achilles_eccentric: 'Weniger tief absenken nimmt die schwerste Stelle weg.', tibialis_raise: 'Füße näher an die Wand macht es leichter.',
   plank: 'Auf den Knien ist der Hebel kürzer und es wird leichter.', ab_wheel: 'Nur so weit rollen, wie der Rücken gerade bleibt. Eine Wand davor stoppt vor der schwersten Stelle.', side_plank: 'Auf den Knien ist der Hebel kürzer und es wird leichter.', hanging_leg_raise: LEGS, hollow_hold: LEGS, yoga_boat: LEGS, dead_bug: LEGS,
 };

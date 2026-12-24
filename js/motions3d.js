@@ -37,10 +37,10 @@ const bbBack = { L: { f: 't', t: [300, 8, 1390], pole: [0.2, 0.7, -1], pro: -8 }
 M.back_squat = {
   view: 125, el: 8, props: [{ k: 'barbell' }],
   keys: [
-    { d: 0.6, label: 'Oben: Brust raus, Stange auf dem oberen Rücken', pose: { root: { p: [0, 0, -6], r: [3, 0, 0] }, spine: [-4, 0, 0], arm: bbBack, leg: sqFoot } },
-    { d: 1.5, label: 'Hüfte nach hinten, Knie über die Zehen, tief', pose: { root: { p: [0, 190, -390], r: [44, 0, 0] }, spine: [-2, 0, 0], neck: [-22, 0, 0], arm: bbBack, leg: sqFoot } },
-    { d: 0.25, label: 'Unten kurz halten, Spannung bleibt', pose: { root: { p: [0, 190, -390], r: [44, 0, 0] }, spine: [-2, 0, 0], neck: [-22, 0, 0], arm: bbBack, leg: sqFoot } },
-    { d: 1.1, label: 'Über die Fußmitte hochdrücken, Hüfte und Brust gleichzeitig', pose: { root: { p: [0, 0, -6], r: [3, 0, 0] }, spine: [-4, 0, 0], arm: bbBack, leg: sqFoot } },
+    { d: 0.6, label: 'Oben: Brust raus, Stange auf dem oberen Rücken', pose: { root: { p: [0, -20, -8], r: [8, 0, 0] }, spine: [-2, 0, 0], neck: [-6, 0, 0], arm: bbBack, leg: sqFoot } },
+    { d: 1.5, label: 'Hüfte nach hinten, Knie über die Zehen, tief', pose: { root: { p: [0, 200, -390], r: [38, 0, 0] }, spine: [-2, 0, 0], neck: [-22, 0, 0], arm: bbBack, leg: sqFoot } },
+    { d: 0.25, label: 'Unten kurz halten, Spannung bleibt', pose: { root: { p: [0, 200, -390], r: [38, 0, 0] }, spine: [-2, 0, 0], neck: [-22, 0, 0], arm: bbBack, leg: sqFoot } },
+    { d: 1.1, label: 'Über die Fußmitte hochdrücken, Hüfte und Brust gleichzeitig', pose: { root: { p: [0, -20, -8], r: [8, 0, 0] }, spine: [-2, 0, 0], neck: [-6, 0, 0], arm: bbBack, leg: sqFoot } },
   ],
 };
 
@@ -384,7 +384,7 @@ M.lat_pulldown = {
 };
 
 const rowFoot = { L: FOOT(125, -52, 10, [0.15, -1, 0]) };
-const rowBody = { root: { p: [0, 190, -120], r: [50, 0, 0] }, spine: [-4, 0, 0], neck: [-25, 0, 0], leg: rowFoot };
+const rowBody = { root: { p: [0, 240, -132], r: [50, 0, 0] }, spine: [-4, 0, 0], neck: [-25, 0, 0], leg: rowFoot };
 M.bb_row = {
   view: 110, el: 10, props: [{ k: 'barbell' }],
   keys: [

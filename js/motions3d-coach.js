@@ -201,7 +201,7 @@ C.chest_stretch = {
 const slArm = { L: { hang: [15, -10], pole: [0.6, 1, 0], grip: Y_ } };
 const slLegs = { L: FOOT(60, -52, 4, [0.05, -1, 0]), R: { f: 'p', t: [-85, -45, 115], pole: [0, -1, 0], footFollow: true } };
 const slTop = { root: { p: [-10, 0, -8], r: [3, 0, 0] }, arm: slArm, leg: slLegs };
-const slBot = { root: { p: [-10, 125, -50], r: [76, 0, 0] }, spine: [-4, 0, 0], neck: [-22, 0, 0], arm: slArm, leg: { L: slLegs.L, R: { ...slLegs.R, t: [-85, -20, 58] } } };
+const slBot = { root: { p: [-10, 205, -90], r: [76, 0, 0] }, spine: [-4, 0, 0], neck: [-22, 0, 0], arm: slArm, leg: { L: slLegs.L, R: { ...slLegs.R, t: [-85, -20, 58] } } };
 C.single_leg_rdl = {
   view: 80, el: 8, props: [{ k: 'dumbbell' }],
   keys: [
