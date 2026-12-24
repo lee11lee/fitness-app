@@ -9,6 +9,8 @@ const broken = [...js.map(f => 'js/' + f), 'sw.js'].filter(f => { try { execSync
 ok('Syntax', !broken.length, broken.join());
 const { APP_VERSION } = await import('../js/version.js');
 ok('version.js = version.json', JSON.parse(read('version.json')).version === APP_VERSION);
+const { UPDATES } = await import('../js/updates.js');
+ok('Letzte Updates: aktuelle Version steht oben (js/updates.js)', UPDATES[0].v === APP_VERSION && UPDATES.every(u => u.d && u.t && u.x), UPDATES[0].v);
 const core = [...read('sw.js').match(/const CORE = \[(.*?)\];/s)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
 const missing = js.filter(f => !core.includes('js/' + f)), gone = core.filter(f => f !== './' && !fs.existsSync(new URL(f, root)));
 ok('Offline-Liste vollständig', !missing.length && !gone.length, `fehlt: ${missing} / gibt es nicht: ${gone}`);

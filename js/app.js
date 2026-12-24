@@ -10,6 +10,7 @@ import * as audio from './audio.js';
 import { installHaptics } from './haptics.js';
 import * as chat from './chat.js';
 import { APP_VERSION } from './version.js';
+import { UPDATES } from './updates.js';
 import * as videos from './videos.js';
 import * as voice from './voice.js';
 import { fillPhotos } from './photos.js';
@@ -1747,6 +1748,7 @@ document.addEventListener('click', e => {
     case 'loop-toggle': { el.classList.toggle('paused'); const b = el.querySelector('.badge'); if (b) b.textContent = el.classList.contains('paused') ? 'Angehalten' : 'Bewegung'; break; }
     case 'go': go(d.tab); break;
     case 'settings': settingsModal(d.sec); break;
+    case 'news': newsModal(); break;
     case 'plans': plansModal(); break;
     case 'welcome': welcomeModal(); break;
     case 'profile': profileModal(); break;
@@ -2232,6 +2234,11 @@ if (session) document.addEventListener('click', () => { audio.unlock(); audio.ke
 siriSync();
 audio.applyAudioSession();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+
+// ---------------------------------------------------------------- Letzte Updates
+function newsModal() {
+  openModal('Letzte Updates', `${UPDATES.map(u => `<div class="news-item"><div class="lead">${esc(u.t)}</div><p>${esc(u.x)}</p><p class="muted small">${u.d} · v${u.v}</p></div>`).join('')}`);
+}
 
 // ---------------------------------------------------------------- Version / Update
 async function remoteVersion() {

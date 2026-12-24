@@ -48,10 +48,12 @@ header.top { position: fixed; top: 0; left: 0; right: 0; width: 100%; z-index: 3
 header.top .ttl { flex: 1; min-width: 0; }
 header.top h1 { font: 700 26px/1 var(--cond); text-transform: uppercase; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 header.top .meta { display: block; margin-top: 5px; min-height: 11px; font: 600 10.5px/1 var(--semi); letter-spacing: .18em; text-transform: uppercase; color: var(--ink-dim); white-space: nowrap; }
+.news-item { padding: 12px 0; border-top: 1px solid var(--hair); } .news-item p { margin: 4px 0 0; }
 header.top .gear { flex: none; margin-bottom: 2px; padding: 8px 10px; gap: 7px; border: 1px solid var(--accent); color: var(--accent); background: none; font: 600 11px/1 var(--semi); letter-spacing: .14em; }
 header.top .gear svg { width: 16px; height: 16px; }
 header.top .gear svg rect { fill: var(--bg); }
 header.top .gear { padding: 7px; }
+header.top .gear.info { color: var(--ink-dim); border-color: var(--hair-strong); }
 header.top .gear.refresh { padding: 7px; position: relative; color: var(--ink-dim); border-color: var(--hair-strong); }
 header.top .gear.refresh svg { width: 17px; height: 17px; }
 header.top .gear.refresh.has-update { color: var(--accent); border-color: var(--accent); }

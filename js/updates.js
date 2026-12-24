@@ -1,0 +1,15 @@
+// Liste hinter dem i-Knopf in der Kopfzeile, vorerst zum Testen. Bei jeder neuen Version oben einen Eintrag ergänzen
+// (tests/statisch.mjs prüft das) und unten den ältesten streichen, zehn reichen.
+// v: Version, d: Datum, t: kurzer Titel, x: was sich für Lee ändert.
+export const UPDATES = [
+  { v: '1.66.0', d: '24.12.', t: 'Letzte Updates', x: 'Der i-Knopf neben „Aktualisieren“ zeigt, was sich zuletzt geändert hat.' },
+  { v: '1.65.0', d: '24.12.', t: 'Plan für 8 Wochen', x: 'Der Wochenplan geht acht Wochen weit. Läuft ein Programm, siehst du die kommenden Wochen als Vorschau.' },
+  { v: '1.64.0', d: '24.12.', t: 'Trainingsziele', x: 'Ziel je Trainingstag, zum Beispiel Hypertrophie oder Maximalkraft. Sätze, Pausen und Aufwärmsätze passen sich an. „Reihenfolge ordnen“ unter „Mehr“ sortiert die Übungen.' },
+  { v: '1.63.0', d: '24.12.', t: 'Hip Thrust', x: 'Bewegung und Widerstandskurve beim Hip Thrust folgen jetzt Messwerten aus Studien.' },
+  { v: '1.62.0', d: '24.12.', t: 'Widerstandskurve', x: 'Bei 57 Übungen zeigt „Hebel“, wo die Bewegung schwer und wo sie leicht ist. Einschalten unter Einstellungen → 3D-Modell.' },
+  { v: '1.61.1', d: '23.12.', t: 'Leisten stehen fest', x: 'Kopfzeile und Menüleiste wandern beim Scrollen nicht mehr mit.' },
+  { v: '1.61.0', d: '23.12.', t: 'Hebel in 3D', x: 'Last- und Kraftarm im 3D-Modell, zuerst bei drei Übungen. Ellbogen bei Curls und Seitheben korrigiert.' },
+  { v: '1.60.0', d: '23.12.', t: 'Ganzkörperpläne', x: 'Startpläne ausgewogener aufgebaut, Übungserklärungen mit Anatomiequellen abgeglichen.' },
+  { v: '1.59.0', d: '23.12.', t: 'Aufwärmen für Sport', x: 'Das Aufwärmen passt zur Sportart des Tages und braucht keine Geräte.' },
+  { v: '1.58.1', d: '23.12.', t: 'Menüleiste', x: '„Training“ steht jetzt vor „Balance“.' },
+];
