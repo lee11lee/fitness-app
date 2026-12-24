@@ -14,7 +14,7 @@ const T = {
     ok('Begrüßung beim ersten Start', await p.isVisible('text=Willkommen')); await shot(p, 'willkommen');
     await p.click('[data-action=welcome-done][data-next=plans]'); await shot(p, 'plaene');
     await p.click('[data-action=plan-show][data-id=gk3]'); await shot(p, 'vorschau'); await p.click('[data-action=plan-take]');
-    let s = await S(p); ok('Startplan übernommen', s.days.mo.items.length === 7 && s.days.fr.items.length === 7 && s.days.mo.items[0].exId === 'back_squat' && s.days.mo.items[0].warm === 1 && s.settings.welcomed && !s.undoPlan); await shot(p, 'plan');
+    let s = await S(p); ok('Startplan übernommen', s.days.mo.items.length === 7 && s.days.fr.items.length === 7 && s.days.mo.items[0].exId === 'back_squat' && s.days.mo.items[0].warm === 2 && s.settings.welcomed && !s.undoPlan); await shot(p, 'plan');
     await p.reload(); await p.waitForTimeout(300); ok('Begrüßung nur einmal', !(await p.locator('.modal').count()));
     await p.click('.plan-foot [data-action=plans]'); await p.click('[data-action=plan-show][data-id=home]'); await p.click('[data-action=plan-take]');
     ok('Zweiter Plan mit Zurückholen', (await S(p)).days.mo.items[2].exId === 'pushup' && await p.isVisible('[data-action=undo-plan]')); await p.evaluate(() => document.getElementById('scroll').scrollTo(0, 0)); await shot(p, 'zurueckholen');

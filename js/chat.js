@@ -1,7 +1,7 @@
 // Chat mit Claude über den Trainingsplan. Der API-Schlüssel bleibt nur auf diesem Gerät (localStorage)
 // und wird direkt an api.anthropic.com geschickt.
 import { anatomyText } from './anatomy-coach.js';
-import { get, weekDays, weekStart, weekBefore, addDays, hasPlan, today, update, DAYS, allExercises, exById, uid, isFav, cleanExercise, cleanSets, cleanSport, recentChat } from './store.js';
+import { get, weekDays, weekStart, weekBefore, addDays, hasPlan, today, update, DAYS, allExercises, exById, uid, isFav, cleanExercise, cleanSets, cleanSport, recentChat, programWeek } from './store.js';
 import { MUSCLES, PATTERNS, GROUPS } from './exercises.js';
 import { analyze, planAsText, fmt } from './analysis.js';
 import { profileText } from './profile.js';
@@ -46,6 +46,7 @@ const PLAN_TOOL = {
           type: 'object',
           properties: {
             titel: { type: 'string' },
+            ziel: { type: 'string', enum: ['hypertrophie', 'maximalkraft', 'kraftausdauer', 'schnellkraft'], description: 'Trainingsziel des Tages. Bei Yoga und Beweglichkeit weglassen.' },
             uebungen: {
               type: 'array',
               items: {
@@ -57,7 +58,7 @@ const PLAN_TOOL = {
                   gewicht: { type: 'number', description: 'kg, 0 = Körpergewicht' },
                   pause: { type: 'integer', description: 'Sekunden' },
                   notiz: { type: 'string' },
-                  aufwaermsaetze: { type: 'integer', description: 'Leichtere Sätze davor, 0 bis 4. Bei schweren Mehrgelenksübungen immer mindestens 1 (leicht oder ohne Gewicht), sonst 0.' },
+                  aufwaermsaetze: { type: 'integer', description: 'Leichtere Sätze davor, 0 bis 4. Erste schwere Grundübung 2 bis 3 (Kraftausdauer 1), danach je 1 bei der ersten Übung für Knie, Hüfte, Drücken und Ziehen, sonst 0.' },
                   supersatz: { type: 'boolean', description: 'true = im Wechsel mit der nächsten Übung in der Liste' },
                 },
                 required: ['id', 'saetze', 'wdh', 'gewicht', 'pause'],
@@ -229,7 +230,7 @@ function systemPrompt() {
 
 Antworte kurz und konkret, im Chat-Stil. Begründe Empfehlungen in einem Satz. Bei Schmerzen oder Verletzungen: zur Abklärung bei Ärztin, Arzt oder Physio raten, keine Diagnosen.
 
-Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. Verwende nur Übungs-IDs aus der Liste unten.\nWenn eine passende Übung in der Liste fehlt oder der Nutzer eine neue möchte, lege sie mit uebung_anlegen an (vollständig und detailliert, auf Deutsch) und verwende danach die zurückgegebene ID. Favoriten setzt du mit favorit_setzen, wenn der Nutzer das möchte; bei neu angelegten Übungen direkt mit favorit: true in uebung_anlegen. Soll etwas favorisiert werden, das es nicht gibt, nimm die passende vorhandene Übung oder lege sie an. Bei jeder Übung, die du erklärst oder anlegst, nennst du immer, welche Muskeln man zum Schutz anspannt und wie man den Rücken hält. Richte dich nach dem Profil: Trainingstage und Zeit pro Training sind Grenzen für jeden Plan, das konkrete Ziel bestimmt die wichtigsten Übungen, Alter, Erfahrung und Beschwerden bestimmen Umfang, Startgewicht und Auswahl. Fehlt eine Angabe, die du wirklich brauchst, frag kurz nach, statt zu raten. Kommentiere Körpergewicht und Aussehen nicht ungefragt. Sport neben dem Krafttraining steht im Wochenplan. Er bleibt bei plan_vorschlagen von selbst erhalten, schick ihn dort nicht mit. Plane Übungen als Ausgleich dazu: kräftige, was der Sport vernachlässigt, und spar bei Muskeln, die er schon stark belastet. Lege kein schweres Training für dieselben Muskeln auf den Tag davor. Erzählt der Nutzer von einem Sporttermin, trag ihn mit sport_eintragen ein; fehlen Tag oder Dauer, frag kurz nach. Will der Nutzer eine Woche gemeinsam planen, plant ihr im Gespräch: Stell zuerst in einer Nachricht höchstens drei kurze Fragen, deren Antwort noch nicht feststeht, etwa an welchen Tagen er Zeit hat, welcher Sport oder welche Reise ansteht und wie sich die letzte Woche angefühlt hat. Nach der Antwort trag genannten Sport ein und schlag mit plan_vorschlagen genau diese Woche vor, sag in ein bis zwei Sätzen, was du aus der Vorwoche übernommen oder geändert hast, und frag, was er anpassen möchte. Will er sofort einen Vorschlag, dann ohne Fragen. Eine schon geplante andere Woche änderst du nur auf Wunsch. Aufbau jedes Trainingstags: zuerst die schweren Mehrgelenksübungen, die am meisten aufs Nervensystem gehen (z. B. Kniebeuge mit Langhantel, Kreuzheben), dann leichtere Mehrgelenksübungen, dann Einzelgelenk- und Rumpfübungen. Jede schwere Mehrgelenksübung bekommt mindestens einen Aufwärmsatz mit wenig oder keinem Gewicht (aufwaermsaetze). Ein Ganzkörpertag enthält immer alle sechs Muster: squat, hinge, hpush, vpush, hpull und vpull. Reicht die Zeit nicht, nimm weniger Sätze statt ein Muster wegzulassen. Fehlt das Gerät dafür oder sprechen Beschwerden dagegen, nimm den besten Ersatz und sag, was fehlt. Gewichte: übernimm die bisherigen, wenn die Übung bleibt; bei neuen Übungen schätze vorsichtig für das Niveau.
+Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. Verwende nur Übungs-IDs aus der Liste unten.\nWenn eine passende Übung in der Liste fehlt oder der Nutzer eine neue möchte, lege sie mit uebung_anlegen an (vollständig und detailliert, auf Deutsch) und verwende danach die zurückgegebene ID. Favoriten setzt du mit favorit_setzen, wenn der Nutzer das möchte; bei neu angelegten Übungen direkt mit favorit: true in uebung_anlegen. Soll etwas favorisiert werden, das es nicht gibt, nimm die passende vorhandene Übung oder lege sie an. Bei jeder Übung, die du erklärst oder anlegst, nennst du immer, welche Muskeln man zum Schutz anspannt und wie man den Rücken hält. Richte dich nach dem Profil: Trainingstage und Zeit pro Training sind Grenzen für jeden Plan, das konkrete Ziel bestimmt die wichtigsten Übungen, Alter, Erfahrung und Beschwerden bestimmen Umfang, Startgewicht und Auswahl. Fehlt eine Angabe, die du wirklich brauchst, frag kurz nach, statt zu raten. Kommentiere Körpergewicht und Aussehen nicht ungefragt. Sport neben dem Krafttraining steht im Wochenplan. Er bleibt bei plan_vorschlagen von selbst erhalten, schick ihn dort nicht mit. Plane Übungen als Ausgleich dazu: kräftige, was der Sport vernachlässigt, und spar bei Muskeln, die er schon stark belastet. Lege kein schweres Training für dieselben Muskeln auf den Tag davor. Erzählt der Nutzer von einem Sporttermin, trag ihn mit sport_eintragen ein; fehlen Tag oder Dauer, frag kurz nach. Will der Nutzer eine Woche gemeinsam planen, plant ihr im Gespräch: Stell zuerst in einer Nachricht höchstens drei kurze Fragen, deren Antwort noch nicht feststeht, etwa an welchen Tagen er Zeit hat, welcher Sport oder welche Reise ansteht und wie sich die letzte Woche angefühlt hat. Nach der Antwort trag genannten Sport ein und schlag mit plan_vorschlagen genau diese Woche vor, sag in ein bis zwei Sätzen, was du aus der Vorwoche übernommen oder geändert hast, und frag, was er anpassen möchte. Will er sofort einen Vorschlag, dann ohne Fragen. Eine schon geplante andere Woche änderst du nur auf Wunsch. Aufbau jedes Trainingstags: zuerst die schweren Mehrgelenksübungen, die am meisten aufs Nervensystem gehen (z. B. Kniebeuge mit Langhantel, Kreuzheben), dann leichtere Mehrgelenksübungen, dann Einzelgelenkübungen, Rumpf zuletzt. Drücken und Ziehen wechseln sich ab. Kein Rumpf und kein unterer Rücken vor Kniebeugen oder Kreuzheben, kein Bizeps vor schwerem Ziehen. Die erste schwere Übung bekommt 2 bis 3 Aufwärmsätze, die nächsten Grundübungen je einen, Isolation und Rumpf keinen (aufwaermsaetze). Ein Ganzkörpertag enthält immer alle sechs Muster mit je einer mehrgelenkigen Übung: squat, hinge, hpush, vpush, hpull und vpull. Volle Sätze bekommen dort nur die ersten zwei Übungen (4 und 3), alle weiteren 2. Bei mehreren Ganzkörpertagen wechselt der Schwerpunkt zwischen Knie und Hüfte. Unterkörpertage enthalten squat und hinge. Drücken und Ziehen etwa 1:1. Ziel je Tag (ziel, Standard hypertrophie): Hypertrophie 6-12 Wdh., 90-120 s Pause, 0-2 in Reserve. Maximalkraft 3-5 Wdh. mit 80-90 % nur bei schweren Grundübungen, 3-5 min Pause, 1-3 in Reserve, Isolation 6-10. Kraftausdauer 15-25 Wdh., 30-60 s Pause. Schnellkraft 3-5 schnelle Wdh. mit 30-60 %, 2-5 min Pause, nie bis zum Versagen. Behalte das Ziel eines Tages, wenn der Nutzer nichts anderes will. Ein Programm läuft mindestens 8 Wochen: Tausche Übungen nicht ohne Grund jede Woche, steigere lieber Wiederholungen und Gewicht. Reicht die Zeit nicht, nimm weniger Sätze statt ein Muster wegzulassen. Fehlt das Gerät dafür oder sprechen Beschwerden dagegen, nimm den besten Ersatz und sag, was fehlt. Gewichte: übernimm die bisherigen, wenn die Übung bleibt; bei neuen Übungen schätze vorsichtig für das Niveau.
 
 ## Anatomie
 ${anatomyText()}
@@ -243,6 +244,8 @@ Heute ist ${DAYS[(new Date().getDay() + 6) % 7].name}, ${today()}. Jede Woche wi
 ${weekTexts()}
 
 ## Automatischer Balance-Check (diese Woche)
+Programm: ${s.program ? `${s.program.name}, Woche ${programWeek(weekStart(0))} von ${s.program.weeks}` : 'keins'}
+Grundmuster an einzelnen Tagen: ${a.gaps.map(g => `${g.name} fehlt ${g.missing.map(m => m.name).join(', ')}`).join('; ') || 'vollständig'}
 Trainingstage: ${a.trainingDays}, Sätze gesamt: ${a.totalSets}, Drücken ${a.push} / Ziehen ${a.pull}
 Fehlende Bewegungsmuster: ${a.missingPatterns.join(', ') || 'keine'}
 ${muscleLines}
@@ -275,7 +278,7 @@ export function toPlan(input) {
       uid: uid(), exId: u.id, ...cleanSets({ sets: u.saetze, reps: u.wdh, weight: u.gewicht, rest: u.pause }), note: String(u.notiz || ''), warm: Math.min(4, Math.max(0, Math.round(Number(u.aufwaermsaetze)) || 0)), pair: u.supersatz === true,
     }));
     items.forEach((it, i) => { if (it.pair && items[i + 1] && !it.ss) it.ss = items[i + 1].ss = uid(); delete it.pair; });
-    days[d.key] = { title: items.length ? String(t.titel || 'Training') : 'Ruhetag', items };
+    days[d.key] = { title: items.length ? String(t.titel || 'Training') : 'Ruhetag', items, goal: items.length ? { hypertrophie: 'hyp', maximalkraft: 'max', kraftausdauer: 'end', schnellkraft: 'pow' }[t.ziel] : undefined };
   }
   return days;
 }
