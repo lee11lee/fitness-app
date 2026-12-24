@@ -12,8 +12,10 @@ const PARALLEL = 4;
 const MAX_FAILURES = 5; // danach abbrechen, dann stimmt etwas mit dem Netz nicht
 const IS_SUPPORTED = 'caches' in window && 'serviceWorker' in navigator;
 
+// Vollständige Adresse zu einem Pfad der App
 const absolute = path => new URL(path, location.href.split(/[?#]/)[0]).href;
 
+// Lädt die Dateien und meldet den Fortschritt an die Einstellungen
 class OfflineLoader {
   #running = null; // { done, total }, solange geladen wird
   #failed = false;
@@ -23,10 +25,12 @@ class OfflineLoader {
   onProgress(listener) {
     this.#listeners.add(listener);
   }
+  // Meldet Fortschritt an alle Zuhörer
   #notify() {
     this.#listeners.forEach(listener => listener());
   }
 
+  // { done, total } oder null, wenn gerade nichts lädt
   get progress() {
     return this.#running;
   }
@@ -55,6 +59,7 @@ class OfflineLoader {
     this.#notify();
   }
 
+  // Gleicht den Speicher mit der Liste von GitHub ab
   async #loadAll() {
     const cache = await caches.open(CACHE);
     const wanted = await fetchFileList();

@@ -18,13 +18,17 @@ let failedAt = 0;
 let retryTimer = null;
 
 // ---------------------------------------------------------------- Was fehlt noch?
+// Gibt es schon ein Video, eigenes oder eingebautes?
 const hasVideo = ex => !!ytId(get().videos[ex.id] || ex.video);
+// Weder eigenes Bild noch Foto aus der Sammlung
 const hasNoPhoto = ex => !ex.imageUrl && !ex.photo;
 const needsPhoto = ex => hasNoPhoto(ex) && ex.photoFor !== ex.name; // photoFor: für diesen Namen schon gesucht
+// Fehlt ein Video, nach dem heute noch nicht gesucht wurde?
 function needsVideo(ex) {
   const searchedLately = ex.videoFor === ex.name && Date.now() - (ex.videoAt || 0) < RETRY_VIDEO;
   return hasNoPhoto(ex) && !hasVideo(ex) && !searchedLately;
 }
+// Fehlt überhaupt noch ein Bild?
 const needsImage = ex => needsPhoto(ex) || needsVideo(ex);
 
 // Ändert einzelne Felder einer eigenen Übung
@@ -51,6 +55,7 @@ async function matchLocal(onDone) {
     onDone(ex.id);
   }
 }
+// Tauscht gespeicherte Videos anderer Kanäle gegen die von Lees Kanälen
 function replaceOldVideos(onDone) {
   for (const ex of get().custom) {
     const better = REPLACED[ytId(ex.video)];
@@ -74,6 +79,7 @@ async function removeDeadVideos(onDone) {
 }
 
 // ---------------------------------------------------------------- Mit Gemini
+// Auftrag an Gemini: jeder Übung ein Foto aus der Liste zuordnen
 function photoPrompt(exercises, names) {
   const describe = (ex, i) => `${i + 1}. ${ex.name}${ex.en ? ` (englisch: ${ex.en})` : ''}; Gerät: ${ex.equipment || '-'}; Ausgangsposition: ${(ex.setup || '-').slice(0, 200)}`;
   return `Ordne jeder Übung das Foto zu, das genau diese Bewegung zeigt. Zur Auswahl stehen nur die Einträge der Liste unten.
@@ -86,6 +92,7 @@ ${exercises.map(describe).join('\n')}
 Liste:
 ${names.join('\n')}`;
 }
+// Fragt Gemini und speichert die Zuordnung
 async function matchPhotos(exercises) {
   const names = await loadPhotoNames();
   const text = await geminiText([FLASH_LITE, FLASH], {
@@ -99,6 +106,7 @@ async function matchPhotos(exercises) {
     patch(ex.id, { photo: known.has(photo) ? photo : null, photoFor: ex.name });
   });
 }
+// Erst alle Fotos in einer Anfrage, dann je Übung ein Video
 async function searchGemini(onDone) {
   const exercises = get().custom.filter(needsPhoto).slice(0, MAX_PER_REQUEST);
   if (exercises.length) {
@@ -142,6 +150,7 @@ export async function fillPhotos(onDone, { now = false } = {}) {
     running = false;
   }
 }
+// Neuer Versuch, wenn die Wartezeit vorbei ist
 function retryLater(onDone) {
   clearTimeout(retryTimer);
   retryTimer = setTimeout(() => fillPhotos(onDone), RETRY_ERROR + 5000);

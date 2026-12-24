@@ -1,5 +1,6 @@
 // Kurze Hinweise am unteren Rand und das Kopieren in die Zwischenablage
 
+// Kurzer Hinweis am unteren Rand
 export function toast(message) {
   const box = document.createElement('div');
   box.className = 'toast';

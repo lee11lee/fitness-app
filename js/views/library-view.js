@@ -17,20 +17,26 @@ const FAV = 'fav'; // Wert von muscle, wenn der Filter „Favoriten“ an ist
 const SPORT = 'sport'; // Wert von group für die Sportarten
 const MIN_SPORT_SEARCH = 3; // ab so vielen Zeichen zeigt die Suche auch Sportarten
 
+// Abschnitt mit Überschrift
 const section = (title, html) => `<h3 class="lib-h">${title}</h3>${html}`;
+// Raster aus Karten
 const grid = cards => `<div class="lib-grid">${cards}</div>`;
 
+// Übungen und Sportarten zum Suchen und Stöbern
 class LibraryView extends View {
   title = 'Übungen';
   #filter = { q: '', muscle: '', group: '', sub: '' };
 
+  // Kleine Zeile neben dem Titel
   meta() {
     return `${allExercises().length} Übungen`;
   }
+  // Sind nur Favoriten gewählt?
   get #onlyFavs() {
     return this.#filter.muscle === FAV;
   }
 
+  // Zeichnet Suche, Filter und Liste
   render() {
     const { q, group } = this.#filter;
     const isSport = group === SPORT;
@@ -58,6 +64,7 @@ class LibraryView extends View {
     const sportChip = `<button class="${group === SPORT ? 'on' : ''}" data-action="lib-g" data-g="${SPORT}">${kindDot(SPORT)}Sport</button>`;
     return groupChips('data-action="lib-g" data-g', group, { colors: true }).replace(/(?=<button[^>]*data-g="mobility")/, sportChip);
   }
+  // Leiste mit Favoriten, Unterkategorien und Muskeln
   #subChipsHtml() {
     const { group, sub, muscle } = this.#filter;
     const chip = (key, label) => `<button class="${muscle === key ? 'on' : ''}" data-action="lib-m" data-m="${key}">${label}</button>`;
@@ -73,11 +80,13 @@ class LibraryView extends View {
     const sports = group && group !== SPORT ? 0 : get().favSports.filter(sportById).length;
     return `★ Favoriten · ${exercises + sports}`;
   }
+  // Wählt Kraft, Yoga, Surf …, leer = alle
   chooseGroup(group) {
     const keepFavs = this.#onlyFavs && group; // „Alle“ hebt auch den Filter „Favoriten“ auf
     Object.assign(this.#filter, { group, sub: '', muscle: keepFavs ? FAV : '' });
     this.render();
   }
+  // Wählt eine Unterkategorie, leer = alle
   chooseSub(sub) {
     this.#chooseInBar({ sub, muscle: '' });
   }
@@ -85,6 +94,7 @@ class LibraryView extends View {
   chooseMuscle(muscle) {
     this.#chooseInBar({ sub: '', muscle: muscle === FAV && this.#onlyFavs ? '' : muscle });
   }
+  // Ändert den Filter, die Leiste bleibt an ihrer Stelle
   #chooseInBar(change) {
     const x = $view.querySelector('.chips.subs').scrollLeft; // Leiste nicht zurückspringen lassen
     Object.assign(this.#filter, change);
@@ -93,9 +103,11 @@ class LibraryView extends View {
   }
 
   // ------------------------------------------------------------ Liste
+  // Zeichnet nur die Liste, damit das Suchfeld den Fokus behält
   #renderList() {
     byId('lib-list').innerHTML = this.#filter.group === SPORT ? this.#sportListHtml() : this.#exerciseListHtml();
   }
+  // Gefundene Übungen, nach Unterkategorien geordnet
   #exerciseListHtml() {
     const { q, group, muscle } = this.#filter;
     const { note, parts } = findExercises(this.#filter);
@@ -111,6 +123,7 @@ class LibraryView extends View {
       isEmpty ? `<p class="empty">${emptyText}</p>` : '',
     ].join('');
   }
+  // Liste der Sportarten
   #sportListHtml() {
     const isSearch = !!this.#filter.q.trim();
     const found = this.#findSports();
@@ -122,11 +135,13 @@ class LibraryView extends View {
     const emptyText = this.#onlyFavs && !isSearch ? 'Noch kein Sport in den Favoriten. Tippe auf den Stern bei einer Sportart.' : 'Keine Sportart gefunden.';
     return `<p class="muted small">Tippe auf einen Sport und wähle den Tag. Er zählt im Balance-Check mit, und der Coach plant den Ausgleich dazu.</p>${list || `<p class="empty">${emptyText}</p>`}`;
   }
+  // Sportarten passend zu Suche und Filter
   #findSports() {
     const text = this.#filter.q.trim().toLowerCase();
     const matches = sport => `${sport.name} ${sport.also} sport`.toLowerCase().includes(text);
     return sportsFavFirst().filter(sport => (!this.#onlyFavs || isFavSport(sport.id)) && matches(sport));
   }
+  // Raster der Sportarten
   #sportGrid(sports) {
     return sports.length ? grid(sports.map(this.#sportCard).join('')) : '';
   }
@@ -170,6 +185,7 @@ class LibraryView extends View {
 
 export const libraryView = new LibraryView();
 
+// Hinweis nach dem Tippen auf einen Stern
 const favoriteToast = on => toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
 
 actions.register({

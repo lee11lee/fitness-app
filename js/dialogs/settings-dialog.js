@@ -24,10 +24,15 @@ import { options } from '../ui/parts.js';
 import { findMissingPhotos } from './exercise-dialog.js';
 
 // ---------------------------------------------------------------- Bausteine
+// Kleiner grauer Hinweistext
 const hint = html => `<p class="muted small">${html}</p>`;
+// Knopf über die ganze Breite
 const wideButton = (action, label, style = '') => `<button style="width:100%${style}" data-action="${action}">${label}</button>`;
+// Häkchen mit Beschriftung
 const toggle = (id, checked, label) => `<label class="toggle"><input type="checkbox" id="${id}" ${checked ? 'checked' : ''}> ${label}</label>`;
+// Auswahlliste mit Beschriftung
 const select = (id, label, entries, selected) => `<label class="f"><span>${label}</span><select id="${id}">${options(entries, selected)}</select></label>`;
+// Feld für einen API-Schlüssel, unlesbar dargestellt
 const keyField = (id, label, value, placeholder) => `<label class="f"><span>${label}</span><input id="${id}" class="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" value="${esc(value)}" placeholder="${placeholder}"></label>`;
 
 // ---------------------------------------------------------------- Fenster
@@ -63,11 +68,13 @@ export function openSettings(sectionId) {
   for (const id of ['s-gvoice', 's-rate']) byId(id).addEventListener('change', testVoice);
   byId('import').addEventListener('change', e => importBackup(e.target));
 }
+// Zeigt, ob es auf GitHub eine neuere Version gibt
 async function showRemoteVersion() {
   const version = await updater.remoteVersion();
   const label = byId('ver-remote');
   if (label && version) label.textContent = version === APP_VERSION ? '(aktuell)' : `(neu verfügbar: ${version})`;
 }
+// Speichert alle Felder des Fensters
 function saveSettings() {
   update(({ settings }) => Object.assign(settings, {
     audioIntro: isChecked('s-intro'),
@@ -86,6 +93,7 @@ function saveSettings() {
 }
 
 // ---------------------------------------------------------------- Abschnitte
+// Abschnitt „Ansagen und Ton“
 function soundHtml(settings) {
   const rates = SPEECH_RATES.map(rate => [rate, rate === 1 ? 'Normal' : `${fmt(rate)}× so schnell`]);
   return `<h3>Training und Ton</h3>
@@ -98,18 +106,22 @@ function soundHtml(settings) {
     ${hint('Die Ansagen macht Gemini mit deinem Schlüssel (unten bei Coach). Jede wird einmal erzeugt und dann gespeichert, beim ersten Mal brauchst du Internet. Ohne Schlüssel oder bei leerem Kontingent bleiben sie stumm, der Piepton kommt trotzdem. <span id="tts-err"></span>')}
     ${wideButton('test-voice', 'Stimme testen')}`;
 }
+// Abschnitt zu Siri, nur auf iPhone und iPad
 const siriHtml = settings => (IOS ? `<h3>Satz per Siri abschließen</h3>
     ${hint('„Hey Siri, Satz fertig“ hakt den Satz ab, ohne dass du das iPhone anfasst.')}
     ${wideButton('siri', settings.siriOn ? 'Eingerichtet · Anleitung und Test' : 'Einrichten')}` : '');
+// Abschnitt zum 3D-Modell
 const modelHtml = settings => `<h3>3D-Modell</h3>
     ${toggle('s-levers', settings.levers, 'Hebel und Widerstandskurve anzeigen')}
     ${hint('Bei Übungen mit klarem Hebel erscheint am 3D-Modell der Knopf „Hebel“. Er zeigt Lastarm, Kraftarm und die Widerstandskurve: wo die Übung schwer ist und wo leicht. Bei Dehnungen, Sprüngen und Übungen mit Schwung gibt es ihn nicht.')}
     ${toggle('s-levernums', settings.leverNums, 'Dazu Längen und Nm anzeigen')}
     ${hint('Nur Richtwerte: Sie hängen von Körperbau und Gewicht ab und sind bei jedem anders.')}`;
+// Abschnitt zum Coach und seinem Schlüssel
 const coachHtml = settings => `<h3 id="set-key">Coach</h3>
     ${keyField('s-gkey', 'Gemini-Schlüssel (kostenlos)', settings.geminiKey, 'AIza…')}
     ${hint('Gibt es unter <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com</a> → „Get API key" → „Create API key". Er bleibt auf diesem Gerät. Im kostenlosen Kontingent darf Google die Chats zur Verbesserung seiner Modelle verwenden.')}
     ${wideButton('test-gemini', 'Verbindung testen')} <p id="gtest" class="small"></p>`;
+// Abschnitt zur Sicherung
 function backupHtml({ lastBackup }) {
   const last = lastBackup ? `Letzte Sicherung: <b>${new Date(lastBackup).toLocaleDateString('de-DE')}</b>.` : '<b>Noch keine Sicherung.</b>';
   const how = IOS
@@ -124,6 +136,7 @@ function backupHtml({ lastBackup }) {
     </div>
     ${hint(`${how} Zum Wiederherstellen die Datei dort auswählen.`)}`;
 }
+// Aufklappbarer Abschnitt „Erweitert“
 const advancedHtml = settings => `<details><summary>Erweitert</summary>
     <h3>KI-Anbieter</h3>
     ${select('s-prov', 'Anbieter für den Coach', PROVIDERS, settings.provider)}
@@ -147,6 +160,7 @@ const advancedHtml = settings => `<details><summary>Erweitert</summary>
     </details>`;
 
 // ---------------------------------------------------------------- Stimme und Gemini testen
+// Spricht einen Probesatz mit der gewählten Stimme
 async function testVoice() {
   unlock();
   update(({ settings }) => Object.assign(settings, { geminiVoice: valueOf('s-gvoice'), geminiKey: valueOf('s-gkey').trim() }));
@@ -154,6 +168,7 @@ async function testVoice() {
   const label = byId('tts-err');
   if (label) label.textContent = lastTtsError ? `Achtung: Gemini-Stimme ging nicht (${lastTtsError}).` : '';
 }
+// Prüft Schlüssel und Modellnamen
 async function testGemini() {
   const out = byId('gtest');
   out.textContent = ' teste…';
@@ -178,6 +193,7 @@ function whenText(time) {
   const day = date.toDateString() === new Date().toDateString() ? 'heute' : 'morgen';
   return `${day} um ${date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr (in etwa ${hours} ${hours === 1 ? 'Stunde' : 'Stunden'})`;
 }
+// Hinweis, solange das Kontingent voll ist
 const quotaPauseHtml = () => (quotaPaused() ? `<p class="muted">Das Kontingent war zuletzt voll. Die Bilder- und Videosuche versucht es ${whenText(quotaPausedUntil())} wieder.</p>` : '');
 
 const QUOTA_STATES = { ok: 'frei', day: 'Tageslimit erreicht', minute: 'zu viele Anfragen pro Minute', none: 'im kostenlosen Kontingent nicht enthalten' };
@@ -190,6 +206,7 @@ function quotaHtml(results) {
   const line = ({ model, state, text }) => `${/lite/.test(model) ? 'Flash Lite' : 'Flash'}: ${esc(QUOTA_STATES[state] || text)}`;
   return `<p><b>${summary}</b></p><p class="muted">${results.map(line).join('<br>')}</p>`;
 }
+// Fragt das Kontingent ab und zeigt das Ergebnis
 async function showQuota(button) {
   const out = byId('gquota');
   const key = valueOf('s-gkey').trim();
@@ -238,6 +255,7 @@ async function exportBackup() {
   toast('Gesichert');
   if (router.tab === 'plan') router.render();
 }
+// Liest die gewählte Datei und fragt vor dem Überschreiben nach
 async function importBackup(input) {
   const [file] = input.files;
   if (!file) return;
@@ -256,6 +274,7 @@ async function importBackup(input) {
   router.render();
   toast('Wiederhergestellt');
 }
+// Rückfrage mit dem Inhalt der Sicherung
 function restoreQuestion({ summary, createdAt }) {
   const when = createdAt ? ` vom ${new Date(createdAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}` : '';
   const { items, favs, custom, log, keys } = summary;
@@ -263,6 +282,7 @@ function restoreQuestion({ summary, createdAt }) {
 }
 
 // ---------------------------------------------------------------- Offline
+// Stand des Offline-Ladens
 function offlineHtml() {
   const state = offline.state(APP_VERSION);
   const progress = offline.progress;
@@ -281,6 +301,7 @@ offline.onProgress(() => {
 });
 
 // ---------------------------------------------------------------- Videoausschnitte auf Vorrat
+// Stand der Videoausschnitte
 function clipsHtml() {
   const batch = videos.batchState();
   const missing = videos.clipsMissing().length;
@@ -296,6 +317,7 @@ function clipsHtml() {
   return `${hint(`${ready} Such die übrigen einmal auf Vorrat, dann musst du beim Öffnen nicht mehr warten. Die App muss dabei offen bleiben. Ist das Gemini-Kontingent leer, machst du später dort weiter.`)}
     ${wideButton('clips-all', `${missing === 1 ? 'Einen Ausschnitt' : `${missing} Ausschnitte`} suchen`)}${copy}`;
 }
+// Sucht alle fehlenden Ausschnitte nacheinander
 async function findAllClips() {
   if (navigator.onLine === false) return toast('Dafür brauchst du Internet');
   const result = await videos.findAllClips(() => {
@@ -311,6 +333,7 @@ async function findAllClips() {
 // ---------------------------------------------------------------- Eigene Übungen an Claude schicken
 const PASTE_HINT = 'Kopiert. Jetzt im Chat mit Claude einfügen.';
 
+// Abschnitt zum Weitergeben der eigenen Übungen
 function shareHtml() {
   const n = get().custom.length;
   if (!n) return hint('Du hast noch keine eigenen Übungen.');
@@ -318,6 +341,7 @@ function shareHtml() {
     ${wideButton('share-copy', `${n === 1 ? 'Eine eigene Übung' : `${n} eigene Übungen`} kopieren`)}
     ${wideButton('share-file', 'Als Datei sichern', ';margin-top:8px')}`;
 }
+// Kopiert die eigenen Übungen als Text
 async function copyOwnExercises() {
   try {
     await navigator.clipboard.writeText(ownExercises(APP_VERSION)); // zu lang für ein Fenster zum Kopieren von Hand
@@ -326,13 +350,16 @@ async function copyOwnExercises() {
     toast('Kopieren ging nicht. Nimm „Als Datei“.');
   }
 }
+// Gibt die eigenen Übungen als Datei weiter
 async function saveOwnExercises() {
   if (await saveFile(`eigene-uebungen-${today()}.json`, ownExercises(APP_VERSION))) toast('Datei gesichert');
 }
 
 // ---------------------------------------------------------------- Übungen ohne 3D-Modell
+// Übungen, für die es noch keine 3D-Bewegung gibt
 const withoutModel = () => allExercises().filter(ex => !motionFor(ex));
 
+// Liste dieser Übungen
 function missingModelsHtml() {
   const n = withoutModel().length;
   if (!n) return hint('Alle deine Übungen haben ein 3D-Modell.');
@@ -357,6 +384,7 @@ function missingModelsText() {
 }
 
 // ---------------------------------------------------------------- Knöpfe
+// Löscht nach Rückfrage alle Daten der App
 function resetApp() {
   if (!confirm('Wirklich alles löschen (Plan, Favoriten, Verlauf, Chat)?')) return;
   if (workout.session) workout.end();

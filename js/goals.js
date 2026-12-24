@@ -29,9 +29,12 @@ const PULL = ['hpull', 'vpull'];
 // Größe des Hauptmuskels, 0 = groß. Alles Übrige ist 3: Arme, Waden
 const SIZE = { quads: 0, hamstrings: 0, glutes: 0, chest: 1, lats: 1, upperback: 1, lowerback: 1, adductors: 1, frontdelt: 2, sidedelt: 2, reardelt: 2 };
 
+// Übung zu einem Eintrag im Plan
 const exOf = it => exById(it.exId);
+// Dehnung oder Mobilität
 const isEasy = ex => ex.stretch || groupsOf(ex)[0] === 'mobility';
 const isRehab = ex => isEasy(ex) || /^achilles_/.test(ex.id); // feste Vorgaben, die kein Ziel ändert
+// Mehrgelenkige Übung aus einem der sechs Grundmuster
 const isBasic = t => t.multi && BASICS.includes(t.move);
 
 // ---------------------------------------------------------------- Reihenfolge
@@ -195,6 +198,7 @@ function warmSetsFor(goal, t, warmed) {
 
 // ---------------------------------------------------------------- Ziel umschalten
 const NUMBERS = ['sets', 'reps', 'rest', 'warm', 'weight'];
+// Die Werte einer Übung, die ein Ziel verändert
 const valuesOf = it => ({ ...Object.fromEntries(NUMBERS.map(key => [key, it[key] ?? 0])), ease: it.ease });
 
 // Schaltet einen Tag auf ein Ziel um. Die bisherigen Werte bleiben je Ziel gespeichert (vals), 'own' sind die Werte vor der
@@ -219,6 +223,7 @@ export const canGoal = day => day.items.some(it => {
   const ex = exOf(it);
   return ex && !isRehab(ex);
 });
+// Passt dieses Ziel zu den Übungen des Tages?
 export const goalOk = (day, goal) => goal !== 'max' || day.items.some(it => {
   const ex = exOf(it);
   return ex && traits(ex).heavy;
@@ -226,6 +231,7 @@ export const goalOk = (day, goal) => goal !== 'max' || day.items.some(it => {
 
 // Schnellkraft: explosive Varianten für die erste Knie- und die erste Hüftübung, [{ uid, to }]
 const JUMP = { knee: 'surf_squat_jump', hip: 'kb_swing' };
+// Vorschläge für einen Tag, leer wenn schon etwas Explosives dabei ist
 export function explosiveSwaps(day) {
   const swaps = [];
   for (const [move, to] of Object.entries(JUMP)) {
@@ -238,6 +244,7 @@ export function explosiveSwaps(day) {
 // ---------------------------------------------------------------- Gewicht
 const MAX_AGE = 90 * DAY_MS; // ältere Trainings sagen nichts mehr über das heutige Maximum
 
+// Obere Zahl aus „8-12“
 function topReps(text) {
   const range = /(\d+)(?:\s*[-–]\s*(\d+))?/.exec(text);
   return range ? Number(range[2] || range[1]) : 0;
@@ -262,6 +269,7 @@ export function weightHints(day) {
   const before = day.vals?.own || day.vals?.hyp || {};
   return day.items.map(it => weightHint(it, day.goal, before[it.uid])).filter(Boolean);
 }
+// Vorschlag für eine Übung, null = passt schon oder zu wenig bekannt
 function weightHint(it, goal, before) {
   const ex = exOf(it);
   if (!ex || isRehab(ex) || !Number(it.weight) || repsUnit(it.reps) !== 'Wdh.') return null;

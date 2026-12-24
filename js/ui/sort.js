@@ -114,6 +114,7 @@ class DragSession {
     this.#frame = requestAnimationFrame(this.#autoScroll);
   };
 
+  // Losgelassen (isDropped) oder abgebrochen
   #finish(isDropped) {
     cancelAnimationFrame(this.#frame);
     this.#row.classList.remove('drag');

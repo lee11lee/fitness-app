@@ -36,6 +36,7 @@ function changeDay(dayKey, message, change) {
 // ---------------------------------------------------------------- Trainingsziel
 const SOURCES = `„Maximum“ ist das Gewicht, das du genau einmal sauber schaffst. Die App schätzt es nur. Die Zahl der Aufwärmsätze ist Konvention, Studien dazu sind gemischt. Quelle: <a href="https://acsm.org/wp-content/uploads/2026/03/Pronouncement-ppt-deck_resistance-training-ps.pdf" target="_blank" rel="noopener">ACSM-Leitlinie 2026</a>, zu den Pausen <a href="https://www.frontiersin.org/articles/10.3389/fspor.2024.1429789/full" target="_blank" rel="noopener">Übersichtsarbeit 2024</a>.`;
 
+// Erklärt das Ziel des Tages und wie gut es belegt ist
 function openGoalInfo(dayKey) {
   const day = weeks.weekDays()[dayKey];
   const card = ([key, goal]) => `<div class="card"><div class="lead">${goal.name}${day.goal === key ? ' · gewählt' : ''}</div><p>${goal.text}</p><p class="muted small">${goal.load} · ${goal.reserve}</p><p class="note">${goal.proof}</p></div>`;
@@ -53,6 +54,7 @@ function chooseGoal(dayKey, goal) {
   const message = goal === 'own' ? 'Deine Werte sind zurück' : `Ziel: ${GOALS[goal].name}`;
   changeDay(dayKey, message, d => setGoal(d, goal, weeks.easyWeek()));
 }
+// Übernimmt alle vorgeschlagenen Gewichte
 function takeWeightHints(dayKey) {
   changeDay(dayKey, 'Gewichte übernommen', day => {
     for (const hint of weightHints(day)) {
@@ -62,6 +64,7 @@ function takeWeightHints(dayKey) {
     day.askW = undefined;
   });
 }
+// Tauscht die ersten Beinübungen gegen ihre explosive Variante
 function useExplosiveSwaps(dayKey) {
   changeDay(dayKey, 'Explosive Varianten eingesetzt', day => {
     for (const { uid: itemUid, to } of explosiveSwaps(day)) {
@@ -75,6 +78,7 @@ function useExplosiveSwaps(dayKey) {
 }
 
 // ---------------------------------------------------------------- Mehr
+// Fenster „Mehr“ zu einem Tag
 function openDayMenu(dayKey) {
   const day = weeks.weekDays()[dayKey];
   const n = day.items.length;
@@ -88,12 +92,14 @@ function openDayMenu(dayKey) {
     <p class="note">Was du schon abgehakt hast, bleibt beim Leeren im Verlauf.</p>`);
 }
 
+// Fragt, auf welchen Tag kopiert wird
 function openCopyDialog(dayKey) {
   const days = weeks.weekDays();
   const button = d => `<button data-action="copy-to" data-from="${dayKey}" data-to="${d.key}"><span class="d">${d.short}</span> ${esc(days[d.key].title)}</button>`;
   const targets = DAYS.filter(d => d.key !== dayKey);
   modal.open('Tag kopieren nach…', `<div class="btn-list">${targets.map(button).join('')}</div><p class="note">Der Zieltag wird ersetzt.</p>`);
 }
+// Kopiert Übungen und Aufwärmen auf einen anderen Tag derselben Woche
 function copyDay(fromKey, toKey) {
   const days = weeks.weekDays();
   const { title, warmup, goal, items } = days[fromKey];
@@ -123,6 +129,7 @@ function openMoveDialog(dayKey, n) {
     ${targets.length ? `<div class="btn-list">${targets.map(button).join('')}</div>` : '<p class="empty">In dieser Woche ist kein Tag mehr übrig.</p>'}
     <p class="note">Übungen, Sport und Aufwärmen ziehen zusammen um. Steht am anderen Tag schon etwas, tauschen die beiden Tage.</p>`);
 }
+// Verschiebt einen Tag. n: Wochen ab der laufenden
 function moveDay(fromKey, toKey, n) {
   const from = { start: weeks.weekStart(), key: fromKey };
   const to = { start: weeks.weekStart(n), key: toKey };

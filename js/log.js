@@ -29,7 +29,9 @@ export function lastTime(exId) {
 export const lastLog = exId => get().log.findLast(entry => entry.exId === exId) || null;
 
 // ---------------------------------------------------------------- Sport
+// Gehört ein Eintrag im Verlauf zu diesem Sport von heute?
 const isSportEntry = (entry, sport) => entry.uid === sport.uid && entry.date === today();
+// Heute schon erledigt?
 export const sportDone = sport => get().sportLog.some(entry => isSportEntry(entry, sport));
 
 // Heute erledigten Sport abhaken oder den Haken zurücknehmen

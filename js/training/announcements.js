@@ -7,6 +7,7 @@ import { safetyFor } from '../safety.js';
 import { fmt } from '../format.js';
 
 export const DONE_TEXT = 'Training geschafft. Stark!';
+// „Satz 2, 8 Wiederholungen.“
 export const setText = (n, it) => `Satz ${n}, ${spokenReps(it.reps)}.`;
 
 // „8-10“ -> „8 bis 10 Wiederholungen“, „30 s“ -> „30 Sekunden“
@@ -22,6 +23,7 @@ function spokenReps(reps) {
 // ---------------------------------------------------------------- Anleitung
 // Gesprochen nur der jeweils erste Satz, damit die Ansage kurz bleibt
 const firstSentence = text => (/^.*?[.!?](?=\s|$)/.exec(text) || [text])[0];
+// Anspannen und Rückenhaltung in Kurzform
 function safetyText(ex) {
   const { tense, back } = safetyFor(ex);
   return `${firstSentence(tense)} ${firstSentence(back)}`;
@@ -31,6 +33,7 @@ function withoutName(ex) {
   const [start, name] = /^([^.!?]{1,40})[.!?]\s+/.exec(ex.audio) || [];
   return name && ex.name.toLowerCase().includes(name.trim().toLowerCase()) ? ex.audio.slice(start.length) : ex.audio;
 }
+// Anleitung zum Vorlesen, eigener Text zuerst
 function guideText(ex) {
   if (ex.audio) return `${withoutName(ex)} ${safetyText(ex)}`;
   const cues = ex.cues?.length ? 'Achte darauf: ' + ex.cues.slice(0, 2).join(' ') : '';
@@ -41,7 +44,9 @@ export const introText = ex => `${ex.name}. ${guideText(ex)}`;
 
 // Die Anleitung kommt je Übung nur einmal am Tag
 const heardToday = () => get().spoken[today()] || [];
+// Soll die Anleitung heute noch kommen?
 const isGuideDue = ex => get().settings.audioIntro && !heardToday().includes(ex.id);
+// Merkt sich, dass die Anleitung heute schon kam
 export function markGuideHeard(ex) {
   if (isGuideDue(ex)) update(s => { s.spoken = { [today()]: [...heardToday(), ex.id] }; });
 }

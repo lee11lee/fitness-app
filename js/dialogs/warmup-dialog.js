@@ -11,8 +11,10 @@ import { toast } from '../ui/notify.js';
 import { thumb } from '../ui/exercise-media.js';
 
 const LOOSEN_UP = 'Zuerst 2 bis 3 Minuten locker in Bewegung kommen, zum Beispiel zügig gehen, Rad oder Rudergerät. Dann diese Übungen einmal durch, ohne Pause:';
+// Tag der gezeigten Woche
 const dayOf = dayKey => weekDays()[dayKey];
 
+// Fenster mit den Aufwärmübungen eines Tages
 function openWarmup(dayKey) {
   const day = dayOf(dayKey);
   const sports = sportOnly(day) ? sportWarm(day) : [];
@@ -29,8 +31,10 @@ function openWarmup(dayKey) {
     <button class="primary big" data-action="close">Fertig</button>
     <button class="ghost small danger" style="margin-top:8px" data-action="warmup-clear" data-day="${dayKey}">Aufwärmen entfernen</button>`);
 }
+// Baut das Fenster nach einer Änderung neu auf
 const redrawWarmup = dayKey => modal.redraw(() => openWarmup(dayKey));
 
+// Speichert die Liste und zeichnet neu
 function setWarmup(dayKey, ids) {
   update(() => { dayOf(dayKey).warmup = ids; });
   if (modal.isOpen) router.render();
@@ -39,6 +43,7 @@ function setWarmup(dayKey, ids) {
 
 const shown = {}; // Tag -> beim Tauschen schon gezeigte Übungen
 
+// Tauscht eine Übung gegen den nächstbesten Vorschlag
 function swapWarmup(dayKey, exId) {
   const day = dayOf(dayKey);
   const rest = day.warmup.filter(id => id !== exId);

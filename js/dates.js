@@ -14,28 +14,38 @@ export const DAYS = [
   { key: 'sa', name: 'Samstag', short: 'Sa' },
   { key: 'so', name: 'Sonntag', short: 'So' },
 ];
+// „Montag“ zu mo
 export const dayName = key => DAYS.find(d => d.key === key).name;
 
 // Position in der Woche mit Montag = 0 (JavaScript zählt ab Sonntag)
 const weekdayIndex = date => (date.getDay() + 6) % 7;
+// Heutiger Wochentag { key, short, name }
 export const todayDay = () => DAYS[weekdayIndex(new Date())];
+// Schlüssel des heutigen Wochentags, etwa mo
 export const todayKey = () => todayDay().key;
 
+// Ist das ein Datum der Form 2026-12-24?
 export const isIsoDate = value => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value);
+// Date-Objekt zu einem Datum. Mittags, damit die Zeitumstellung nichts verschiebt
 export const dateOf = iso => new Date(iso + 'T12:00');
+// Datum der Form 2026-12-24 zu einem Date-Objekt
 export function isoDate(date) {
   const twoDigits = n => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`;
 }
+// Heutiges Datum
 export const today = () => isoDate(new Date());
 
+// Datum count Tage später, negativ = früher
 export function addDays(iso, count) {
   const date = dateOf(iso);
   date.setDate(date.getDate() + count);
   return isoDate(date);
 }
+// Montag der Woche, in der ein Datum liegt
 export const mondayOf = iso => addDays(iso, -weekdayIndex(dateOf(iso)));
 
 // Der Trainingstag endet erst um 4 Uhr früh, damit ein Training über Mitternacht zusammenbleibt.
 export const trainDay = () => isoDate(new Date(Date.now() - 4 * 3600e3));
+// Liegt ein Datum vor dem laufenden Trainingstag?
 export const isPast = iso => iso < trainDay();

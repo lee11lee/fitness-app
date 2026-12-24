@@ -41,6 +41,7 @@ function openSportEditor(dayKey, sportId, itemUid) {
     ${itemUid ? `<div class="btn-row"><button class="danger" data-action="del-sport" data-day="${dayKey}" data-uid="${itemUid}">Aus dem Plan entfernen</button></div>` : ''}
     ${sport?.custom ? `<button class="ghost small danger" data-action="del-own-sport" data-id="${entry.id}">Sportart ganz löschen</button>` : ''}`);
 }
+// Trägt Sport ein oder ändert den Eintrag. Ohne uid ist er neu
 function saveSport({ day, id, uid: itemUid }) {
   const entry = cleanSport({ uid: itemUid || uid(), id, min: valueOf('sp-min'), level: Number(valueOf('sp-level')) });
   update(() => {
@@ -56,6 +57,7 @@ function saveSport({ day, id, uid: itemUid }) {
 }
 
 // ---------------------------------------------------------------- Eigene Sportart
+// Fenster für eine eigene Sportart
 function openNewSport(dayKey = '') {
   const checkbox = key => `<label><input type="checkbox" value="${key}"><span>${esc(muscleName(key))}</span></label>`;
   modal.open('Andere Sportart', `<label class="f"><span>Name</span><input id="sp-name" maxlength="60" placeholder="z. B. Einrad"></label>
@@ -63,6 +65,7 @@ function openNewSport(dayKey = '') {
     <div class="muscle-pick">${Object.keys(MUSCLES).map(checkbox).join('')}</div>
     <button class="primary big" style="margin-top:14px" data-action="save-own-sport" data-day="${dayKey}">Weiter</button>`);
 }
+// Speichert die eigene Sportart. Gibt es sie schon, wird die vorhandene genommen
 function saveOwnSport(dayKey) {
   const name = valueOf('sp-name').trim();
   if (!name) return toast('Name fehlt');
@@ -75,6 +78,7 @@ function saveOwnSport(dayKey) {
   if (dayKey) openSportEditor(dayKey, id);
   else openDayPicker('sport', id);
 }
+// Löscht eine eigene Sportart samt ihren Einträgen im Plan
 function deleteOwnSport(id) {
   if (!confirm('Sportart löschen? Sie verschwindet auch aus dem Plan.')) return;
   update(s => {

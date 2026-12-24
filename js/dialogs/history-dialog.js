@@ -10,8 +10,11 @@ import { modal } from '../ui/modal.js';
 import { toast } from '../ui/notify.js';
 import { fact, unit } from '../ui/parts.js';
 
+// Gespeicherter Satz zu einer ID
 const entryById = id => get().log.find(entry => entry.id === id);
+// Name der Übung eines Satzes, fertig für HTML
 const exerciseName = entry => esc(exById(entry.exId)?.name || 'Übung');
+// Erster Buchstabe groß
 const capitalize = text => text[0].toUpperCase() + text.slice(1);
 
 // ---------------------------------------------------------------- Wie schwer war's?
@@ -24,6 +27,7 @@ export function feelButtons(entry) {
   };
   return `<div class="feel" data-id="${entry.id}"><span class="small muted">Wie schwer war's?</span>${Object.entries(FEEL).map(button).join('')}</div>`;
 }
+// Speichert „Wie schwer war's?“, nochmal getippt nimmt es zurück
 function setFeel({ id, v }) {
   const entry = entryById(id);
   if (!entry) return;
@@ -39,11 +43,13 @@ function setFeel({ id, v }) {
 // ---------------------------------------------------------------- Verlauf
 const MAX_DAYS = 60; // so viele Trainings zeigt der Verlauf
 
+// Öffnet den Verlauf einer Übung
 function openHistory(exId) {
   const days = history(exId);
   const name = `<div class="lead">${esc(exById(exId)?.name || 'Übung')}</div>`;
   modal.open('Verlauf', name + (days.length ? historyHtml(days) : '<p class="empty">Noch keine Sätze.</p>'));
 }
+// Alle Trainingstage mit ihren Sätzen
 function historyHtml(days) {
   const all = days.flatMap(day => day.sets);
   // Bestwert: höchstes Gewicht, ohne Gewicht die meisten Wiederholungen oder Sekunden
@@ -79,6 +85,7 @@ function openSetEditor({ id, back = '' }) {
     <button class="primary big" data-action="save-set" data-id="${id}" data-back="${back}">Speichern</button>
     <div class="btn-row"><button class="danger" data-action="undo-set" data-id="${id}" data-back="${back}">Satz löschen</button></div>`);
 }
+// Speichert einen korrigierten Satz. back: danach zurück zum Verlauf
 function saveSet({ id, back }) {
   const entry = entryById(id);
   if (!entry) return;
@@ -89,6 +96,7 @@ function saveSet({ id, back }) {
   returnFromEditor(entry.exId, back);
   toast('Geändert');
 }
+// Löscht einen Satz. back: danach zurück zum Verlauf
 function undoSet({ id, back }) {
   const entry = entryById(id);
   if (!entry || (back && !confirm('Diesen Satz löschen?'))) return;

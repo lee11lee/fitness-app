@@ -22,6 +22,7 @@ function viewSvg(view, level, on) {
   return `<svg class="bm-view${on ? ' on' : ''}" data-view="${view}" viewBox="${VIEWBOX}" role="img" aria-label="Körper ${VIEW_NAME[view]}">
     <image href="img/anatomy/${view}.webp" width="${WIDTH}" height="${HEIGHT}"/>${paths.join('')}</svg>`;
 }
+// Körperkarte mit markierten Muskeln
 function mapHtml({ level, views }) {
   const canTurn = views.length > 1;
   const button = view => `<button class="${view === views[0] ? 'on' : ''}" data-action="bm-view" data-v="${view}">${VIEW_NAME[view]}</button>`;
@@ -82,13 +83,16 @@ export function startTurning(root) {
     else if (map.classList.contains('auto') && !document.hidden) turn(map);
   }, TURN_MS);
 }
+// Hält das automatische Drehen an
 const stopTurning = map => map.classList.remove('auto');
 
+// Dreht auf die andere Seite
 function turn(map) {
   const [first, second] = map.dataset.views.split(',');
   const isFirst = map.querySelector('.bm-view.on').dataset.view === first;
   showView(map, isFirst && second ? second : first);
 }
+// Zeigt 'front' oder 'back'
 function showView(map, view) {
   const current = map.querySelector('.bm-view.on');
   const next = map.querySelector(`.bm-view[data-view="${view}"]`);

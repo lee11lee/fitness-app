@@ -5,18 +5,27 @@ import { MUSCLES, PATTERNS, GROUPS } from './exercises.js';
 import { DAYS, isIsoDate } from './dates.js';
 
 // ---------------------------------------------------------------- Bausteine
+// Neue zufällige ID
 export const uid = () => Math.random().toString(36).slice(2, 10);
+// Einfaches Objekt, keine Liste und nicht null
 export const isObject = value => !!value && typeof value === 'object' && !Array.isArray(value);
+// Objekt oder leeres Objekt
 const object = value => (isObject(value) ? value : {});
+// Liste oder leere Liste
 const list = value => (Array.isArray(value) ? value : []);
+// Gültige ID: nur Buchstaben, Ziffern, _ und -
 const isId = value => typeof value === 'string' && /^[\w-]{1,64}$/.test(value);
+// Gültige ID oder eine neue
 const idOrNew = value => (isId(value) ? value : uid());
+// Gültige IDs ohne Doppelte
 const uniqueIds = value => [...new Set(list(value).filter(isId))];
 
+// Text mit höchstens max Zeichen, sonst leer
 function text(value, max = 4000) {
   if (typeof value === 'number') return String(value);
   return typeof value === 'string' ? value.slice(0, max) : '';
 }
+// Liste von Texten ohne leere Zeilen
 const textLines = value => list(value).map(x => text(x)).filter(Boolean);
 
 // Zahl zwischen min und max. Unlesbares wird zu fallback.
@@ -24,6 +33,7 @@ function number(value, fallback, min, max) {
   const n = typeof value === 'string' ? parseFloat(value.replace(',', '.')) : value;
   return typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 }
+// Wie number, auf ganze Zahlen gerundet
 const integer = (...args) => Math.round(number(...args));
 
 // Behält nur passende Einträge eines Objekts und wandelt ihre Werte um
@@ -36,6 +46,7 @@ const mapEntries = (value, keep, convert) => Object.fromEntries(
 export function ytId(url) {
   return String(url || '').match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/)?.[1] || null;
 }
+// Vollständiger Link zu einem YouTube-Video
 export const ytUrl = id => 'https://www.youtube.com/watch?v=' + id;
 // Nur echte Webadressen, sonst ''. „youtu.be/…“ ohne https:// wird ergänzt.
 export function cleanUrl(value) {
@@ -49,6 +60,7 @@ export function cleanUrl(value) {
 }
 
 // ---------------------------------------------------------------- Übungen
+// Nur bekannte Muskelgruppen
 const cleanMuscles = value => list(value).filter(m => Object.hasOwn(MUSCLES, m));
 
 // Sätze, Wiederholungen, Gewicht und Pause einer Übung
@@ -108,6 +120,7 @@ function cleanShort(short) {
 
 // Trainingsziel eines Tages (js/goals.js)
 const GOAL_KEYS = ['hyp', 'max', 'end', 'pow'];
+// Bekanntes Trainingsziel oder keins
 const cleanGoal = goal => (GOAL_KEYS.includes(goal) ? goal : undefined);
 // Gemerkte Werte je Ziel: Ziel -> uid -> Sätze, 'own' = eigene Werte vor der ersten Auswahl
 function cleanGoalValues(values) {
@@ -147,7 +160,9 @@ export const cleanDay = d => ({
   items: list(d.items).filter(it => isId(it?.exId)).map(cleanItem),
 });
 
+// Leerer Tag
 const emptyDay = () => ({ title: 'Ruhetag', items: [], sport: [], warmup: [] });
+// Leere Woche
 export const emptyWeek = () => Object.fromEntries(DAYS.map(d => [d.key, emptyDay()]));
 
 // Nur die Tage, die in den Daten stehen
@@ -156,6 +171,7 @@ function cleanDays(week) {
   return Object.fromEntries(known.map(({ key }) => [key, cleanDay(week[key])]));
 }
 
+// Laufendes Programm oder null
 function cleanProgram(p) {
   if (!isObject(p) || !isIsoDate(p.start)) return null;
   return { name: text(p.name, 80) || 'Mein Plan', start: p.start, weeks: integer(p.weeks, 8, 8, 52), ease: !!p.ease };
@@ -175,6 +191,7 @@ function cleanUndoPlan(value) {
 }
 
 // ---------------------------------------------------------------- Verlauf, Profil, Einstellungen
+// Ein Satz im Verlauf
 const cleanLogEntry = l => ({
   ...l,
   id: idOrNew(l.id),
@@ -196,6 +213,7 @@ const OLD_PROFILE = new Map([
 ]);
 
 const TEXT_SETTINGS = ['apiKey', 'geminiKey', 'geminiModel', 'geminiVoice', 'provider'];
+// Einstellungen
 function cleanSettings(value) {
   const settings = { ...object(value) };
   for (const key of TEXT_SETTINGS) if (key in settings) settings[key] = text(settings[key], 300);
@@ -205,6 +223,7 @@ function cleanSettings(value) {
 }
 
 // ---------------------------------------------------------------- Ganzer Zustand
+// Prüft den ganzen Zustand, Unbekanntes und Kaputtes fällt weg
 export function cleanState(value) {
   const s = { ...object(value) };
   const always = () => true;

@@ -71,7 +71,9 @@ const RULES = [
 ].join(' ');
 
 // ---------------------------------------------------------------- Aktueller Stand
+// Verbindet Zeilen oder liefert den Ersatztext, wenn es keine gibt
 const orNone = (lines, none, separator = '\n') => lines.join(separator) || none;
+// Namen einer Liste, Unbekanntes fällt weg
 const names = list => list.filter(Boolean).map(x => x.name);
 
 // Alle Wochen als Text: die letzte als Vorlage, dann diese und die kommenden
@@ -101,13 +103,17 @@ Fehlende Bewegungsmuster: ${orNone(a.missingPatterns, 'keine', ', ')}
 ${muscles.join('\n')}
 Hinweise: ${orNone(a.warnings, 'keine', ' ')}`;
 }
+// Zusammenfassung des Sports einer Woche
 function sportLoadText({ count, min, sports }) {
   if (!count) return 'nichts eingetragen';
   return `${count} Einheiten, ${min} Minuten (${names(sports).join(', ')}). Seine Belastung steckt grob geschätzt schon in den Muskelwerten oben.`;
 }
+// Zeile für einen Satz aus dem Verlauf
 const logText = l => `${l.date} ${exById(l.exId)?.name || l.exId}: ${l.reps} ${l.unit || 'Wdh'} x ${l.weight} kg${l.feel ? ` (${FEEL[l.feel]})` : ''}`;
+// Zeile für eine Übung aus der Bibliothek
 const exerciseText = ex => `${ex.id}: ${ex.name} (${ex.equipment || ''}; Muster: ${ex.pattern || '-'}; primär: ${(ex.primary || []).join(', ')})`;
 
+// Die vollständige Anweisung an den Coach: Regeln, Wissen und aktueller Stand
 export function systemPrompt() {
   const s = get();
   const balance = analyze(s.days);

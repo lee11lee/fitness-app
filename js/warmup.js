@@ -65,14 +65,17 @@ export const SPORT_WARM = {
 const OWN_SPORT = { go: 'Komm 2 bis 3 Minuten locker in Bewegung, zum Beispiel mit zügigem Gehen, und kreise Arme und Hüfte.', end: 'Fang danach locker an und steigere dich langsam.', ids: [] };
 const POOL_BY_ID = new Map(POOL.map(entry => [entry.id, entry]));
 
+// Tag ohne Krafttraining, nur mit Sport
 export const sportOnly = day => !day.items.length && day.sport.length > 0;
 // Verschiedene Sportarten des Tages mit ihrem Aufwärmen: [{ name, go, end, ids }]. Eigene Sportarten laufen über ihre Muskeln
 export function sportWarm(day) {
   const sports = [...new Set(day.sport.map(entry => entry.id))].map(sportById).filter(Boolean);
   return sports.map(sport => ({ name: sport.name, ...(SPORT_WARM[sport.id] || OWN_SPORT) }));
 }
+// Wie lange oder wie oft, etwa „8 ×“
 export const warmAmount = id => POOL_BY_ID.get(id)?.amt || '8 ×';
 export const warmGear = id => !!POOL_BY_ID.get(id)?.need; // etwa Band aus einer älteren Liste
+// Geschätzte Dauer bei count Übungen
 export const warmMinutes = count => Math.round(2 + count * 0.75);
 
 // ---------------------------------------------------------------- Übungsliste für den Tag

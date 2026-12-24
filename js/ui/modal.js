@@ -4,13 +4,16 @@ import { $modal, $scroll } from './dom.js';
 import { esc } from '../format.js';
 import { actions } from './actions.js';
 
+// Schmaler Bildschirm?
 const isPhone = () => !matchMedia('(min-width: 800px)').matches;
 
+// Öffnet, ersetzt und schließt das Fenster
 class ModalWindow {
   #backWatcher = null; // Zurück-Taste unter Android
   #returnY = 0; // Scrollposition der Ansicht darunter
   #closeListeners = new Set();
 
+  // Öffnet ein Fenster. title: reiner Text, html: Inhalt
   open(title, html) {
     $modal.innerHTML = `<div class="modal-bg" data-action="modal-bg"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <div class="mh"><h2>${esc(title)}</h2><button data-action="close" aria-label="Schließen">✕</button></div>${html}</div></div>`;
@@ -28,6 +31,7 @@ class ModalWindow {
     $scroll.scrollTo(0, 0);
   }
 
+  // Schließt es, auf dem Handy geht es an die alte Stelle zurück
   close() {
     this.#backWatcher?.destroy();
     this.#backWatcher = null;
@@ -39,14 +43,17 @@ class ModalWindow {
     if (wasPage && isPhone()) $scroll.scrollTo(0, this.#returnY);
   }
 
+  // listener nach jedem Schließen
   onClose(listener) {
     this.#closeListeners.add(listener);
   }
 
+  // Ist gerade ein Fenster offen?
   get isOpen() {
     return !!$modal.firstChild;
   }
 
+  // Erstes passendes Element im Fenster
   find(selector) {
     return $modal.querySelector(selector);
   }

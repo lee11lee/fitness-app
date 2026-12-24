@@ -10,10 +10,14 @@ import { LEVELS, findSport, newSport, sportById } from '../sports.js';
 // Name der Woche für das Modell -> Abstand zur laufenden Woche
 export const WEEKS = { diese: 0, naechste: 1, uebernaechste: 2, in_3_wochen: 3, in_4_wochen: 4, in_5_wochen: 5, in_6_wochen: 6, in_7_wochen: 7 };
 const WEEK_PARAM = { type: 'string', enum: Object.keys(WEEKS), description: 'Für welche Woche. Jede Woche hat einen eigenen Plan.' };
+// Montag der Woche, die der Coach nennt
 const startOf = week => weekStart(WEEKS[week] ?? 0);
 const MUSCLE_KEYS = Object.keys(MUSCLES);
+// Liste oder leere Liste, falls das Modell etwas anderes schickt
 const list = value => (Array.isArray(value) ? value : []);
+// Rückmeldung an das Modell: hat geklappt
 const done = text => ({ ok: true, text });
+// Rückmeldung an das Modell: ging nicht, mit Grund
 const failed = text => ({ ok: false, text });
 
 // ---------------------------------------------------------------- Plan vorschlagen
@@ -82,6 +86,7 @@ const planTool = {
     required: ['woche', 'zusammenfassung', 'tage'],
   },
 
+  // Zeigt den Vorschlag an, übernommen wird er erst per Knopf
   run(args, onProposal) {
     if (!args.tage) return failed('Ungültiger Plan, Feld tage fehlt.');
     const days = Object.fromEntries(DAYS.map(({ key }) => [key, toDay(args.tage[key])]));
@@ -123,6 +128,7 @@ const exerciseTool = {
     required: ['name', 'name_englisch', 'ausruestung', 'niveau', 'muster', 'hauptmuskeln', 'hilfsmuskeln', 'warum', 'gruppe', 'anspannen', 'ruecken', 'ausgangsposition', 'schritte', 'darauf_achten', 'haeufige_fehler', 'audio', 'saetze', 'wdh', 'gewicht', 'pause'],
   },
 
+  // Legt die Übung geprüft in der Bibliothek an
   run(args) {
     if (!args.name) return failed('Name fehlt.');
     const favourite = args.favorit ? ', ist jetzt Favorit' : '';
@@ -173,6 +179,7 @@ const favouriteTool = {
     required: ['id', 'favorit'],
   },
 
+  // Setzt oder entfernt einen Favoriten, Übung oder Sportart
   run(args) {
     const ex = exById(args.id);
     const target = ex || findSport(args.id);
@@ -184,6 +191,7 @@ const favouriteTool = {
     });
     return done('Erledigt.');
   },
+  // Zeile im Chat
   label(args) {
     const name = exById(args.id)?.name || findSport(args.id)?.name || args.id;
     return { info: `${args.favorit ? '⭐ Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt'}: ${name}` };
@@ -216,6 +224,7 @@ const sportTool = {
     required: ['woche', 'tag', 'sport', 'minuten', 'intensitaet'],
   },
 
+  // Trägt Sport in die Woche ein oder nimmt ihn heraus (0 Minuten)
   run(args) {
     const day = DAYS.find(d => d.key === args.tag);
     const name = String(args.sport || '').trim().slice(0, 60);
@@ -238,6 +247,7 @@ const sportTool = {
     });
     return done(`Eingetragen: ${day.name}, ${sport.name}. Bezieh das ab jetzt in den Plan ein.`);
   },
+  // Zeile im Chat
   label(args) {
     const day = DAYS.find(d => d.key === args.tag)?.name || '';
     return { info: `${Number(args.minuten) > 0 ? 'Sport eingetragen' : 'Sport entfernt'}: ${args.sport || ''}, ${day}` };
@@ -246,6 +256,7 @@ const sportTool = {
 
 // ---------------------------------------------------------------- Für die Gespräche
 const TOOLS = [planTool, exerciseTool, favouriteTool, sportTool];
+// Werkzeug zu dem Namen, den das Modell nennt
 const toolByName = name => TOOLS.find(tool => tool.name === name);
 
 // Beschreibungen im Format von Claude. Gemini nennt das Feld für die Parameter anders.

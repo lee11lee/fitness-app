@@ -9,6 +9,7 @@ import { geminiRequest, textOf, FLASH, FLASH_LITE } from './gemini-api.js';
 const MAX_ROUNDS = 12; // Werkzeug-Runden pro Nachricht (mehrere neue Übungen brauchen mehrere)
 const CONTEXT = 40; // so viele Nachrichten gehen als Verlauf mit, ältere kosten nur Kontingent
 
+// Gemeinsamer Ablauf für beide Anbieter: Verlauf, Werkzeug-Runden, unbeantwortete Nachrichten
 class Conversation {
   busy = false; // wartet auf eine Antwort
 
@@ -19,18 +20,22 @@ class Conversation {
     this.keyName = keyName;
   }
 
+  // Schlüssel aus den Einstellungen
   get key() {
     return get().settings[this.keyName];
   }
 
+  // Gespeicherter Verlauf im Format des Anbieters
   get history() {
     return get()[this.historyKey];
   }
 
+  // Hängt eine Nachricht an den Verlauf
   add(message) {
     update(() => this.history.push(message));
   }
 
+  // Löscht den Verlauf
   clear() {
     update(s => { s[this.historyKey] = []; });
   }
@@ -66,6 +71,7 @@ class Conversation {
     return this.hasToolResult(last) ? 'tools' : 'message';
   }
 
+  // Verwirft, worauf noch keine Antwort kam
   discardUnanswered() {
     const kind = this.unanswered();
     if (kind === 'message') update(() => this.history.pop());
@@ -86,6 +92,7 @@ class Conversation {
 // Bei Überlastung weichen wir auf andere Modelle aus.
 const FALLBACK_MODELS = [FLASH, FLASH_LITE, 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 
+// Gespräch mit Google Gemini
 class GeminiConversation extends Conversation {
   missingKey = 'Kein Gemini-Schlüssel hinterlegt. Trage ihn unter Einstellungen ein.';
   #models = [];
@@ -94,11 +101,13 @@ class GeminiConversation extends Conversation {
     super('Gemini', 'gchat', 'geminiKey');
   }
 
+  // Gemini braucht keine Vorbereitung
   connect() {
     const preferred = (get().settings.geminiModel || FLASH).trim();
     this.#models = [...new Set([preferred, ...FALLBACK_MODELS])];
   }
 
+  // Eine Runde: schickt den Verlauf und liefert { message, calls: gewünschte Werkzeuge }
   async ask({ onText, onRestart, signal }) {
     const body = {
       systemInstruction: { parts: [{ text: systemPrompt() }] },
@@ -139,6 +148,7 @@ class GeminiConversation extends Conversation {
 // ---------------------------------------------------------------- Anthropic Claude
 const CLAUDE_MODEL = 'claude-opus-5-5';
 
+// Gespräch mit Claude über die Bibliothek von Anthropic
 class ClaudeConversation extends Conversation {
   missingKey = 'Kein API-Schlüssel hinterlegt. Trage ihn unter Einstellungen ein.';
   #client = null;
@@ -148,6 +158,7 @@ class ClaudeConversation extends Conversation {
     super('Claude', 'chat', 'apiKey');
   }
 
+  // Lädt die Bibliothek erst, wenn Claude wirklich gefragt wird
   async connect() {
     const { key } = this;
     if (this.#client && this.#clientKey === key) return;
@@ -157,6 +168,7 @@ class ClaudeConversation extends Conversation {
     this.#clientKey = key;
   }
 
+  // Eine Runde: schickt den Verlauf und liefert { message, calls: gewünschte Werkzeuge }
   async ask({ onText, signal }) {
     const stream = this.#client.beta.messages.stream({
       model: CLAUDE_MODEL,
@@ -191,6 +203,9 @@ class ClaudeConversation extends Conversation {
 // ---------------------------------------------------------------- Der gewählte Anbieter
 const gemini = new GeminiConversation();
 const claude = new ClaudeConversation();
+// Welcher Anbieter ist eingestellt?
 export const usesGemini = () => get().settings.provider === 'gemini';
+// Das Gespräch mit dem eingestellten Anbieter
 export const conversation = () => (usesGemini() ? gemini : claude);
+// Wartet eines der Gespräche auf eine Antwort?
 export const isCoachBusy = () => gemini.busy || claude.busy;

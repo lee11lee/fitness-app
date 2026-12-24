@@ -5,6 +5,7 @@ import { GOALS, goalOk } from '../goals.js';
 // Kachel mit kleiner Überschrift und Wert. size 'big' = große Zahl, fill = farbig hinterlegt
 export const fact = (label, value, { size = 'big', fill = false } = {}) =>
   `<div${fill ? ' class="fill"' : ''}><div class="pl">${label}</div><div class="pv${size ? ' ' + size : ''}">${value}</div></div>`;
+// Kleine Einheit hinter einer Zahl
 export const unit = text => `<span class="unit"> ${text}</span>`;
 
 // Kleine Kacheln in einer Reihe: [[Überschrift, Wert], …]. Leere Einträge fallen weg
@@ -24,5 +25,6 @@ export const STAR = '<span style="color:var(--accent)">★</span>';
 export const starButton = (action, id, on, label) =>
   `<button class="fav-btn ${on ? 'on' : ''}" data-action="${action}" data-id="${id}" aria-label="${esc(label)}" aria-pressed="${on}">${on ? '★' : '☆'}</button>`;
 
+// Einträge einer Auswahlliste aus [[Wert, Text], …]
 export const options = (entries, selected) =>
   entries.map(([value, label]) => `<option value="${value}" ${value === selected ? 'selected' : ''}>${esc(label)}</option>`).join('');

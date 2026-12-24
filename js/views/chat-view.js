@@ -32,8 +32,10 @@ const richText = text => esc(text)
   .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
   .replace(/^#{1,4} (.+)$/gm, '<b>$1</b>')
   .replace(/^[-*] (.+)$/gm, '• $1');
+// Ganze Sekunden seit einem Zeitpunkt
 const secondsSince = time => Math.round((Date.now() - time) / 1000);
 
+// Chat mit dem Coach, samt Spracheingabe und Planvorschlägen
 class ChatView extends View {
   title = 'Coach';
   #draft = ''; // angefangene Nachricht, übersteht Tabwechsel und Neuzeichnen
@@ -42,9 +44,11 @@ class ChatView extends View {
   #reply = null; // Antwort, die gerade entsteht: { text, startedAt, abort }
   #voice = { state: '', startedAt: 0 }; // state: '' | 'start' | 'rec' | 'busy'
 
+  // Kleine Zeile neben dem Titel
   meta() {
     return conversation().name;
   }
+  // Beim Öffnen des Reiters ans Ende springen
   onShow() {
     this.scrollToEnd();
   }
@@ -54,6 +58,7 @@ class ChatView extends View {
   }
 
   // ------------------------------------------------------------ Aufbau
+  // Zeichnet den ganzen Chat
   render() {
     const messages = conversation().displayMessages();
     const hasKey = !!conversation().key;
@@ -76,9 +81,11 @@ class ChatView extends View {
     }
     return `<div class="msg ${role}">${role === 'u' ? esc(text) : richText(text)}</div>`;
   };
+  // Knopf „Verlauf löschen“
   #clearButtonHtml() {
     return isCoachBusy() ? '' : '<button class="ghost small muted chat-clear" data-action="chat-clear">Verlauf löschen</button>';
   }
+  // Vorschläge für den Anfang oder Hinweis auf den fehlenden Schlüssel
   #introHtml(hasKey) {
     if (!hasKey) return '<p class="muted small">Mit Schlüssel beantwortet der Coach Fragen zu deinem Plan, schlägt einen neuen vor, legt Übungen mit Anleitung an und trägt Sport ein. Alles andere in der App geht auch ohne.</p>';
     const button = ([label, question]) => `<button data-action="quick" data-q="${question}">${label}</button>`;
@@ -86,6 +93,7 @@ class ChatView extends View {
       ${QUESTIONS.map(button).join('')}
     </div>`;
   }
+  // Fehlerkarte mit Knopf zum Wiederholen
   #errorHtml() {
     const open = !isCoachBusy() && conversation().unanswered();
     if (!this.#error && !open) return '';
@@ -93,6 +101,7 @@ class ChatView extends View {
       ${open === 'tools' ? '<br><span class="muted">Was oben als erledigt steht, ist gespeichert.</span>' : ''}
       ${open ? '<div class="btn-row" style="margin-top:10px"><button data-action="chat-discard">Verwerfen</button><button class="primary" data-action="chat-retry">Nochmal versuchen</button></div>' : ''}</div>`;
   }
+  // Planvorschlag des Coachs
   #proposalHtml() {
     if (!this.#proposal) return '';
     const { start, summary, days } = this.#proposal;
@@ -102,6 +111,7 @@ class ChatView extends View {
   }
 
   // ------------------------------------------------------------ Eingabefeld
+  // Eingabefeld mit Mikrofon und Senden
   #inputHtml(hasKey) {
     const { state } = this.#voice;
     const busy = isCoachBusy();
@@ -111,6 +121,7 @@ class ChatView extends View {
     const mic = voice.canRecord() ? `<button class="mic" data-action="voice" aria-label="Spracheingabe" ${state ? 'disabled' : ''}>${MIC_ICON}</button>` : '';
     return field + mic + `<button class="primary" data-action="chat-send" ${hasKey && !state ? '' : 'disabled'}>Senden</button>`;
   }
+  // Verbindet das Eingabefeld: Entwurf merken, Höhe anpassen, Enter sendet
   #connectInput(input) {
     const grow = () => {
       input.style.height = 'auto';
@@ -144,6 +155,7 @@ class ChatView extends View {
     change();
     if (wasAtEnd) this.scrollToEnd();
   }
+  // Zeichnet neu und springt ans Ende, wenn der Chat offen ist
   #refreshAtEnd() {
     if (router.tab !== 'chat') return;
     this.render();
@@ -151,12 +163,14 @@ class ChatView extends View {
   }
 
   // ------------------------------------------------------------ Senden
+  // Schickt den Text aus dem Eingabefeld
   sendDraft() {
     const text = byId('chat-in').value.trim();
     if (!text || !this.#canSend()) return;
     this.#draft = '';
     this.send(text);
   }
+  // Nicht, solange der Coach antwortet oder aufgenommen wird
   #canSend() {
     return !isCoachBusy() && !this.#voice.state;
   }
@@ -193,22 +207,27 @@ class ChatView extends View {
     this.#refreshAtEnd();
     findMissingPhotos(); // der Coach kann neue Übungen angelegt haben
   }
+  // Bricht die laufende Antwort ab
   stop() {
     this.#reply?.abort.abort();
   }
+  // Antwort, die gerade ankommt
   #streamHtml() {
     const { text, startedAt } = this.#reply;
     return text.trim() ? richText(text) : `<span class="muted">Denkt nach … ${secondsSince(startedAt)} s</span>`;
   }
+  // Zeigt neuen Text, ohne alles neu zu zeichnen
   #showStream() {
     const box = byId('stream');
     if (box) box.innerHTML = this.#streamHtml();
   }
+  // Verwirft die unbeantwortete Nachricht
   discardUnanswered() {
     conversation().discardUnanswered();
     this.#error = '';
     this.render();
   }
+  // Löscht den Verlauf
   clear() {
     if (!confirm('Chatverlauf löschen?')) return;
     conversation().clear();
@@ -218,6 +237,7 @@ class ChatView extends View {
   }
 
   // ------------------------------------------------------------ Planvorschlag
+  // Übernimmt den Planvorschlag
   applyProposal() {
     const { days, start } = this.#proposal;
     const upcoming = Array.from({ length: weeks.WEEKS_AHEAD + 1 }, (_, n) => n);
@@ -228,6 +248,7 @@ class ChatView extends View {
     toast(`Übernommen für ${weekRef(n)}`);
     this.discardProposal();
   }
+  // Lehnt den Planvorschlag ab
   discardProposal() {
     this.#proposal = null;
     this.render();
@@ -255,11 +276,13 @@ class ChatView extends View {
     if (this.#voice.state === 'rec') this.stopVoice();
     else if (this.#canSend()) this.#recordVoice();
   }
+  // Beendet die Aufnahme, der Text folgt
   stopVoice() {
     if (this.#voice.state !== 'rec') return;
     this.#setVoice('busy');
     voice.stop();
   }
+  // Nimmt auf und trägt den erkannten Text ins Feld ein
   async #recordVoice() {
     this.#error = '';
     this.#setVoice('start');
@@ -277,10 +300,12 @@ class ChatView extends View {
     clearInterval(ticker);
     this.#setVoice('');
   }
+  // state: '' | 'rec' | 'work'
   #setVoice(state) {
     this.#voice = { state, startedAt: Date.now() };
     if (router.tab === 'chat') this.#keepAtEnd(() => this.render());
   }
+  // Laufende Aufnahmezeit
   #recordingTime() {
     return clock(secondsSince(this.#voice.startedAt));
   }

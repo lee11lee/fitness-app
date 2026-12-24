@@ -5,17 +5,22 @@ import { planned } from './today.js';
 import { emptyWeek, uid } from './validate.js';
 import { DAYS, WEEK_MS, addDays, mondayOf, trainDay, today, isPast } from './dates.js';
 
+// Unabhängige Kopie
 const copy = value => JSON.parse(JSON.stringify(value));
+// Wochen zwischen zwei Montagen
 const weeksBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / WEEK_MS);
 
 // ---------------------------------------------------------------- Angesehene Woche
 export const WEEKS_AHEAD = 7; // mit der laufenden acht, so lang wie ein Programm
 let viewed = 0; // Abstand zur laufenden Woche, negativ = früher
 
+// Gezeigte Woche: 0 = laufende, 1 = nächste
 export const week = () => viewed;
+// Wechselt die gezeigte Woche
 export function setWeek(offset) {
   viewed = Math.min(WEEKS_AHEAD, Math.max(firstWeek(), Number(offset) || 0));
 }
+// Montag einer Woche, gezählt ab der laufenden
 export const weekStart = (offset = viewed) => addDays(get().weekOf || mondayOf(trainDay()), 7 * offset);
 export const dayDate = (key, start = weekStart()) => addDays(start, DAYS.findIndex(d => d.key === key));
 
@@ -25,8 +30,11 @@ export function weekDays(start = weekStart()) {
   return start === weekStart(0) ? s.days : (s.weeks[start] ||= emptyWeek());
 }
 
+// Steht irgendwo eine Übung?
 const hasItems = days => Object.values(days).some(d => d.items.length);
+// Steht irgendwo eine Übung oder Sport?
 export const hasPlan = days => Object.values(days).some(d => d.items.length || d.sport.length);
+// Sortiert nach dem Montag
 const byDate = (a, b) => (a.of < b.of ? -1 : 1);
 
 // Wochen, auf die test zutrifft, älteste zuerst: [{ of: Montag, days }]
@@ -73,8 +81,10 @@ export function rollWeek() {
 const PROGRAM_WEEKS = 8;
 const EASE_WEEKS = 2; // sanfter Einstieg: so viele Wochen mit weniger Sätzen
 
+// Programm über PROGRAM_WEEKS Wochen. ease: sanfter Einstieg
 const makeProgram = (name, start, ease) => ({ name, start, weeks: PROGRAM_WEEKS, ease: !!ease });
 export const startProgram = (name, ease = false, start = weekStart()) => update(s => { s.program = makeProgram(name, start, ease); });
+// Beendet das Programm, der Plan bleibt
 export const endProgram = () => update(s => { s.program = null; });
 
 // Wievielte Woche des Programms, 0 = kein Programm
@@ -82,6 +92,7 @@ export function programWeek(start = weekStart()) {
   const { program } = get();
   return program && start >= program.start ? weeksBetween(program.start, start) + 1 : 0;
 }
+// Gehört die Woche zum sanften Einstieg?
 export function easyWeek(start = weekStart()) {
   const n = programWeek(start);
   return !!get().program?.ease && n > 0 && n <= EASE_WEEKS;
@@ -211,6 +222,7 @@ export function isFolded(key) {
   if (isPast(date)) return mark !== '+' + today();
   return !!mark && (date !== today() || mark === today());
 }
+// Klappt Tage zu (closed) oder auf
 export function fold(keys, closed) {
   update(s => {
     for (const date of keys.map(key => dayDate(key))) {

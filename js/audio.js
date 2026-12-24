@@ -8,6 +8,7 @@ import { wavBlob } from './wav.js';
 let voicePlayer = null;
 let timerPlayer = null;
 
+// Spielt ab. iOS lehnt das manchmal ab, dann bleibt es eben still
 const play = player => player.play().catch(() => {});
 
 export { GEMINI_VOICES, prefetch as prefetchSpeech } from './tts.js';
@@ -17,11 +18,13 @@ export const SPEECH_RATES = [1, 1.1, 1.25, 1.5, 1.75, 2];
 // Musik mischen: Mit "ambient" läuft Spotify & Co. weiter (Ansagen werden nur leiser darübergelegt).
 // Mit "auto" darf der Pausen-Timer auch bei gesperrtem Bildschirm piepen, pausiert aber andere Musik.
 export const mixMusic = () => !get().settings.bgTimer;
+// Audio-Modus von iOS setzen, andere Browser kennen ihn nicht
 function setSessionType(type) {
   try {
     if (navigator.audioSession) navigator.audioSession.type = type;
   } catch {}
 }
+// Audio-Modus passend zur Einstellung „Musik weiterlaufen lassen“
 export const applyAudioSession = () => setSessionType(mixMusic() ? 'ambient' : 'auto');
 // Solange das Mikrofon läuft, braucht iOS einen anderen Audio-Modus ("ambient" lässt keine Aufnahme zu).
 export function setMicSession(on) {
@@ -29,6 +32,7 @@ export function setMicSession(on) {
   else applyAudioSession();
 }
 
+// Neues Audio-Element, das nicht in den Vollbildmodus springt
 function newPlayer() {
   const player = new Audio();
   player.setAttribute('playsinline', '');
@@ -56,7 +60,9 @@ export function unlock() {
 export let lastTtsError = '';
 let speakToken = 0; // zählt hoch, damit eine überholte Ansage nicht mehr startet
 const speakingListeners = new Set();
+// listener(true | false), wenn eine Ansage beginnt oder endet
 export const onSpeakingChange = listener => speakingListeners.add(listener);
+// Meldet Beginn und Ende einer Ansage
 const setSpeaking = on => speakingListeners.forEach(listener => listener(on));
 
 // Tempo erst beim Abspielen: gespeicherte Ansagen passen zu jedem Tempo, das kostet kein Kontingent.
@@ -86,6 +92,7 @@ export async function speak(text) {
     lastTtsError = e.message || String(e);
   }
 }
+// Spielt eine Ansage und wartet, bis sie zu Ende ist
 function playVoice(url) {
   lastTtsError = '';
   return new Promise(resolve => {
@@ -101,6 +108,7 @@ function playVoice(url) {
     voicePlayer.play().catch(finish);
   });
 }
+// Bricht die laufende Ansage ab
 export function stopSpeaking() {
   speakToken++;
   voicePlayer?.pause();
@@ -136,10 +144,12 @@ export function startRestAudio(seconds, tones) {
   play(timerPlayer);
   if (oldUrl.startsWith('blob:')) URL.revokeObjectURL(oldUrl);
 }
+// Hält den Ton der Pause oder des Haltetimers an
 export const stopRestAudio = () => timerPlayer?.pause();
 
 // Kurzer Piepton (Pausenende). Im Musik-Modus über den Stimmen-Player, damit Spotify weiterläuft.
 let beepUntil = 0;
+// Einzelner Piepton. freq: Tonhöhe in Hertz, dur: Länge in Sekunden
 export function beep(freq, dur) {
   const player = mixMusic() || !timerPlayer ? voicePlayer : timerPlayer;
   if (!player || (player === voicePlayer && !voicePlayer.paused)) return; // nicht in eine laufende Ansage piepen
@@ -157,6 +167,7 @@ export function confirmTone() {
 }
 
 // ---------------------------------------------------------------- Sperrbildschirm und Display
+// Titel auf dem Sperrbildschirm
 export function setNowPlaying(title, subtitle) {
   if (!('mediaSession' in navigator)) return;
   navigator.mediaSession.metadata = new MediaMetadata({

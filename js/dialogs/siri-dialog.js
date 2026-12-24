@@ -11,6 +11,7 @@ import { modal } from '../ui/modal.js';
 import { toast, copyText } from '../ui/notify.js';
 
 // ---------------------------------------------------------------- Anzeige
+// Stand der Verbindung in Worten
 function statusText() {
   if (!isOn()) return 'Freihändig per Siri abschließen';
   return siri.connected ? 'Siri bereit' : 'Siri nicht verbunden';
@@ -18,6 +19,7 @@ function statusText() {
 // Knopf im Training, gibt es nur auf dem iPhone
 export const siriButton = () => (IOS ? `<button class="ghost small" id="siri-state" data-action="siri">${statusText()}</button>` : '');
 
+// Anleitung zum Einrichten des Kurzbefehls
 function openSiriDialog() {
   modal.open('Satz per Siri abschließen', `
     <p>Du sagst „Hey Siri, Satz fertig“ in die AirPods, und die App hakt den Satz ab und startet die Pause. Einmal einrichten:</p>
@@ -46,11 +48,13 @@ function syncListening() {
   else if (workout.session && isOn()) siri.start(() => (workout.session?.readyAt || Date.now()) - 2000, onSetSignal);
   else siri.stop();
 }
+// Hört neu zu, mit Test-Empfänger im Fenster oder Trainings-Empfänger
 function restartListening() {
   siri.stop();
   syncListening();
 }
 
+// Signal bei offenem Fenster: Die Einrichtung klappt
 function onTestSignal(at) {
   update(s => { s.settings.siriOn = true; });
   const time = new Date(at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
@@ -58,6 +62,7 @@ function onTestSignal(at) {
   if (box) box.innerHTML = `<b>Signal um ${time} angekommen. Siri ist eingerichtet.</b>`;
 }
 
+// Signal im Training: Satz fertig
 function onSetSignal(at) {
   if (!workout.session) return;
   if (router.tab !== 'workout') router.go('workout');

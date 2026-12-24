@@ -23,12 +23,15 @@ import { STAR } from '../ui/parts.js';
 import { thumb } from '../ui/exercise-media.js';
 import { openDayPicker } from './day-picker.js';
 
+// Übung in der gezeigten Woche
 const itemOf = (dayKey, itemUid) => weekDays()[dayKey].items.find(it => it.uid === itemUid);
+// Ganze Zahl aus einem Feld, begrenzt auf min bis max
 const clampInt = (text, min, max, fallback) => Math.min(max, Math.max(min, parseInt(text) || fallback));
 
 // ---------------------------------------------------------------- Bearbeiten
 const MAX_WARM_SETS = 4;
 
+// Fenster zum Bearbeiten einer Übung
 function openItemEditor(dayKey, itemUid) {
   const day = weekDays()[dayKey];
   const { items } = day;
@@ -74,6 +77,7 @@ function supersetToggle(items, index) {
   if (!mate) return '';
   return `<label class="toggle"><input type="checkbox" id="f-ss" data-mate="${mate.uid}" ${current >= 0 ? 'checked' : ''}> Supersatz: im Wechsel mit ${esc(exById(mate.exId)?.name || 'Übung')}</label>`;
 }
+// Speichert die Eingaben aus dem Fenster
 function saveItem({ day, uid: itemUid }) {
   update(() => {
     const { items } = weekDays()[day];
@@ -200,6 +204,7 @@ function openPicker(dayKey, swapUid) {
   showChips();
   showList();
 }
+// Trefferliste beim Hinzufügen oder Tauschen
 function pickerListHtml({ dayKey, swapUid, swapped, fits }) {
   const q = valueOf('pick-q');
   const { note, parts } = findExercises({ q, muscle: '', ...pickerFilter });

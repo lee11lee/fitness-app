@@ -4,9 +4,11 @@ import { get, exById } from '../store.js';
 import { setsToday } from '../log.js';
 import { todayItems, dayProgress, partner } from '../today.js';
 
+// Sätze einer Übung als Zahl
 const setCount = it => Number(it.sets) || 0;
 const isPlayable = it => !!it && !!exById(it.exId) && setCount(it) > 0; // für heute gestrichene Übungen haben 0 Sätze
 
+// Stand eines laufenden Trainings, ohne Ton und Anzeige. Wird für „Training fortsetzen“ gespeichert
 export class WorkoutSession {
   day = ''; // Tag im Plan (mo … so)
   idx = 0; // Position der Übung im Tag, dazu ihre uid und exId, falls sich der Plan ändert
@@ -41,6 +43,7 @@ export class WorkoutSession {
     return session;
   }
 
+  // Übernimmt die Gewichte der heute schon gemachten Sätze
   #takeWeightsFromToday() {
     for (const entry of setsToday()) {
       for (const it of this.items) {
@@ -53,15 +56,19 @@ export class WorkoutSession {
   get items() {
     return get().days[this.day] ? todayItems(this.day) : [];
   }
+  // Die Übung, die gerade dran ist
   get item() {
     return this.items[this.idx];
   }
+  // Läuft gerade eine Pause?
   get isResting() {
     return this.restEnd > Date.now();
   }
+  // Zuletzt benutztes Gewicht, sonst das aus dem Plan
   weightOf(it) {
     return this.weights[it.uid] ?? it.weight;
   }
+  // Lässt sich die Übung an dieser Stelle starten?
   canPlay(idx) {
     return isPlayable(this.items[idx]);
   }

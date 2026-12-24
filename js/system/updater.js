@@ -7,8 +7,10 @@ const CHECK_EVERY = 3600e3; // beim Zurückkommen höchstens stündlich nachsehe
 const TRY_KEY = 'updTry'; // letzter Versuch: { v: Version, t: Zeitpunkt, told: Hinweis gezeigt }
 const TRY_PAUSE = 10 * 60e3;
 
+// Knopf „Aktualisieren“ in der Kopfzeile
 const refreshButton = () => document.querySelector('.gear.refresh');
 
+// Prüft auf neue Versionen und lädt die App frisch
 class AppUpdater {
   #checkedAt = 0;
 
@@ -37,9 +39,11 @@ class AppUpdater {
     toast('Update wird noch bereitgestellt – in ein paar Minuten nochmal öffnen');
     localStorage.setItem(TRY_KEY, JSON.stringify({ ...last, told: true }));
   }
+  // Prüft beim Zurückkehren in die App, aber nicht ständig
   checkIfDue() {
     if (Date.now() - this.#checkedAt > CHECK_EVERY) this.check();
   }
+  // Letzter Versuch { v: Version, t: Zeitpunkt, told } oder null
   #lastTry() {
     try {
       return JSON.parse(localStorage.getItem(TRY_KEY) || 'null');
@@ -47,6 +51,7 @@ class AppUpdater {
       return null;
     }
   }
+  // Hinweis zum Antippen
   #offerUpdate(version) {
     const bar = document.createElement('div');
     bar.className = 'toast upd';

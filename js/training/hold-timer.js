@@ -15,11 +15,14 @@ export function holdFor(it) {
   const secs = Math.min(1800, Number(to || from) || 0);
   return secs ? { secs, min: to ? Number(from) : 0, sides: /seite|bein|arm/i.test(it.reps) ? 2 : 1 } : null;
 }
+// „2 × 30 s“ für den Knopf
 export function holdText(it) {
   const { sides, secs } = holdFor(it);
   return `${sides > 1 ? '2 × ' : ''}${secs} s`;
 }
+// Startet die Zeit nach ein paar Sekunden zum Einrichten
 export const startHoldTimer = hold => ({ ...hold, start: Date.now() + LEAD * 1000 });
+// Zeitpunkt, zu dem alle Seiten gehalten sind
 export const holdEnd = hold => hold.start + (hold.sides * hold.secs + (hold.sides - 1) * SWITCH) * 1000;
 
 // Wo der Timer steht: { phase: 'lead' | 'hold' | 'switch' | 'end', side, left: Sekunden, held: gehalten }
@@ -39,6 +42,7 @@ export function holdTones({ secs, min, sides }) {
   const starts = Array.from({ length: sides }, (_, side) => LEAD + side * (secs + SWITCH));
   return starts.flatMap(at => [tone(at), ...(min ? [tone(at + min, LOW_TONE)] : []), tone(at + secs, ...END_TONE)]);
 }
+// Dauer in Sekunden samt Einrichten
 export const holdLength = hold => LEAD + (holdEnd(hold) - hold.start) / 1000;
 // Der jüngste Ton, der zwischen zwei Zeitpunkten fällig war
 export function dueTone(hold, after, now) {

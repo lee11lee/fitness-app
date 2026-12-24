@@ -5,7 +5,9 @@ import { MUSCLES, PATTERNS, GROUPS, groupsOf } from './exercises.js';
 // Je Gruppe: [Schlüssel, Name, feste IDs oder Regel]. Eine Übung darf in mehreren stehen.
 // Kraft geht nach Regeln, damit eigene Übungen von selbst richtig landen.
 const has = (ex, ...muscles) => muscles.some(muscle => (ex.primary || []).includes(muscle)); // als Hauptmuskel
+// Gehört die Übung zu einem dieser Bewegungsmuster?
 const pat = (ex, ...patterns) => patterns.includes(ex.pattern);
+// Test auf feste Übungen, mit Leerzeichen getrennt
 const ids = list => {
   const set = new Set(list.split(' '));
   return ex => set.has(ex.id);
@@ -81,7 +83,9 @@ const ALSO = {
   surf_squat_jump: 'sprungkniebeuge jump squat', surf_hollow: 'hohlkörper schiffchen', surf_band_er: 'rotatorenmanschette external rotation', surf_ytw: 'ytw',
 };
 const NO_GEAR = /^(korpergewicht|matte|flacher boden|wand|treppenstufe)|oder korpergewicht/;
+// Geräteangabe, vereinheitlicht für die Suche
 const gear = e => norm(e.equipment);
+// Übung mit Widerstandsband?
 const bandy = e => /band/.test(gear(e));
 // Wörter mit fester Bedeutung: [Wörter, Test].
 const CONCEPTS = [

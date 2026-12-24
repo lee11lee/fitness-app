@@ -24,19 +24,23 @@ export const GEMINI_VOICES = [
   ['Fenrir', 'Fenrir – männlich, kräftig'],
   ['Orus', 'Orus – männlich, fest'],
 ];
+// Eingestellte Stimme
 const chosenVoice = () => get().settings.geminiVoice || 'Kore';
+// Ohne Gemini-Schlüssel bleiben die Ansagen stumm
 export const enabled = () => !!get().settings.geminiKey;
 
 // ---------------------------------------------------------------- Zwischenspeicher
 const CACHE = 'tts-v2'; // bei Änderung an Klang/Text hochzählen, alte Caches werden gelöscht
 const hasCache = 'caches' in window;
 
+// Löscht Ansagen früherer Fassungen
 async function deleteOldCaches() {
   const old = (await caches.keys()).filter(name => name.startsWith('tts-') && name !== CACHE);
   await Promise.all(old.map(name => caches.delete(name)));
 }
 if (hasCache) deleteOldCaches().catch(() => {});
 
+// Adresse im Speicher, hängt von Stimme und Text ab
 async function cacheKey(text) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   const hash = [...new Uint8Array(digest)].slice(0, 12).map(byte => byte.toString(16).padStart(2, '0')).join('');
@@ -46,6 +50,7 @@ async function cacheKey(text) {
 // Liefert eine abspielbare Blob-URL (aus dem Cache oder frisch erzeugt). Wirft bei Fehler.
 // Wird dieselbe Ansage gerade schon vorbereitet, wartet der Aufruf darauf, statt sie ein zweites Mal anzufragen.
 const pending = new Map();
+// text: was gesprochen wird
 export async function audioFor(text) {
   const key = await cacheKey(text);
   if (!pending.has(key)) pending.set(key, loadAudio(key, text).finally(() => pending.delete(key)));
@@ -55,6 +60,7 @@ export async function audioFor(text) {
 const NO_QUOTA = 'Gemini-Kontingent für Sprache aufgebraucht';
 let blockedUntil = 0; // nach 429 (Kontingent) eine Weile nicht mehr fragen
 
+// Holt die Ansage aus dem Speicher oder erzeugt sie
 async function loadAudio(key, text) {
   const cache = hasCache ? await caches.open(CACHE) : null;
   const saved = await cache?.match(key);
@@ -100,6 +106,7 @@ function request({ api, model }, text, voice) {
   };
 }
 
+// Lässt Gemini die Ansage sprechen
 async function generate(text) {
   const saved = Number(localStorage.getItem(METHOD_KEY));
   const order = [...new Set([METHODS[saved] ? saved : 0, ...METHODS.keys()])];
@@ -131,7 +138,9 @@ async function generate(text) {
 
 // Sucht in der Antwort das (letzte) Audiostück, egal in welchem Format die API antwortet
 const isWav = data => data.startsWith('UklGR'); // „RIFF“ in Base64
+// Art der Daten, je nach Schnittstelle anders geschrieben
 const typeOf = x => x.mimeType || x.mime_type || '';
+// Durchsucht die Antwort Ebene für Ebene
 function findAudio(value) {
   if (!value || typeof value !== 'object') return null;
   const isAudio = typeof value.data === 'string' && value.data.length > 200 && (/audio/i.test(typeOf(value) || value.type) || isWav(value.data));
@@ -139,6 +148,7 @@ function findAudio(value) {
 }
 
 // ---------------------------------------------------------------- Lautstärke
+// Macht aus der Antwort eine WAV-Datei mit voller Lautstärke
 function toWav(audio) {
   const bytes = Uint8Array.from(atob(audio.data), c => c.charCodeAt(0));
   if (isWav(audio.data)) return louderWav(bytes);

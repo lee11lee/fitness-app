@@ -26,21 +26,27 @@ const FIELDS = [
 const PAINS = ['Unterer Rücken', 'Oberer Rücken', 'Nacken', 'Schulter', 'Ellbogen', 'Handgelenk', 'Finger', 'Hüfte', 'Leiste', 'Oberschenkel hinten', 'Knie', 'Schienbein', 'Wade', 'Achillessehne', 'Sprunggelenk', 'Fuß'];
 const MANY = '; '; // trennt mehrere Angaben im gespeicherten Text
 const PAIN_SEPARATOR = ', ';
+// Einzelne Angaben aus dem gespeicherten Text
 const listOf = (text, separator = MANY) => String(text || '').split(separator).filter(Boolean);
+// Gespeicherter Text zum Lesen
 const readable = text => text.replaceAll(MANY, ', ');
 
 // ---------------------------------------------------------------- Anzeige
+// Gewählte Angabe oder „keine Angabe“
 const chosen = text => `<b${text ? '' : ' class="none"'}>${esc(text || NONE)}</b>`;
 // Wie eine Auswahlliste, nur mit mehreren Häkchen: zu sieht man das Gewählte, offen alle Möglichkeiten
 const multiPick = (key, label, value, html) => `<details class="pick" data-pick="${key}"><summary><span class="label dim">${label}</span>${chosen(value)}</summary>${html}</details>`;
+// Ein Häkchen. attribute: Kennzeichnung für bindProfile
 const checkbox = (attribute, value, isOn) => `<label><input type="checkbox" ${attribute} value="${esc(value)}" ${isOn ? 'checked' : ''}><span>${esc(value)}</span></label>`;
 
+// Zeile im Formular, passend zur Art des Felds
 function fieldHtml(field) {
   if (field.head) return `<h3>${field.head}</h3>`;
   const value = get().profile[field.key] || '';
   if (field.num) return numberHtml(field, value);
   return field.multi ? multiHtml(field, value) : selectHtml(field, value);
 }
+// Zahlenfeld mit Einheit
 const numberHtml = ({ key, label, num }, value) => `<label class="f"><span>${label} (${num[2]})</span><input data-prof="${key}" inputmode="decimal" autocomplete="off" value="${esc(value.replace('.', ','))}" placeholder="${NONE}"></label>`;
 
 // Mehrere Angaben: bekannte Texte sind Häkchen, der Rest ist die eigene Angabe

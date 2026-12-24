@@ -77,6 +77,7 @@ function similarity(a, b) {
   const kind = a.stretch !== b.stretch ? -4 : 0; // eine Dehnung ersetzt keine Kraftübung
   return main * 4 + overlap(a.secondary, b.secondary) + move + kind;
 }
+// Punkte einer möglichen Alternative. Eigene Übungen und Surf-Übungen stehen etwas weiter hinten, EXTRA rückt nach vorn
 function scoreFor(ex, other) {
   const isSurf = item => item.groups?.includes('surf');
   const own = other.custom ? 0.2 : 0;

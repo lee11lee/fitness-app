@@ -30,16 +30,21 @@ import { alternativesHtml } from './alternatives-list.js';
 const SPEAKER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>';
 const CHART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4v16h16M8 15l4-5 3 3 5-7"/></svg>';
 
+// YouTube-ID des Videos einer Übung
 const videoIdOf = ex => ytId(videoLink(ex));
+// Überschrift mit Absatz, leer wenn es keinen Text gibt
 const paragraph = (title, text) => (text ? `<h3>${title}</h3><p>${esc(text)}</p>` : '');
+// Überschrift mit Liste, leer wenn es keine Einträge gibt
 const list = (title, tag, className, entries) => (entries?.length ? `<h3>${title}</h3><${tag} class="${className}">${entries.map(entry => `<li>${esc(entry)}</li>`).join('')}</${tag}>` : '');
 
+// Die Seite einer Übung mit 3D-Modell, Video, Anleitung und Muskeln
 class ExercisePage {
   #id = null; // zuletzt geöffnete Übung
   #media = null; // vom Nutzer gewählte Ansicht, solange die Seite offen ist: 'img' oder '3d'
   #openSections = new Set(); // bleiben offen, wenn die Seite neu aufgebaut wird (z. B. Video gefunden)
   #videoTried = new Set(); // pro Sitzung nur einmal automatisch nach einem Video suchen
 
+  // Öffnet die Übung und sucht im Hintergrund, was noch fehlt
   open(id) {
     const ex = exById(id);
     if (this.#id !== id) {
@@ -57,6 +62,7 @@ class ExercisePage {
   onClose() {
     this.#media = null;
   }
+  // Ist die Seite dieser Übung gerade offen?
   isOpen(id) {
     return !!modal.find(`[data-detail="${CSS.escape(id)}"]`);
   }
@@ -102,6 +108,7 @@ class ExercisePage {
     this.#videoTried.add(ex.id);
     this.searchVideo(ex);
   }
+  // Sucht den passenden Ausschnitt im Video
   #searchClip(ex, videoId) {
     videos.findClip(ex, videoId)
       .catch(e => toast(e?.quota ? e.message : 'Videoausschnitt: ' + errorText(e, 140)))
@@ -149,6 +156,7 @@ class ExercisePage {
   }
 
   // ------------------------------------------------------------ Aufbau der Seite
+  // Aufbau der ganzen Seite
   #html(ex, media) {
     const { defaults } = ex;
     const { move, multi, cns, skill } = traits(ex);
@@ -200,6 +208,7 @@ class ExercisePage {
     ${canSwitch && clipNote ? `<p class="note clip-note"${show3d ? '' : ' hidden'}>${clipNote}</p>` : ''}
     </div>`;
   }
+  // Rahmen für das 3D-Modell mit seinen Knöpfen
   #modelHtml(ex, show3d) {
     const hasLever = !!leverFor(ex);
     return `<div class="m3d${show3d ? '' : ' off'}">
@@ -223,6 +232,7 @@ class ExercisePage {
     const braced = braceFor(ex).parts.map(part => part.name + (part.groups.every(group => trained.has(group)) ? ' (orange)' : ''));
     return `<div class="m3d-key"><span><i class="k-hot"></i>Trainiert</span>${ex.secondary?.length ? '<span><i class="k-soft"></i>Hilft mit</span>' : ''}${braced.length ? `<span><i class="k-brace"></i>Anspannen: ${esc(braced.join(', '))}</span>` : ''}</div>`;
   }
+  // Videoausschnitt oder Fotos
   #picturesHtml(ex, { clip, photos, hasOwnPhoto }, clipNote) {
     if (clip) {
       return `<div class="ex-imgs anim loop ex-clip" data-clip="${clip.v}" data-s="${clip.s}" data-e="${clip.e}"><span class="badge">Video</span>${photoTags(ex)}<div class="clip-slot"></div></div>
@@ -243,6 +253,7 @@ class ExercisePage {
     return get().settings.geminiKey && quotaPaused() ? 'Das Gemini-Kontingent ist gerade aufgebraucht, der Videoausschnitt kommt später.' : '';
   }
 
+  // Knöpfe unter dem Bild: hinzufügen, Favorit, vorlesen, Verlauf
   #buttonsHtml(ex) {
     const fav = isFav(ex.id);
     const trained = history(ex.id).length;
@@ -253,12 +264,14 @@ class ExercisePage {
       ${trained ? `<button class="ic" data-action="history" data-id="${ex.id}" aria-label="Verlauf, ${trained} Trainings">${CHART_ICON}</button>` : ''}
     </div>`;
   }
+  // Ersatz, falls das Gerät fehlt
   #alternativesHtml(ex) {
     const html = alternativesHtml(ex.id, [], 'data-action="detail"');
     if (!html) return '';
     const needsNothing = needOf(ex)?.some(option => !option.length);
     return `<div class="more alts">${this.#section('ersatz', needsNothing ? 'Ähnliche Übungen' : 'Kein Gerät? Alternativen', '', html)}</div>`;
   }
+  // Link zum ganzen Video
   #videoHtml(ex, { videoId }) {
     const link = videoLink(ex);
     return `<h3>Video</h3>
@@ -267,11 +280,13 @@ class ExercisePage {
     ${!videoId && !videos.canSearch() ? '<p class="muted small">Mit Gemini-Schlüssel in den Einstellungen sucht die App automatisch ein passendes Video.</p>' : ''}
     <div class="btn-row"><a class="btn yt" href="${esc(link || youtubeSearchUrl(ex))}" target="_blank" rel="noopener">${link ? 'In YouTube öffnen' : 'Auf YouTube suchen'}</a></div>`;
   }
+  // Trainierte Muskeln und Körperkarte
   #musclesHtml(ex) {
     const names = (ex.primary || []).filter(muscle => MUSCLES[muscle]).map(muscleName).join(', ');
     return this.#section('muskeln', 'Muskeln', names, `${anatomyHtml(ex)}
       ${facts([ex.level && ['Niveau', esc(ex.level)], ex.pattern && ['Muster', esc(PATTERNS[ex.pattern]?.name)]])}`);
   }
+  // Eigenen Video-Link eintragen
   #videoSettingsHtml(ex, { videoId }) {
     const isSearching = videos.isSearching(ex.id);
     return this.#section('video', 'Video ändern', '', `
@@ -280,6 +295,7 @@ class ExercisePage {
       <p class="muted small">Ein gespeicherter Link wird hier direkt eingebettet. Leer speichern stellt das Standardvideo wieder her. Videos starten mit doppelter Geschwindigkeit (im Player änderbar).</p>
       ${videoId && videos.canSearch() ? `<button class="small" data-action="other-video" data-id="${ex.id}" ${isSearching ? 'disabled' : ''}>${isSearching ? 'Suche läuft …' : 'Anderes Video suchen'}</button>` : ''}`);
   }
+  // Bild- und Textquellen
   #sourcesHtml(ex, { hasModel }) {
     const hasMatchedPhoto = ex.custom && ex.photo && !ex.imageUrl;
     return this.#section('quellen', 'Bildquellen', '', `
@@ -291,6 +307,7 @@ class ExercisePage {
 
 const page = new ExercisePage();
 modal.onClose(() => page.onClose());
+// Baut die Seite neu auf, falls diese Übung offen ist
 export const redrawExercise = id => page.redraw(id);
 
 // Eigene Übungen ohne Bild bekommen im Hintergrund ein Foto, sonst ein Video (dessen Vorschaubild dann als Bild dient).
@@ -304,6 +321,7 @@ export function findMissingPhotos(options) {
 }
 
 // ---------------------------------------------------------------- Knöpfe
+// Speichert den eigenen Video-Link, leer = wieder der eingebaute
 function saveVideo(id) {
   const text = valueOf('vid-url').trim();
   const url = cleanUrl(text);
@@ -315,6 +333,7 @@ function saveVideo(id) {
   page.open(id);
   toast(url ? 'Video gespeichert' : 'Standardvideo wiederhergestellt');
 }
+// Entfernt ein unpassendes Foto und sucht nach Ersatz
 function dropPhoto(id) {
   update(s => {
     const ex = s.custom.find(x => x.id === id);
@@ -324,12 +343,14 @@ function dropPhoto(id) {
   toast('Foto entfernt');
   findMissingPhotos();
 }
+// Liest die Anleitung vor
 async function readAloud(id) {
   if (!get().settings.geminiKey) return toast('Zum Vorlesen brauchst du einen kostenlosen Gemini-Schlüssel. Er kommt in die Einstellungen.');
   unlock();
   await speak(introText(exById(id)));
   if (lastTtsError) toast('Vorlesen ging nicht: ' + lastTtsError.slice(0, 120));
 }
+// Hält den Wechsel der Fotos an oder lässt ihn weiterlaufen
 function togglePhotoLoop(box) {
   const paused = box.classList.toggle('paused');
   const badge = box.querySelector('.badge'); // fehlt beim kleinen Vorschaubild

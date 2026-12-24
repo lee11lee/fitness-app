@@ -8,11 +8,14 @@ import { channelText } from './channels.js';
 import { geminiText, backgroundAllowed, FLASH, FLASH_LITE } from './coach/gemini-api.js';
 
 const MODELS = [FLASH, FLASH_LITE];
+// Name für die Suche, mit englischem Namen
 const nameFor = ex => (ex.en ? `${ex.name} (englisch: ${ex.en})` : ex.name);
+// Gesucht wird nur mit Gemini-Schlüssel
 export const canSearch = () => !!get().settings.geminiKey;
 
 // ---------------------------------------------------------------- Videosuche
 const searching = new Map(); // exId -> laufende Suche
+// Läuft für diese Übung gerade eine Videosuche?
 export const isSearching = exId => searching.has(exId);
 
 // Gibt es das Video? YouTube liefert für unbekannte IDs ein 120 px breites Platzhalterbild.
@@ -31,6 +34,7 @@ export function videoExists(id) {
   });
 }
 
+// Auftrag an Gemini: ein Video finden. exclude: IDs, die nicht passen
 const searchPrompt = (ex, exclude) =>
   `Suche mit der Google-Suche auf YouTube ein gutes Anleitungsvideo zur Kraftübung "${nameFor(ex)}"${ex.equipment ? `, Ausrüstung: ${ex.equipment}` : ''}.\n` +
   'Anforderungen: zeigt genau diese Übung mit sauberer Technik und erklärt die Ausführung, ' +
@@ -40,6 +44,7 @@ const searchPrompt = (ex, exclude) =>
   (exclude.length ? `Nicht diese Videos: ${exclude.map(ytUrl).join(', ')}\n` : '') +
   'Antworte nur mit bis zu drei vollständigen YouTube-Links (https://www.youtube.com/watch?v=...), der beste zuerst, ein Link pro Zeile.';
 
+// Sucht ein Video und prüft, ob es wirklich existiert
 async function searchVideoId(ex, exclude) {
   const text = await geminiText(MODELS, {
     contents: [{ role: 'user', parts: [{ text: searchPrompt(ex, exclude) }] }],
@@ -58,6 +63,7 @@ export function findVideo(ex, { replace = false } = {}) {
   if (!searching.has(ex.id)) searching.set(ex.id, searchAndSave(ex, replace).finally(() => searching.delete(ex.id)));
   return searching.get(ex.id);
 }
+// Sucht und speichert. replace: ein anderes als das bisherige
 async function searchAndSave(ex, replace) {
   const tried = get().videoTried?.[ex.id] || [];
   const exclude = replace ? [...new Set([...tried, videoOf(ex)].filter(Boolean))] : [];
@@ -81,9 +87,12 @@ const RETRY_QUOTA = 15 * 60e3;
 const RETRY_FAILED = 12 * 3600e3; // Fehlversuche nicht ständig wiederholen, das kostet Kontingent
 
 const findingClip = new Map(); // exId -> laufende Suche
+// Läuft für diese Übung gerade die Suche nach dem Ausschnitt?
 export const isFindingClip = exId => findingClip.has(exId);
 
+// Gespeicherter Ausschnitt { v: Video, s: Start, e: Ende }
 const savedClip = exId => get().clips?.[exId];
+// Gehört der Ausschnitt zu diesem Video, und stimmen die Zeiten?
 const isValid = (clip, videoId) => !!clip && clip.v === videoId && clip.e > clip.s;
 // Der letzte Fehlversuch. Einträge ohne Grund (v1.18.0) zählen nicht
 function failedClip(exId, videoId) {
@@ -99,15 +108,19 @@ export function clipFor(exId, videoId) {
   if (CLIPS[videoId]) return { v: videoId, s: CLIPS[videoId][0], e: CLIPS[videoId][1], fixed: true };
   return own && { ...own, e: Math.max(own.e, own.s + MIN_CLIP) }; // bis v1.37.0 waren viele nur 3 Sekunden lang
 }
+// Warum die letzte Suche nichts ergab, null = kein Fehlschlag
 export const clipFailure = (exId, videoId) => failedClip(exId, videoId)?.why || null;
 
+// Lohnt sich eine Suche nach dem Ausschnitt?
 export function canFindClip(exId, videoId) {
   if (!backgroundAllowed() || clipFor(exId, videoId) || isFindingClip(exId)) return false;
   const failed = failedClip(exId, videoId);
   return !failed || Date.now() - failed.fail >= (failed.quota ? RETRY_QUOTA : RETRY_FAILED);
 }
 
+// Sekunden als „01:42“
 const minSec = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.round(t % 60)).padStart(2, '0')}`;
+// Auftrag an Gemini: die Stelle finden, an der die Übung gezeigt wird
 const clipPrompt = (ex, avoid) =>
   `Das Video ist eine Anleitung zur Übung "${nameFor(ex)}". Finde den Abschnitt, in dem die Übung selbst am deutlichsten vorgeführt wird: ` +
   'eine Person macht mindestens 2 bis 4 vollständige Wiederholungen am Stück, gut sichtbar, möglichst ohne Texttafeln, Schnitte, Zeitlupe oder Nahaufnahmen von Gesicht oder Händen. ' +
@@ -134,6 +147,7 @@ export function findClip(ex, videoId, avoid = null) {
   if (!findingClip.has(ex.id)) findingClip.set(ex.id, searchClip(ex, videoId, avoid).finally(() => findingClip.delete(ex.id)));
   return findingClip.get(ex.id);
 }
+// Fragt Gemini und speichert die Stelle. avoid: bisheriger Ausschnitt
 async function searchClip(ex, videoId, avoid) {
   const store = clip => update(s => { (s.clips ||= {})[ex.id] = clip; });
   // Ein vorhandener Ausschnitt bleibt bei Fehlern erhalten. final: Gemini hat das Video gesehen, nochmal fragen bringt nichts.
@@ -167,13 +181,18 @@ async function searchClip(ex, videoId, avoid) {
 // Alle fehlenden Ausschnitte nacheinander suchen, damit beim Öffnen einer Übung niemand warten muss.
 // Fertige bleiben gespeichert: Nach einem Abbruch (Kontingent, App geschlossen) geht es dort weiter.
 let batch = null; // { done, total, stop }
+// Stand der Suche nach allen Ausschnitten, null = läuft nicht
 export const batchState = () => batch;
+// Hält die Suche nach dem laufenden Video an
 export function stopBatch() {
   if (batch) batch.stop = true;
 }
 
+// YouTube-ID des Videos einer Übung
 const videoOf = ex => ytId(get().videos[ex.id] || ex.video);
+// Zahl der Übungen mit fertigem Ausschnitt
 export const clipsReady = () => allExercises().filter(ex => clipFor(ex.id, videoOf(ex))).length;
+// Übungen mit Video, aber ohne Ausschnitt
 export function clipsMissing() {
   return allExercises().filter(ex => {
     const videoId = videoOf(ex);

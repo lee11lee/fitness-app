@@ -42,6 +42,7 @@ function openEditor(id = '', dayKey = '') {
 }
 
 // ---------------------------------------------------------------- Speichern
+// Speichert die Eingaben. day: Tag, zu dem die neue Übung gleich hinzukommt
 function saveExercise({ id, day }) {
   const text = inputId => valueOf(inputId).trim();
   const lines = inputId => valueOf(inputId).split('\n').map(line => line.trim()).filter(Boolean);

@@ -95,6 +95,7 @@ if (router.tab === 'chat') {
 }
 
 // ---------------------------------------------------------------- Im Hintergrund
+// Bilder und 3D-Modell im Hintergrund aufs Gerät laden
 function loadOffline() {
   if (offline.state(APP_VERSION) !== 'done') offline.preload(APP_VERSION);
 }

@@ -1060,6 +1060,7 @@ const GROUP_WORDS = {
   surf: /surf|paddel|paddling|pop-?up|take-?off/,
   mobility: /dehn|stretch|mobil|open.?book|cat.?cow|katze|reha|rotation|clam.?shell|wall.?angel|wandengel|knee.?to.?wall|knie.?(zur|an die).?wand|achilles/,
 };
+// Gruppen aus den Angaben der Übung selbst
 function ownGroups(ex) {
   if (ex.groups?.length) return ex.groups;
   if (ex.id.startsWith('achilles_')) return ['mobility'];

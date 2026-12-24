@@ -57,6 +57,7 @@ export function startWeight(ex) {
 export function planDays(plan, goal = DEFAULT_GOAL, easy = false) {
   return Object.fromEntries(DAYS.map(({ key }) => [key, planDay(plan, key, goal, easy)]));
 }
+// Ein Tag des Startplans
 function planDay(plan, key, wantedGoal, easy) {
   const [title, list] = plan.days[key] || ['Ruhetag', []];
   const goal = list.length && !plan.noGoal ? wantedGoal : undefined;
@@ -66,6 +67,7 @@ function planDay(plan, key, wantedGoal, easy) {
   if (goal && !keepsFixed) goalValues(items, goal, easy).forEach((values, i) => Object.assign(items[i], values));
   return { title, warmup: [], items, goal };
 }
+// Eine Übung aus der Liste, siehe Kommentar ganz oben
 function planItem(entry, isBodyweight) {
   const [id, sets, reps, rest, note = ''] = [].concat(entry);
   const it = { ...newItem(id), warm: 0, note, weight: isBodyweight ? 0 : startWeight(exById(id)) };

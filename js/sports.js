@@ -68,11 +68,14 @@ const FACTOR = { 1: 0.5, 2: 1, 3: 1.5 };
 const ownSport = sport => ({ ...sport, custom: true, also: '', load: Object.fromEntries(sport.muscles.map(muscle => [muscle, 3])), pull: 0, push: 0, why: '', help: [] });
 // Alphabetisch, damit man in der langen Liste schnell findet, was man sucht
 export const allSports = () => [...SPORTS, ...get().sports.map(ownSport)].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+// Sportart zu einer ID, auch eigene
 export const sportById = id => allSports().find(sport => sport.id === id);
+// Name einer Sportart
 export const sportName = id => sportById(id)?.name || 'Sport';
 
 // Eintrag für den Wochenplan: Minuten und Intensität 1 bis 3
 export const newSport = (id, min = 60, level = 2) => ({ uid: uid(), id, min, level });
+// „Bouldern, 90 Min, mittel“
 export const sportText = entry => `${sportName(entry.id)}, ${entry.min} Min, ${LEVELS[entry.level]}`;
 
 // Name aus einer Nachricht an den Coach auf eine bekannte Sportart abbilden, sonst null

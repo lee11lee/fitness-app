@@ -18,17 +18,20 @@ export function photoUrls(ex) {
   const video = ytId(videoLink(ex));
   return video ? [`https://i.ytimg.com/vi/${video}/mqdefault.jpg`] : [];
 }
+// Bild-Elemente aller Fotos einer Übung
 export const photoTags = ex => photoUrls(ex).map(url => `<img src="${esc(url)}" alt="">`).join('');
 
 // Kleines Vorschaubild in Listen, einheitlich aus dem 3D-Modell gerendert (img/thumb/<id>.jpg, eigene Übungen
 // coach_<Bewegung>.jpg). Selbst eingetragene Bilder gehen vor. Ohne 3D-Bewegung bleibt das Foto.
 const isBuiltIn = id => EXERCISES.some(ex => ex.id === id);
+// Adresse des kleinen Vorschaubilds
 function thumbUrl(ex) {
   if (!ex.custom) return `img/thumb/${ex.id}.jpg`;
   const motion = !ex.imageUrl && motionKey(ex);
   if (motion) return `img/thumb/${isBuiltIn(motion) ? '' : 'coach_'}${motion}.jpg`;
   return photoUrls(ex)[0] || FALLBACK_IMAGE;
 }
+// Dieselbe Adresse, fertig für HTML
 export const thumb = ex => esc(thumbUrl(ex));
 
 // Vorschaubild einer Sportart (tools/sportbilder), eigene Sportarten teilen sich eines

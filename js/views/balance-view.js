@@ -15,9 +15,12 @@ import { fact } from '../ui/parts.js';
 import { thumb } from '../ui/exercise-media.js';
 import { weekBar } from '../ui/week-texts.js';
 
+// Abschnitt mit Überschrift
 const section = (title, html) => `<span class="section-label" style="margin-top:22px">${title}</span>${html}`;
+// Karte mit einem Hinweis
 const warning = html => `<div class="card warn small">${html}</div>`;
 
+// Farbe zur Punktzahl
 function scoreColor(score) {
   if (score >= 80) return 'var(--ink)';
   return score >= 55 ? 'var(--accent)' : 'var(--bad)';
@@ -29,14 +32,17 @@ function optionRow(id) {
   return `<div class="ex-row"><img src="${thumb(ex)}" alt="" ${open}><div class="grow" ${open}><div class="name">${esc(ex.name)}</div><div class="meta">${esc(ex.equipment)}${motionFor(ex) ? '' : ' · noch ohne 3D-Ansicht'}</div></div><button data-action="add-from-detail" data-id="${id}" aria-label="Zum Plan">+</button></div>`;
 }
 
+// Bewertung der gezeigten Woche, dazu der Rückblick auf vergangene
 class BalanceView extends View {
   title = 'Balance';
   #reviewDay = ''; // gewählter Tag im Rückblick, leer = Balance des Plans
 
+  // Kleine Zeile neben dem Titel
   meta() {
     return `${Object.values(shownDays()).filter(day => day.items.length).length} Trainingstage`;
   }
 
+  // Zeichnet Balance oder Rückblick
   render() {
     const day = this.#reviewDay;
     const switcher = `<div class="media-switch"><button class="${day ? '' : 'on'}" data-action="rev-off">Plan</button><button class="${day ? 'on' : ''}" data-action="rev-on">Rückblick</button></div>`;
@@ -48,6 +54,7 @@ class BalanceView extends View {
   showReview(day) {
     this.#reviewDay = day && (day > today() ? today() : day);
   }
+  // Blättert im Rückblick um Monate
   moveReview(months) {
     this.showReview(shiftMonth(this.#reviewDay, months));
   }
@@ -67,6 +74,7 @@ class BalanceView extends View {
     ${this.#musclesHtml(result)}
     <button class="big primary" data-action="ask-coach">Plan mit dem Coach besprechen</button>${weekBar()}`;
   }
+  // Punktzahl und Kennzahlen
   #scoreHtml({ score, trainingDays, totalSets, push, pull }) {
     return `<div class="score-plate">
       <div class="sc"><div class="score" style="color:${scoreColor(score)}">${score}</div><div class="sl">Balance</div></div>
@@ -78,6 +86,7 @@ class BalanceView extends View {
       </div>
     </div>`;
   }
+  // Sätze je Grundmuster
   #basicsHtml({ basics }) {
     const row = key => `<div class="pat"><i class="mark ${basics[key] ? 'on' : 'miss'}"></i><span class="grow">${MOVES[key]}</span><span class="${basics[key] ? 'muted' : 'miss-txt'}">${basics[key] ? `${basics[key]} Sätze` : 'fehlt'}</span></div>`;
     return `<span class="section-label">Die sechs Grundmuster</span>
@@ -96,6 +105,7 @@ class BalanceView extends View {
         <div class="lead">${esc(title)}</div><div class="muted small">${esc(why)}</div>
         ${options.map(optionRow).join('')}
       </div>`;
+  // Abgedeckte Bewegungsmuster
   #patternsHtml({ patterns }) {
     const mark = key => (patterns[key] ? 'on' : key === 'carry' ? 'opt' : 'miss');
     const row = ([key, pattern]) => `<div class="pat"><i class="mark ${mark(key)}"></i><span class="grow">${esc(pattern.name)}</span><span class="muted">${patterns[key]} Sätze</span></div>`;
@@ -103,6 +113,7 @@ class BalanceView extends View {
     <div class="card">${Object.entries(PATTERNS).map(row).join('')}
     <p class="note">Tragen ist optional, aber gut für Griff und Rumpf.</p></div>`);
   }
+  // Balken je Muskel mit Richtwert
   #musclesHtml({ muscles, sport }) {
     const FULL_BAR = 1.5; // Balken voll beim Anderthalbfachen des Richtwerts
     const row = muscle => `<div class="mrow">

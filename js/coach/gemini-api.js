@@ -13,8 +13,11 @@ const RETRY_STATUS = [404, 429, 500, 502, 503, 504]; // alles andere, etwa ein f
 const RETRY_FINISH = ['MALFORMED_FUNCTION_CALL', 'MALFORMED_RESPONSE', 'UNEXPECTED_TOOL_CALL', 'TOO_MANY_TOOL_CALLS', 'MISSING_THOUGHT_SIGNATURE'];
 const BLOCK_FINISH = ['SAFETY', 'RECITATION', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII', 'LANGUAGE'];
 
+// Schlüssel aus den Einstellungen
 const geminiKey = () => get().settings.geminiKey;
+// Wartet ms Millisekunden
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+// Schickt JSON an Gemini. signal: Abbruch
 const post = (url, key, body, signal) =>
   fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body), signal });
 
@@ -26,6 +29,7 @@ class GeminiError extends Error {
     Object.assign(this, details);
   }
 }
+// Fehler, bei dem ein neuer Versuch nichts bringt
 const fatal = message => new GeminiError(message, { fatal: true });
 
 // ---------------------------------------------------------------- Anfragen
@@ -112,6 +116,7 @@ class GeminiAnswer {
     this.onText = onText;
   }
 
+  // Nimmt ein Stück der Antwort auf und gibt neuen Text gleich weiter
   add(chunk) {
     if (chunk.error) throw new GeminiError('Gemini: ' + chunk.error.message, { status: chunk.error.code });
     const candidate = chunk.candidates?.[0];
@@ -146,10 +151,12 @@ async function readError(response) {
     return {};
   }
 }
+// Fehlertext aus der Antwort, leer wenn keiner dabei ist
 async function errorText(response) {
   const error = await readError(response);
   return error.message ? `${response.status} ${error.status || ''}: ${error.message}` : `${response.status}`;
 }
+// Macht aus einer abgelehnten Anfrage einen verständlichen Fehler
 async function httpError(response) {
   const { status } = response;
   const detail = await errorText(response);
@@ -193,6 +200,7 @@ async function readStream(response, onChunk, onData) {
 const QUOTA_KEY = 'fitnessapp.geminiQuota'; // Zeitpunkt des letzten 429
 const QUOTA_PAUSE_MS = 15 * 60e3;
 
+// Merkt sich, dass das Kontingent gerade voll ist
 function noteQuota() {
   try {
     localStorage.setItem(QUOTA_KEY, String(Date.now()));
@@ -207,6 +215,7 @@ export function quotaPausedUntil() {
     return 0;
   }
 }
+// Pausieren die Hintergrund-Aufgaben gerade?
 export const quotaPaused = () => Date.now() < quotaPausedUntil();
 // Darf die App von sich aus etwas bei Gemini suchen?
 export const backgroundAllowed = () => !!geminiKey() && !quotaPaused() && navigator.onLine !== false;
@@ -224,6 +233,7 @@ export async function checkQuota(key) {
   } else if (results.some(r => ['day', 'minute'].includes(r.state))) noteQuota();
   return results;
 }
+// Winzige Testanfrage an ein Modell
 async function probe(key, model) {
   const failed = text => ({ model, state: 'error', text });
   const body = { contents: [{ role: 'user', parts: [{ text: 'ok' }] }], generationConfig: { maxOutputTokens: 16 } };

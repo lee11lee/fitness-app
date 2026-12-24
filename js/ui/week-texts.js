@@ -3,6 +3,7 @@ import * as weeks from '../weeks.js';
 import { addDays } from '../dates.js';
 
 const WEEK_NAMES = ['Diese Woche', 'Nächste Woche', 'Übernächste Woche'];
+// Erster Buchstabe klein
 const lowerFirst = text => text[0].toLowerCase() + text.slice(1);
 
 // n: Abstand zur laufenden Woche
@@ -11,7 +12,9 @@ function weekName(n) {
   if (n > 0) return `In ${n} Wochen`;
   return n === -1 ? 'Letzte Woche' : `Vor ${-n} Wochen`;
 }
+// Name mitten im Satz: „nächste Woche“
 export const weekNameInText = n => lowerFirst(weekName(n));
+// Wie weekNameInText, spätere Wochen mit Datum
 export const weekRef = n => (WEEK_NAMES[n] ? weekNameInText(n) : `die Woche ab ${shortDate(weeks.weekStart(n))}`);
 
 // „24.12.“
@@ -19,6 +22,7 @@ export function shortDate(iso) {
   const [, month, day] = iso.split('-');
   return `${+day}.${+month}.`;
 }
+// „21.12. – 27.12.“
 export const weekRange = start => `${shortDate(start)} – ${shortDate(addDays(start, 6))}`;
 
 // Wochenauswahl in einem Fenster. data: weitere Attribute der Knöpfe

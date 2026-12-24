@@ -3,6 +3,7 @@ import { $scroll, isTyping } from './dom.js';
 import { actions } from './actions.js';
 import { router } from './router.js';
 
+// Meldet alle Empfänger an, einmal beim Start
 export function installTouch() {
   document.addEventListener('click', onClick);
   document.addEventListener('pointerdown', showPressed, { passive: true });

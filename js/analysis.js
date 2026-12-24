@@ -15,6 +15,7 @@ export const TARGET = {
   quads: 8, hamstrings: 8, glutes: 8, adductors: 3, calves: 6, abs: 6, obliques: 4, lowerback: 3,
 };
 
+// Zähler für jeden Schlüssel, alle auf 0
 const zeros = keys => Object.fromEntries(keys.map(key => [key, 0]));
 
 // Sätze je Muskel aus [[Übung, Anzahl], …]: Hauptmuskel ganz, Hilfsmuskel halb. Dehnungen und Haltungen sind keine Kraftsätze.
@@ -67,6 +68,7 @@ function countMoves(work) {
   return { patterns, basics };
 }
 
+// Vergleicht die Sätze eines Muskels mit dem Richtwert
 function rateMuscle(key, sets, sportSets) {
   const target = TARGET[key];
   const ratio = sets / target;
@@ -84,6 +86,7 @@ function scoreOf(muscles, missingPatterns) {
   return Math.round(100 * covered * 0.6 + 100 * (1 - missingPatterns.length / needed) * 0.4);
 }
 
+// Hinweise auf ein Ungleichgewicht. Jede Zeile: Bedingung, dann der Text
 function findWarnings({ push, pull, sport, sets, basics, trainingDays }) {
   const allPush = push + sport.push;
   const allPull = pull + sport.pull;
@@ -152,6 +155,7 @@ function balanceForSport(days, sports) {
 export function planAsText(days) {
   return DAYS.flatMap(d => dayAsText(d.name, days[d.key])).join('\n');
 }
+// Zeilen für einen Tag
 function dayAsText(name, day) {
   const sport = (day?.sport || []).map(entry => `  - Sport: ${sportText(entry)}`);
   if (!day?.items?.length) return [`${name}: ${sport.length ? 'kein Krafttraining' : 'Ruhetag'}`, ...sport];
@@ -164,6 +168,7 @@ function dayAsText(name, day) {
     ...day.items.map((it, i) => itemAsText(planned(it), partner(day.items, i) === i + 1)),
   ];
 }
+// Zeile für eine Übung. isPaired: Supersatz mit der nächsten
 function itemAsText(it, isPaired) {
   const details = [
     `${it.sets} x ${it.reps}`,

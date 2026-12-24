@@ -19,6 +19,7 @@ export function shortSets(dayKey) {
   const short = get().days[dayKey]?.short;
   return short?.date === trainDay() ? short.sets : null;
 }
+// Merkt sich die kürzere Fassung für heute, null = wieder alles
 export function setShort(dayKey, sets) {
   update(s => { s.days[dayKey].short = sets ? { date: trainDay(), sets } : undefined; });
 }

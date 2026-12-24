@@ -20,6 +20,7 @@ const TICK_MS = 250;
 // Erste Zahl einer Wiederholungsangabe („8-10“ -> „8“)
 export const firstNumber = reps => String(reps).match(/\d+/)?.[0] || '';
 
+// Steuert das Training: Sätze, Pausen, Haltetimer und Ansagen
 class Workout {
   session = null;
   finished = null; // eben beendetes Training, falls der letzte Satz ein Versehen war
@@ -32,6 +33,7 @@ class Workout {
   attach(view) {
     this.#view = view;
   }
+  // listener nach jeder Änderung am Training
   onSave(listener) {
     this.#saveListeners.add(listener);
   }
@@ -54,6 +56,7 @@ class Workout {
     audio.prefetchSpeech(texts); // restliche Ansagen im Hintergrund vorbereiten, ohne das Ende der ersten abzuwarten
   }
 
+  // Speichert das laufende Training, damit es Schließen und Neuladen übersteht
   save() {
     const write = () => localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...this.session, at: Date.now() }));
     if (!this.session) localStorage.removeItem(STORAGE_KEY);
@@ -82,6 +85,7 @@ class Workout {
     } catch {}
   }
 
+  // Beendet das Training vorzeitig
   end() {
     this.session = null;
     this.save();
@@ -90,6 +94,7 @@ class Workout {
     audio.keepAwake(false);
   }
 
+  // Alles geschafft
   #finish() {
     this.#view.bringToFront();
     this.finished = this.session;
@@ -126,6 +131,7 @@ class Workout {
   }
 
   // ------------------------------------------------------------ Übungen
+  // Wechselt zur Übung an dieser Stelle
   #open(idx) {
     this.#stopHold();
     this.session.open(idx);
@@ -176,6 +182,7 @@ class Workout {
     if (next < 0) return this.#finish();
     this.#startRest(at, session.isSameRound(next) ? 0 : Number(session.item.rest) || 0);
   }
+  // Schreibt den Satz in den Verlauf. held: gehaltene Sekunden beim Haltetimer
   #logSet(held) {
     const { session } = this;
     const it = session.item;
@@ -244,6 +251,7 @@ class Workout {
   }
 
   // ------------------------------------------------------------ Pause
+  // Beginnt die Pause. from: Zeitpunkt, zu dem der Satz fertig war
   #startRest(from, seconds) {
     const { session } = this;
     session.restTotal = seconds;
@@ -254,9 +262,11 @@ class Workout {
     this.save();
     this.#view.render();
   }
+  // Startet den Ton für die restliche Pause
   #playRest() {
     audio.startRestAudio(Math.ceil((this.session.restEnd - Date.now()) / 1000));
   }
+  // Verlängert die laufende Pause
   extendRest(seconds) {
     const { session } = this;
     if (!session?.restEnd) return;
@@ -266,9 +276,11 @@ class Workout {
     this.save();
     this.#view.tick();
   }
+  // Überspringt die Pause
   skipRest() {
     if (this.session?.restEnd) this.#endRest(true);
   }
+  // Pause vorbei: weiter mit dem nächsten Satz oder der nächsten Übung
   #endRest(skipped = false) {
     // Läuft der Pausen-Timer als Audio, hat er am Ende schon selbst gepiept; sonst (oder beim Überspringen) hier piepen.
     if (skipped || audio.mixMusic()) {
@@ -306,6 +318,7 @@ class Workout {
     this.togglePrep(next);
     this.#view.render();
   }
+  // Aufwärmseite fertig, die erste Übung beginnt
   endPrep() {
     this.session.prep = null;
     this.session.readyAt = Date.now();
@@ -327,6 +340,7 @@ class Workout {
   }
 
   // ------------------------------------------------------------ Haltetimer
+  // Startet den Haltetimer der aktuellen Übung
   startHold() {
     if (!this.sync()) return this.#view.render();
     const { session } = this;
@@ -341,11 +355,13 @@ class Workout {
     this.save();
     this.#view.render();
   }
+  // Bricht den Haltetimer ab, es wird nichts gezählt
   cancelHold() {
     this.#stopHold();
     this.save();
     this.#view.render();
   }
+  // Hält Timer und Ton an
   #stopHold() {
     if (!this.session?.hold) return;
     this.session.hold = null;
@@ -370,12 +386,14 @@ class Workout {
       this.#ticker = 0;
     }
   }
+  // Läuft vier Mal je Sekunde
   tick() {
     if (!this.session) return;
     if (this.session.hold) this.#tickHold();
     this.#view.tick();
     if (this.session?.restEnd && !this.session.isResting) this.#endRest();
   }
+  // Pieptöne des Haltetimers und sein Ende
   #tickHold() {
     const { hold } = this.session;
     const now = Date.now();
@@ -394,6 +412,7 @@ class Workout {
   }
 
   // ------------------------------------------------------------ Ansagen
+  // Ansage zu einer neuen Übung
   #announceExercise() {
     this.#announce(session => {
       const text = say.openingText(session);
@@ -401,9 +420,11 @@ class Workout {
       return text;
     });
   }
+  // Ansage zum nächsten Satz derselben Übung
   #announceSet() {
     this.#announce(session => say.setText(session.set, session.item));
   }
+  // Spricht den Text aus makeText(session) und zeigt die Übung auf dem Sperrbildschirm
   #announce(makeText) {
     if (!this.sync()) return;
     const { session } = this;

@@ -3,6 +3,7 @@
 class ActionRegistry {
   #handlers = new Map();
 
+  // Meldet Aktionen an: { Name: Funktion(data, Element, Ereignis) }
   register(handlers) {
     for (const [name, handler] of Object.entries(handlers)) {
       if (this.#handlers.has(name)) throw new Error(`Aktion doppelt angemeldet: ${name}`);
@@ -10,6 +11,7 @@ class ActionRegistry {
     }
   }
 
+  // Führt die Aktion des angetippten Elements aus
   run(element, event) {
     this.#handlers.get(element.dataset.action)?.(element.dataset, element, event);
   }

@@ -31,19 +31,25 @@ const GRIP_ICON = '<svg viewBox="0 0 20 14" width="20" height="14" fill="none" s
 const FOLD_ICON = '<svg viewBox="0 0 16 10" width="16" height="10" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 2l6 6 6-6"/></svg>';
 const START_LABEL = { none: 'Starten', partial: 'Weitermachen', done: 'Nochmal trainieren' };
 
+// Steht an diesem Tag etwas?
 const isFilled = day => day.items.length > 0 || day.sport.length > 0;
+// Schlüssel aller Tage, an denen etwas steht
 const filledKeys = days => DAYS.map(d => d.key).filter(key => isFilled(days[key]));
+// Kasten mit Titel, Text und Knöpfen über dem Plan
 const introBox = (title, text, buttons) => `<div class="intro"><div class="lead">${title}</div>${text}
     <div class="btn-row">${buttons}</div></div>`;
 
+// Wochenplan mit allen Tagen
 class PlanView extends View {
   title = 'Wochenplan';
 
+  // Kleine Zeile neben dem Titel
   meta() {
     const now = new Date();
     return `${todayDay().short} · ${now.getDate()}.${now.getMonth() + 1}. · v${APP_VERSION}`;
   }
 
+  // Zeichnet die gewählte Woche
   render() {
     const preview = weeks.previewWeek();
     const days = preview || weeks.weekDays();
@@ -65,6 +71,7 @@ class PlanView extends View {
   }
 
   // ------------------------------------------------------------ Hinweise ganz oben
+  // Erinnerung an die Sicherung
   #backupHtml() {
     if (workout.session || !backupDue()) return '';
     const last = get().settings.lastBackup;
@@ -109,11 +116,13 @@ class PlanView extends View {
     }
     return `<button class="prog-row" data-action="program"><b>${name}</b><span>${weekText}${weeks.easyWeek() ? ' · Einstieg' : ''}</span><span class="chev">›</span></button>`;
   }
+  // Zeile über den Tagen
   #weekHeadHtml(filled) {
     const label = filled.length ? `${count(filled.length, 'Tag', 'Tage')} geplant` : 'Tage';
     const foldAll = filled.length > 1 ? `<button class="ghost small" data-action="fold-all">${filled.every(weeks.isFolded) ? 'Alle aufklappen' : 'Alle zuklappen'}</button>` : '';
     return `<div class="week-head"><span class="section-label">${label}</span>${foldAll}</div>`;
   }
+  // Knöpfe unter den Tagen
   #footHtml(isPreview) {
     const hint = isPreview
       ? 'Tippe aufs Bild für die Anleitung. Zum Ändern tippst du oben auf „Jetzt anpassen“.'
@@ -127,6 +136,7 @@ class PlanView extends View {
   }
 
   // ------------------------------------------------------------ Ein Tag
+  // Ein Tag mit Aufwärmen, Übungen und Sport
   #dayHtml(weekday, day, mode) {
     const { key } = weekday;
     const date = weeks.dayDate(key);
@@ -145,6 +155,7 @@ class PlanView extends View {
       ${mode.readOnly ? '' : this.#dayFootHtml(key, day, mode.live && state)}`}
     </div>`;
   }
+  // Kopf eines Tages: Datum, Titel und Knöpfe
   #dayHeadHtml({ key, short, name }, day, { date, isToday, filled, folded, state, readOnly }) {
     const title = !day.items.length && day.sport.length && day.title === 'Ruhetag' ? 'Sport' : day.title;
     const fold = filled ? `data-action="fold" data-day="${key}"` : '';
@@ -208,11 +219,13 @@ class PlanView extends View {
     ${swaps.length ? `<div class="goal-ask"><b>Explosive Varianten</b>${swaps.map(swapRow).join('')}<div class="btn-row"><button data-action="boom" data-day="${key}">Einsetzen</button></div></div>` : ''}
   </div>`;
   }
+  // Zeile „Aufwärmen“
   #warmupHtml(key, day) {
     const n = day.warmup.length;
     if (!n || !isFilled(day)) return '';
     return `<button class="warm-row" data-action="warmup" data-day="${key}"><b>Aufwärmen</b> ${count(n, 'Übung', 'Übungen')} · ca. ${warmMinutes(n)} Min<span class="chev">›</span></button>`;
   }
+  // Zeile für einen Sport
   #sportHtml(key, entry, isToday, isOld) {
     const target = `data-day="${key}" data-uid="${entry.uid}"`;
     const done = isToday && sportDone(entry);
@@ -220,6 +233,7 @@ class PlanView extends View {
       <div><div class="name">${esc(sportName(entry.id))}</div><div class="meta"><span class="n">${entry.min} Min</span> · ${LEVELS[entry.level]}</div></div></div>
     ${isToday ? `<button class="small ${done ? 'on' : ''}" data-action="sport-done" ${target} aria-pressed="${done}">${done ? '✓ Gemacht' : 'Abhaken'}</button>` : ''}</div>`;
   }
+  // Zeile für eine Übung
   #itemHtml(key, day, it, i, readOnly) {
     const ex = exById(it.exId);
     if (!ex) return '';
@@ -261,11 +275,13 @@ $view.addEventListener('change', ({ target }) => {
   if (target.dataset.action === 'day-title') update(() => { weeks.weekDays()[target.dataset.day].title = target.value || 'Training'; });
 });
 
+// Klappt einen Tag auf oder zu
 function toggleFold(dayKey) {
   weeks.fold([dayKey], !weeks.isFolded(dayKey));
   planView.render();
   $view.querySelector(`.fold[data-day="${dayKey}"]`)?.focus({ preventScroll: true });
 }
+// Klappt alle Tage auf oder zu
 function toggleFoldAll() {
   const filled = filledKeys(weeks.shownDays());
   weeks.fold(filled, !filled.every(weeks.isFolded));

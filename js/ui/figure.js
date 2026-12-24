@@ -8,7 +8,9 @@ import { modal } from './modal.js';
 import { thumb, photoTags } from './exercise-media.js';
 
 const SLOW_MS = 30000;
+// Vorschaubild, bis das 3D-Modell geladen ist
 const poster = ex => `<img class="m3d-poster" src="${thumb(ex)}" alt="">`;
+// Lädt die 3D-Anzeige erst bei Bedarf
 const loadViewer = () => import('../muscle3d.js');
 
 // ---------------------------------------------------------------- Übungsseite
@@ -53,6 +55,7 @@ function showLoadError(stage, error, retry) {
 }
 
 // ---------------------------------------------------------------- Training
+// Fotos statt 3D-Modell, antippen öffnet die Übung
 export const photoBox = ex => `<div class="ex-imgs anim" style="margin-top:12px" data-action="detail" data-id="${ex.id}">${photoTags(ex)}</div>`;
 
 // Figur im Training. Sie überlebt das Neuzeichnen der Seite (nach jedem Satz), in der Pause und unter offenen Fenstern

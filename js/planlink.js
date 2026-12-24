@@ -18,6 +18,7 @@ function toBase64(bytes) {
   for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+// Gegenstück zu toBase64
 const fromBase64 = text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), char => char.charCodeAt(0));
 
 // Schickt Bytes durch einen Strom zum Packen oder Entpacken
@@ -66,6 +67,7 @@ export async function planUrl(personal) {
 }
 
 // ---------------------------------------------------------------- Öffnen
+// Der Plan-Teil aus einem Link, null = keiner dabei
 export const planCode = text => /#plan=([zj][\w-]+)/.exec(String(text || ''))?.[1] || null;
 
 // Liest einen Plan: { days, custom, missing }. missing: Zahl unbekannter Übungen. Wirft, wenn der Link kaputt ist.
@@ -98,6 +100,7 @@ function readCustom(list) {
       return { ...clean, video: ytId(clean.video) ? clean.video : '' };
     });
 }
+// Baut einen geprüften Tag aus den gepackten Übungen
 function readDay(source, packedItems, find) {
   const unpack = it => ({ uid: uid(), exId: it.x, sets: it.s, reps: it.r, rest: it.p, warm: it.a, ss: it.g, weight: it.k ?? startWeight(find(it.x)), note: it.n });
   const { title, goal, warmup, items } = cleanDay({ title: source?.t, goal: source?.z, warmup: source?.w, items: packedItems.map(unpack) });

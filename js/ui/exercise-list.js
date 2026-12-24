@@ -6,6 +6,7 @@ import { allSports } from '../sports.js';
 import { esc } from '../format.js';
 import { kindOf } from './exercise-media.js';
 
+// Farbpunkt einer Übungsgruppe
 export const kindDot = kind => `<i class="kind-dot" data-kind="${kind}"></i>`;
 
 // Knöpfe für die Untergruppen. attribute: data-Attribut, in das der Schlüssel kommt
@@ -23,6 +24,7 @@ export function subChips(attribute, group, selected) {
 const toFront = (list, test) => [...list.filter(test), ...list.filter(x => !test(x))];
 // Favoriten zuerst, danach Übungen, deren Hauptgruppe die gewählte ist (sonst stünde Yoga vor Surf)
 const sorted = (list, group) => toFront(group ? toFront(list, ex => kindOf(ex) === group) : list, ex => isFav(ex.id));
+// Alle Sportarten, Favoriten zuerst
 export const sportsFavFirst = () => toFront(allSports(), sport => isFavSport(sport.id));
 
 // Gefilterte Übungen als Abschnitte: { note, parts: [{ name, list, sport }] }.

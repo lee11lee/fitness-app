@@ -36,6 +36,7 @@ const DEEP_FOR = {
   supraspinatus: 'lateral_raise',
   hipflexor: 'hanging_leg_raise yoga_boat yoga_low_lunge yoga_camel yoga_warrior1 yoga_pigeon surf_popup surf_mountain_climber surf_hollow',
 };
+// Tiefe Muskeln, die bei einer Übung mitarbeiten
 export const deepFor = id => Object.keys(DEEP_FOR).filter(k => DEEP_FOR[k].split(' ').includes(id)).map(k => DEEP[k]);
 export const DEEP_IDS = [...new Set(Object.values(DEEP_FOR).flatMap(s => s.split(' ')))];
 
@@ -73,6 +74,7 @@ const SOURCES = {
   'M. infraspinatus, M. teres minor': ['Musculus_infraspinatus', 'the-rotator-cuff'],
   'M. supraspinatus': ['Musculus_supraspinatus', 'the-rotator-cuff'],
 };
+// Quellen zu einem Muskel als [{ name, url }]
 export const sourcesFor = latin => {
   const [f, k] = SOURCES[latin] || [];
   return [f && { name: 'DocCheck Flexikon', url: FLEX + f }, k && { name: 'Kenhub', url: KEN + k }].filter(Boolean);

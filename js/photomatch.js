@@ -79,6 +79,7 @@ function wordsOf(name) {
   const singular = word => (word.length > 3 && !word.endsWith('ss') ? word.replace(/s$/, '') : word);
   return text.split(/[^a-z0-9]+/).filter(word => word && !FILLER.has(word)).map(singular);
 }
+// Vergleichsschlüssel eines Namens, unabhängig von der Reihenfolge der Wörter
 const keyOf = name => [...new Set(wordsOf(name))].sort().join(' ');
 
 // Foto nur, wenn alle bedeutungstragenden Wörter übereinstimmen (Reihenfolge egal), sonst null

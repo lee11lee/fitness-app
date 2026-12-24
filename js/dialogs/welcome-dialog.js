@@ -28,6 +28,7 @@ window.addEventListener('beforeinstallprompt', e => {
   if (button) button.hidden = false;
 });
 
+// Anleitung für den Home-Bildschirm, solange die App im Browser läuft
 function installHtml() {
   if (INSTALLED) return '';
   const steps = IOS
@@ -47,6 +48,7 @@ function nextHtml() {
     <button style="width:100%;margin-top:8px" data-action="welcome-done">Selbst zusammenstellen</button>
     <button class="ghost small" style="margin-top:8px" data-action="welcome-done" data-next="restore">Ich habe schon eine Sicherung</button>`;
 }
+// Begrüßung beim ersten Start
 export function openWelcome() {
   modal.open('Willkommen', `<p>Dein Trainingsplan in einer App. So geht es los:</p>
     <ol class="steps"><li><b>Plan</b>: Nimm einen fertigen Startplan oder stell dir die Woche selbst zusammen.</li>
@@ -61,6 +63,7 @@ const NEXT_STEPS = {
   profile: () => openProfile('plans', 'Weiter zu den Startplänen'),
   restore: () => openSettings('set-backup'),
 };
+// Schließt die Begrüßung und geht zum gewählten nächsten Schritt
 function finishWelcome(next) {
   update(s => { s.settings.welcomed = true; });
   if (!get().settings.lastBackup) backupLater(); // nicht gleich am ersten Tag erinnern
@@ -70,6 +73,7 @@ function finishWelcome(next) {
 }
 
 // ---------------------------------------------------------------- Letzte Updates
+// Liste der letzten Updates
 function openNews() {
   const item = ({ v, d, t, x }) => `<div class="news-item"><div class="lead">${esc(t)}</div><p>${esc(x)}</p><p class="muted small">${d} · v${v}</p></div>`;
   modal.open('Letzte Updates', UPDATES.map(item).join(''));

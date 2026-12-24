@@ -7,6 +7,7 @@ const HOST = 'https://ntfy.sh';
 const SILENCE_MS = 120000; // ntfy meldet sich etwa alle 45 s; bleibt es länger still, ist die Verbindung tot
 const RETRY_MS = 5000;
 
+// Ist „Satz per Siri“ eingeschaltet?
 export const isOn = () => !!get().settings.siriOn;
 
 // Name des geheimen Kanals, beim ersten Mal erzeugt
@@ -17,6 +18,7 @@ function topic() {
   }
   return get().settings.siriTopic;
 }
+// Adresse, die der Kurzbefehl aufruft
 export const triggerUrl = () => `${HOST}/${topic()}/trigger`;
 
 // Hört auf dem Kanal mit und verbindet sich nach Unterbrechungen von selbst neu
@@ -40,6 +42,7 @@ class SiriListener {
     }, 15000);
   }
 
+  // listener bei jeder Änderung der Verbindung
   onStatus(listener) {
     this.#statusListeners.add(listener);
   }
@@ -50,17 +53,20 @@ class SiriListener {
     this.#wanted = { since, onSignal };
     if (!running) this.#connect();
   }
+  // Hört nicht mehr zu
   stop() {
     this.#wanted = null;
     this.#disconnect();
   }
 
+  // Merkt sich den Stand und meldet ihn
   #setConnected(on) {
     if (on === this.connected) return;
     this.connected = on;
     this.#statusListeners.forEach(listener => listener());
   }
 
+  // Trennt die Verbindung
   #disconnect() {
     clearTimeout(this.#retry);
     this.#source?.close();
@@ -68,6 +74,7 @@ class SiriListener {
     this.#setConnected(false);
   }
 
+  // Verbindet neu und holt verpasste Signale nach
   #connect() {
     if (!this.#wanted) return;
     this.#disconnect();
@@ -94,6 +101,7 @@ class SiriListener {
     });
   }
 
+  // Wertet eine Nachricht des Dienstes aus
   #receive(data) {
     let message;
     try {

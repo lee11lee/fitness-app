@@ -32,6 +32,7 @@ const MOVE = { squat: 'knee', lunge: 'knee', hinge: 'hip', hpush: 'hpush', vpush
 // Wo das Muster der Balance nichts sagt oder etwas anderes meint
 const SPECIAL = { copenhagen_plank: 'iso', surf_stance: 'knee', surf_popup: 'hpush', superman: 'core', surf_paddle: 'core' };
 
+// Ist die Übung eingestuft?
 export const inTable = id => Object.hasOwn(TABLE, id);
 // { move, multi, cns, skill, explosive, heavy }. Eigene Übungen und Coach-Übungen werden aus Muster und Gerät geschätzt.
 export function traits(ex) {
@@ -40,6 +41,7 @@ export function traits(ex) {
   const code = TABLE[ex.id];
   return { move, multi: code[0] === 'M', cns: Number(code[1]), skill: Number(code[2]), explosive: code.includes('x'), heavy: code.includes('s') };
 }
+// Schätzt die Merkmale einer Übung, die nicht in der Tabelle steht
 function guessTraits(ex, move) {
   const multi = BASICS.includes(move);
   const gear = ex.equipment || '';

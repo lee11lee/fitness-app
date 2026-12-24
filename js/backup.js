@@ -45,7 +45,9 @@ export function restoreBackup(data) {
 }
 
 // ---------------------------------------------------------------- Erinnerung
+// Merkt sich, dass gerade gesichert wurde
 export const markBackup = () => update(s => { s.settings.lastBackup = new Date().toISOString(); });
+// Erinnerung drei Tage ausblenden
 export const backupLater = () => update(s => { s.settings.backupLater = Date.now() + 3 * DAY_MS; });
 
 // Fällig, wenn es etwas zu verlieren gibt und die letzte Sicherung über 14 Tage her ist (oder fehlt)

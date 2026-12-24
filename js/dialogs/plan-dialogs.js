@@ -20,11 +20,14 @@ import { weekRange } from '../ui/week-texts.js';
 // Plan in der Vorschau, wartet auf „Übernehmen“: { name, about, days } und
 // vom Startplan plan, goal oder aus einem Link link (Code), custom (eigene Übungen darin), missing (Zahl unbekannter Übungen)
 let offered = null;
+// Verwirft den gezeigten Plan, etwa wenn eine neue Woche beginnt
 export const forgetOfferedPlan = () => { offered = null; };
 
+// Erster Tag mit Übungen
 const firstTrainingDay = days => Object.values(days).find(day => day.items.length);
 
 // ---------------------------------------------------------------- Auswahl
+// Liste der Startpläne
 export function openPlans() {
   const fit = planFor(get().profile);
   const button = plan => {
@@ -39,6 +42,7 @@ export function openPlans() {
 }
 
 // ---------------------------------------------------------------- Vorschau
+// Vorschau eines Plans, übernommen wird er erst per Knopf
 function openPreview(offer) {
   offered = offer;
   const { name, about, plan, days, custom = [], link, missing } = offer;
@@ -56,6 +60,7 @@ function openPreview(offer) {
     <button class="primary big" data-action="plan-take">Übernehmen</button>
     ${link ? '' : '<button style="width:100%;margin-top:8px" data-action="plans">Zurück zur Auswahl</button>'}`);
 }
+// Ein Tag in der Vorschau
 function previewDayHtml(weekday, day, custom) {
   const row = it => {
     const ex = exById(it.exId) || custom.find(x => x.id === it.exId);
@@ -64,15 +69,18 @@ function previewDayHtml(weekday, day, custom) {
   };
   return `<div class="card"><div class="row"><div class="lead grow">${weekday.short} · ${esc(day.title)}</div><span class="muted small">ca. ${dayMinutes(day)} Min</span></div>${day.items.map(row).join('')}</div>`;
 }
+// Zeigt einen Startplan mit dem üblichen Ziel
 function showStartPlan(id) {
   const plan = PLANS.find(p => p.id === id);
   openPreview({ name: plan.name, about: plan.about, plan, goal: DEFAULT_GOAL, days: planDays(plan) });
 }
+// Rechnet die Vorschau auf ein anderes Trainingsziel um
 function changePreviewGoal(goal) {
   const days = planDays(offered.plan, goal);
   if (!goalOk(firstTrainingDay(days), goal)) return toast('Maximalkraft braucht Gewichte');
   modal.redraw(() => openPreview({ ...offered, goal, days }));
 }
+// Übernimmt den gezeigten Plan
 function takePlan() {
   if (workout.session) {
     if (!confirm('Das laufende Training wird beendet. Deine Sätze bleiben gespeichert. Plan übernehmen?')) return;
@@ -89,6 +97,7 @@ function takePlan() {
 }
 
 // ---------------------------------------------------------------- Plan per Link
+// Öffnet einen Plan aus einem Link
 async function openSharedPlan(code) {
   try {
     const plan = await readPlan(code);
@@ -106,6 +115,7 @@ export function takePlanLink() {
   openSharedPlan(code);
   return true;
 }
+// Fenster zum Teilen des eigenen Plans
 function openShareDialog() {
   modal.open('Plan teilen', `<p>Der Link enthält deine Übungen mit Sätzen und Pausen. Wer ihn öffnet, sieht den Plan und kann ihn übernehmen.</p>
     <label class="toggle"><input type="checkbox" id="pl-own"> Meine Gewichte und Notizen mitschicken</label>
@@ -127,6 +137,7 @@ async function sharePlan(personal) {
 }
 
 // ---------------------------------------------------------------- 8-Wochen-Programm
+// Fenster zum laufenden Programm
 function openProgram() {
   const { program } = get();
   if (!program) return;

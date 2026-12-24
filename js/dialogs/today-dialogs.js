@@ -24,6 +24,7 @@ function doneSets(dayKey) {
   return dayProgress(dayKey).done;
 }
 
+// Fragt, wie viel Zeit heute ist
 function openShortDialog(dayKey) {
   const { items } = get().days[dayKey];
   const done = doneSets(dayKey);
@@ -56,6 +57,7 @@ function applyShort(dayKey, sets) {
 }
 
 // ---------------------------------------------------------------- Gerät fehlt
+// Zeigt Ersatz für eine Übung, nur für heute
 function openSwapDialog(dayKey, itemUid) {
   const { items } = get().days[dayKey];
   const it = items.find(x => x.uid === itemUid);
@@ -66,6 +68,7 @@ function openSwapDialog(dayKey, itemUid) {
     ${list || '<p class="empty">Dafür habe ich keinen guten Ersatz. Mit › geht es zur nächsten Übung.</p>'}
     <p class="note">Gleichwertige Übungen stehen oben. „Andere Bewegung“ trifft ähnliche Muskeln, ist aber nicht dasselbe. Deine Ausstattung trägst du unter „Über dich“ ein.</p>`);
 }
+// Zeichnet neu und führt das laufende Training mit der getauschten Übung fort
 function afterSwap(itemUid) {
   modal.close();
   if (!workout.itemSwapped(itemUid)) router.render();

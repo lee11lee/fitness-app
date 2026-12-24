@@ -9,6 +9,7 @@ import { weekReview } from '../progress.js';
 import { fact, unit } from './parts.js';
 
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+// Abschnitt mit Überschrift und Karte
 const card = (label, html) => `<span class="section-label">${label}</span><div class="card">${html}</div>`;
 
 // Erster Tag des Monats n Monate weiter
@@ -24,6 +25,7 @@ export function reviewHtml(selected) {
 }
 
 // ---------------------------------------------------------------- Kalender
+// Monat mit Markierungen für Training und Sport
 function calendarHtml(selected) {
   const date = dateOf(selected);
   const now = today();
@@ -41,6 +43,7 @@ function calendarDays(selected) {
   for (let day = mondayOf(shiftMonth(selected, 0)); day < end || days.length % 7; day = addDays(day, 1)) days.push(day);
   return days;
 }
+// Ein Tag im Kalender
 function cellHtml(day, selected, now) {
   const { log, sportLog } = get();
   const trained = log.some(entry => entry.date === day);
@@ -59,6 +62,7 @@ function cellHtml(day, selected, now) {
 }
 
 // ---------------------------------------------------------------- Gewählter Tag
+// Was am gewählten Tag gemacht wurde
 function dayHtml(day) {
   const log = get().log.filter(entry => entry.date === day);
   const sport = get().sportLog.filter(entry => entry.date === day);
@@ -73,6 +77,7 @@ function dayHtml(day) {
 }
 
 // ---------------------------------------------------------------- Woche
+// Zahlen der Woche mit Vergleich zur Woche davor
 function weekHtml(monday) {
   const isRunning = monday === mondayOf(today()); // die laufende Woche nicht mit einer ganzen vergleichen
   const review = weekReview(monday);
@@ -87,12 +92,15 @@ function weekHtml(monday) {
     ${review.bests.length ? card('Neue Bestwerte', review.bests.map(bestHtml).join('')) : ''}
     ${musclesHtml(review.muscles, isRunning)}`;
 }
+// „+3“, „−2“ oder „±0“
 function changeText(change) {
   if (!change) return '±0';
   return (change > 0 ? '+' : '−') + Math.abs(change);
 }
+// Zeile für einen neuen Bestwert
 const bestHtml = ({ ex, now, before, unit: name }) => `<div class="mrow" data-action="history" data-id="${esc(ex.id)}"><div class="row"><span class="grow">${esc(ex.name)}</span><span class="up">${fmt(now)} ${esc(name)}</span></div><div class="note">vorher ${fmt(before)} ${esc(name)}</div></div>`;
 
+// Balken je Muskel, der am besten trainierte zuerst
 function musclesHtml(sets, isRunning) {
   const share = muscle => sets[muscle] / TARGET[muscle];
   const trained = Object.keys(TARGET).filter(muscle => sets[muscle]).sort((a, b) => share(b) - share(a));

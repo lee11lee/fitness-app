@@ -27,6 +27,7 @@ export function repsUnit(reps) {
   if (/\d\s*(s|sek)\b|sekunden/i.test(reps)) return 'Sek.';
   return /\d\s*m\b|meter/i.test(reps) ? 'm' : 'Wdh.';
 }
+// „20 kg“ oder „Körpergewicht“
 export const weightTxt = weight => (Number(weight) ? `${fmt(Number(weight))} kg` : 'Körpergewicht');
 // Ein gemachter Satz: „8 × 22,5 kg“, „30 Sek.“
 export function setTxt(entry) {

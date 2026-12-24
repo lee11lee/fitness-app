@@ -1,6 +1,8 @@
 // Die festen Bereiche der Seite (siehe index.html) und kurze Helfer für den Zugriff
 export const byId = id => document.getElementById(id);
+// Wert eines Eingabefelds
 export const valueOf = id => byId(id).value;
+// Ist das Häkchen gesetzt?
 export const isChecked = id => byId(id).checked;
 
 export const $view = byId('view');

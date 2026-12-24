@@ -20,12 +20,14 @@ export class View {
   }
 }
 
+// Kennt alle Reiter und zeichnet den gewählten
 class Router {
   tab = 'plan';
   beforeRender = () => {}; // läuft vor jedem Zeichnen (app.js)
   #views = new Map();
   #goListeners = new Set();
 
+  // Meldet einen Reiter an
   add(tab, view) {
     this.#views.set(tab, view);
   }
@@ -40,6 +42,7 @@ class Router {
     this.#goListeners.add(listener);
   }
 
+  // Wechselt den Reiter
   go(tab) {
     this.#goListeners.forEach(listener => listener(tab, this.tab));
     this.tab = tab;
@@ -48,10 +51,12 @@ class Router {
     this.view.onShow();
   }
 
+  // Ansicht des gewählten Reiters
   get view() {
     return this.#views.get(this.tab);
   }
 
+  // Zeichnet Kopfzeile, Tab-Leiste und Ansicht
   render() {
     this.beforeRender();
     document.body.classList.toggle('tab-chat', this.tab === 'chat');
@@ -72,6 +77,7 @@ class Router {
     $scroll.scrollTo(0, y);
   }
 
+  // Aktualisiert die kleine Zeile neben dem Titel
   refreshMeta() {
     $meta.textContent = this.view.meta();
   }

@@ -24,6 +24,7 @@ const KINDS = {
   },
 };
 
+// Fragt nach Woche und Tag. kind: 'ex' für eine Übung, 'sport' für eine Sportart
 export function openDayPicker(kind, id) {
   if (week() < 0) setWeek(0); // in früheren Wochen lässt sich nichts eintragen
   const { name, attributes, info, note } = KINDS[kind];

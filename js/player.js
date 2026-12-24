@@ -4,6 +4,7 @@ const HOST = 'https://www.youtube-nocookie.com';
 const DEFAULT_RATE = 2;
 
 let apiPromise = null;
+// Lädt den YouTube-Player einmal, erst wenn er gebraucht wird
 function loadApi() {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   apiPromise ||= new Promise((resolve, reject) => {
@@ -35,6 +36,7 @@ export function mountPlayers(root) {
       .catch(() => slot.isConnected && showPlainFrame(slot, videoId));
   }
 }
+// Player für das ganze Video
 function createPlayer(YT, slot, videoId) {
   let rateSet = false;
   const setRate = player => {
@@ -57,6 +59,7 @@ function createPlayer(YT, slot, videoId) {
     },
   });
 }
+// Rückfall ohne Player-API: einfaches eingebettetes Video
 function showPlainFrame(slot, videoId) {
   slot.outerHTML = `<iframe src="${HOST}/embed/${videoId}?playsinline=1&rel=0" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
 }
@@ -74,6 +77,7 @@ export function mountClips(root) {
   }
 }
 
+// Stummer Videoausschnitt in Endlosschleife
 class ClipLoop {
   #timer = null;
   #player = null;
@@ -97,11 +101,13 @@ class ClipLoop {
     box.addEventListener('click', () => this.#togglePause());
   }
 
+  // Springt zum Anfang des Ausschnitts
   #restart(player) {
     player.seekTo(this.start, true);
     player.playVideo();
   }
 
+  // Player ist da: stumm schalten und starten
   #onReady(player) {
     player.mute();
     this.#restart(player);
@@ -130,6 +136,7 @@ class ClipLoop {
     }, 100);
   }
 
+  // Antippen hält an oder spielt weiter
   #togglePause() {
     const { box } = this;
     if (!box.classList.contains('playing')) return;

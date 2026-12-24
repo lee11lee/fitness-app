@@ -25,13 +25,18 @@ import { emptyWeekHtml } from '../ui/week-texts.js';
 import { siriButton } from '../dialogs/siri-dialog.js';
 import { feelButtons } from '../dialogs/history-dialog.js';
 
+// Endet die Angabe mit einer Zahl, also ohne Einheit?
 const isPlainNumber = reps => /\d$/.test(reps);
+// Große Anzeige der Wiederholungen
 const bigReps = reps => `${esc(reps)}${isPlainNumber(reps) ? unit('Wdh.') : ''}`;
+// Knöpfe unter der Übung: Ersatz und „Wenig Zeit“
 const moreButtons = day => `<div class="btn-row tight"><button class="ghost" data-action="alts">Gerät fehlt oder besetzt?</button><button class="ghost" data-action="short" data-day="${day}">Wenig Zeit?</button></div>`;
 
+// Zeigt das laufende Training, das Ergebnis oder die Auswahl des Tages
 class WorkoutView extends View {
   title = 'Training';
 
+  // Kleine Zeile neben dem Titel
   meta() {
     return workout.session ? 'läuft' : '';
   }
@@ -57,6 +62,7 @@ class WorkoutView extends View {
   show() {
     router.go('workout');
   }
+  // Holt das Training nach vorn, falls gerade ein anderer Reiter offen ist
   bringToFront() {
     if (router.tab !== 'workout') this.show();
   }
@@ -67,6 +73,7 @@ class WorkoutView extends View {
   }
 
   // ------------------------------------------------------------ Tag auswählen
+  // Auswahl, welcher Tag trainiert wird
   #dayListHtml() {
     const { days } = get();
     const trainingDays = DAYS.filter(d => days[d.key].items.length);
@@ -78,6 +85,7 @@ class WorkoutView extends View {
         Der Pausen-Timer läuft als Audio und piept auch, wenn du das ${DEVICE} sperrst oder in eine andere App wechselst. Dafür kann deine Musik anhalten. Willst du Spotify nebenher hören, schalte in den Einstellungen „Musik weiterlaufen lassen“ ein.
       </div></details>`;
   }
+  // Ein Knopf je Trainingstag
   #dayButtons(trainingDays) {
     const { days } = get();
     const buttons = trainingDays.map(d => `<button class="${d.key === todayKey() ? 'on' : ''}" data-action="start" data-day="${d.key}">
@@ -89,6 +97,7 @@ class WorkoutView extends View {
     const restarts = started.map(d => `<button class="ghost small" data-action="restart" data-day="${d.key}">${d.name} von vorne beginnen</button>`);
     return `<div class="btn-list">${buttons.join('')}</div>${restarts.join('')}`;
   }
+  // Stand des Tages, etwa „3/12 Sätze“
   #dayStatus(dayKey) {
     const { sets, total } = dayProgress(dayKey);
     if (sets) return `${sets < total ? 'Weitermachen' : '✓ Erledigt'} · ${sets}/${total} Sätze`;
@@ -116,6 +125,7 @@ class WorkoutView extends View {
   }
 
   // ------------------------------------------------------------ Laufende Übung
+  // Aktuelle Übung mit Satz, Pause oder Haltetimer
   #renderExercise(session) {
     const { items, item: it } = session;
     const ex = exById(it.exId);
@@ -155,6 +165,7 @@ class WorkoutView extends View {
     return this.#setHtml(session, ex);
   }
 
+  // Pause mit Uhr und Ausblick
   #restHtml(session) {
     const next = session.nextStep();
     let info = 'Letzter Satz geschafft!';
@@ -170,6 +181,7 @@ class WorkoutView extends View {
       `;
   }
 
+  // Eingabe für den aktuellen Satz
   #setHtml(session, ex) {
     const it = session.item;
     const weight = session.weightOf(it);
@@ -218,6 +230,7 @@ class WorkoutView extends View {
     ${siriButton()}`;
   }
 
+  // Laufender Haltetimer
   #holdHtml(session) {
     const { hold, item } = session;
     return `<span class="section-label" style="text-align:center;margin-top:18px" id="hold-label"></span>
@@ -268,6 +281,7 @@ class WorkoutView extends View {
   }
 
   // ------------------------------------------------------------ Abschluss
+  // Zusammenfassung am Ende
   #finishedHtml(finished) {
     return `<div class="empty"><span class="section-label">Training geschafft</span><div class="done-n">${setsToday().length}</div><div class="label dim" style="margin:6px 0 18px">Sätze heute</div><h2 style="margin:0 0 18px">${esc(get().days[finished.day].title)}</h2>
     <button class="primary big" data-action="go" data-tab="plan">Zum Plan</button><button style="width:100%;margin-top:8px" data-action="rev-on">Wochenrückblick</button></div>${this.#lastSetHtml(true)}`;
@@ -280,11 +294,13 @@ class WorkoutView extends View {
     if (session?.restEnd && byId('timer')) this.#tickRest(session);
     if (session?.hold && byId('hold-n')) this.#tickHold(session.hold);
   }
+  // Aktualisiert Uhr und Balken der Pause
   #tickRest({ restEnd, restTotal }) {
     const left = Math.max(0, Math.ceil((restEnd - Date.now()) / 1000));
     byId('timer').textContent = clock(left);
     byId('rest-bar').style.width = `${100 - (left / (restTotal || 1)) * 100}%`;
   }
+  // Aktualisiert die Anzeige des Haltetimers
   #tickHold(hold) {
     const { phase, side, left, held } = holdState(hold);
     const seconds = Math.ceil(left);

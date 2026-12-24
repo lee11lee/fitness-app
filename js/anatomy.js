@@ -225,6 +225,7 @@ export function bodyMapFor(ex) {
   if (views.length > 1 && ANATOMY[ex.primary[0]]?.needs === 'back') views.reverse();
   return { level, views };
 }
+// Alle Umrisse eines Muskels, vorne und hinten
 const pathsOf = muscle => [...ANATOMY[muscle].front, ...ANATOMY[muscle].back];
 
 // Welche Muskelgruppe gehört zu einem Umriss (für Antippen auf der Karte)? Hauptmuskeln zuerst.
