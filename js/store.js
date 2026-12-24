@@ -203,7 +203,7 @@ export function update(fn) { fn(state); save(); }
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 // ---------------------------------------------------------------- Wochen
 // Jede Woche hat ihren eigenen Plan. Beim Planen gilt die gerade angesehene Woche (0 = diese), sonst immer die laufende.
-export const WEEKS_AHEAD = 2;
+export const WEEKS_AHEAD = 7; // mit der laufenden acht, so lang wie ein Programm
 let view = 0;
 export const week = () => view;
 export function setWeek(n) { view = Math.min(WEEKS_AHEAD, Math.max(firstWeek(), Number(n) || 0)); }
@@ -239,10 +239,10 @@ export const programWeek = (start = weekStart()) => { const p = state.program; r
 export const easyWeek = (start = weekStart()) => { const n = programWeek(start); return !!state.program?.ease && n > 0 && n <= EASE_WEEKS; };
 export function startProgram(name, ease = false, start = weekStart()) { update(s => { s.program = { name, start, weeks: PROGRAM_WEEKS, ease }; }); }
 export function endProgram() { update(s => { s.program = null; }); }
-// Füllt eine Woche ohne Übungen aus der letzten geplanten. Gibt zurück, ob etwas dazukam.
-export function continueProgram(start) {
-  const src = allPlanned().filter(w => w.of < start).at(-1), to = weekDays(start);
-  if (!src || Object.values(to).some(d => d.items.length)) return false;
+// Trainingstage, mit denen das Programm eine Woche ohne Übungen füllt, aus der letzten geplanten. null, wenn es nichts zu füllen gibt.
+function programDays(start) {
+  const src = allPlanned().filter(w => w.of < start).at(-1), out = {};
+  if (!src || Object.values(weekDays(start)).some(d => d.items.length)) return null;
   const grow = !easyWeek(start), more = x => { if (grow && x.ease) { x.sets = Math.min(30, Number(x.sets) + 1); delete x.ease; } return x; };
   for (const { key } of DAYS) {
     const d = JSON.parse(JSON.stringify(src.days[key])), ids = {};
@@ -253,10 +253,24 @@ export function continueProgram(start) {
       return used && Number(used.weight) ? { ...it, weight: used.weight } : it;
     });
     const vals = d.vals && Object.fromEntries(Object.entries(d.vals).map(([g, m]) => [g, Object.fromEntries(Object.entries(m).filter(([id]) => ids[id]).map(([id, x]) => [ids[id], more(x)]))]));
-    Object.assign(to[key], { title: d.title, warmup: d.warmup, items, goal: d.goal, vals, askW: undefined, short: undefined });
+    out[key] = { title: d.title, warmup: d.warmup, items, goal: d.goal, vals, askW: undefined, short: undefined };
   }
-  return true;
+  return out;
 }
+// Legt eine Woche des Programms an. Gibt zurück, ob etwas dazukam.
+export function continueProgram(start) {
+  const days = programDays(start), to = weekDays(start);
+  for (const key in days) Object.assign(to[key], days[key]);
+  return !!days;
+}
+// Kommende Programmwoche, die noch nicht angelegt ist: so sähe sie nach heutigem Stand aus. Sonst null. Speichert nichts.
+export function previewWeek(start = weekStart()) {
+  const days = start > weekStart(0) && programWeek(start) ? programDays(start) : null;
+  return days && Object.fromEntries(Object.entries(weekDays(start)).map(([key, d]) => [key, { ...d, ...days[key] }]));
+}
+export const shownDays = (start = weekStart()) => previewWeek(start) || weekDays(start);
+// Vor der ersten Änderung an einer Vorschau die ganze Woche anlegen, sonst bliebe sie am Montag bis auf diese Änderung leer
+export function keepPreview(start = weekStart()) { if (previewWeek(start)) { continueProgram(start); save(); } }
 // Alle Wochen mit Übungen, älteste zuerst
 const allPlanned = () => [...Object.entries(state.weeks).map(([of, days]) => ({ of, days })), { of: weekStart(0), days: state.days }].filter(w => Object.values(w.days).some(d => d.items.length)).sort((a, b) => (a.of < b.of ? -1 : 1));
 // Jüngste Woche mit Inhalt vor start: { of, days } oder null
@@ -266,15 +280,16 @@ export function weekBefore(start = weekStart()) {
   return all.filter(w => w.of < start).sort((a, b) => (a.of < b.of ? -1 : 1)).at(-1) || null;
 }
 export function copyWeek(start = weekStart()) {
+  if (programWeek(start) && continueProgram(start)) return save(); // im Programm: ohne Sport, mit den letzten Gewichten
   const src = weekBefore(start);
   if (!src || hasPlan(weekDays(start))) return; // nie etwas Geplantes überschreiben
-  if (programWeek(start) && continueProgram(start)) return save(); // im Programm: ohne Sport, mit den letzten Gewichten
   const to = weekDays(start), copy = JSON.parse(JSON.stringify(src.days));
   update(() => { for (const { key } of DAYS) { const d = copy[key]; to[key] = { title: d.title, warmup: d.warmup, goal: d.goal, sport: d.sport.map(a => ({ ...a, uid: uid() })), items: d.items.map(it => ({ ...planned(it), uid: uid() })) }; } });
 }
 
 // Zwei Tage tauschen ihren ganzen Inhalt, auch über Wochen hinweg. Ist einer leer, ist das ein Verschieben. a, b: { start, key }
 export function swapDays(a, b) {
+  keepPreview(a.start); keepPreview(b.start);
   const da = weekDays(a.start), db = weekDays(b.start), clear = d => ({ ...d, short: undefined, items: d.items.map(planned) }); // „nur heute“-Änderungen ziehen nicht mit
   update(() => { [da[a.key], db[b.key]] = [clear(db[b.key]), clear(da[a.key])]; });
 }
@@ -282,6 +297,8 @@ export function swapDays(a, b) {
 // Ersetzt den Plan einer Woche (Startplan, Link, Coach, leeren). Sport bleibt stehen, der alte Plan lässt sich zurückholen.
 // program: undefined = laufendes Programm bleibt, null = endet, sonst { name, ease } = beginnt in dieser Woche
 export function setPlan(days, label, start = weekStart(), program) {
+  // Beginnt ein neues Programm erst später, bleiben die Wochen des alten bis dahin stehen
+  if (program) for (let n = 1; weekStart(n) < start; n++) keepPreview(weekStart(n));
   const to = weekDays(start);
   update(s => {
     if (Object.values(to).some(d => d.items.length)) s.undoPlan = { label, at: Date.now(), of: start, days: JSON.parse(JSON.stringify(to)), ...(program !== undefined && { program: s.program }) };

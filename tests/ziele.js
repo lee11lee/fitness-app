@@ -26,6 +26,16 @@ const T = {
     await p.click('[data-action=plan-take]'); let s = await read(p);
     ok('Programm gestartet, Einstieg mit weniger Sätzen', s.program?.weeks === 8 && s.days.mo.items[0].sets === 3 && s.days.mo.items[0].ease === 1 && s.days.mo.goal === 'hyp'); await p.waitForSelector('.prog-row'); await pic(p, 'programm');
     ok('Nächste Woche angekündigt', await (async () => { await p.click('.week-bar [data-n="1"]'); return L.bis(async () => /Woche 2/i.test(await p.innerText('main')) && /entsteht am Montag/.test(await p.innerText('main'))); })());
+    // Vorschau der kommenden Wochen: zu sehen, aber nichts davon gespeichert
+    const setsAt = async () => (await p.innerText('.day .ex-row .n')).trim(), full = w => Object.values(w || {}).some(d => d.items.length);
+    ok('Vorschau zeigt Übungen, nur zum Ansehen', await p.locator('.day .ex-row').count() > 10 && !(await p.locator('.day-foot, .grip, .add, [data-swipe]').count()) && /^3 ×/.test(await setsAt())); await pic(p, 'programm-vorschau');
+    await p.click('.week-bar [data-n="2"]'); ok('Vorschau ab Woche 3 mit vollem Umfang', await L.bis(async () => /^4 ×/.test(await setsAt())));
+    for (let n = 3; n < 8; n++) await p.click(`.week-bar [data-n="${n}"]`);
+    ok('Woche 8 von 8 ist die letzte', /Woche 8 von 8/i.test(await p.innerText('main')) && await p.isDisabled('[aria-label="Woche vor"]') && !Object.values((await read(p)).weeks).some(full));
+    // Eine Übung in eine Vorschauwoche legen: Die ganze Woche bleibt erhalten
+    await p.click('nav [data-tab=library]'); await p.click('.add-btn >> nth=0'); await p.click('.week-pick [data-n="6"]'); await pic(p, 'wochenauswahl'); await p.click('.modal [data-day=so]');
+    ok('Übung in Woche 7: Rest der Woche bleibt', await L.bis(async () => { const w = Object.values((await read(p)).weeks).filter(full); return w.length === 1 && w[0].so.items.length === 1 && w[0].mo.items.length === 7; }));
+    await p.evaluate(() => { const k = 'fitnessapp.v1', s = JSON.parse(localStorage.getItem(k)); s.weeks = {}; localStorage.setItem(k, JSON.stringify(s)); }); await p.goto(p.url().split('#')[0]); await p.reload(); await p.waitForSelector('.prog-row');
     // Zeit vorspulen: gespeicherten Plan um n Wochen in die Vergangenheit schieben
     const back = n => p.evaluate(n => { const k = 'fitnessapp.v1', s = JSON.parse(localStorage.getItem(k)), mv = d => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - 7 * n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; }; s.weekOf = mv(s.weekOf); s.program.start = mv(s.program.start); s.weeks = Object.fromEntries(Object.entries(s.weeks).filter(([, w]) => Object.values(w).some(d => d.items.length)).map(([d, w]) => [mv(d), w])); const it = s.days.mo.items[0]; s.log.push({ id: 'n' + n + Math.random().toString(36).slice(2), date: s.weekOf, day: 'mo', uid: it.uid, exId: it.exId, set: 1, reps: '8', weight: Number(it.weight) + 5 }); localStorage.setItem(k, JSON.stringify(s)); }, n);
     const w0 = s.days.mo.items[0].weight; await back(1); await p.reload(); await L.bis(async () => (await read(p)).days.mo.items.length); s = await read(p);
