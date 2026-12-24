@@ -13,7 +13,7 @@ const L = require('./lib');
   const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('fitnessapp.v1')).settings);
   ok('Einstellung gespeichert', await L.bis(async () => (await saved()).levers === true));
   await open('back_squat');
-  ok('Kurve ohne Zahlen', await L.bis(async () => /Am schwersten, wenn der Muskel lang ist/.test(await p.textContent('.lv-where'))) && await p.isHidden('.lv-nums') && !/\d/.test(await p.textContent('.lever')) && await p.textContent('.lv-l') === 'Lastarm', await p.textContent('.lever'));
+  ok('Kurve ohne Zahlen', await L.bis(async () => /Am schwersten, wenn der Muskel lang ist/.test(await p.textContent('.lv-where'))) && await p.isHidden('.lv-nums') && !/\d/.test(await p.textContent('.lever')) && /Lastarm.*Kraftarm.*Muskelzug/.test(await p.textContent('.lv-key')) && await p.textContent('.lv-layer') === 'Lupe: Knie', await p.textContent('.lever'));
   if (process.env.BILD) { await p.waitForTimeout(700); await p.locator('.m3d').screenshot({ path: process.env.BILD + '-kurve.png' }); }
   await p.evaluate(() => { document.querySelector('[data-action=close]').click(); document.querySelector('[data-action=settings]').click(); });
   await p.locator('#s-levernums').check(); await L.bis(async () => (await saved()).leverNums === true);
@@ -30,6 +30,15 @@ const L = require('./lib');
   if (process.env.BILD) await p.screenshot({ path: process.env.BILD + '-kniebeuge.png' });
   await p.click('[data-m3d-lever]');
   ok('Ausblenden wird gemerkt', await p.isHidden('.lever') && await p.isHidden('.lv-layer') && (await saved()).leversHidden === true);
+  // Vollbild: füllt den Bildschirm, Mausrad und Doppeltippen zoomen, Escape schließt nur das Vollbild
+  const box = () => p.evaluate(() => { const b = document.querySelector('.m3d').getBoundingClientRect(); return b.width === innerWidth && b.height >= innerHeight; });
+  await p.click('[data-m3d-full]');
+  ok('Vollbild an', await box() && await p.getAttribute('[data-m3d-full]', 'aria-label') === 'Vollbild schließen' && await p.evaluate(() => document.querySelector('.m3d-stage').clientHeight > innerHeight * 0.65));
+  if (process.env.BILD) { await p.click('[data-m3d-lever]'); await p.waitForTimeout(1500); await p.screenshot({ path: process.env.BILD + '-voll.png' }); }
+  const c = await p.locator('.m3d-stage').boundingBox(); await p.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+  if (process.env.BILD) { await p.mouse.dblclick(c.x + c.width / 2, c.y + c.height / 2); await p.waitForTimeout(700); await p.screenshot({ path: process.env.BILD + '-zoom.png' }); await p.click('[data-m3d-lever]'); }
+  await p.keyboard.press('Escape');
+  ok('Escape schließt nur das Vollbild', !await box() && await p.isVisible('.m3d'));
   await open('lateral_raise');
   ok('bleibt ausgeblendet', await L.bis(() => p.isVisible('[data-m3d-lever]')) && await p.isHidden('.lever'));
   await p.click('[data-m3d-lever]'); await seek(1000);

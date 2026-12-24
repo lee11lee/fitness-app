@@ -501,10 +501,14 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: 100%; pa
 .m3d-view { position: relative; } .m3d-ctrl button.wide { width: auto; padding: 0 12px; font-size: 14px; } .m3d-ctrl button[hidden] { display: none; }
 .m3d-ctrl button.on { color: var(--on-accent); border-color: var(--accent); background: var(--accent); }
 /* Last- und Kraftarm (js/hebel.js): Farben wie im Modell */
-.lv-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .lv-layer[hidden], .lv-tag[hidden], .lever[hidden], .lv-say[hidden] { display: none; }
-.lv-tag { position: absolute; left: 0; top: 0; padding: 4px 6px; font: 600 14px/1 var(--semi); white-space: nowrap; color: #141416; } .lv-l { background: #fbc92f; } .lv-f { background: #6fd3f0; } .lv-m { background: #ff4f6d; }
-.lv-pt { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border: 2px solid #fff; border-radius: 50%; font: 600 12px/14px var(--semi); text-align: center; color: #fff; background: #141416; } .lv-a { color: #141416; background: #fff; border-color: #141416; }
+.lv-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .lv-layer[hidden], .lever[hidden], .lv-say[hidden] { display: none; }
+.lv-l { background: #fbc92f; } .lv-f { background: #6fd3f0; } .lv-m { background: #ff4f6d; }
 .lv-lens { position: absolute; right: 7px; bottom: 58px; border: 1px solid rgba(236, 231, 220, .5); } .lv-lens.left { right: auto; left: 7px; } .lv-lens span { position: absolute; left: 0; right: 0; bottom: 100%; padding-bottom: 3px; font: 500 12px/1 'Barlow', sans-serif; text-align: center; color: #ece7dc; }
+.lever-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--hair); } .lever-bar[hidden] { display: none; } .lever-bar button { flex: none; min-height: 44px; padding: 0 14px; font-size: 14px; }
+.lv-key { font: 500 14px/1.5 'Barlow', sans-serif; } .lv-key:has(i) { display: grid; grid-template-columns: auto auto; gap: 0 16px; } .lv-key span { white-space: nowrap; } .lv-key i { display: inline-block; width: 18px; height: 5px; margin-right: 7px; vertical-align: middle; } .lv-key .lv-z { height: 2px; background: #6fd3f0; } .lv-key .lv-w { height: 2px; background: repeating-linear-gradient(90deg, var(--ink) 0 4px, transparent 4px 7px); }
+.m3d.full { position: fixed; inset: 0; bottom: calc(0px - var(--gap-b)); z-index: 70; display: flex; flex-direction: column; border: 0; padding: var(--safe-t) 0 var(--safe-b); background: var(--bg); touch-action: none; }
+.m3d.full .m3d-view { flex: 1; min-height: 0; } .m3d.full .m3d-stage { height: 100%; min-height: 0; touch-action: none; } .m3d.full .lever > :not(.lv-joints), .m3d.full .lever:not(:has(.lv-joints)) { display: none; } .m3d.full .lv-joints { margin: 0; } .m3d.full .lever, .m3d.full .lever-bar { flex: none; } .media:has(.m3d.full) .media-switch { visibility: hidden; }
+@media (max-height: 560px) { .m3d.full .lever { display: none; } }
 .lever { padding: 12px; border-top: 1px solid var(--hair); }
 .lv-joints { display: flex; margin-bottom: 12px; } .lv-joints button { flex: 1; min-height: 44px; } .lv-joints button + button { border-left: 0; } .lv-joints button.on { color: var(--on-accent); border-color: var(--accent); background: var(--accent); }
 .lv-title { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; } .lv-title b { font: 600 17px/1.2 var(--semi); } .lv-title span { font-size: 13px; color: var(--muted); }
