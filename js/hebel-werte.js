@@ -96,6 +96,12 @@ const prone = (hand, foot) => c => { const h = hand(c.s), f = whole(c, c.kg ? k 
 const legLoad = (joint, foot) => c => [...foot(c), ...weigh([...limb.shank(c.s), ...(joint === 'hip' ? limb.thigh(c.s) : [])], c.body)];
 const split = (hold, rear) => c => { const f = whole(c, hold), b = rear ? rear(c) : c.o.ball, d = Math.abs(c.s.mid.x - b.x) > Math.abs(c.s.mid.y - b.y) ? 'x' : 'y'; return [push(c.s.mid, share(f, c.s.mid, b, d))]; };
 const bridge = hold => c => { const f = whole(c, hold), b = mix(c.L.gh, c.R.gh, 0.5); return [push(c.s.mid, share(f, c.s.mid, b) / 2)]; };
+// Hip Thrust: Die Füße schieben auch von der Bank weg, darum geht die Bodenkraft hinter dem Knie vorbei und entlastet oben die Hüfte.
+// Abstand zum Knie aus den Messwerten in PLOS One 0249307: Kniemoment höchstens 1,34 Nm/kg bei rund 10,6 N/kg je Fuß, also 126 mm, voll ab der Mitte des Hebens
+const thrustFoot = hold => c => {
+  const [b] = bridge(hold)(c), n = b.f.z, off = 126 * clamp((c.s.hip.z - 150) / 160, 0, 1);
+  return [{ ...b, f: V(0, n * (off + c.s.kn.y - b.p.y) / (c.s.kn.z - b.p.z), n) }];
+};
 const sled = c => [{ p: c.s.mid, f: V(0, 1, -1).setLength(c.kg * G * Math.SQRT1_2 / 2) }];
 // Beinstrecker und -beuger: Polster drückt quer zum Unterschenkel
 const roller = dir => c => [{ p: c.s.an, f: X.clone().cross(c.s.an.clone().sub(c.s.kn)).normalize().multiplyScalar(dir * c.kg * G / 2) }];
@@ -116,7 +122,7 @@ const hinge = hold => [hip(L.over(hold, 0.5), true, 'hamsHip'), back(L.overBack(
 const lunge = (hold, rear) => [knee(legLoad('knee', split(hold, rear))), hip(legLoad('hip', split(hold, rear)))];
 const press = (f, m) => [shoulder(m, f), elbow('triceps', f)];
 const pull = f => [shoulder('lats', f), elbow('biceps', f)];
-const thrust = hold => [hip(legLoad('hip', bridge(hold)))];
+const thrust = foot => [hip(legLoad('hip', foot))];
 const raise = [{ j: 'hip', m: 'hipFlexors', f: c => weigh([...limb.thigh(c.s), ...limb.shank(c.s)], c.body), s: -1 }];
 const calf = hold => [{ j: 'ankle', m: 'calves', f: toes(hold), s: 1 }];
 const plank = (hand, foot) => [{ j: 'back', m: 'abs', s: 1, f: c => { const f = whole(c); return [push(hand(c), share(f, hand(c), foot(c))), ...weigh(chest(c), c.body)]; } }];
@@ -170,9 +176,9 @@ export const LEVERS = {
   deadlift: { kg: 80, what: BAR, b: B, list: [hip(L.over(barbell, 0.5), true), back(L.overBack(barbell)), knee(L.overKnee(barbell), true)] },
   single_leg_rdl: { kg: 8, what: HAND, b: B, list: [hip(c => [...weigh([...above(c), ...limb.thigh(c.o), ...limb.shank(c.o)], c.body), ...pair(c)], true, 'hamsHip'), back(L.overBack(pair))] },
   back_ext: { b: B, list: [back(L.overBack(none)), hip(L.over(none, 0.5), true)] },
-  hip_thrust: { kg: 60, what: BAR, b: B, list: thrust(barbell) },
-  glute_bridge: { b: B, list: thrust(none) },
-  yoga_bridge: { b: B, list: thrust(none) },
+  hip_thrust: { kg: 60, what: BAR, b: B, list: thrust(thrustFoot(barbell)) },
+  glute_bridge: { b: B, list: thrust(bridge(none)) },
+  yoga_bridge: { b: B, list: thrust(bridge(none)) },
   leg_ext: { kg: 30, what: 'am Gerät', list: [knee(roller(1))] },
   leg_curl: { kg: 30, what: 'am Gerät', list: [{ j: 'knee', m: 'hamsKnee', f: roller(-1), s: 1 }] },
   nordic_curl: { b: B, list: [{ j: 'knee', m: 'hamsKnee', f: L.overKnee(none), s: 1, up: true }] },
@@ -280,8 +286,10 @@ export function resistance(entry, i, J, sols, set) {
 
 // So lässt sich der Widerstand verschieben oder erleichtern. Mit Studien verglichen (24.12.2026):
 // Scottbank PMC7460162, Seitheben Kabel/Hantel PMC12277279, Beinstrecker Folland & Morris 2008, Beinbeuger PMC6816295, Bankdrücken PMC7862765 und PubMed 2779404,
-// Kniebeuge PMC8217455 und Bänder PMC7675618, Ausfallschritt PMC10667687, Beinpresse PMC7369968, Hip Thrust PubMed 33780488 und 30335717, Bänder an der Schulter PMC6262970.
-// Übrige Tipps folgen aus den Hebeln und sind nicht einzeln belegt.
+// Kniebeuge PMC8217455 und Bänder PMC7675618, Ausfallschritt PMC10667687, Beinpresse PMC7369968, Hip Thrust PLOS One 0249307 und PubMed 30335717, Bänder an der Schulter PMC6262970,
+// Beckenheben PMC5534144, rumänisches Kreuzheben PMC8057707, Kreuzheben von erhöhter Stange (Hoozemans 2008), Bulgarian Split Squat PMC12408075, Wandsitz Appl. Sci. 10/9/3019, Copenhagen PMC13538968,
+// Liegestütz erhöht Ebben 2011, Planks PMC4922527, Überkopfdrücken PMC12372072, Rudern (oben mehr Muskelarbeit) J. Funct. Morphol. Kinesiol. 11/3/315, Ab-Wheel Marchetti (Armwinkel).
+// Keine passende Messung gefunden, nur aus den Hebeln gerechnet: Klimmzug mit Band, Dips, Trizeps am Kabel, Kabelfliegende, Face Pull, reverse Fly, Latzug, Stufenhöhe, Nordic Curl mit Band, Beinheben, Tibialis Raise.
 const BAND = 'Ein Band wird schwerer, je weiter du es dehnst. Näher am Anker wird vor allem der Anfang leichter.', LUNGE = 'Ein kürzerer Schritt belastet mehr das Knie, ein längerer mehr die Hüfte.', ROW = 'Etwas weniger hoch ziehen nimmt die schwerste Stelle weg.';
 const SQUAT = 'Auf eine Box setzen nimmt den tiefen, schweren Teil weg. Bänder oder Ketten machen den Stand schwerer.', ROLL = 'Gerechnet mit runder Rolle, darum ist die Kurve gerade.', HEEL = 'Ohne Stufe fällt der schwerste Teil weg.', LEGS = 'Knie beugen verkürzt den Lastarm und macht es leichter.';
 const TIPS = {
@@ -294,9 +302,9 @@ const TIPS = {
   bb_row: ROW, db_row: ROW, cable_row: 'Die Höhe der Umlenkrolle verschiebt die schwerste Stelle.', inverted_row: 'Aufrechter hängen macht es überall leichter.', band_row: BAND, seated_band_row: BAND, surf_band_pull: BAND,
   back_squat: SQUAT, front_squat: SQUAT, goblet_squat: SQUAT, yoga_chair: 'Weniger tief sitzen macht es leichter.', wall_sit: 'Weniger tief sitzen macht es leichter.', leg_press: 'Füße höher auf der Platte belastet mehr die Hüfte und weniger das Knie.',
   bulgarian: LUNGE, reverse_lunge: LUNGE, step_up: 'Eine niedrigere Stufe macht den Weg kürzer und leichter.', rdl: 'Stange nah am Bein halten verkürzt den Lastarm. Weniger tief gehen nimmt die schwerste Stelle weg.', deadlift: 'Stange auf Blöcke legen nimmt die schwerste Stelle weg.', single_leg_rdl: 'Weniger tief gehen nimmt die schwerste Stelle weg.', back_ext: 'Hände vor der Brust statt hinter dem Kopf macht es leichter.',
-  hip_thrust: 'In Messungen wird es zum Ende hin leichter, als die Kurve zeigt. Füße weiter weg belastet mehr den hinteren Oberschenkel.', glute_bridge: 'Füße weiter weg belastet mehr den hinteren Oberschenkel.', yoga_bridge: 'Füße weiter weg belastet mehr den hinteren Oberschenkel.',
+  hip_thrust: 'Ein Band über der Hüfte macht das Ende schwerer, wo die Stange allein leichter wird. Füße weiter weg belastet mehr den hinteren Oberschenkel.', glute_bridge: 'Füße weiter weg belastet mehr den hinteren Oberschenkel.', yoga_bridge: 'Füße weiter weg belastet mehr den hinteren Oberschenkel.',
   leg_ext: `${ROLL} Der Quadrizeps ist bei etwa 60 bis 80° Beugung am stärksten. Zu beiden Enden hin hilft ein kleinerer Exzenterradius.`, leg_curl: `${ROLL} Der hintere Oberschenkel wird schwächer, je weiter das Knie gebeugt ist. Zum Ende hin hilft ein kleinerer Exzenterradius.`,
-  nordic_curl: 'Ein Band um die Brust hilft am meisten unten, wo es am schwersten ist.', copenhagen_plank: 'Das Knie statt den Fuß auflegen verkürzt den Lastarm.', calf_raise: HEEL, achilles_iso: 'Auf beiden Füßen ist es halb so schwer wie auf einem.', achilles_slow_straight: HEEL, achilles_slow_bent: HEEL, achilles_eccentric: 'Weniger tief absenken nimmt die schwerste Stelle weg.', tibialis_raise: 'Füße näher an die Wand macht es leichter.',
+  nordic_curl: 'Ein Band um die Brust hilft am meisten unten, wo es am schwersten ist.', copenhagen_plank: 'Das Knie statt den Fuß auflegen verkürzt den Lastarm und macht es rund ein Drittel leichter.', calf_raise: HEEL, achilles_iso: 'Auf beiden Füßen ist es halb so schwer wie auf einem.', achilles_slow_straight: HEEL, achilles_slow_bent: HEEL, achilles_eccentric: 'Weniger tief absenken nimmt die schwerste Stelle weg.', tibialis_raise: 'Füße näher an die Wand macht es leichter.',
   plank: 'Auf den Knien ist der Hebel kürzer und es wird leichter.', ab_wheel: 'Nur so weit rollen, wie der Rücken gerade bleibt. Eine Wand davor stoppt vor der schwersten Stelle.', side_plank: 'Auf den Knien ist der Hebel kürzer und es wird leichter.', hanging_leg_raise: LEGS, hollow_hold: LEGS, yoga_boat: LEGS, dead_bug: LEGS,
 };
 // Schwerer Bereich: Stellen rund um die Spitze mit mindestens 85 % des Höchstwerts
