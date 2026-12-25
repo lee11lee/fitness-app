@@ -1,6 +1,6 @@
 // Übungsseite: oben, was man zum Trainieren braucht (3D-Modell, Körperspannung, Ausführung, Video). Alles zum
 // Nachschlagen klappt darunter auf.
-import { get, update, exById, allExercises, isFav } from '../store.js';
+import { get, update, exById, allExercises, isFav, isExpert } from '../store.js';
 import { MUSCLES, PATTERNS, imgUrls, youtubeSearchUrl } from '../exercises.js';
 import { MOVES, GRADE, traits } from '../traits.js';
 import { motionFor } from '../motions3d-coach.js';
@@ -170,7 +170,7 @@ class ExercisePage {
       defaults && ['Pause', esc(defaults.rest) + unit('s')],
       ex.equipment && ['Gerät', esc(ex.equipment)],
     ])}
-    ${ex.stretch ? '' : `<p class="muted small">${kindText}</p>`}
+    ${ex.stretch || !isExpert() ? '' : `<p class="muted small">${kindText}</p>`}
     ${this.#alternativesHtml(ex)}
     ${ex.byCoach ? '<p class="muted small">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : ''}
 
@@ -183,7 +183,7 @@ class ExercisePage {
     ${this.#videoHtml(ex, media)}
     <div class="more">
     ${this.#musclesHtml(ex)}
-    ${this.#videoSettingsHtml(ex, media)}
+    ${isExpert() ? this.#videoSettingsHtml(ex, media) : ''}
     ${this.#sourcesHtml(ex, media)}
     </div>
     ${ex.custom ? `<div class="btn-row" style="margin-top:14px"><button data-action="edit-custom" data-id="${ex.id}">Bearbeiten</button><button class="danger" data-action="del-custom" data-id="${ex.id}">Löschen</button></div>` : ''}`;

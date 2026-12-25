@@ -1,5 +1,5 @@
 // Ganze Pläne: Startpläne, Vorschau, Teilen per Link und das 8-Wochen-Programm
-import { get, update, exById } from '../store.js';
+import { get, update, exById, isExpert } from '../store.js';
 import * as weeks from '../weeks.js';
 import { DAYS } from '../dates.js';
 import { PLANS, planDays, planFor } from '../plans.js';
@@ -50,7 +50,7 @@ function openPreview(offer) {
   const hasItems = Object.values(weeks.weekDays()).some(day => day.items.length);
   const trainingDays = DAYS.filter(d => days[d.key].items.length);
   modal.open(name, `<p>${esc(about)}</p>
-    ${goal ? `${goalButtons('plan-goal', goal, firstTrainingDay(days))}<p class="muted small">${GOALS[goal].text}</p>` : ''}
+    ${goal && isExpert() ? `${goalButtons('plan-goal', goal, firstTrainingDay(days))}<p class="muted small">${GOALS[goal].text}</p>` : ''}
     ${link ? '' : `<p class="small">Läuft als Programm über mindestens 8 Wochen.${goal && !plan.body ? ' In den ersten zwei Wochen haben die ersten zwei Übungen einen Satz weniger als hier.' : ''}</p>`}
     ${custom.length ? `<p class="small">Dabei ${custom.length === 1 ? 'ist eine eigene Übung' : `sind ${custom.length} eigene Übungen`}: ${custom.map(ex => esc(ex.name)).join(', ')}. Die Anleitung hat der Absender geschrieben.</p>` : ''}
     ${missing ? `<p class="small">${missing} Übungen kennt diese App-Version nicht, sie fehlen hier.</p>` : ''}

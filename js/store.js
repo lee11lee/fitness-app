@@ -38,6 +38,7 @@ const defaultState = () => ({
     bgTimer: true,
     wakeLock: true,
     welcomed: false,
+    expert: false, // Expertenmodus: zeigt auch Fachwerte wie Trainingsziele und Hebel
   },
   chat: [], // Verlauf mit Claude
   gchat: [], // Verlauf mit Gemini
@@ -80,7 +81,7 @@ function merge(raw) {
     ...saved,
     days: isOldSample(saved.days) ? defaults.days : { ...defaults.days, ...saved.days },
     profile: { ...defaults.profile, ...saved.profile },
-    settings: { ...defaults.settings, welcomed: true, ...saved.settings }, // wer schon Daten hat, braucht keine Begrüßung
+    settings: { ...defaults.settings, welcomed: true, expert: true, ...saved.settings }, // wer schon Daten hat, braucht keine Begrüßung und behält alle Anzeigen
   });
 }
 
@@ -132,6 +133,8 @@ export function update(change) {
   change(state);
   save();
 }
+// Ist der Expertenmodus an? Der Modus ändert nur, was zu sehen ist, nie den Plan oder den Ablauf
+export const isExpert = () => state.settings.expert;
 // Löscht alles
 export function reset() {
   state = defaultState();

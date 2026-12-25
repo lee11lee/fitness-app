@@ -56,7 +56,7 @@ export function openWelcome() {
       <li><b>Training</b>: Die App führt dich Satz für Satz, zählt die Pause und merkt sich deine Gewichte.</li>
       <li><b>Balance und Coach</b>: Du siehst, welche Muskeln zu kurz kommen. Der Coach antwortet auf Fragen, dafür brauchst du einen kostenlosen Schlüssel von Google.</li></ol>
     ${installHtml()}
-    <h3>Gut zu wissen</h3><p>Alles bleibt auf diesem Gerät, es gibt kein Konto. Mach ab und zu eine Sicherung in den Einstellungen. Die App ersetzt weder Arzt noch Trainer: Bei Schmerzen hör auf und lass es abklären.</p>
+    <h3>Gut zu wissen</h3><p>Alles bleibt auf diesem Gerät, es gibt kein Konto. Mach ab und zu eine Sicherung in den Einstellungen. Dort schaltest du auch den Expertenmodus ein, mit Trainingszielen und mehr Details. Die App ersetzt weder Arzt noch Trainer: Bei Schmerzen hör auf und lass es abklären.</p>
     ${nextHtml()}`);
 }
 const NEXT_STEPS = {

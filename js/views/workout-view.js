@@ -1,5 +1,5 @@
 // Reiter „Training“: Tag auswählen, Aufwärmseite, laufendes Training und Abschluss
-import { get, exById } from '../store.js';
+import { get, exById, isExpert } from '../store.js';
 import { hasPlan } from '../weeks.js';
 import { DAYS, todayKey } from '../dates.js';
 import { setsToday, lastTime } from '../log.js';
@@ -241,9 +241,9 @@ class WorkoutView extends View {
     ${siriButton()}`;
   }
 
-  // Eine Zeile zum Ziel des Tages. Prozente nur bei Grundübungen, für Isolation gilt nur die Reserve
+  // Eine Zeile zum Ziel des Tages, nur im Expertenmodus. Prozente nur bei Grundübungen, für Isolation gilt nur die Reserve
   #goalHint(goal, ex) {
-    if (!goal || ex.stretch) return '';
+    if (!isExpert() || !goal || ex.stretch) return '';
     const { move, multi, heavy } = traits(ex);
     if (move === 'core') return '';
     const { name, load, reserve } = GOALS[goal];
