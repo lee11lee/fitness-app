@@ -1,5 +1,5 @@
 // Einstellungen: Ton, 3D-Modell, Coach, Sicherung, Version und alles unter „Erweitert“
-import { get, update, reset, allExercises } from '../store.js';
+import { get, update, reset, allExercises, isExpert } from '../store.js';
 import { today } from '../dates.js';
 import { makeBackup, markBackup, parseBackup, restoreBackup } from '../backup.js';
 import { GEMINI_VOICES, SPEECH_RATES, applyAudioSession, lastTtsError, speak, unlock } from '../audio.js';
@@ -45,6 +45,7 @@ export function openSettings(sectionId) {
   const { settings } = get();
   modal.open('Einstellungen', `
     ${hint('Änderungen gelten sofort.')}
+    ${modeHtml()}
     ${soundHtml(settings)}
     ${siriHtml(settings)}
     ${modelHtml(settings)}
@@ -58,6 +59,7 @@ export function openSettings(sectionId) {
     <button data-action="force-reload">Neu laden</button></div>
     <div id="offline-box">${offlineHtml()}</div>
     ${advancedHtml(settings)}`);
+  showMode();
   if (sectionId) byId(sectionId)?.scrollIntoView();
   showRemoteVersion();
   for (const id of FIELDS) byId(id).addEventListener('change', () => {
@@ -93,6 +95,32 @@ function saveSettings() {
 }
 
 // ---------------------------------------------------------------- Abschnitte
+// Umschalter „Normal | Experte“
+function modeHtml() {
+  const button = (mode, label) => `<button data-action="mode" data-mode="${mode}">${label}</button>`;
+  return `<h3>Ansicht</h3>
+    <div class="media-switch" id="mode-switch" role="group" aria-label="Ansicht">${button('normal', 'Normal')}${button('expert', 'Experte')}</div>
+    <p class="muted small" id="mode-hint"></p>`;
+}
+const MODE_HINT = {
+  normal: 'Zeigt, was du zum Trainieren brauchst. Alles, was du eingestellt hast, gilt weiter.',
+  expert: 'Zeigt dazu Trainingsziele, Aufwärmsätze, Supersätze, Hebel, Muskeln im Detail und alle Tabellen in Balance.',
+};
+// Zeigt am Umschalter, welcher Modus gilt
+function showMode() {
+  const mode = isExpert() ? 'expert' : 'normal';
+  for (const button of byId('mode-switch').children) {
+    button.classList.toggle('on', button.dataset.mode === mode);
+    button.setAttribute('aria-pressed', button.dataset.mode === mode);
+  }
+  byId('mode-hint').textContent = MODE_HINT[mode];
+}
+// Wechselt den Modus, die Seite dahinter zeigt es sofort
+function chooseMode(mode) {
+  update(({ settings }) => { settings.expert = mode === 'expert'; });
+  showMode();
+  router.renderInPlace();
+}
 // Abschnitt „Ansagen und Ton“
 function soundHtml(settings) {
   const rates = SPEECH_RATES.map(rate => [rate, rate === 1 ? 'Normal' : `${fmt(rate)}× so schnell`]);
@@ -113,7 +141,7 @@ const siriHtml = settings => (IOS ? `<h3>Satz per Siri abschließen</h3>
 // Abschnitt zum 3D-Modell
 const modelHtml = settings => `<h3>3D-Modell</h3>
     ${toggle('s-levers', settings.levers, 'Hebel und Widerstandskurve anzeigen')}
-    ${hint('Bei Übungen mit klarem Hebel zeigt das 3D-Modell Lastarm, Kraftarm und die Widerstandskurve: wo die Übung schwer ist und wo leicht. Unter dem Modell kannst du das jederzeit aus- und einblenden. Bei Dehnungen, Sprüngen und Übungen mit Schwung gibt es keine Hebel.')}
+    ${hint('Nur im Expertenmodus zu sehen. Bei Übungen mit klarem Hebel zeigt das 3D-Modell Lastarm, Kraftarm und die Widerstandskurve: wo die Übung schwer ist und wo leicht. Unter dem Modell kannst du das jederzeit aus- und einblenden. Bei Dehnungen, Sprüngen und Übungen mit Schwung gibt es keine Hebel.')}
     ${toggle('s-levernums', settings.leverNums, 'Dazu Längen und Nm anzeigen')}
     ${hint('Nur Richtwerte: Sie hängen von Körperbau und Gewicht ab und sind bei jedem anders.')}`;
 // Abschnitt zum Coach und seinem Schlüssel
@@ -395,6 +423,7 @@ function resetApp() {
 
 actions.register({
   settings: data => openSettings(data.sec),
+  mode: data => chooseMode(data.mode),
   'test-voice': testVoice,
   'test-gemini': testGemini,
   'check-quota': (data, button) => showQuota(button),

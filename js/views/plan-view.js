@@ -1,6 +1,6 @@
 // Reiter „Plan“: die Woche mit allen Tagen. Trainieren geht nur in der laufenden Woche, spätere lassen sich planen,
 // frühere und Vorschauen des Programms nur ansehen.
-import { get, update, exById } from '../store.js';
+import { get, update, exById, isExpert } from '../store.js';
 import * as weeks from '../weeks.js';
 import { DAYS, DAY_MS, todayDay, today, isPast } from '../dates.js';
 import { dayProgress, partner } from '../today.js';
@@ -110,7 +110,7 @@ class PlanView extends View {
     if (!weeks.week() && isOver) {
       return introBox(
         `${program.weeks} Wochen geschafft`,
-        `${name} läuft weiter, bis du etwas anderes wählst. Ein neues Ziel stellst du oben am Trainingstag ein.`,
+        `${name} läuft weiter, bis du etwas anderes wählst.${isExpert() ? ' Ein neues Ziel stellst du oben am Trainingstag ein.' : ''}`,
         '<button data-action="plans">Anderer Plan</button><button class="primary" data-action="prog-again">Nochmal 8 Wochen</button>',
       );
     }
@@ -200,9 +200,11 @@ class PlanView extends View {
   }
 
   // ------------------------------------------------------------ Inhalt eines Tages
-  // Trainingsziel und geschätzte Dauer, dazu Vorschläge nach einem Wechsel des Ziels
+  // Geschätzte Dauer, im Expertenmodus dazu Trainingsziel und Vorschläge nach einem Wechsel des Ziels
   #goalHtml(key, day) {
     if (!day.items.length || !canGoal(day)) return '';
+    const minutes = `ca. ${dayMinutes(day)} Min`;
+    if (!isExpert()) return `<div class="goal-box"><div class="goal-line">${minutes}</div></div>`;
     const hints = day.askW ? weightHints(day) : [];
     const swaps = day.goal === 'pow' ? explosiveSwaps(day) : [];
     const hintRow = ({ ex, from, to }) => `<div class="row small"><span class="grow">${esc(ex.name)}</span><span>${fmt(from)} → <b class="up">${fmt(to)} kg</b></span></div>`;
@@ -211,7 +213,7 @@ class PlanView extends View {
       return `<div class="small">${esc(exById(exId).name)} → ${esc(exById(swap.to).name)}</div>`;
     };
     return `<div class="goal-box">${goalButtons('goal', day.goal, day, `data-day="${key}"`)}
-    <div class="goal-line"><span class="grow">ca. ${dayMinutes(day)} Min${day.goal ? '' : ' · eigene Werte'}</span>
+    <div class="goal-line"><span class="grow">${minutes}${day.goal ? '' : ' · eigene Werte'}</span>
       <button data-action="goal-info" data-day="${key}" aria-label="Was bedeuten die Ziele?">i</button></div>
     ${hints.length ? `<div class="goal-ask"><b>Gewichte zum Ziel</b>${hints.map(hintRow).join('')}
       <p class="note">Vorsichtig geschätzt aus deinem Verlauf oder dem Plangewicht. Fühlt es sich zu schwer an, nimm weniger.</p>

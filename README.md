@@ -15,6 +15,7 @@ Persönlicher Wochenplan als Web-App (PWA), läuft komplett im Browser und koste
 - **Coach-Chat** mit Google Gemini (Standard, kostenloser Schlüssel von aistudio.google.com) oder Anthropic Claude (Opus 5.5, eigener API-Schlüssel): bewertet den Plan mit Profil, Balance-Check und Trainingsverlauf und kann einen neuen Plan vorschlagen, den man mit einem Tipp übernimmt. Schlüssel werden nur im Browser gespeichert.
 
 - **Muskelwissen**: Ursprung, Ansatz und Funktion (`js/anatomy.js`) sowie Bewegungstabelle und Regeln zum Ableiten von Übungen (`js/anatomy-coach.js`), abgeglichen mit DocCheck Flexikon und Kenhub. Beides bekommt der Coach mit jeder Anfrage.
+- **Normal- und Expertenmodus**: umschaltbar in den Einstellungen (`isExpert()` in `js/store.js`). „Normal“ blendet Fachwerte aus (Trainingsziele, Aufwärmsätze und Supersätze einstellen, Hebel, Muskeldetails, Tabellen in Balance). Der Modus ändert nur die Anzeige, nie Plan oder Ablauf.
 
 ## iPhone und Audio im Hintergrund
 - In Safari öffnen → Teilen → „Zum Home-Bildschirm".

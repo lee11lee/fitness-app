@@ -1,5 +1,5 @@
 // Eine Übung im Plan: eintragen, bearbeiten, tauschen und wieder herausnehmen
-import { update, get, exById, newItem, isFav } from '../store.js';
+import { update, get, exById, newItem, isFav, isExpert } from '../store.js';
 import { weekDays, weekStart, fold, keepPreview } from '../weeks.js';
 import { dayName } from '../dates.js';
 import { lastLog } from '../log.js';
@@ -51,8 +51,7 @@ function openItemEditor(dayKey, itemUid) {
     </div>
     ${raise ? `<div class="last-time"><span class="grow">Letztes Mal alles geschafft. Nächster Schritt: <b class="up">${esc(raiseTxt(raise))}</b></span><button data-action="up-form" data-w="${raise.weight || ''}" data-r="${esc(raise.reps || '')}">Eintragen</button></div>` : ''}
     ${last ? `<p class="muted small">Zuletzt: ${esc(last.reps)} ${esc(last.unit || repsUnit(it.reps))} mit ${weightTxt(last.weight)} am ${dateDe(last.date)}</p>` : ''}
-    <label class="f"><span>Aufwärmsätze davor (zählen nicht mit)</span><select id="f-warm">${warmSetOptions(it)}</select></label>
-    ${supersetToggle(items, index)}
+    ${isExpert() ? expertFields(items, index) : ''}
     <label class="f"><span>Notiz</span><input id="f-note" value="${esc(it.note)}" placeholder="z. B. Tempo 3-1-1, Sitzhöhe 4"></label>
     <button class="primary big" style="margin-top:12px" data-action="save-item" data-day="${dayKey}" data-uid="${itemUid}">Speichern</button>
     <div class="btn-row">
@@ -60,6 +59,9 @@ function openItemEditor(dayKey, itemUid) {
       <button class="danger" data-action="del-item" data-day="${dayKey}" data-uid="${itemUid}">Entfernen</button>
     </div>`);
 }
+// Felder, die es nur im Expertenmodus gibt: Aufwärmsätze und Supersatz
+const expertFields = (items, index) => `<label class="f"><span>Aufwärmsätze davor (zählen nicht mit)</span><select id="f-warm">${warmSetOptions(items[index])}</select></label>
+    ${supersetToggle(items, index)}`;
 // „keine“, „1 · 20 kg“, „2 · 20 kg, 35 kg“ …
 function warmSetOptions(it) {
   const setText = ({ weight, reps }) => {
@@ -90,7 +92,7 @@ function saveItem({ day, uid: itemUid }) {
       weight: decimal(valueOf('f-weight')),
       rest: clampInt(valueOf('f-rest'), 0, 3600, 0),
       note: valueOf('f-note'),
-      warm: Number(valueOf('f-warm')),
+      warm: byId('f-warm') ? Number(valueOf('f-warm')) : it.warm, // im Normalmodus bleibt der alte Wert
     });
     const superset = byId('f-ss');
     const wasPaired = partner(items, items.indexOf(it)) >= 0;

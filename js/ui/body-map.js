@@ -1,7 +1,7 @@
 // Körperkarte und Anatomie-Abschnitt auf der Übungsseite.
 // Vorderseite immer, Rückseite nur wenn nötig. Mit beiden Seiten dreht sich die Figur alle paar Sekunden weich um
 // (Überblendung mit leichter Drehung). Antippen der Figur oder des Schalters wechselt von Hand und stoppt das Drehen.
-import { exById } from '../store.js';
+import { exById, isExpert } from '../store.js';
 import { MUSCLES } from '../exercises.js';
 import { ANATOMY, bodyMapFor, groupForPath } from '../anatomy.js';
 import { deepFor, sourcesFor } from '../anatomy-coach.js';
@@ -42,7 +42,7 @@ function partHtml(part) {
       </div>`;
 }
 
-// Ganzer Abschnitt „Muskeln“ einer Übung
+// Ganzer Abschnitt „Muskeln“ einer Übung. Ursprung, Ansatz und Funktion nur im Expertenmodus
 export function anatomyHtml(ex) {
   const main = (ex.primary || []).filter(muscle => MUSCLES[muscle]);
   const helping = (ex.secondary || []).filter(muscle => MUSCLES[muscle] && !main.includes(muscle));
@@ -63,12 +63,12 @@ export function anatomyHtml(ex) {
       <div class="anat-side">
         ${chips('Hauptmuskeln', 'label', main, 'p')}
         ${chips('Hilfsmuskeln', 'label dim', helping, '')}
-        <p class="muted small">Antippen zeigt Ursprung, Ansatz und Funktion.</p>
+        <p class="muted small">Antippen ${isExpert() ? 'zeigt Ursprung, Ansatz und Funktion' : 'hebt den Muskel hervor'}.</p>
       </div>
     </div>
     ${why}
-    <h3>Muskeln im Detail</h3>
-    <div class="anat-list">${[...main, ...helping].filter(muscle => ANATOMY[muscle]).map(muscleDetails).join('')}${deepFor(ex.id).map(deepDetails).join('')}</div>`;
+    ${isExpert() ? `<h3>Muskeln im Detail</h3>
+    <div class="anat-list">${[...main, ...helping].filter(muscle => ANATOMY[muscle]).map(muscleDetails).join('')}${deepFor(ex.id).map(deepDetails).join('')}</div>` : ''}`;
 }
 
 // ---------------------------------------------------------------- Drehen

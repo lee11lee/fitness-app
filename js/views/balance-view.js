@@ -1,5 +1,5 @@
 // Reiter „Balance“: Wie ausgewogen ist der Plan der angesehenen Woche? Dazu der Rückblick auf das, was trainiert wurde.
-import { exById } from '../store.js';
+import { exById, isExpert } from '../store.js';
 import { shownDays } from '../weeks.js';
 import { today } from '../dates.js';
 import { PATTERNS } from '../exercises.js';
@@ -60,18 +60,18 @@ class BalanceView extends View {
   }
 
   // ------------------------------------------------------------ Balance des Plans
-  // result: Ergebnis von analyze()
+  // result: Ergebnis von analyze(). Die Tabellen gibt es nur im Expertenmodus
   #planHtml(result) {
     const { gaps, warnings, sportHelp, suggestions } = result;
+    const expert = isExpert();
     return `
     ${this.#scoreHtml(result)}
-    ${this.#basicsHtml(result)}
+    ${expert ? this.#basicsHtml(result) : ''}
     ${gaps.map(this.#gapHtml).join('')}
     ${warnings.map(text => warning(esc(text))).join('')}
     ${sportHelp.map(this.#sportHelpHtml).join('')}
     ${suggestions.length ? section('Das fehlt für einen guten Ausgleich', suggestions.map(this.#suggestionHtml).join('')) : '<div class="card warn plain">Alle wichtigen Bewegungsmuster und Muskelgruppen sind abgedeckt.</div>'}
-    ${this.#patternsHtml(result)}
-    ${this.#musclesHtml(result)}
+    ${expert ? this.#patternsHtml(result) + this.#musclesHtml(result) : ''}
     <button class="big primary" data-action="ask-coach">Plan mit dem Coach besprechen</button>${weekBar()}`;
   }
   // Punktzahl und Kennzahlen
@@ -81,8 +81,7 @@ class BalanceView extends View {
       <div class="facts">
         ${fact('Tage', trainingDays)}
         ${fact('Sätze / Woche', totalSets)}
-        ${fact('Drücken', push)}
-        ${fact('Ziehen', pull)}
+        ${isExpert() ? fact('Drücken', push) + fact('Ziehen', pull) : ''}
       </div>
     </div>`;
   }

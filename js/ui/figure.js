@@ -1,6 +1,6 @@
 // Das 3D-Modell einer Übung. Der Code dafür (muscle3d.js mit three.js) wird erst geladen, wenn eine Figur zu sehen ist.
 // Bis dahin steht das Vorschaubild da.
-import { get, update } from '../store.js';
+import { get, update, isExpert } from '../store.js';
 import { motionFor } from '../motions3d-coach.js';
 import '../motions3d-flow.js'; // meldet die Übergänge bei fließenden Bewegungen an
 import { workout } from '../training/workout.js';
@@ -14,10 +14,10 @@ const poster = ex => `<img class="m3d-poster" src="${thumb(ex)}" alt="">`;
 const loadViewer = () => import('../muscle3d.js');
 
 // ---------------------------------------------------------------- Übungsseite
-// Last- und Kraftarm (Option): Gewicht aus dem Plan dieser Woche, sonst der Richtwert der Übung. null = nicht anzeigen
+// Last- und Kraftarm (Option, nur im Expertenmodus): Gewicht aus dem Plan dieser Woche, sonst der Richtwert der Übung. null = nicht anzeigen
 export function leverFor(ex) {
   const { settings, days, profile } = get();
-  if (!settings.levers || !motionFor(ex)?.levers) return null;
+  if (!isExpert() || !settings.levers || !motionFor(ex)?.levers) return null;
   const inPlan = Object.values(days).flatMap(day => day.items).find(it => it.exId === ex.id && it.weight > 0);
   return {
     kg: Number(inPlan?.weight || ex.defaults?.weight) || 0,
