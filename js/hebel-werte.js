@@ -3,10 +3,14 @@
 // Ablauf je Gelenk: äußere Kräfte auf eine Seite des Gelenks sammeln, zu einer Kraft zusammenfassen, deren Abstand vom Gelenk ist der Lastarm.
 import * as T from './vendor/three.min.js';
 
+// Vektoren: V aus drei Zahlen, VA aus einer Liste
 const V = (x, y, z) => new T.Vector3(x, y, z), VA = a => V(a[0], a[1], a[2]);
 const G = 9.81, X = V(1, 0, 0), Y = V(0, 1, 0), DOWN = V(0, 0, -1);
+// Begrenzt x auf den Bereich a bis b
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+// Winkel zwischen zwei Richtungen in Grad
 const deg = (a, b) => a.angleTo(b) * 180 / Math.PI;
+// Punkt zwischen a und b, t = 0 bei a und 1 bei b
 const mix = (a, b, t) => a.clone().lerp(b, t);
 
 // Muskeln. k: Kraftarm in mm je Gelenkwinkel [Grad, Wert], ohne k zählt die gerade Linie im Modell.
@@ -63,13 +67,18 @@ function posture(J, sol) {
 }
 // Gewicht der Körperteile (Anteile nach Dempster/Winter): [Punkt, Anteil]
 const limb = { arm: s => [[mix(s.gh, s.el, 0.44), 0.028], [mix(s.el, s.wr, 0.6), 0.022]], thigh: s => [[mix(s.hip, s.kn, 0.433), 0.1]], shank: s => [[mix(s.kn, s.an, 0.433), 0.0465], [s.mid, 0.0145]] };
+// Alles über den Hüften: Kopf, Rumpf und Arme
 const above = c => [[c.head, 0.081], [mix(c.hipMid, c.neck, 0.45), 0.497], ...limb.arm(c.L), ...limb.arm(c.R)];
 const chest = c => [[c.head, 0.081], [mix(c.back, c.neck, 0.55), 0.33], ...limb.arm(c.L), ...limb.arm(c.R)]; // über der Lendenwirbelsäule
+// Beide Beine
 const legs = c => [...limb.thigh(c.L), ...limb.thigh(c.R), ...limb.shank(c.L), ...limb.shank(c.R)];
+// Gewichtskräfte einer Liste [Punkt, Anteil]. body: Körpergewicht in kg, half: zählender Anteil (0,5 = auf ein Bein)
 const weigh = (list, body, half = 1) => list.map(([p, f]) => ({ p, f: DOWN.clone().multiplyScalar(f * body * G * half) }));
+// Gewicht von kg am Punkt p
 const drop = (p, kg) => ({ p, f: DOWN.clone().multiplyScalar(kg * G) });
 // main: Diese Stützkraft zeigt die Linie im Bild, das Körpergewicht dahinter ist im Drehmoment schon verrechnet
 const push = (p, n) => ({ p, f: V(0, 0, n), main: true });
+// Summe der senkrechten Kräfte und ihr Schwerpunkt auf der Achse ax
 const total = f => f.reduce((a, x) => a - x.f.z, 0), centre = (f, ax) => f.reduce((a, x) => a - x.f.z * x.p[ax], 0) / total(f);
 // Stützkraft am Punkt a, wenn der Körper zwischen a und b aufliegt (Hebelgesetz)
 const share = (all, a, b, ax = 'y') => total(all) * clamp((centre(all, ax) - b[ax]) / (a[ax] - b[ax]), 0, 1);
@@ -88,13 +97,17 @@ const L = {
   rope: at => c => [{ p: c.s.hand, f: VA(at).sub(c.s.hand).setLength(c.kg * G / 2) }], // Seil: Hände gehen auseinander
   band: at => c => [{ p: c.s.hand, f: c.band(c.s.hand, at ? VA(at) : c.o.hand) }],
 };
+// Zusatzlast: keine, Langhantel oder zwei Hanteln
 const none = () => [], barbell = c => [drop(c.bar, c.kg)], pair = c => [drop(c.L.hand, c.kg), drop(c.R.hand, c.kg)];
+// Ganzer Körper samt Zusatzlast
 const whole = (c, hold = none) => [...weigh([...above(c), ...legs(c)], c.body), ...hold(c)];
 // Hände (oder Unterarme) und Füße tragen: Kraft an einer Hand
 const prone = (hand, foot) => c => { const h = hand(c.s), f = whole(c, c.kg ? k => [drop(mix(k.back, k.neck, 0.7), c.kg)] : none); return [push(h, share(f, h, foot(c.s)) / 2)]; };
 // Beine: Kraft unter einem Fuß, abzüglich des Beingewichts bis zum Gelenk
 const legLoad = (joint, foot) => c => [...foot(c), ...weigh([...limb.shank(c.s), ...(joint === 'hip' ? limb.thigh(c.s) : [])], c.body)];
+// Schrittstellung: Kraft unter dem betrachteten Fuß. rear: Stützpunkt hinten, sonst der Ballen des anderen Fußes
 const split = (hold, rear) => c => { const f = whole(c, hold), b = rear ? rear(c) : c.o.ball, d = Math.abs(c.s.mid.x - b.x) > Math.abs(c.s.mid.y - b.y) ? 'x' : 'y'; return [push(c.s.mid, share(f, c.s.mid, b, d))]; };
+// Brücke: Kraft unter einem Fuß, das Gewicht teilen sich Füße und Schultern
 const bridge = hold => c => { const f = whole(c, hold), b = mix(c.L.gh, c.R.gh, 0.5); return [push(c.s.mid, share(f, c.s.mid, b) / 2)]; };
 // Hip Thrust: Die Füße schieben auch von der Bank weg, darum geht die Bodenkraft hinter dem Knie vorbei und entlastet oben die Hüfte.
 // Abstand zum Knie aus den Messwerten in PLOS One 0249307: Kniemoment höchstens 1,34 Nm/kg bei rund 10,6 N/kg je Fuß, also 126 mm, voll ab der Mitte des Hebens
@@ -102,6 +115,7 @@ const thrustFoot = hold => c => {
   const [b] = bridge(hold)(c), n = b.f.z, off = 126 * clamp((c.s.hip.z - 150) / 160, 0, 1);
   return [{ ...b, f: V(0, n * (off + c.s.kn.y - b.p.y) / (c.s.kn.z - b.p.z), n) }];
 };
+// Beinpresse: Der Schlitten auf der 45°-Schiene drückt auf den Fuß, je Bein die Hälfte
 const sled = c => [{ p: c.s.mid, f: V(0, 1, -1).setLength(c.kg * G * Math.SQRT1_2 / 2) }];
 // Beinstrecker und -beuger: Polster drückt quer zum Unterschenkel
 const roller = dir => c => [{ p: c.s.an, f: X.clone().cross(c.s.an.clone().sub(c.s.kn)).normalize().multiplyScalar(dir * c.kg * G / 2) }];
@@ -113,18 +127,30 @@ const toes = hold => c => { const f = whole(c, hold); return [push(c.s.ball, tot
 // ---- Übungen (Schlüssel: levers in motions3d-flow.js). j: Gelenk, m: Muskel, f: Lasten
 // s: Drehsinn des Muskels um die Achse ax (Standard: x). up: Die Lasten liegen auf der Rumpfseite des Gelenks. ax: 'hinge' = Ellbogenachse, 'load' = mittlere Achse des Lastmoments über die Bewegung
 const elbow = (m, f) => ({ j: 'elbow', m, f, ax: 'hinge', s: m === 'biceps' ? 1 : -1 });
+// Schulter mit Muskel m unter den Lasten f
 const shoulder = (m, f) => ({ j: 'shoulder', m, f, ax: 'load', s: -1 });
+// Knie, bewegt vom Quadrizeps
 const knee = (f, up) => ({ j: 'knee', m: 'quads', f, s: -1, up });
+// Hüfte, ohne Angabe bewegt vom großen Gesäßmuskel
 const hip = (f, up, m = 'glutes') => ({ j: 'hip', m, f, s: 1, up });
+// Unterer Rücken, gehalten von den Rückenstreckern
 const back = f => ({ j: 'back', m: 'spine', f, s: -1 });
+// Kniebeuge: Knie und Hüfte
 const squat = hold => [knee(L.overKnee(hold), true), hip(L.over(hold, 0.5), true)];
+// Hüftbeuge: Hüfte und unterer Rücken
 const hinge = hold => [hip(L.over(hold, 0.5), true, 'hamsHip'), back(L.overBack(hold))];
+// Ausfallschritt: Knie und Hüfte des betrachteten Beins
 const lunge = (hold, rear) => [knee(legLoad('knee', split(hold, rear))), hip(legLoad('hip', split(hold, rear)))];
+// Drücken: Schulter und Trizeps
 const press = (f, m) => [shoulder(m, f), elbow('triceps', f)];
+// Ziehen: Latissimus und Bizeps
 const pull = f => [shoulder('lats', f), elbow('biceps', f)];
+// Hüftstrecken: nur die Hüfte, foot liefert die Kraft unter dem Fuß
 const thrust = foot => [hip(legLoad('hip', foot))];
 const raise = [{ j: 'hip', m: 'hipFlexors', f: c => weigh([...limb.thigh(c.s), ...limb.shank(c.s)], c.body), s: -1 }];
+// Wadenheben: nur das Sprunggelenk
 const calf = hold => [{ j: 'ankle', m: 'calves', f: toes(hold), s: 1 }];
+// Stütz: Die Bauchmuskeln halten den Rumpf zwischen Händen und Füßen
 const plank = (hand, foot) => [{ j: 'back', m: 'abs', s: 1, f: c => { const f = whole(c); return [push(hand(c), share(f, hand(c), foot(c))), ...weigh(chest(c), c.body)]; } }];
 const HAND = 'je Hantel', BAR = 'auf der Stange', CABLE = 'am Kabel', B = true; // B: Körpergewicht zählt mit
 const EXTRA = 'Zusatzgewicht';
@@ -217,13 +243,17 @@ export function setup(entry, J, sols, kg, body) {
   });
   return set;
 }
+// Drehmoment der Kräfte F um den Punkt O
 const moment = (F, O) => F.reduce((M, { p, f }) => M.add(p.clone().sub(O).cross(f)), V(0, 0, 0));
+// Alles, was eine Last-Funktion braucht: Haltung mit betrachteter Seite s, Gegenseite o und den Gewichten aus set
 function context(entry, J, sol, set) {
   const side = entry.side || 'L', c = posture(J, sol);
   return Object.assign(c, { side, s: c[side], o: c[side === 'L' ? 'R' : 'L'], kg: set.kg, body: set.body, band: set.band });
 }
+// Wert einer Stützpunktliste [x, Wert] an der Stelle x, dazwischen geradlinig
 const curve = (c, x) => { if (x <= c[0][0]) return c[0][1]; for (let i = 1; i < c.length; i++) if (x <= c[i][0]) { const [a, b] = [c[i - 1], c[i]]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return c[c.length - 1][1]; };
 
+// Namen von Gelenk und Muskel für die Anzeige
 export const names = d => ({ joint: JOINTS[d.j].joint, the: MUSCLES[d.m].the });
 // Gelenk i der Übung in der Haltung sol. set: aus setup()
 export function compute(entry, i, J, sol, set) {
@@ -262,6 +292,7 @@ const turn = (a, b) => { // Drehung von Lage a nach b als Vektor (Achse × Winke
   const [p, q] = [a, b].map(m => new T.Quaternion().setFromRotationMatrix(m)), r = q.multiply(p.invert()), s = r.w < 0 ? -1 : 1;
   return V(r.x, r.y, r.z).multiplyScalar(2 * s);
 };
+// Zurückgelegter Winkel des Gelenks in Grad für jede Haltung, gezählt ab der ersten
 function angles(entry, d, sols, res) {
   const side = entry.side || 'L', M = (s, b) => s.M[/^(pelvis|thorax)$/.test(b) ? b : `${b}_${side}`], [up, low] = BONES[d.j], out = [0];
   for (let q = 1; q < sols.length; q++) out.push(out[q - 1] + turn(M(sols[q - 1], low), M(sols[q], low)).sub(turn(M(sols[q - 1], up), M(sols[q], up))).dot(res ? res[q].n : X) * d.s * 180 / Math.PI);

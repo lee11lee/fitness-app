@@ -4,9 +4,14 @@ import { MUSCLES, PATTERNS, GROUPS, groupsOf } from './exercises.js';
 // ---------------------------------------------------------------- Unterkategorien
 // Je Gruppe: [Schlüssel, Name, feste IDs oder Regel]. Eine Übung darf in mehreren stehen.
 // Kraft geht nach Regeln, damit eigene Übungen von selbst richtig landen.
-const has = (e, ...m) => m.some(x => (e.primary || []).includes(x));
-const pat = (e, ...p) => p.includes(e.pattern);
-const ids = s => { const set = new Set(s.split(' ')); return e => set.has(e.id); };
+const has = (ex, ...muscles) => muscles.some(muscle => (ex.primary || []).includes(muscle)); // als Hauptmuskel
+// Gehört die Übung zu einem dieser Bewegungsmuster?
+const pat = (ex, ...patterns) => patterns.includes(ex.pattern);
+// Test auf feste Übungen, mit Leerzeichen getrennt
+const ids = list => {
+  const set = new Set(list.split(' '));
+  return ex => set.has(ex.id);
+};
 const SUBS = {
   strength: [
     ['squat', 'Kniebeuge & Oberschenkel', e => pat(e, 'squat') || (has(e, 'quads') && !e.pattern)],
@@ -46,21 +51,23 @@ const SUBS = {
 };
 const REST = 'rest'; // eigene Übungen, die in keine Unterkategorie passen
 
-export function subsOf(ex, group) {
-  const hit = (SUBS[group] || []).filter(([, , test]) => test(ex)).map(([k]) => k);
-  return hit.length ? hit : [REST];
+// Unterkategorien (Schlüssel) einer Übung in einer Gruppe
+function subsOf(ex, group) {
+  const keys = (SUBS[group] || []).filter(([, , test]) => test(ex)).map(([key]) => key);
+  return keys.length ? keys : [REST];
 }
 // Unterkategorien einer Gruppe mit ihren Übungen, leere fallen weg: [{ key, name, list }]
 export function sections(list, group) {
-  const mine = list.filter(e => groupsOf(e).includes(group)).map(e => [e, subsOf(e, group)]);
+  const members = list.filter(ex => groupsOf(ex).includes(group)).map(ex => ({ ex, subs: subsOf(ex, group) }));
   return [...(SUBS[group] || []), [REST, 'Weitere']]
-    .map(([key, name]) => ({ key, name, list: mine.filter(([, s]) => s.includes(key)).map(([e]) => e) }))
-    .filter(s => s.list.length);
+    .map(([key, name]) => ({ key, name, list: members.filter(({ subs }) => subs.includes(key)).map(({ ex }) => ex) }))
+    .filter(section => section.list.length);
 }
 
 // ---------------------------------------------------------------- Suche
 // Umlaute, ae/oe/ue, ß, Akzente und Bindestriche spielen keine Rolle.
-export const norm = s => String(s || '').toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+const norm = text => String(text || '').toLowerCase()
+  .replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/([aou])e/g, '$1').replace(/[^a-z0-9]+/g, ' ').trim();
 
 // Weitere Namen, unter denen man eine Übung sucht.
@@ -76,7 +83,9 @@ const ALSO = {
   surf_squat_jump: 'sprungkniebeuge jump squat', surf_hollow: 'hohlkörper schiffchen', surf_band_er: 'rotatorenmanschette external rotation', surf_ytw: 'ytw',
 };
 const NO_GEAR = /^(korpergewicht|matte|flacher boden|wand|treppenstufe)|oder korpergewicht/;
+// Geräteangabe, vereinheitlicht für die Suche
 const gear = e => norm(e.equipment);
+// Übung mit Widerstandsband?
 const bandy = e => /band/.test(gear(e));
 // Wörter mit fester Bedeutung: [Wörter, Test].
 const CONCEPTS = [
@@ -121,96 +130,153 @@ const CONCEPTS = [
   ['fortgeschritten|fortgeschrittene|schwer|profi', e => e.level === 'Fortgeschritten'],
 ].flatMap(([words, test]) => words.split('|').map(w => [norm(w), test]));
 const CONCEPT = new Map(CONCEPTS);
-const PHRASES = [...CONCEPT.keys()].filter(w => w.includes(' ')).sort((a, b) => b.length - a.length);
+// Begriffe aus mehreren Wörtern, lange zuerst
+const PHRASES = [...CONCEPT.keys()].filter(word => word.includes(' ')).sort((a, b) => b.length - a.length);
+// Wörter, die nichts über die Übung sagen
 const STOP = new Set(['fur', 'mit', 'am', 'an', 'im', 'in', 'der', 'die', 'das', 'den', 'und', 'oder', 'auf', 'zum', 'zur', 'ubung', 'ubungen', 'training', 'ich', 'was', 'the', 'for', 'with', 'exercise', 'muskel', 'muskeln']);
 
-const cache = new WeakMap();
-function doc(e) {
-  const sig = [e.name, e.en, e.equipment, e.level, e.pattern, e.primary, e.secondary, e.groups].join('|');
-  const old = cache.get(e);
-  if (old?.sig === sig) return old;
-  const mus = l => (l || []).map(m => MUSCLES[m]).join(' ');
-  const groups = groupsOf(e);
-  const subNames = groups.flatMap(g => { const s = subsOf(e, g); return (SUBS[g] || []).filter(([k]) => s.includes(k)).map(([, n]) => n); });
-  const d = { sig, name: norm(e.name), fields: [
-    [10, e.name], [8, `${e.en || ''} ${ALSO[e.id] || ''}`], [5, mus(e.primary)], [4, e.equipment], [3, `${groups.map(g => GROUPS[g]).join(' ')} ${subNames.join(' ')} ${PATTERNS[e.pattern]?.name || ''}`], [1.5, mus(e.secondary)],
-  ].map(([w, t]) => [w, norm(t).split(' ').filter(Boolean)]) };
-  cache.set(e, d);
-  return d;
+// ---------------------------------------------------------------- Suchtext je Übung
+const indexed = new WeakMap(); // Übung -> Suchtext, solange sich ihre Angaben nicht ändern
+
+// { name, fields: [[Gewicht, Wörter], …] }, wichtigstes Feld zuerst
+function indexOf(ex) {
+  const signature = [ex.name, ex.en, ex.equipment, ex.level, ex.pattern, ex.primary, ex.secondary, ex.groups].join('|');
+  const known = indexed.get(ex);
+  if (known?.signature === signature) return known;
+  const muscleNames = muscles => (muscles || []).map(muscle => MUSCLES[muscle]).join(' ');
+  const groups = groupsOf(ex);
+  const subNames = groups.flatMap(group => {
+    const keys = subsOf(ex, group);
+    return (SUBS[group] || []).filter(([key]) => keys.includes(key)).map(([, name]) => name);
+  });
+  const fields = [
+    [10, ex.name],
+    [8, `${ex.en || ''} ${ALSO[ex.id] || ''}`],
+    [5, muscleNames(ex.primary)],
+    [4, ex.equipment],
+    [3, `${groups.map(group => GROUPS[group]).join(' ')} ${subNames.join(' ')} ${PATTERNS[ex.pattern]?.name || ''}`],
+    [1.5, muscleNames(ex.secondary)],
+  ];
+  const entry = { signature, name: norm(ex.name), fields: fields.map(([weight, text]) => [weight, norm(text).split(' ').filter(Boolean)]) };
+  indexed.set(ex, entry);
+  return entry;
 }
 
-// Tippfehler: Abstand mit vertauschten Nachbarbuchstaben, bricht über der Grenze ab.
+// ---------------------------------------------------------------- Bewertung
+// Punkte eines Suchworts für eine Übung, 0 = passt nicht
+function wordScore(ex, word) {
+  const concept = CONCEPT.get(word);
+  let best = concept?.(ex) ? 6 : 0;
+  for (const [weight, words] of indexOf(ex).fields) {
+    if (concept && weight < 4) continue; // „Rücken“ meint die trainierten Muskeln, nicht die mithelfenden
+    for (const known of words) best = Math.max(best, weight * likeness(known, word, !!concept));
+  }
+  if (best || concept || word.length < 4) return best;
+  // halb getippter Begriff („schult“, „beweg“)
+  const isHalfTyped = [...CONCEPT].some(([name, test]) => name.startsWith(word) && test(ex));
+  return isHalfTyped ? 4 : 0;
+}
+// Wie gut ein bekanntes Wort zum gesuchten passt, 0 = gar nicht
+function likeness(known, word, isConcept) {
+  if (known === word) return 1.3;
+  if (known.startsWith(word) && !(isConcept && word.length < 3)) return 1;
+  // andere Endung, z. B. „Liegestütze“ und „Scapula-Liegestütz“
+  if (known.length >= 5 && word.startsWith(known) && word.length - known.length <= 2) return 0.9;
+  // mitten im Wort nur bei längeren und nicht bei festen Begriffen („Rücken“ steckt in „Bankdrücken“)
+  return word.length >= 4 && !isConcept && known.includes(word) ? 0.6 : 0;
+}
+
+// Tippfehler: Abstand zweier Wörter mit vertauschten Nachbarbuchstaben (Damerau-Levenshtein), bricht über max ab
 function distance(a, b, max) {
   if (Math.abs(a.length - b.length) > max) return max + 1;
-  let p2 = null, p = Array.from({ length: b.length + 1 }, (_, i) => i);
+  let beforeLast = null; // vorletzte Zeile der Tabelle
+  let last = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
-    const c = [i];
+    const row = [i];
     for (let j = 1; j <= b.length; j++) {
-      c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1]));
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], p2[j - 2] + 1);
+      const isSame = a[i - 1] === b[j - 1];
+      row[j] = Math.min(last[j] + 1, row[j - 1] + 1, last[j - 1] + (isSame ? 0 : 1));
+      const isSwapped = i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1];
+      if (isSwapped) row[j] = Math.min(row[j], beforeLast[j - 2] + 1);
     }
-    if (Math.min(...c) > max) return max + 1;
-    p2 = p; p = c;
+    if (Math.min(...row) > max) return max + 1;
+    beforeLast = last;
+    last = row;
   }
-  return p[b.length];
+  return last[b.length];
 }
 
-// Punkte eines Suchworts für eine Übung, 0 = passt nicht.
-function score(e, word) {
-  const test = CONCEPT.get(word);
-  let best = test?.(e) ? 6 : 0;
-  for (const [w, words] of doc(e).fields) {
-    if (test && w < 4) continue; // „Rücken“ meint die trainierten Muskeln, nicht die mithelfenden
-    for (const x of words) {
-      if (x === word) best = Math.max(best, w * 1.3);
-      else if (x.startsWith(word) && !(test && word.length < 3)) best = Math.max(best, w);
-      // andere Endung, z. B. „Liegestütze“ und „Scapula-Liegestütz“
-      else if (x.length >= 5 && word.startsWith(x) && word.length - x.length <= 2) best = Math.max(best, w * .9);
-      // mitten im Wort nur bei längeren und nicht bei festen Begriffen („Rücken“ steckt in „Bankdrücken“)
-      else if (word.length >= 4 && !test && x.includes(word)) best = Math.max(best, w * .6);
-    }
+// ---------------------------------------------------------------- Suchanfrage
+// Zerlegt die Eingabe: { words: müssen passen, not: nach „ohne“, isCorrected: Tippfehler berichtigt }
+function parseQuery(query, list) {
+  const words = [];
+  const not = [];
+  let isCorrected = false;
+  let rest = ` ${norm(query)} `;
+  for (const phrase of PHRASES) {
+    if (!rest.includes(` ${phrase} `)) continue;
+    words.push(phrase);
+    rest = rest.replace(` ${phrase} `, ' ');
   }
-  // halb getippter Begriff („schult“, „beweg“)
-  if (!best && word.length >= 4 && !test) for (const [k, t] of CONCEPT) if (k.startsWith(word) && t(e)) { best = 4; break; }
-  return best;
+  const tokens = rest.trim().split(' ').filter(Boolean);
+  const correct = spellChecker(list);
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token === 'ohne') {
+      if (tokens[++i]) not.push(tokens[i]);
+      continue;
+    }
+    if (STOP.has(token)) continue;
+    const better = correct(token);
+    words.push(better || token);
+    if (better) isCorrected = true;
+  }
+  return { words, not, isCorrected };
+}
+// Liefert eine Funktion, die zu einem unbekannten Wort das ähnlichste bekannte findet, sonst null
+function spellChecker(list) {
+  let vocabulary = null; // erst bauen, wenn wirklich ein Wort unbekannt ist
+  const build = () => {
+    const known = list.flatMap(ex => indexOf(ex).fields.slice(0, 4).flatMap(([, words]) => words));
+    return new Set([...CONCEPT.keys(), ...known].filter(word => word.length >= 4 && !word.includes(' ')));
+  };
+  return token => {
+    if (token.length < 4 || list.some(ex => wordScore(ex, token))) return null;
+    vocabulary ||= build();
+    const max = token.length >= 8 ? 2 : 1;
+    let best = null;
+    let smallest = max + 1;
+    for (const word of vocabulary) {
+      const steps = distance(token, word, max);
+      if (steps < smallest) {
+        smallest = steps;
+        best = word;
+      }
+    }
+    return best;
+  };
 }
 
-function parse(q, list) {
-  let rest = ` ${norm(q)} `;
-  const words = [], not = [], fixed = [];
-  for (const p of PHRASES) if (rest.includes(` ${p} `)) { words.push(p); rest = rest.replace(` ${p} `, ' '); }
-  const toks = rest.trim().split(' ').filter(Boolean);
-  let vocab = null;
-  for (let i = 0; i < toks.length; i++) {
-    if (toks[i] === 'ohne') { if (toks[i + 1]) not.push(toks[++i]); continue; }
-    if (STOP.has(toks[i])) continue;
-    let t = toks[i];
-    if (t.length >= 4 && !list.some(e => score(e, t))) {
-      vocab ||= new Set([...CONCEPT.keys(), ...list.flatMap(e => doc(e).fields.slice(0, 4).flatMap(f => f[1]))].filter(w => w.length >= 4 && !w.includes(' ')));
-      const max = t.length >= 8 ? 2 : 1;
-      let hit = null, d = max + 1;
-      for (const w of vocab) { const x = distance(t, w, max); if (x < d) { d = x; hit = w; } }
-      if (hit) { t = hit; fixed.push(hit); }
-    }
-    words.push(t);
-  }
-  return { words, not, fixed };
-}
-
-// Ergebnis: { list, note }. Alle Wörter müssen passen. Gibt es das nicht, kommen die ähnlichsten.
-export function search(list, q, isFav = () => false) {
-  const { words, not, fixed } = parse(q, list);
+// Ergebnis: { list, note, loose }. Alle Wörter müssen passen. Gibt es das nicht, kommen die ähnlichsten (loose).
+export function search(list, query, isFav = () => false) {
+  const { words, not, isCorrected } = parseQuery(query, list);
   if (!words.length && !not.length) return { list, note: '' };
-  const n = norm(q);
-  const rows = list.filter(e => !not.some(w => CONCEPT.get(w)?.(e) || gear(e).includes(w))).map((e, i) => {
-    const s = words.map(w => score(e, w));
-    const name = doc(e).name;
-    return { e, i, hits: s.filter(Boolean).length, sum: s.reduce((a, b) => a + b, 0) + (name === n ? 20 : n && name.startsWith(n) ? 8 : 0) + (isFav(e.id) ? 1.5 : 0) };
-  });
-  const order = (a, b) => b.hits - a.hits || b.sum - a.sum || a.i - b.i;
-  const all = rows.filter(r => r.hits === words.length).sort(order);
-  if (all.length) return { list: all.map(r => r.e), note: fixed.length ? 'Genau so gibt es das nicht, aber das hier klingt ähnlich:' : '' };
-  const top = Math.max(0, ...rows.map(r => r.hits));
-  const some = top ? rows.filter(r => r.hits === top).sort(order).slice(0, 12) : [];
-  return { list: some.map(r => r.e), note: some.length ? 'Alles zusammen passt auf keine Übung. Am nächsten kommen:' : '', loose: true };
+  const typed = norm(query);
+  const isExcluded = ex => not.some(word => CONCEPT.get(word)?.(ex) || gear(ex).includes(word));
+  const rows = list.filter(ex => !isExcluded(ex)).map(ex => {
+    const scores = words.map(word => wordScore(ex, word));
+    return { ex, hits: scores.filter(Boolean).length, score: scores.reduce((a, b) => a + b, 0) + nameBonus(ex, typed) + (isFav(ex.id) ? 1.5 : 0) };
+  }).sort((a, b) => b.hits - a.hits || b.score - a.score);
+
+  const full = rows.filter(row => row.hits === words.length);
+  if (full.length) return { list: full.map(row => row.ex), note: isCorrected ? 'Genau so gibt es das nicht, aber das hier klingt ähnlich:' : '' };
+  const most = rows[0]?.hits || 0;
+  const closest = most ? rows.filter(row => row.hits === most).slice(0, 12) : [];
+  return { list: closest.map(row => row.ex), note: closest.length ? 'Alles zusammen passt auf keine Übung. Am nächsten kommen:' : '', loose: true };
+}
+// Wer den Namen tippt, will genau diese Übung oben sehen
+function nameBonus(ex, typed) {
+  const { name } = indexOf(ex);
+  if (name === typed) return 20;
+  return typed && name.startsWith(typed) ? 8 : 0;
 }

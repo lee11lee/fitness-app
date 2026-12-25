@@ -18,6 +18,7 @@ const obLegs = {
   R: { t: [362, -400, 45], foot: SIDE, pole: [0, -1, 0] },
 };
 const obLow = { t: [-500, -612, 32], pole: [0, 0, 1], pro: 20, grip: X_ };
+// Offenes Buch: Brustkorb um tw Grad gedreht, obere Hand bei t
 const obPose = (tw, t, pro, pole) => ({ ...sideBody, spine: [0, -tw, SIDE_UP], neck: [0, -tw * 0.5, 0], leg: obLegs, arm: { L: { f: 't', t, pole, pro, grip: Z_ }, R: obLow } });
 C.open_book = {
   view: 215, el: 28, props: [PILLOW],
@@ -30,10 +31,12 @@ C.open_book = {
   ],
 };
 
+// Muschel: Beine, oberes Knie zu oder offen
 const csLeg = open => ({
   L: { t: [530, -40, 130], foot: [0, -90, 0], pole: open ? [0.35, -0.75, 1] : [0.6, -1, 0] },
   R: { t: [530, -40, 45], foot: [0, -90, 0], pole: [0.6, -1, 0] },
 });
+// Muschel: ganze Haltung
 const csPose = open => ({ ...sideBody, spine: [0, 0, SIDE_UP], leg: csLeg(open), arm: { L: { f: 't', t: [180, -150, 900], pole: [0.8, 1, 0], grip: X_ }, R: { t: [-560, -330, 35], pole: [1, -0.3, 0], pro: 20, grip: X_ } } });
 C.clamshell = {
   view: 200, el: 22, props: [PILLOW],
@@ -59,6 +62,7 @@ C.cat_cow = {
   ],
 };
 const bdBody = { root: place([73, 0, 0], HIP, [0, 0, 445]), neck: [-8, 0, 0] };
+// Arm oder Bein auf die andere Seite spiegeln
 const mirX = s => ({ ...s, t: [-s.t[0], s.t[1], s.t[2]], ...(s.pole ? { pole: [-s.pole[0], s.pole[1], s.pole[2]] } : {}) });
 const bdArm = { t: [190, -1150, 640], pole: [0.3, 0, -1], shrug: 15, grip: Y_ };
 const bdLeg = { t: [95, 765, 500], foot: [100, 0, 0], pole: [0, 0, -1] };
@@ -79,6 +83,7 @@ C.bird_dog = {
 
 // ---------- Bauchlage (Kopf nach −y) ----------
 const suLeg = { L: { t: [95, 762, 62], foot: [158, 0, 0], pole: [0, 0, -1] } };
+// Superman: Bauchlage, Rücken um ext Grad gestreckt
 const suPose = (ext, neck, arm) => ({ root: place([90, 0, 0], HIP, [0, 0, 118]), spine: [-ext, 0, 0], neck: [neck, 0, 0], leg: suLeg, arm: { L: { f: 't', grip: X_, ...arm } } });
 const suLow = suPose(0, -12, { t: [190, -175, 1915], pole: [1, 0.2, 0], shrug: 20, pro: 0 });
 const suLong = suPose(30, 4, { t: [200, -215, 1910], pole: [1, 0.2, 0], shrug: 15, pro: -8 });
@@ -97,6 +102,7 @@ C.superman = {
 // ---------- Rückenlage (Kopf nach +y) ----------
 const gbLeg = { L: { t: [115, -335, 54], foot: [0, 0, 8], pole: [0.1, -0.3, 1] } };
 const gbArm = { L: { t: [285, 0, 28], pole: [1, 0, 0.2], grip: X_ } };
+// Brücke: Hüfte um th Grad angehoben
 const gbPose = th => ({ root: place([-90 - th, 0, 0], GH, [0, 506, 92]), neck: [th * 1.3, 0, 0], arm: gbArm, leg: gbLeg });
 C.glute_bridge = {
   view: 75, el: 10, props: [],
@@ -107,6 +113,7 @@ C.glute_bridge = {
     { d: 1.4, label: 'Langsam ablegen', pose: gbPose(0) },
   ],
 };
+// Hollow Hold: Rückenlage, Oberkörper um sp Grad eingerollt
 const hhPose = (sp, arm, leg) => ({ root: place([-90, 0, 0], PEL, [0, 0, 104]), spine: [sp, 0, 0], neck: [sp * 0.8, 0, 0], arm: { L: { f: 't', grip: Y_, ...arm } }, leg: { L: { footFollow: true, ...leg } } });
 const hhUp = hhPose(24, { t: [165, -160, 1960], pole: [1, 0, 0] }, { t: [80, -715, 330], pole: [0, 0, 1] });
 const hhLow = hhPose(0, { t: [165, -90, 1960], pole: [1, 0, 0] }, { t: [80, -760, 60], pole: [0, 0, 1] });
@@ -132,6 +139,7 @@ C.hip_flexor_stretch = {
     { d: 1.2, label: 'Langsam zurück', pose: { root: place([-4, 0, 0], HIP, [0, 40, 443]), arm: handsHip, leg: hfLegs } },
   ],
 };
+// Nordic Curl: Körper um th Grad nach vorn gesunken
 const ncPose = (th, arm) => ({ root: place([th, 0, 0], KN, [0, 0, 42]), neck: [-th * 0.15, 0, 0], arm: { L: { f: 't', pole: [0.8, 0.6, -1], grip: X_, ...arm } }, leg: { L: { t: [95, 362, 45], foot: [150, 0, 0], pole: [0, -0.7, -1] } } });
 C.nordic_curl = {
   view: 90, el: 8, props: [{ k: 'bar', a: [-260, 325, 125], b: [260, 325, 125], r: 40 }],
@@ -156,7 +164,9 @@ C.knee_to_wall = {
 
 // ---------- Stand und Wand ----------
 const wsLeg = { L: FOOT(120, -500, 8, [0.1, -1, 0.3]) };
+// Wandsitz: Becken um dz mm verschoben, negativ = tiefer
 const wsPose = dz => ({ root: { p: [0, 0, dz] }, arm: { L: { f: 't', t: [140, -400, 900], pole: [0.8, 0.6, -0.5], grip: Y_ } }, leg: wsLeg });
+// Wand, deren Vorderseite bei y steht
 const WALL = y => ({ k: 'box', box: [[-450, y, -14], [450, y + 80, 1900]] });
 C.wall_sit = {
   view: 75, el: 8, props: [WALL(32)],
@@ -167,6 +177,7 @@ C.wall_sit = {
     { d: 1.2, label: 'Wieder hochdrücken', pose: wsPose(-250) },
   ],
 };
+// Wandengel: Arme oben oder unten
 const waPose = up => ({ root: { p: [0, 0, -40] }, arm: { L: { t: up ? [250, 38, 1840] : [420, 38, 1420], pole: up ? [1, 0, -0.4] : [0.6, 0, -1], shrug: up ? 15 : -10, pro: -14, grip: X_ } }, leg: { L: FOOT(110, -200, 8) } });
 C.wall_angel = {
   view: 160, el: 8, props: [WALL(82)],
@@ -177,6 +188,7 @@ C.wall_angel = {
     { d: 1.8, label: 'Ellbogen wieder nach unten ziehen', pose: waPose(false) },
   ],
 };
+// Zehenheben an der Wand: Vorfuß oben oder unten
 const trPose = up => ({ root: place([-13, 0, 0], AN, [0, -330, up ? 62 : 50]), spine: [2, 0, 0], neck: [8, 0, 0], arm: { L: { hang: [50, 25], pole: [0.6, 1, 0], grip: Y_ } }, leg: { L: { t: [100, -330, up ? 66 : 54], foot: [up ? -28 : 0, 0, 6], pole: [0.1, -1, 0] } } });
 C.tibialis_raise = {
   view: 80, el: 4, props: [WALL(36)],
@@ -213,6 +225,7 @@ C.single_leg_rdl = {
 };
 const coLegs = { L: { t: [430, -52, 54], foot: [0, 0, 28], pole: [0.6, -1, 0] }, R: { t: [-430, -52, 54], foot: [0, 0, -28], pole: [-0.6, -1, 0] } };
 const coArm = { L: { f: 't', t: [30, -330, 1190], pole: [0.8, 0.2, -1], grip: Z_ } };
+// Cossack Squat: s = 0 Mitte, 1 und -1 die beiden Seiten
 const coPose = s => ({ root: { p: [s * 290, s ? 130 : 0, s ? -400 : -130], r: [s ? 32 : 4, 0, 0] }, neck: [s ? -15 : 0, 0, 0], arm: coArm, leg: coLegs });
 C.cossack_squat = {
   view: 165, el: 8, props: [],
@@ -233,6 +246,7 @@ C.dead_hang = {
   ],
 };
 const spu = MOTIONS3D.pushup.keys[0].pose;
+// Schulterblatt-Liegestütz: pro schiebt die Schulterblätter vor oder zurück, r neigt den Körper
 const spPose = (pro, r) => ({ ...spu, root: place([r, 0, 0], AN, onBall([0, 760, -14], 72).t), arm: { L: { ...spu.arm.L, pro } } });
 C.scap_pushup = {
   view: 110, el: 14, props: [],
@@ -245,7 +259,9 @@ C.scap_pushup = {
 };
 
 // ---------- Band ----------
+// Rudern im Sitzen: Körper r Grad geneigt
 const sbSeat = (r, sp = 0) => ({ root: place([r, 0, 0], HIP, [0, 0, 100]), spine: [sp, 0, 0], leg: { L: { t: [100, -745, 62], foot: [-80, 0, 4], pole: [0.1, 0, 1] } } });
+// Rudern im Sitzen: Arme lang oder gezogen
 const sbArm = pull => ({ L: pull ? { t: [215, -95, 370], pole: [0.25, 1, 0], pro: -20, shrug: -10, grip: Z_ } : { t: [95, -560, 400], pole: [0.6, 0.6, -0.6], pro: 14, grip: Z_ } });
 C.seated_band_row = {
   view: 70, el: 14, props: [{ k: 'band', anchors: [[100, -815, 60], [-100, -815, 60]] }],
@@ -256,7 +272,9 @@ C.seated_band_row = {
     { d: 1.4, label: 'Langsam zurück, der Rumpf bleibt ruhig', pose: { ...sbSeat(6, 4), arm: sbArm(false) } },
   ],
 };
+// Rudern im Stehen: Arme lang oder gezogen
 const brArm = pull => ({ L: pull ? { t: [205, -150, 1090], pole: [0.25, 1, 0], pro: -20, shrug: -10, grip: Z_ } : { t: [130, -630, 1190], pole: [0.6, 0.6, -0.6], pro: 14, grip: Z_ } });
+// Rudern im Stehen: ganze Haltung
 const brPose = pull => ({ root: { p: [0, 40, -40], r: [pull ? 0 : 4, 0, 0] }, arm: brArm(pull), leg: STAND(130) });
 C.band_row = {
   view: 80, el: 10, props: [{ k: 'band', anchors: [[0, -1250, 1150], [0, -1250, 1150]] }, { k: 'bar', a: [0, -1275, -14], b: [0, -1275, 1700], r: 30 }],
@@ -268,6 +286,7 @@ C.band_row = {
   ],
 };
 C.band_face_pull = { ...MOTIONS3D.face_pull, keys: MOTIONS3D.face_pull.keys.map(k => ({ ...k, label: k.label.replace('Seil', 'Band') })), props: [{ k: 'band', anchors: [[0, -1150, 1620], [0, -1150, 1620]] }, { k: 'bar', a: [0, -1175, -14], b: [0, -1175, 1900], r: 30 }] };
+// Latzug mit Band im Knien: Arme lang oder gezogen
 const blPose = pull => ({ root: place([pull ? -4 : 6, 0, 0], KN, [0, 0, 42]), spine: [pull ? -4 : 0, 0, 0], arm: { L: pull ? { t: [310, -120, 960], pole: [1, 0.5, -1], shrug: -20, pro: -16, grip: X_ } : { t: [235, -300, 1470], pole: [1, 0.3, 0], shrug: 35, pro: 5, grip: X_ } }, leg: { L: { t: [95, 362, 45], foot: [150, 0, 0], pole: [0, -0.7, -1] } } });
 C.band_pulldown = {
   view: 30, el: 8, props: [{ k: 'band', anchors: [[60, -420, 2000], [-60, -420, 2000]] }, { k: 'bar', a: [-500, -420, 2010], b: [500, -420, 2010], r: 22 }],

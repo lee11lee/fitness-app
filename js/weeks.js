@@ -1,0 +1,234 @@
+// Der Wochenplan über mehrere Wochen. Jede Woche hat ihren eigenen Plan. Beim Planen gilt die gerade angesehene Woche
+// (0 = diese), beim Trainieren immer die laufende. start ist überall der Montag einer Woche als Datum.
+import { get, update, save } from './store.js';
+import { planned } from './today.js';
+import { emptyWeek, uid } from './validate.js';
+import { DAYS, WEEK_MS, addDays, mondayOf, trainDay, today, isPast } from './dates.js';
+
+// Unabhängige Kopie
+const copy = value => JSON.parse(JSON.stringify(value));
+// Wochen zwischen zwei Montagen
+const weeksBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / WEEK_MS);
+
+// ---------------------------------------------------------------- Angesehene Woche
+export const WEEKS_AHEAD = 7; // mit der laufenden acht, so lang wie ein Programm
+let viewed = 0; // Abstand zur laufenden Woche, negativ = früher
+
+// Gezeigte Woche: 0 = laufende, 1 = nächste
+export const week = () => viewed;
+// Wechselt die gezeigte Woche
+export function setWeek(offset) {
+  viewed = Math.min(WEEKS_AHEAD, Math.max(firstWeek(), Number(offset) || 0));
+}
+// Montag einer Woche, gezählt ab der laufenden
+export const weekStart = (offset = viewed) => addDays(get().weekOf || mondayOf(trainDay()), 7 * offset);
+export const dayDate = (key, start = weekStart()) => addDays(start, DAYS.findIndex(d => d.key === key));
+
+// Der gespeicherte Plan einer Woche, zum Lesen und Ändern
+export function weekDays(start = weekStart()) {
+  const s = get();
+  return start === weekStart(0) ? s.days : (s.weeks[start] ||= emptyWeek());
+}
+
+// Steht irgendwo eine Übung?
+const hasItems = days => Object.values(days).some(d => d.items.length);
+// Steht irgendwo eine Übung oder Sport?
+export const hasPlan = days => Object.values(days).some(d => d.items.length || d.sport.length);
+// Sortiert nach dem Montag
+const byDate = (a, b) => (a.of < b.of ? -1 : 1);
+
+// Wochen, auf die test zutrifft, älteste zuerst: [{ of: Montag, days }]
+function weeksWhere(test) {
+  const all = [...Object.entries(get().weeks).map(([of, days]) => ({ of, days })), { of: weekStart(0), days: get().days }];
+  return all.filter(w => test(w.days)).sort(byDate);
+}
+// Jüngste Woche mit Inhalt vor start: { of, days } oder null
+export const weekBefore = (start = weekStart()) => weeksWhere(hasPlan).filter(w => w.of < start).at(-1) || null;
+// So weit lässt sich zurückblättern: 0 oder negativ
+export function firstWeek() {
+  const now = weekStart(0);
+  const oldest = weeksWhere(hasPlan)[0]?.of;
+  return oldest && oldest < now ? -weeksBetween(oldest, now) : 0;
+}
+
+// Neue Woche: der vorbereitete Plan rückt nach, die alte wandert zu den früheren und wird nie gelöscht.
+// Nicht während eines Trainings aufrufen. Gibt zurück, ob eine neue Woche begonnen hat.
+export function rollWeek() {
+  const s = get();
+  const now = mondayOf(trainDay());
+  if (s.weekOf === now) return false;
+  if (!s.weekOf || s.weekOf > now) { // erster Start mit Wochen, oder die Uhr ging vor
+    s.weekOf = now;
+    save();
+    return false;
+  }
+  if (hasPlan(s.days)) s.weeks[s.weekOf] = s.days;
+  s.days = s.weeks[now] || emptyWeek();
+  delete s.weeks[now];
+  s.folded = Object.fromEntries(Object.entries(s.folded).filter(([date]) => date >= now));
+  if (s.undoPlan && (s.undoPlan.of || '') < now) s.undoPlan = null;
+  s.weekOf = now;
+  viewed = 0;
+  if (programWeek(now)) continueProgram(now);
+  save();
+  return true;
+}
+
+// ---------------------------------------------------------------- Programm
+// Ein Plan läuft über mindestens 8 Wochen. Jede neue Woche entsteht montags aus der letzten geplanten: mit allen Änderungen
+// und den zuletzt benutzten Gewichten. Selbst geplante Wochen bleiben, wie sie sind. Nach Woche 8 läuft es weiter, bis man
+// etwas anderes wählt.
+const PROGRAM_WEEKS = 8;
+const EASE_WEEKS = 2; // sanfter Einstieg: so viele Wochen mit weniger Sätzen
+
+// Programm über PROGRAM_WEEKS Wochen. ease: sanfter Einstieg
+const makeProgram = (name, start, ease) => ({ name, start, weeks: PROGRAM_WEEKS, ease: !!ease });
+export const startProgram = (name, ease = false, start = weekStart()) => update(s => { s.program = makeProgram(name, start, ease); });
+// Beendet das Programm, der Plan bleibt
+export const endProgram = () => update(s => { s.program = null; });
+
+// Wievielte Woche des Programms, 0 = kein Programm
+export function programWeek(start = weekStart()) {
+  const { program } = get();
+  return program && start >= program.start ? weeksBetween(program.start, start) + 1 : 0;
+}
+// Gehört die Woche zum sanften Einstieg?
+export function easyWeek(start = weekStart()) {
+  const n = programWeek(start);
+  return !!get().program?.ease && n > 0 && n <= EASE_WEEKS;
+}
+
+// Ein Trainingstag für die nächste Programmwoche: neue uids, zuletzt benutzte Gewichte. grow: der Einstieg ist vorbei
+function nextProgramDay(source, grow) {
+  const day = copy(source);
+  const newUid = {}; // alte uid -> neue uid
+  const endEase = x => {
+    if (grow && x.ease) {
+      x.sets = Math.min(30, Number(x.sets) + 1);
+      delete x.ease;
+    }
+    return x;
+  };
+  const items = day.items.map(old => {
+    const it = endEase({ ...planned(old), uid: uid() });
+    newUid[old.uid] = it.uid;
+    const lastSet = get().log.findLast(entry => entry.uid === old.uid && entry.exId === it.exId);
+    return Number(lastSet?.weight) ? { ...it, weight: lastSet.weight } : it;
+  });
+  // Gemerkte Werte je Trainingsziel auf die neuen uids umschreiben
+  const moveValues = values => Object.fromEntries(
+    Object.entries(values).filter(([id]) => newUid[id]).map(([id, x]) => [newUid[id], endEase(x)]),
+  );
+  const vals = day.vals && Object.fromEntries(Object.entries(day.vals).map(([goal, values]) => [goal, moveValues(values)]));
+  return { title: day.title, warmup: day.warmup, items, goal: day.goal, vals, askW: undefined, short: undefined };
+}
+// Trainingstage, mit denen das Programm eine Woche ohne Übungen füllt, aus der letzten geplanten. null = nichts zu füllen.
+function programDays(start) {
+  const source = weeksWhere(hasItems).filter(w => w.of < start).at(-1);
+  if (!source || hasItems(weekDays(start))) return null;
+  const grow = !easyWeek(start);
+  const trained = DAYS.filter(({ key }) => source.days[key].items.length);
+  return Object.fromEntries(trained.map(({ key }) => [key, nextProgramDay(source.days[key], grow)]));
+}
+// Legt eine Woche des Programms an. Gibt zurück, ob etwas dazukam.
+function continueProgram(start) {
+  const days = programDays(start);
+  const target = weekDays(start);
+  for (const key in days) Object.assign(target[key], days[key]);
+  return !!days;
+}
+
+// Kommende Programmwoche, die noch nicht angelegt ist: so sähe sie nach heutigem Stand aus. Sonst null. Speichert nichts.
+export function previewWeek(start = weekStart()) {
+  const days = start > weekStart(0) && programWeek(start) ? programDays(start) : null;
+  return days && Object.fromEntries(Object.entries(weekDays(start)).map(([key, d]) => [key, { ...d, ...days[key] }]));
+}
+// Was die Anzeige zeigt: die Vorschau oder der gespeicherte Plan
+export const shownDays = (start = weekStart()) => previewWeek(start) || weekDays(start);
+// Vor der ersten Änderung an einer Vorschau die ganze Woche anlegen, sonst bliebe sie am Montag bis auf diese Änderung leer
+export function keepPreview(start = weekStart()) {
+  if (previewWeek(start)) {
+    continueProgram(start);
+    save();
+  }
+}
+
+// ---------------------------------------------------------------- Ganze Wochen ändern
+// Übernimmt den letzten Plan in eine leere Woche
+export function copyWeek(start = weekStart()) {
+  if (programWeek(start) && continueProgram(start)) return save(); // im Programm: ohne Sport, mit den letzten Gewichten
+  const source = weekBefore(start);
+  const target = weekDays(start);
+  if (!source || hasPlan(target)) return; // nie etwas Geplantes überschreiben
+  const days = copy(source.days);
+  update(() => {
+    for (const { key } of DAYS) {
+      const { title, warmup, goal, sport, items } = days[key];
+      target[key] = {
+        title, warmup, goal,
+        sport: sport.map(a => ({ ...a, uid: uid() })),
+        items: items.map(it => ({ ...planned(it), uid: uid() })),
+      };
+    }
+  });
+}
+
+// Zwei Tage tauschen ihren ganzen Inhalt, auch über Wochen hinweg. Ist einer leer, ist das ein Verschieben. a, b: { start, key }
+export function swapDays(a, b) {
+  keepPreview(a.start);
+  keepPreview(b.start);
+  const weekA = weekDays(a.start);
+  const weekB = weekDays(b.start);
+  const withoutToday = d => ({ ...d, short: undefined, items: d.items.map(planned) }); // „nur heute“-Änderungen ziehen nicht mit
+  update(() => { [weekA[a.key], weekB[b.key]] = [withoutToday(weekB[b.key]), withoutToday(weekA[a.key])]; });
+}
+
+// Ersetzt den Plan einer Woche (Startplan, Link, Coach, leeren). Sport bleibt stehen, der alte Plan lässt sich zurückholen.
+// program: undefined = laufendes Programm bleibt, null = endet, sonst { name, ease } = beginnt in dieser Woche
+export function setPlan(days, label, start = weekStart(), program) {
+  // Beginnt ein neues Programm erst später, bleiben die Wochen des alten bis dahin stehen
+  if (program) for (let n = 1; weekStart(n) < start; n++) keepPreview(weekStart(n));
+  const target = weekDays(start);
+  const emptied = { title: "Ruhetag", short: undefined, goal: undefined, vals: undefined, askW: undefined };
+  const changesProgram = program !== undefined;
+  update(s => {
+    if (hasItems(target)) {
+      s.undoPlan = { label, at: Date.now(), of: start, days: copy(target), ...(changesProgram && { program: s.program }) };
+    }
+    if (changesProgram) s.program = program && makeProgram(program.name, start, program.ease);
+    for (const { key } of DAYS) Object.assign(target[key], { ...emptied, items: [] }, days[key]);
+  });
+}
+// Holt den vorherigen Plan zurück
+export function undoPlan() {
+  const undo = get().undoPlan;
+  const target = weekDays(undo.of || weekStart(0));
+  update(s => {
+    for (const { key } of DAYS) {
+      const { title, items, warmup, goal, vals } = undo.days[key];
+      Object.assign(target[key], { title, items, warmup, goal, vals, askW: undefined, short: undefined });
+    }
+    if ('program' in undo) s.program = undo.program;
+    s.undoPlan = null;
+  });
+}
+
+// ---------------------------------------------------------------- Auf- und zuklappen
+// Zugeklappte Tage bleiben zu. Der heutige geht von selbst auf, außer er wurde heute zugeklappt.
+// Vergangene klappen zu, bis man sie öffnet.
+export function isFolded(key) {
+  const date = dayDate(key);
+  const mark = get().folded[date];
+  if (isPast(date)) return mark !== '+' + today();
+  return !!mark && (date !== today() || mark === today());
+}
+// Klappt Tage zu (closed) oder auf
+export function fold(keys, closed) {
+  update(s => {
+    for (const date of keys.map(key => dayDate(key))) {
+      if (closed) s.folded[date] = today();
+      else if (isPast(date)) s.folded[date] = '+' + today();
+      else delete s.folded[date];
+    }
+  });
+}

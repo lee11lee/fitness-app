@@ -3,7 +3,9 @@
 //  stretch: Dehnung/Haltung, zählt nicht als Kraftsatz in der Auswertung
 // Vorschaubilder sind aus dem 3D-Modell gerendert (img/3d/<id>/).
 
+// Yoga-Haltung mit den Angaben, die alle gemeinsam haben
 const yoga = (id, name, en, o) => ({ id: 'yoga_' + id, name, en, groups: ['yoga'], stretch: true, equipment: 'Matte', level: 'Einsteiger', defaults: { sets: 2, reps: '30-45 s', weight: 0, rest: 15 }, ...o });
+// Surf-Übung mit den Angaben, die alle gemeinsam haben
 const surf = (id, name, en, o) => ({ id: 'surf_' + id, name, en, groups: ['surf'], equipment: 'Körpergewicht', level: 'Einsteiger', defaults: { sets: 3, reps: '10', weight: 0, rest: 60 }, ...o });
 const SIDE = { sets: 2, reps: '30-45 s pro Seite', weight: 0, rest: 15 };
 

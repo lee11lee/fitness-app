@@ -24,6 +24,7 @@ export function walk(next, far, onNew, onTri) {
   }
 }
 
+// Holt das Vorzeichen zurück: 0, 1, 2, 3 … wird 0, -1, 1, -2 …
 const zig = v => (v & 1 ? -(v + 1) / 2 : v / 2);
 // → { bones, joints, parts: [{ name, g, sd, pos: [eine oder drei Formen], idx, bone, weight, cav }] }
 export function unpack(buf) {
@@ -53,4 +54,5 @@ export function unpack(buf) {
   }
   return { bones: head.bones, joints: head.joints, groups: head.groups, parts };
 }
+// Rundet eine Länge auf ganze Schritte der Modelldatei
 export const quant = x => Math.round(x / STEP);

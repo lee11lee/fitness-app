@@ -7,8 +7,10 @@ const VS = 'varying vec3 n; varying vec3 v; void main(){ n=normalize(normalMatri
 const FLAT = 'uniform vec3 c; uniform float a; void main(){ gl_FragColor=vec4(c,a); }';
 const GLOW = 'uniform vec3 c; uniform float a; varying vec3 n; varying vec3 v; void main(){ float k=max(dot(normalize(n),normalize(-v)),0.); gl_FragColor=vec4(c,a*k*k*k); }';
 const COLORS = { load: '#fbc92f', force: '#6fd3f0', joint: '#ff4f6d' };
+// Farbe aus #rrggbb für die Shader
 const rgb = h => new T.Color(...[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255));
 
+// Baut die Linien für Last- und Kraftarm in die 3D-Szene. Ergebnis: { set, draw, dispose }
 function makeOverlay(scene) {
   const cyl = new T.CylinderGeometry(1, 1, 1, 16), cone = new T.CylinderGeometry(0, 1, 1, 24), sph = new T.SphereGeometry(1, 24, 16), Y = new T.Vector3(0, 1, 0);
   const mats = [], all = [];
@@ -41,6 +43,7 @@ function makeOverlay(scene) {
   };
 }
 
+// Zahl in deutscher Schreibweise mit d Nachkommastellen
 const de = (x, d = 0) => x.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const N = 60;
 

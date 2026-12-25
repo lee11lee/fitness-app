@@ -52,6 +52,7 @@ const HALF = [['foot2', 'tibia', 'foot', 'an'], ['hand2', 'fore2', 'hand', 'wr']
 const qa = new T.Quaternion(), qb = new T.Quaternion(), hj = new T.Vector3(), hr = new T.Vector3(), va = new T.Vector3(), vb = new T.Vector3(), one = new T.Vector3(1, 1, 1);
 // Unterarm: vier Zwischenknochen tw1 bis tw4 verteilen die Drehung, die Mittellinie Ellbogen–Handgelenk bleibt gerade (Gewichte: tools/modell/bauen.mjs)
 const TWIST = 4;
+// Stellt die Zwischenknochen aus den Lagen M der echten Knochen. J: Gelenkpunkte in Ruhe
 function halfBones(M, J) {
   for (const sd of ['L', 'R']) {
     const A = M[`fore_${sd}`], B = M[`fore2_${sd}`]; if (!B) continue;

@@ -24,10 +24,29 @@ Persönlicher Wochenplan als Web-App (PWA), läuft komplett im Browser und koste
 ## Daten
 Alles liegt im `localStorage` des Browsers. Über Einstellungen → Sichern/Wiederherstellen als JSON exportieren.
 
+## Aufbau
+Kein Build: Der Browser lädt `index.html`, `css/style.css` und die ES-Module in `js/` direkt.
+
+| Ort | Inhalt |
+|---|---|
+| `js/app.js` | Start der App, zeigt zuerst nur den Plan |
+| `js/extras.js` | Alles andere (übrige Reiter und Fenster), lädt direkt danach |
+| `js/*.js` | Daten und Rechenregeln ohne Anzeige: gespeicherter Zustand (`store.js`, `validate.js`), Wochen, Verlauf, Übungen, Pläne, Ziele, Balance, Ton, Stimme, 3D-Modell |
+| `js/views/` | Die fünf Reiter, je eine Klasse |
+| `js/dialogs/` | Alle Fenster |
+| `js/ui/` | Bausteine der Oberfläche: Router, Aktionen, Fenster, Tippen, Wischen, Sortieren, Listen, Bilder |
+| `js/training/` | Laufendes Training: Stand (`session.js`), Ablauf (`workout.js`), Ansagen, Haltetimer |
+| `js/coach/` | Coach-Chat: Gespräch, Werkzeuge, Vorgaben, Verbindung zu Gemini |
+| `js/system/` | Versionen und Offline-Speicher |
+
+Knöpfe tragen `data-action="name"`. Das zuständige Modul meldet dafür mit `actions.register({ name: … })` eine Funktion an.
+
+Neue Version: `js/version.js` und `version.json` hochzählen, oben in `js/updates.js` einen Eintrag ergänzen, `CACHE` in `sw.js` erhöhen. Neue Dateien gehören in `CORE` in `sw.js`, und was schon der Plan braucht, zusätzlich als `modulepreload` in `index.html`. `tests/statisch.mjs` prüft beide Listen.
+
 ## Sicherheit
 - API-Schlüssel liegen nur im Browser und gehen nur an den jeweiligen Anbieter. In die Sicherung kommen sie nur auf Wunsch.
 - Die Content-Security-Policy in `index.html` legt fest, welche Skripte laufen und wohin Daten gehen dürfen. Neue Dienste dort eintragen.
-- Daten aus Sicherungen und vom Coach prüft `clean()` in `js/store.js`, Texte werden vor dem Anzeigen maskiert.
+- Daten aus Sicherungen und vom Coach prüft `clean()` in `js/validate.js`, Texte werden vor dem Anzeigen maskiert.
 - Bibliotheken liegen fest in `js/vendor/`; nur der YouTube-Player kommt von youtube.com.
 
 ## Lokal starten
