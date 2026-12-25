@@ -5,7 +5,7 @@ const GUT={zu_sehen:true,gesehen:'Seitlich gefilmt',wiederholungen:3,urteil:'kle
 const c=await b.newContext({...devices['iPhone 14'],...(process.env.SHOTS?{}:{deviceScaleFactor:1}),serviceWorkers:'block',locale:'de-DE',permissions:['camera']});
 const p=await c.newPage(),errs=[],sent=[];let answer=GUT,status=200;p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(/Content Security/.test(m.text()))errs.push(m.text())});
 const shot=async n=>{if(process.env.SHOTS)await p.screenshot({path:`${process.env.SHOTS}/filmen-${n}.png`,fullPage:n!=='kamera'})};
-await c.route(u=>!u.hostname.includes('localhost'),r=>{const q=r.request();if(q.method()==='POST')sent.push(JSON.parse(q.postData()));const h={'access-control-allow-origin':'*','access-control-allow-headers':'*'};
+await c.route(u=>!u.hostname.includes('localhost'),r=>{const q=r.request();if(q.method()==='POST')sent.push({...JSON.parse(q.postData()),key:q.headers()['x-goog-api-key']});const h={'access-control-allow-origin':'*','access-control-allow-headers':'*'};
 if(q.method()!=='POST')return r.fulfill({status:204,headers:h});if(status!==200)return r.fulfill({status,headers:h,contentType:'application/json',body:JSON.stringify({error:{status:'RESOURCE_EXHAUSTED',message:'quota'}})});
 return r.fulfill({headers:h,contentType:'text/event-stream',body:'data: '+JSON.stringify({candidates:[{content:{parts:[{text:'denke',thought:true},{text:JSON.stringify(answer)}]},finishReason:'STOP'}]})+'\n\n'})});
 await p.goto(`http://localhost:${s.address().port}/fitness-app/demo/filmen/`);
@@ -16,7 +16,7 @@ const film=async()=>{await p.click('#film');ok('Kamera und Vorlauf',await L.bis(
 await film();ok('Aufnahme ansehen',await see('Bist du ganz im Bild'));ok('Kamera ist aus',!await p.$('#shoot'));await shot('ansehen');
 await p.click('#send');ok('Auswertung',await see('Etwas tiefer')&&await see('Solide <b>Ausführung</b>')&&await see('nicht sicher'));await shot('ergebnis');
 const parts=sent[0].contents[0].parts,imgs=parts.filter(x=>x.inlineData);ok('mehrere Bilder pro Sekunde',imgs.length>=8,imgs.length);ok('echte JPEG-Bilder mit Zeitangabe',imgs.every(x=>x.inlineData.data.startsWith('/9j/'))&&parts[0].text==='Bild 1, 0.0 s',parts[0].text);
-ok('Anleitung der Übung geht mit',/Kniebeuge mit Langhantel/.test(parts.at(-1).text)&&/Rücken: \S/.test(parts.at(-1).text));ok('unbekannte Bildnummer: kein Bild',(await p.$$('[data-f]')).length===1);
+ok('eingetragener Schlüssel geht mit',sent[0].key==='test',sent[0].key);ok('Anleitung der Übung geht mit',/Kniebeuge mit Langhantel/.test(parts.at(-1).text)&&/Rücken: \S/.test(parts.at(-1).text));ok('unbekannte Bildnummer: kein Bild',(await p.$$('[data-f]')).length===1);
 answer={...GUT,zu_sehen:false,fazit:'Niemand im Bild.'};await p.click('#again');await film();await see('Bist du ganz');await p.click('#send');ok('nichts zu sehen: keine Tipps',await see('Nicht genug zu sehen')&&!await p.$('.tip'));
 await p.click('#again');status=429;await film();await see('Bist du ganz');await p.click('#send');ok('Kontingent leer: Bilder bleiben',await see('aufgebraucht')&&!!await p.$('#send'));
 await p.click('#again');await p.click('#film');await L.bis(()=>p.$('#shoot .count'));await p.click('[data-x=cancel]');ok('Abbrechen',await L.bis(async()=>await p.$('#film')&&!await p.$('#shoot')));

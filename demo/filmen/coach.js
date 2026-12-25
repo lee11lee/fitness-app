@@ -1,9 +1,9 @@
 // Schickt die Einzelbilder an Gemini und liefert eine geprüfte Auswertung.
-import { geminiRequest } from '../../js/chat.js';
-import { exById } from '../../js/store.js';
+import { geminiRequest, textOf, FLASH, FLASH_LITE } from '../../js/coach/gemini-api.js';
+import { get, exById } from '../../js/store.js';
 import { safetyFor } from '../../js/safety.js';
 
-const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
+const MODELS = [FLASH, FLASH_LITE];
 export const EXERCISES = [
   { id: 'back_squat', view: 'Stell das Handy schräg vor dich, etwa auf Hüfthöhe. So sieht man Tiefe, Knie und Rücken.' },
   { id: 'deadlift', view: 'Stell das Handy genau seitlich von dir auf, etwa auf Hüfthöhe. So sieht man Rücken und Stangenweg.' },
@@ -51,6 +51,7 @@ Regeln:
 
 export async function analyse(key, exId, frames) {
   const ex = exById(exId);
+  get().settings.geminiKey = key; // nur im Speicher dieser Seite, die App-Daten bleiben unverändert
   const parts = frames.flatMap((f, i) => [
     { text: `Bild ${i + 1}, ${f.t.toFixed(1)} s` },
     { inlineData: { mimeType: 'image/jpeg', data: f.url.slice(f.url.indexOf(',') + 1) } },
@@ -60,7 +61,7 @@ export async function analyse(key, exId, frames) {
   // includeThoughts: Beim Nachdenken kommen laufend Daten, sonst hält geminiRequest die Stille für einen Abbruch.
   const full = { ...base, mediaResolution: 'MEDIA_RESOLUTION_MEDIUM', thinkingConfig: { includeThoughts: true } };
   let model = '', out;
-  const ask = generationConfig => geminiRequest(key, MODELS, JSON.stringify({ contents, generationConfig }), () => { }, m => { model = m; });
+  const ask = generationConfig => geminiRequest(MODELS, { contents, generationConfig }, { onModel: m => { model = m; } });
   try {
     // Kennt ein Modell die Zusatzangaben nicht (400), geht es auch ohne.
     out = await ask(full).catch(e => { if (/^Gemini 400/.test(e.message) && !/API.?key/i.test(e.message)) return ask(base); throw e; });
@@ -69,7 +70,7 @@ export async function analyse(key, exId, frames) {
     if (/API.?key/i.test(e.message)) throw new Error('Der Gemini-Schlüssel stimmt nicht. Prüfe ihn oben auf der Startseite.');
     throw e;
   }
-  return { model, ...check(out.filter(p => p.text && !p.thought).map(p => p.text).join(''), frames.length) };
+  return { model, ...check(textOf(out), frames.length) };
 }
 
 // Die Antwort kommt von außen: nur bekannte Felder in der richtigen Form übernehmen.
