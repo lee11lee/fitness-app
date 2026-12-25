@@ -1,7 +1,30 @@
 // Offline-Cache: immer zuerst frisch aus dem Netz (damit Updates sofort ankommen), offline aus dem Cache.
-const CACHE = 'training-v94';
-const MEDIA = 'training-media'; // Bilder und 3D-Modell, bleibt bei Updates erhalten; js/offline.js füllt und erneuert ihn
-const CORE = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/store.js', 'js/exercises.js', 'js/exercises-flow.js', 'js/safety.js', 'js/analysis.js', 'js/audio.js', 'js/tts.js', 'js/haptics.js', 'js/chat.js', 'js/videos.js', 'js/clips.js', 'js/channels.js', 'js/photos.js', 'js/photodb.js', 'js/photomatch.js', 'js/voice.js', 'js/siri.js', 'js/share.js', 'js/offline.js', 'js/sports.js', 'js/format.js', 'js/plans.js', 'js/goals.js', 'js/traits.js', 'js/warmup.js', 'js/progress.js', 'js/review.js', 'js/planlink.js', 'js/sort.js', 'js/swipe.js', 'js/profile.js', 'js/alternatives.js', 'js/short.js', 'js/vendor/three.min.js', 'js/find.js', 'js/anatomy.js', 'js/anatomy-coach.js', 'js/bodymap.js', 'js/bodypaths.js', 'js/version.js', 'js/motions3d.js', 'js/motions3d-extra.js', 'js/motions3d-coach.js', 'js/motions3d-flow.js', 'js/rig3d.js', 'js/hands3d.js', 'js/muscle3d.js', 'js/hebel.js', 'js/hebel-werte.js', 'js/modell.js', 'manifest.webmanifest', 'icons/ruecken-192.png', 'icons/ruecken-512.png', 'icons/ruecken-180.png', 'fonts/Barlow-400.woff2', 'fonts/Barlow-500.woff2', 'fonts/Barlow-600.woff2', 'fonts/Barlow-700.woff2', 'fonts/BarlowCondensed-500.woff2', 'fonts/BarlowCondensed-600.woff2', 'fonts/BarlowCondensed-700.woff2', 'fonts/BarlowSemiCondensed-500.woff2', 'fonts/BarlowSemiCondensed-600.woff2'];
+const CACHE = 'training-v100';
+const MEDIA = 'training-media'; // Bilder und 3D-Modell, bleibt bei Updates erhalten; js/system/offline.js füllt und erneuert ihn
+const CORE = [
+  './', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/ruecken-192.png', 'icons/ruecken-512.png', 'icons/ruecken-180.png',
+  'js/alternatives.js', 'js/analysis.js', 'js/anatomy-coach.js', 'js/anatomy.js', 'js/app.js', 'js/audio.js', 'js/backup.js', 'js/bodypaths.js',
+  'js/channels.js', 'js/clips.js', 'js/dates.js', 'js/exercises-flow.js', 'js/exercises.js', 'js/extras.js', 'js/find.js', 'js/format.js', 'js/goals.js',
+  'js/hands3d.js', 'js/hebel-werte.js', 'js/hebel.js', 'js/log.js', 'js/modell.js', 'js/motions3d-coach.js', 'js/motions3d-extra.js',
+  'js/motions3d-flow.js', 'js/motions3d.js', 'js/muscle3d.js', 'js/photodb.js', 'js/photomatch.js', 'js/photos.js', 'js/planlink.js', 'js/plans.js',
+  'js/player.js', 'js/profile.js', 'js/progress.js', 'js/rig3d.js', 'js/safety.js', 'js/share.js', 'js/short.js', 'js/siri.js', 'js/sports.js',
+  'js/store.js', 'js/today.js', 'js/traits.js', 'js/tts.js', 'js/updates.js', 'js/validate.js', 'js/version.js', 'js/videos.js', 'js/voice.js',
+  'js/warmup.js', 'js/wav.js', 'js/weeks.js',
+  'js/coach/conversation.js', 'js/coach/gemini-api.js', 'js/coach/prompt.js', 'js/coach/tools.js',
+  'js/dialogs/alternatives-list.js', 'js/dialogs/custom-exercise.js', 'js/dialogs/day-dialogs.js', 'js/dialogs/day-picker.js',
+  'js/dialogs/exercise-dialog.js', 'js/dialogs/history-dialog.js', 'js/dialogs/plan-dialogs.js', 'js/dialogs/plan-item.js',
+  'js/dialogs/settings-dialog.js', 'js/dialogs/siri-dialog.js', 'js/dialogs/sport-dialog.js', 'js/dialogs/today-dialogs.js',
+  'js/dialogs/warmup-dialog.js', 'js/dialogs/welcome-dialog.js',
+  'js/system/offline.js', 'js/system/updater.js',
+  'js/training/announcements.js', 'js/training/hold-timer.js', 'js/training/session.js', 'js/training/workout.js',
+  'js/ui/actions.js', 'js/ui/body-map.js', 'js/ui/day-status.js', 'js/ui/dom.js', 'js/ui/exercise-list.js', 'js/ui/exercise-media.js',
+  'js/ui/figure.js', 'js/ui/haptics.js', 'js/ui/modal.js', 'js/ui/notify.js', 'js/ui/parts.js', 'js/ui/platform.js', 'js/ui/pointer.js',
+  'js/ui/review.js', 'js/ui/router.js', 'js/ui/sort.js', 'js/ui/swipe.js', 'js/ui/touch.js', 'js/ui/week-texts.js',
+  'js/vendor/three.min.js',
+  'js/views/balance-view.js', 'js/views/chat-view.js', 'js/views/library-view.js', 'js/views/plan-view.js', 'js/views/workout-view.js',
+  'fonts/Barlow-400.woff2', 'fonts/Barlow-500.woff2', 'fonts/Barlow-600.woff2', 'fonts/Barlow-700.woff2', 'fonts/BarlowCondensed-500.woff2',
+  'fonts/BarlowCondensed-600.woff2', 'fonts/BarlowCondensed-700.woff2', 'fonts/BarlowSemiCondensed-500.woff2', 'fonts/BarlowSemiCondensed-600.woff2',
+];
 
 // Schlechter Empfang (Studio): Kommt nach 4 s nichts, gilt der Cache, und zwar kurz für alle Dateien,
 // damit nicht jede einzeln wartet und alte und neue Dateien zusammenkommen.
@@ -30,7 +53,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // API, YouTube, SDK: immer Netz
   if (url.pathname.endsWith('version.json')) return; // nie cachen
   const isMedia = /\/(img|models)\//.test(url.pathname);
-  if (isMedia && url.search) return; // js/offline.js holt eine neue Fassung
+  if (isMedia && url.search) return; // js/system/offline.js holt eine neue Fassung
   const isImg = isMedia || url.pathname.includes('/fonts/') || url.pathname.includes('/js/vendor/');
   e.respondWith(caches.open(isMedia ? MEDIA : CACHE).then(async cache => {
     if (isImg) { // Bilder ändern sich nicht: Cache zuerst

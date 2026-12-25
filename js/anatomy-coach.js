@@ -36,11 +36,13 @@ const DEEP_FOR = {
   supraspinatus: 'lateral_raise',
   hipflexor: 'hanging_leg_raise yoga_boat yoga_low_lunge yoga_camel yoga_warrior1 yoga_pigeon surf_popup surf_mountain_climber surf_hollow',
 };
+// Tiefe Muskeln, die bei einer Übung mitarbeiten
 export const deepFor = id => Object.keys(DEEP_FOR).filter(k => DEEP_FOR[k].split(' ').includes(id)).map(k => DEEP[k]);
 export const DEEP_IDS = [...new Set(Object.values(DEEP_FOR).flatMap(s => s.split(' ')))];
 
 // Quellen je lateinischem Namen aus anatomy.js und DEEP: [Artikel im DocCheck Flexikon, Artikel bei Kenhub]
-const FLEX = 'https://flexikon.doccheck.com/de/', KEN = 'https://www.kenhub.com/en/library/anatomy/';
+const FLEX = 'https://flexikon.doccheck.com/de/';
+const KEN = 'https://www.kenhub.com/en/library/anatomy/';
 const SOURCES = {
   'M. pectoralis major': ['Musculus_pectoralis_major', 'major-pectoralis-muscle'],
   'M. latissimus dorsi': ['Musculus_latissimus_dorsi', 'latissimus-dorsi-muscle'],
@@ -72,6 +74,7 @@ const SOURCES = {
   'M. infraspinatus, M. teres minor': ['Musculus_infraspinatus', 'the-rotator-cuff'],
   'M. supraspinatus': ['Musculus_supraspinatus', 'the-rotator-cuff'],
 };
+// Quellen zu einem Muskel als [{ name, url }]
 export const sourcesFor = latin => {
   const [f, k] = SOURCES[latin] || [];
   return [f && { name: 'DocCheck Flexikon', url: FLEX + f }, k && { name: 'Kenhub', url: KEN + k }].filter(Boolean);
@@ -125,7 +128,9 @@ const RULES = `1. Zerlege die Übung in Gelenkbewegungen und bestimme gegen welc
 
 // Text für den System-Prompt des Coachs
 export function anatomyText() {
-  const line = p => `${p.name} (${p.latin}): Ursprung: ${p.origin} Ansatz: ${p.insertion} Funktion: ${p.function}`;
+  const line = (key, part) => `${key}: ${part.name} (${part.latin}): Ursprung: ${part.origin} Ansatz: ${part.insertion} Funktion: ${part.function}`;
+  const known = Object.entries(ANATOMY).flatMap(([key, { parts }]) => parts.map(part => line(key, part)));
+  const deep = Object.values(DEEP).map(part => line('ohne Schlüssel', part));
   return `Grundlage: DocCheck Flexikon (flexikon.doccheck.com) und Kenhub (kenhub.com). Leite Erklärungen und neue Übungen nur daraus ab. Fragt der Nutzer nach der Quelle, nenne diese beiden, aber erfinde keine Links oder Zitate.
 
 ### So leitest du eine Übung ab
@@ -135,6 +140,5 @@ ${RULES}
 ${MOVES}
 
 ### Muskeln im Einzelnen (Schlüssel: Muskeln)
-${Object.entries(ANATOMY).map(([k, a]) => a.parts.map(p => `${k}: ${line(p)}`).join('\n')).join('\n')}
-${Object.values(DEEP).map(p => `ohne Schlüssel: ${line(p)}`).join('\n')}`;
+${[...known, ...deep].join('\n')}`;
 }

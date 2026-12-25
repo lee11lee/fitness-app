@@ -52,6 +52,7 @@ const HALF = [['foot2', 'tibia', 'foot', 'an'], ['hand2', 'fore2', 'hand', 'wr']
 const qa = new T.Quaternion(), qb = new T.Quaternion(), hj = new T.Vector3(), hr = new T.Vector3(), va = new T.Vector3(), vb = new T.Vector3(), one = new T.Vector3(1, 1, 1);
 // Unterarm: vier Zwischenknochen tw1 bis tw4 verteilen die Drehung, die Mittellinie Ellbogen–Handgelenk bleibt gerade (Gewichte: tools/modell/bauen.mjs)
 const TWIST = 4;
+// Stellt die Zwischenknochen aus den Lagen M der echten Knochen. J: Gelenkpunkte in Ruhe
 function halfBones(M, J) {
   for (const sd of ['L', 'R']) {
     const A = M[`fore_${sd}`], B = M[`fore2_${sd}`]; if (!B) continue;
@@ -454,20 +455,46 @@ export async function mount3d(el, ex, onFail, alive = () => true, idle = null, l
   let az = view.az, el0 = view.el, speed = 0.5, playing = true, tt = 0, last = performance.now();
   function fit() {
     const w = stage.clientWidth || 300, h = stage.clientHeight || 300;
-    R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+    R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); crop();
   }
   const place = () => view.place(cam, az, el0, true);
-  const ro = new ResizeObserver(fit); ro.observe(stage); fit();
-  // Drehen per Ziehen (waagrecht), senkrechtes Wischen scrollt die Seite weiter
-  let drag = null;
-  stage.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY, az, el0]; });
+  const ro = new ResizeObserver(fit);
+  // Drehen per Ziehen (waagrecht), senkrechtes Wischen scrollt die Seite weiter.
+  // Im Vollbild kippt senkrechtes Ziehen die Figur, zwei Finger, Mausrad oder Doppeltippen zoomen. zoom: Vergrößerung und linke obere Ecke des Ausschnitts
+  let drag = null, full = false, lastTap = null; const zoom = { k: 1, x: 0, y: 0 }, fingers = new Map();
+  function crop() {
+    const w = stage.clientWidth || 300, h = stage.clientHeight || 300, max = (v, s) => Math.max(0, Math.min(s - s / zoom.k, v));
+    zoom.x = max(zoom.x, w); zoom.y = max(zoom.y, h);
+    if (zoom.k > 1) cam.setViewOffset(w, h, zoom.x, zoom.y, w / zoom.k, h / zoom.k); else if (cam.view?.enabled) cam.clearViewOffset();
+  }
+  // Auf k zoomen; was vorher bei (x0, y0) zu sehen war, liegt danach bei (x, y)
+  function zoomTo(k, x, y, x0 = x, y0 = y) {
+    const fx = zoom.x + x0 / zoom.k, fy = zoom.y + y0 / zoom.k;
+    zoom.k = Math.max(1, Math.min(6, k)); zoom.x = fx - x / zoom.k; zoom.y = fy - y / zoom.k; crop();
+  }
+  const spot = e => { const b = stage.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  const pinch = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
+  const grab = e => { drag = [e.clientX, e.clientY, az, el0]; };
+  stage.addEventListener('pointerdown', e => { fingers.set(e.pointerId, spot(e)); if (fingers.size > 1) { drag = null; lastTap = null; } else grab(e); });
   stage.addEventListener('pointermove', e => {
+    if (full && fingers.size === 2 && fingers.has(e.pointerId)) {
+      const a = pinch(); fingers.set(e.pointerId, spot(e)); const b = pinch();
+      zoomTo(zoom.k * b.d / a.d, b.x, b.y, a.x, a.y); return;
+    }
     if (!drag) return;
     az = drag[2] - (e.clientX - drag[0]) * 0.01;
-    if (e.pointerType === 'mouse') el0 = Math.max(-0.2, Math.min(0.9, drag[3] + (e.clientY - drag[1]) * 0.005));
+    if (full || e.pointerType === 'mouse') el0 = Math.max(-0.2, Math.min(0.95, drag[3] + (e.clientY - drag[1]) * 0.005));
   });
-  const end = () => { drag = null; };
-  stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+  const end = e => {
+    const tap = e.type === 'pointerup' && drag && Math.hypot(e.clientX - drag[0], e.clientY - drag[1]) < 8;
+    fingers.delete(e.pointerId); drag = null;
+    if (!full || !tap) { lastTap = null; return; }
+    const [x, y] = spot(e);
+    if (lastTap && e.timeStamp - lastTap[2] < 320 && Math.hypot(x - lastTap[0], y - lastTap[1]) < 40) { zoomTo(zoom.k > 1 ? 1 : 2.5, x, y); lastTap = null; } else lastTap = [x, y, e.timeStamp];
+  };
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) stage.addEventListener(t, end);
+  stage.addEventListener('wheel', e => { if (!full) return; e.preventDefault(); zoomTo(zoom.k * Math.exp(-e.deltaY * 0.002), ...spot(e)); }, { passive: false });
+  ro.observe(stage); fit();
   let lastLabel = '', lev = null, levOn = false;
   function frame(now) {
     if (stopped) return;
@@ -485,8 +512,9 @@ export async function mount3d(el, ex, onFail, alive = () => true, idle = null, l
     requestAnimationFrame(frame);
   }
   function dispose() {
-    stopped = true; ro.disconnect(); lev?.dispose(); sc.dispose(); R.dispose(); R.forceContextLoss?.(); R.domElement.remove();
+    stopped = true; ro.disconnect(); removeEventListener('keydown', esc, true); el.classList.remove('full'); lev?.dispose(); sc.dispose(); R.dispose(); R.forceContextLoss?.(); R.domElement.remove();
   }
+  function esc(e) { if (full && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setFull(false); } } // schließt nur das Vollbild, nicht die Übung
   requestAnimationFrame(frame);
   if (idle) return { dispose };
   // Knöpfe im Bild: Pause, Tempo (reihum), Erklärung ein und aus
@@ -497,13 +525,23 @@ export async function mount3d(el, ex, onFail, alive = () => true, idle = null, l
   pb.onclick = () => setPlaying(!playing);
   sb.onclick = () => { const [v, t] = SPEEDS[(SPEEDS.findIndex(x => x[0] === speed) + 1) % SPEEDS.length]; speed = v; sb.textContent = t; setPlaying(true); };
   ib.onclick = () => { info.hidden = !info.hidden; ib.classList.toggle('on', !info.hidden); ib.setAttribute('aria-expanded', !info.hidden); };
-  // Last- und Kraftarm: Knopf im Bild, Kurve und Werte darunter
+  // Vollbild über CSS, denn iPhones kennen es nur für Videos
+  const fb = el.querySelector('[data-m3d-full]'), hint = stage.querySelector('.m3d-hint');
+  const setFull = on => {
+    full = on; el.classList.toggle('full', on); zoomTo(1, 0, 0); fingers.clear(); drag = null; if (!on && !levOn) el0 = view.el;
+    fb.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${on ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'}"/></svg>`;
+    fb.setAttribute('aria-label', on ? 'Vollbild schließen' : 'Vollbild'); fb.classList.toggle('on', on);
+    if (hint) { hint.textContent = on ? 'Zwei Finger oder Doppeltippen: Zoomen' : 'Ziehen zum Drehen'; hint.style.animation = 'none'; void hint.offsetWidth; hint.style.animation = ''; }
+  };
+  setFull(false); fb.onclick = () => setFull(!full);
+  addEventListener('keydown', esc, true);
+  // Last- und Kraftarm: Legende mit Knopf, Kurve und Werte unter dem Bild
   const lb = el.querySelector('[data-m3d-lever]');
   if (lb && lever) import('./hebel.js').then(({ mountLevers }) => {
     if (stopped) return;
     lev = mountLevers({ el, stage, sc, key: mo.levers, J: model.meta.joints, opts: lever, seek(t) { tt = t; setPlaying(false); }, look(v) { az = v.az ?? view.az; el0 = v.el; } });
-    const set = v => { levOn = v; lev.toggle(v); lb.classList.toggle('on', v); lb.setAttribute('aria-pressed', v); if (!v) el0 = view.el; };
-    set(lever.on); lb.hidden = false;
+    const set = v => { levOn = v; lev.toggle(v); if (!v) el0 = view.el; };
+    set(lever.on);
     lb.onclick = () => { set(!levOn); lever.save(levOn); };
   }).catch(e => console.warn('Hebel', e));
   return { dispose, seek(t) { tt = t; setPlaying(false); } };

@@ -1,0 +1,447 @@
+// Steuert das Training: Sätze abhaken, Pausen, Haltetimer, Ansagen. Der Stand steckt in session (WorkoutSession, null = kein
+// Training), die Anzeige übernimmt die angemeldete Ansicht (views/workout-view.js).
+import { get, update, exById, freeSpace } from '../store.js';
+import { uid } from '../validate.js';
+import { today, todayKey } from '../dates.js';
+import { setsToday } from '../log.js';
+import { dayProgress } from '../today.js';
+import { decimal, repsUnit } from '../format.js';
+import * as audio from '../audio.js';
+import { toast } from '../ui/notify.js';
+import { WorkoutSession } from './session.js';
+import { holdFor, holdState, holdEnd, holdTones, holdLength, dueTone, startHoldTimer } from './hold-timer.js';
+import * as say from './announcements.js';
+
+// localStorage, weil iOS sessionStorage beim Schließen der App löscht
+const STORAGE_KEY = 'wo';
+const MAX_AGE = 3 * 3600e3; // älter: Einstieg über die gespeicherten Sätze
+const TICK_MS = 250;
+
+// Erste Zahl einer Wiederholungsangabe („8-10“ -> „8“)
+export const firstNumber = reps => String(reps).match(/\d+/)?.[0] || '';
+
+// Steuert das Training: Sätze, Pausen, Haltetimer und Ansagen
+class Workout {
+  session = null;
+  finished = null; // eben beendetes Training, falls der letzte Satz ein Versehen war
+  #view = null;
+  #ticker = 0;
+  #saveListeners = new Set();
+  #beepedUntil = 0; // bis hierhin hat der Haltetimer gepiept (nur ohne Audiodatei nötig)
+
+  // view: { show(), bringToFront(), render(), tick(), typed(): eingetragene Werte }
+  attach(view) {
+    this.#view = view;
+  }
+  // listener nach jeder Änderung am Training
+  onSave(listener) {
+    this.#saveListeners.add(listener);
+  }
+
+  // ------------------------------------------------------------ Beginnen, speichern, beenden
+  // Setzt beim nächsten offenen Satz von heute fort. restart = bewusst von vorne
+  start(dayKey, restart = false) {
+    this.finished = null;
+    audio.unlock(); // im Tap-Handler, damit iOS Audio erlaubt
+    if (restart || this.session?.day !== dayKey) {
+      this.session = WorkoutSession.begin(dayKey, restart);
+      if (!this.session) return toast('Hier ist keine Übung, die du starten kannst');
+    }
+    this.save();
+    audio.keepAwake(true);
+    this.#view.show();
+    if (!this.session) return;
+    const texts = say.allTexts(this.session); // vor der Ansage, die die Anleitung schon als gehört vermerkt
+    if (!this.session.restEnd && !this.session.prep) this.#announceExercise();
+    audio.prefetchSpeech(texts); // restliche Ansagen im Hintergrund vorbereiten, ohne das Ende der ersten abzuwarten
+  }
+
+  // Speichert das laufende Training, damit es Schließen und Neuladen übersteht
+  save() {
+    const write = () => localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...this.session, at: Date.now() }));
+    if (!this.session) localStorage.removeItem(STORAGE_KEY);
+    else {
+      try {
+        write();
+      } catch {
+        freeSpace();
+        try {
+          write();
+        } catch {} // Speicher voll: Das Training läuft trotzdem weiter
+      }
+    }
+    this.#runTicker();
+    this.#saveListeners.forEach(listener => listener());
+  }
+
+  // Lief beim Schließen der App noch ein Training?
+  get hasSaved() {
+    return !!localStorage.getItem(STORAGE_KEY);
+  }
+  // Laufendes Training nach dem Neuladen wiederherstellen
+  restore() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (!get().days[saved?.day]?.items.length || Date.now() - saved.at >= MAX_AGE) return;
+      this.session = new WorkoutSession(saved);
+      this.sync();
+      this.#runTicker();
+    } catch {}
+  }
+
+  // Beendet das Training vorzeitig
+  end() {
+    this.session = null;
+    this.save();
+    audio.stopRestAudio();
+    audio.stopSpeaking();
+    audio.keepAwake(false);
+  }
+
+  // Alles geschafft
+  #finish() {
+    this.#view.bringToFront();
+    this.finished = this.session;
+    this.session = null;
+    this.save();
+    audio.stopRestAudio();
+    audio.keepAwake(false);
+    audio.speak(say.DONE_TEXT);
+    this.#view.render();
+  }
+
+  // Hält das Training am Plan fest, falls der sich geändert hat. false = kein Training (mehr)
+  sync() {
+    const { session } = this;
+    if (!session) return false;
+    if (session.follow()) return true;
+    audio.stopRestAudio();
+    session.restEnd = 0;
+    const next = session.replacementIndex();
+    if (next < 0) {
+      this.end();
+      return false;
+    }
+    this.#open(next);
+    this.save();
+    return true;
+  }
+  // Der Plan eines Tages wurde geändert. Ist es der laufende, zieht das Training mit
+  planChanged(dayKey, { skipWarmup = false } = {}) {
+    if (this.session?.day !== dayKey) return;
+    if (skipWarmup) this.session.warm = 0;
+    this.sync();
+    this.save();
+  }
+
+  // ------------------------------------------------------------ Übungen
+  // Wechselt zur Übung an dieser Stelle
+  #open(idx) {
+    this.#stopHold();
+    this.session.open(idx);
+  }
+  #openAndAnnounce(idx, readyAt = Date.now()) {
+    this.#open(idx);
+    this.session.readyAt = readyAt;
+    this.save();
+    this.#view.render();
+    this.#announceExercise();
+  }
+
+  // Zur nächsten (1) oder vorigen (-1) Übung. Für heute gestrichene werden übersprungen
+  step(direction) {
+    if (!this.sync()) return this.#view.render();
+    const { session } = this;
+    const count = session.items.length;
+    let idx = session.idx + direction;
+    while (idx >= 0 && idx < count && !session.canPlay(idx)) idx += direction;
+    this.#stopHold();
+    audio.stopRestAudio();
+    session.restEnd = 0;
+    if (idx >= 0 && idx < count) this.#openAndAnnounce(idx);
+    else if (direction > 0) this.#finish();
+    else this.#view.render();
+  }
+
+  // Übung heute getauscht oder zurückgetauscht: neu beginnen, wenn sie gerade dran ist. false = war nicht dran
+  itemSwapped(itemUid) {
+    if (this.session?.uid !== itemUid) return false;
+    this.session.forget(itemUid);
+    audio.stopSpeaking();
+    this.#openAndAnnounce(this.session.idx);
+    return true;
+  }
+
+  // ------------------------------------------------------------ Sätze
+  // Hakt ab, was gerade dran ist. at: wann es fertig war (per Siri evtl. etwas früher als jetzt)
+  setDone(at = Date.now()) {
+    if (!this.sync()) return this.#view.render();
+    const { session } = this;
+    if (session.prep) return this.#tickNextPrep();
+    if (session.warm) return this.warmupSetDone(session.warm >= session.item.warm);
+    const held = session.hold && this.#endHold(at);
+    if (held === 0) return; // vor dem Start gibt es nichts zu zählen
+    this.#logSet(held);
+    const next = session.nextStep();
+    if (next < 0) return this.#finish();
+    this.#startRest(at, session.isSameRound(next) ? 0 : Number(session.item.rest) || 0);
+  }
+  // Schreibt den Satz in den Verlauf. held: gehaltene Sekunden beim Haltetimer
+  #logSet(held) {
+    const { session } = this;
+    const it = session.item;
+    const typed = held ? {} : this.#view.typed();
+    const unit = repsUnit(it.reps);
+    const weight = typed.weight === undefined ? Number(session.weightOf(it)) : decimal(typed.weight);
+    session.weights[it.uid] = weight;
+    session.counts[it.uid] = (session.counts[it.uid] || 0) + 1;
+    const entry = {
+      id: uid(),
+      date: today(),
+      day: session.day,
+      uid: it.uid,
+      exId: it.exId,
+      set: session.set,
+      reps: held ? String(held) : (typed.reps ?? firstNumber(it.reps)),
+      weight,
+      ...(unit !== 'Wdh.' && { unit }),
+    };
+    update(s => s.log.push(entry));
+  }
+
+  // Zuletzt abgehakter Satz dieses (oder des eben beendeten) Trainings, zum Korrigieren oder Zurücknehmen
+  lastSet() {
+    const current = this.session || this.finished;
+    const last = get().log.at(-1);
+    return current && last && last.day === current.day && setsToday().includes(last) ? last : null;
+  }
+  // Ein gespeicherter Satz wurde geändert: Der nächste startet mit dem richtigen Gewicht
+  setEdited(entry) {
+    if (!this.session) return;
+    if (this.lastSet() === entry) this.session.weights[entry.uid] = entry.weight;
+    this.save();
+  }
+  // Nimmt einen Satz zurück. War es der letzte im laufenden (oder eben beendeten) Training, geht es genau dort weiter.
+  undoSet(entry) {
+    const wasLast = this.lastSet() === entry;
+    update(s => { s.log = s.log.filter(x => x.id !== entry.id); });
+    if (wasLast && !this.session) {
+      this.session = this.finished;
+      this.finished = null;
+      audio.keepAwake(true);
+    }
+    const { session } = this;
+    if (session?.counts[entry.uid]) session.counts[entry.uid]--;
+    if (session?.day !== entry.day) return;
+    const idx = session.items.findIndex(it => it.uid === entry.uid && it.exId === entry.exId);
+    if (idx < 0 || (!wasLast && (idx !== session.idx || session.repeat))) return;
+    audio.stopRestAudio();
+    audio.stopSpeaking();
+    session.restEnd = 0;
+    this.#open(idx);
+    session.warm = 0; // die Aufwärmsätze sind da längst vorbei
+    if (wasLast) session.set = Math.min(entry.set, Number(session.item.sets));
+    this.save();
+  }
+
+  // Steigerung übernehmen, im Training und im Plan. raise: { weight } oder { reps }
+  raise(raise) {
+    if (!this.sync()) return false;
+    const { session } = this;
+    update(s => Object.assign(s.days[session.day].items[session.idx], raise));
+    if (raise.weight) session.weights[session.uid] = raise.weight;
+    this.save();
+    return true;
+  }
+
+  // ------------------------------------------------------------ Pause
+  // Beginnt die Pause. from: Zeitpunkt, zu dem der Satz fertig war
+  #startRest(from, seconds) {
+    const { session } = this;
+    session.restTotal = seconds;
+    session.restEnd = from + seconds * 1000;
+    audio.prefetchSpeech([say.upcomingText(session)]);
+    if (!session.isResting) return this.#endRest(); // im Supersatz geht es sofort weiter
+    this.#playRest();
+    this.save();
+    this.#view.render();
+  }
+  // Startet den Ton für die restliche Pause
+  #playRest() {
+    audio.startRestAudio(Math.ceil((this.session.restEnd - Date.now()) / 1000));
+  }
+  // Verlängert die laufende Pause
+  extendRest(seconds) {
+    const { session } = this;
+    if (!session?.restEnd) return;
+    session.restEnd += seconds * 1000;
+    session.restTotal += seconds;
+    this.#playRest();
+    this.save();
+    this.#view.tick();
+  }
+  // Überspringt die Pause
+  skipRest() {
+    if (this.session?.restEnd) this.#endRest(true);
+  }
+  // Pause vorbei: weiter mit dem nächsten Satz oder der nächsten Übung
+  #endRest(skipped = false) {
+    // Läuft der Pausen-Timer als Audio, hat er am Ende schon selbst gepiept; sonst (oder beim Überspringen) hier piepen.
+    if (skipped || audio.mixMusic()) {
+      audio.stopRestAudio();
+      audio.beep();
+    } else setTimeout(audio.stopRestAudio, 500);
+    const { session } = this;
+    const readyAt = skipped ? Date.now() : session.restEnd;
+    session.restEnd = 0;
+    if (!this.sync()) return this.#view.render();
+    const next = session.nextStep();
+    if (next < 0) return this.#finish();
+    if (next !== session.idx) return this.#openAndAnnounce(next, readyAt);
+    session.set++;
+    session.readyAt = readyAt;
+    this.save();
+    this.#view.render();
+    this.#announceSet();
+  }
+
+  // ------------------------------------------------------------ Aufwärmen
+  // Übung auf der Aufwärmseite an- oder abhaken
+  togglePrep(exId) {
+    const { prep } = this.session;
+    if (prep.includes(exId)) prep.splice(prep.indexOf(exId), 1);
+    else prep.push(exId);
+    this.save();
+  }
+  // Per Siri: die nächste Aufwärmübung abhaken
+  #tickNextPrep() {
+    const { session } = this;
+    const next = get().days[session.day].warmup.find(id => exById(id) && !session.prep.includes(id));
+    if (!next) return this.endPrep();
+    session.readyAt = Date.now();
+    this.togglePrep(next);
+    this.#view.render();
+  }
+  // Aufwärmseite fertig, die erste Übung beginnt
+  endPrep() {
+    this.session.prep = null;
+    this.session.readyAt = Date.now();
+    this.save();
+    this.#view.render(true);
+    this.#announceExercise();
+  }
+  // Ein Aufwärmsatz ist fertig. all: Danach kommen die Arbeitssätze
+  warmupSetDone(all) {
+    const { session } = this;
+    if (all) {
+      session.warm = 0;
+      session.warmed[session.uid] = true;
+    } else session.warm++;
+    session.readyAt = Date.now();
+    this.save();
+    this.#view.render();
+    if (all) this.#announceSet();
+  }
+
+  // ------------------------------------------------------------ Haltetimer
+  // Startet den Haltetimer der aktuellen Übung
+  startHold() {
+    if (!this.sync()) return this.#view.render();
+    const { session } = this;
+    const it = session.item;
+    const timer = holdFor(it);
+    if (!timer || session.hold || session.restEnd) return;
+    session.weights[it.uid] = decimal(this.#view.typed().weight ?? session.weightOf(it));
+    session.hold = startHoldTimer(timer);
+    audio.unlock();
+    audio.stopSpeaking();
+    audio.startRestAudio(holdLength(session.hold), holdTones(timer));
+    this.save();
+    this.#view.render();
+  }
+  // Bricht den Haltetimer ab, es wird nichts gezählt
+  cancelHold() {
+    this.#stopHold();
+    this.save();
+    this.#view.render();
+  }
+  // Hält Timer und Ton an
+  #stopHold() {
+    if (!this.session?.hold) return;
+    this.session.hold = null;
+    audio.stopRestAudio();
+  }
+  // Beendet den Timer und liefert die gehaltenen Sekunden, 0 = noch nicht begonnen (dann läuft er weiter)
+  #endHold(at) {
+    const { hold } = this.session;
+    const held = Math.round(holdState(hold, at).held);
+    if (!held) return 0;
+    if (at >= holdEnd(hold)) this.session.hold = null; // der Schlusston darf ausklingen
+    else this.#stopHold();
+    return held;
+  }
+
+  // ------------------------------------------------------------ Uhr
+  // Läuft auch in anderen Reitern, sonst fehlen Piepton und Ansage am Pausenende. Ohne Training steht sie still.
+  #runTicker() {
+    if (this.session) this.#ticker ||= setInterval(() => this.tick(), TICK_MS);
+    else {
+      clearInterval(this.#ticker);
+      this.#ticker = 0;
+    }
+  }
+  // Läuft vier Mal je Sekunde
+  tick() {
+    if (!this.session) return;
+    if (this.session.hold) this.#tickHold();
+    this.#view.tick();
+    if (this.session?.restEnd && !this.session.isResting) this.#endRest();
+  }
+  // Pieptöne des Haltetimers und sein Ende
+  #tickHold() {
+    const { hold } = this.session;
+    const now = Date.now();
+    if (audio.mixMusic()) {
+      const due = dueTone(hold, Math.max(this.#beepedUntil, now - 1000), now);
+      if (due) audio.beep(due.freq, due.dur);
+      this.#beepedUntil = now;
+    }
+    if (now > holdEnd(hold) + 500) this.setDone(holdEnd(hold)); // der Schlusston darf ausklingen
+  }
+  // Zurück aus dem Hintergrund
+  resume() {
+    if (!this.session) return;
+    audio.keepAwake(true);
+    this.tick();
+  }
+
+  // ------------------------------------------------------------ Ansagen
+  // Ansage zu einer neuen Übung
+  #announceExercise() {
+    this.#announce(session => {
+      const text = say.openingText(session);
+      if (!say.isSupersetSwitch(session, session.idx)) say.markGuideHeard(exById(session.exId));
+      return text;
+    });
+  }
+  // Ansage zum nächsten Satz derselben Übung
+  #announceSet() {
+    this.#announce(session => say.setText(session.set, session.item));
+  }
+  // Spricht den Text aus makeText(session) und zeigt die Übung auf dem Sperrbildschirm
+  #announce(makeText) {
+    if (!this.sync()) return;
+    const { session } = this;
+    const { reps, sets, exId } = session.item;
+    audio.setNowPlaying(exById(exId).name, `Satz ${session.set}/${sets} · ${reps}${/\d$/.test(reps) ? ' Wdh.' : ''}`);
+    audio.speak(makeText(session));
+  }
+  // Erste Ansage von heute schon beim Öffnen des Trainings-Reiters holen, bevor auf den Tag getippt wird
+  prefetchFirst() {
+    if (dayProgress(todayKey()).sets) return;
+    const text = say.firstText(todayKey());
+    if (text) audio.prefetchSpeech([text]);
+  }
+}
+
+export const workout = new Workout();

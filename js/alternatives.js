@@ -59,29 +59,60 @@ const EXTRA = {
   reverse_fly: ['face_pull', 'surf_ytw', 'band_pull_apart'],
 };
 const RELATED = [['squat', 'lunge'], ['antiext', 'antirot']]; // ähnlich genug, wenn auch die Muskeln passen
-const share = (a = [], b = []) => { const n = a.filter(m => b.includes(m)).length; return n ? n / new Set([...a, ...b]).size : 0; };
-function score(a, b) {
-  const main = share(a.primary, b.primary);
+const MIN_SCORE = 3; // darunter trainiert die Übung etwas anderes
+
+// Anteil gemeinsamer Einträge zweier Listen, 0 bis 1
+function overlap(a = [], b = []) {
+  const common = a.filter(item => b.includes(item)).length;
+  return common ? common / new Set([...a, ...b]).size : 0;
+}
+// Wie gut b die Übung a ersetzt: Hauptmuskeln zählen am meisten, dann die Bewegung, dann die Hilfsmuskeln
+function similarity(a, b) {
+  const main = overlap(a.primary, b.primary);
   if (!main) return 0;
-  const same = a.pattern && a.pattern === b.pattern;
-  return main * 4 + share(a.secondary, b.secondary) + (same ? 2.5 : RELATED.some(r => r.includes(a.pattern) && r.includes(b.pattern)) ? 1 : 0) - (a.stretch !== b.stretch ? 4 : 0);
+  const isRelated = RELATED.some(group => group.includes(a.pattern) && group.includes(b.pattern));
+  let move = 0;
+  if (a.pattern && a.pattern === b.pattern) move = 2.5;
+  else if (isRelated) move = 1;
+  const kind = a.stretch !== b.stretch ? -4 : 0; // eine Dehnung ersetzt keine Kraftübung
+  return main * 4 + overlap(a.secondary, b.secondary) + move + kind;
+}
+// Punkte einer möglichen Alternative. Eigene Übungen und Surf-Übungen stehen etwas weiter hinten, EXTRA rückt nach vorn
+function scoreFor(ex, other) {
+  const isSurf = item => item.groups?.includes('surf');
+  const own = other.custom ? 0.2 : 0;
+  const surf = isSurf(other) && !isSurf(ex) ? 1.5 : 0;
+  const extra = (EXTRA[ex.id] || []).indexOf(other.id);
+  return Math.max(similarity(ex, other) - own - surf, extra >= 0 ? 3.5 - extra / 10 : 0);
+}
+
+// Möglichkeiten für other, die ohne das fehlende Gerät von ex auskommen. null = unbekannt, [] = braucht dasselbe Gerät
+function optionsWithout(ex, other) {
+  const options = needOf(other);
+  const needsNothing = options?.some(gear => !gear.length);
+  if (other.equipment === ex.equipment && !needsNothing) return [];
+  const missing = new Set((needOf(ex) || []).map(gear => gear[0])); // das Hauptgerät steht vorn: Ohne Langhantel ist die Bank ja noch da
+  missing.delete('Maschine'); // Maschinen sind verschiedene Geräte: nur dieselbe Angabe zählt als dasselbe Gerät
+  return options && options.filter(gear => !gear.some(name => missing.has(name)));
 }
 
 // Beste Alternativen: { fits: mit deiner Ausstattung möglich, others: braucht etwas, das du nicht angegeben hast }
 // Was dasselbe Gerät braucht, fällt weg. skip: Übungen, die am Tag schon stehen
-export function alternatives(id, skip = [], n = 5) {
-  const ex = exById(id); if (!ex) return { fits: [], others: [] };
-  const own = String(get().profile.equipment || '').split('; '), gym = own.some(g => /studio|gym/i.test(g));
-  const has = g => own.includes(g) || (gym && STUDIO.has(g));
-  const need = needOf(ex) || [];
-  const missing = new Set(need.map(o => o[0])), extra = EXTRA[id] || []; // das Hauptgerät steht vorn: Ohne Langhantel ist die Bank ja noch da
-  const surf = ex.groups?.includes('surf');
-  const list = allExercises().filter(e => e.id !== id && e.name !== ex.name && !skip.includes(e.id)).map(e => {
-    const opts = needOf(e), free = opts?.some(o => !o.length);
-    // Maschinen sind verschiedene Geräte: nur dieselbe Angabe zählt als dasselbe Gerät
-    const left = !opts ? null : opts.filter(o => !o.some(g => g !== 'Maschine' && missing.has(g)));
-    if (left && !left.length || (e.equipment === ex.equipment && !free)) return null;
-    return { ex: e, same: equal(ex, e), s: Math.max(score(ex, e) - (e.custom ? 0.2 : 0) - (e.groups?.includes('surf') && !surf ? 1.5 : 0), extra.includes(e.id) ? 3.5 - extra.indexOf(e.id) / 10 : 0), ok: !left || left.some(o => o.every(has)) };
-  }).filter(x => x && x.s >= 3).sort((a, b) => b.same - a.same || b.s - a.s); // Gleichwertiges zuerst
-  return { fits: list.filter(x => x.ok).slice(0, n).map(x => x.ex), others: list.filter(x => !x.ok).slice(0, 3).map(x => x.ex) };
+export function alternatives(id, skip = [], count = 5) {
+  const ex = exById(id);
+  if (!ex) return { fits: [], others: [] };
+  const own = String(get().profile.equipment || '').split('; ');
+  const inGym = own.some(name => /studio|gym/i.test(name));
+  const have = name => own.includes(name) || (inGym && STUDIO.has(name));
+  const found = [];
+  for (const other of allExercises()) {
+    if (other.id === id || other.name === ex.name || skip.includes(other.id)) continue;
+    const options = optionsWithout(ex, other);
+    const score = scoreFor(ex, other);
+    if (options?.length === 0 || score < MIN_SCORE) continue;
+    found.push({ ex: other, score, isEqual: equal(ex, other), isPossible: !options || options.some(gear => gear.every(have)) });
+  }
+  found.sort((a, b) => b.isEqual - a.isEqual || b.score - a.score); // Gleichwertiges zuerst
+  const best = (isPossible, n) => found.filter(entry => entry.isPossible === isPossible).slice(0, n).map(entry => entry.ex);
+  return { fits: best(true, count), others: best(false, 3) };
 }

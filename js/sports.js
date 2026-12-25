@@ -1,7 +1,9 @@
 // Sport neben dem Krafttraining (Bouldern, Schwimmen …). Steht im Wochenplan, zählt im Balance-Check mit
 // und sagt dem Coach, was schon belastet ist.
 import { MUSCLES } from './exercises.js';
-import { get, uid, DAYS } from './store.js';
+import { get } from './store.js';
+import { DAYS } from './dates.js';
+import { uid } from './validate.js';
 
 // load: grob geschätzte Belastung je Stunde bei mittlerer Intensität, umgerechnet in Kraftsätze. Keine Messwerte.
 // pull/push: davon Ziehen und Drücken. help: Ausgleichsübungen, wichtigste zuerst.
@@ -62,28 +64,45 @@ export const SPORTS = [
 export const LEVELS = { 1: 'leicht', 2: 'mittel', 3: 'hart' };
 const FACTOR = { 1: 0.5, 2: 1, 3: 1.5 };
 
+// Eigene Sportart: Muskeln sind bekannt, Belastung und Ausgleich nicht
+const ownSport = sport => ({ ...sport, custom: true, also: '', load: Object.fromEntries(sport.muscles.map(muscle => [muscle, 3])), pull: 0, push: 0, why: '', help: [] });
 // Alphabetisch, damit man in der langen Liste schnell findet, was man sucht
-export const allSports = () => [...SPORTS, ...get().sports.map(s => ({ ...s, custom: true, also: '', load: Object.fromEntries(s.muscles.map(m => [m, 3])), pull: 0, push: 0, why: '', help: [] }))].sort((a, b) => a.name.localeCompare(b.name, 'de'));
-export const sportById = id => allSports().find(s => s.id === id);
+export const allSports = () => [...SPORTS, ...get().sports.map(ownSport)].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+// Sportart zu einer ID, auch eigene
+export const sportById = id => allSports().find(sport => sport.id === id);
+// Name einer Sportart
 export const sportName = id => sportById(id)?.name || 'Sport';
+
+// Eintrag für den Wochenplan: Minuten und Intensität 1 bis 3
 export const newSport = (id, min = 60, level = 2) => ({ uid: uid(), id, min, level });
-export const sportText = a => `${sportName(a.id)}, ${a.min} Min, ${LEVELS[a.level]}`;
-// Name aus einer Nachricht an den Coach auf eine bekannte Sportart abbilden
+// „Bouldern, 90 Min, mittel“
+export const sportText = entry => `${sportName(entry.id)}, ${entry.min} Min, ${LEVELS[entry.level]}`;
+
+// Name aus einer Nachricht an den Coach auf eine bekannte Sportart abbilden, sonst null
 export function findSport(name) {
-  const n = String(name || '').toLowerCase().trim();
-  return n && allSports().find(s => s.id === n || s.name.toLowerCase() === n || s.also.split(' ').includes(n) || s.name.toLowerCase().split(' / ').includes(n)) || null;
+  const wanted = String(name || '').toLowerCase().trim();
+  if (!wanted) return null;
+  const isMatch = sport => {
+    const known = sport.name.toLowerCase();
+    return [sport.id, known, ...known.split(' / '), ...sport.also.split(' ')].includes(wanted);
+  };
+  return allSports().find(isMatch) || null;
 }
 
-// Summe einer Woche: { sets: Muskel -> geschätzte Sätze, pull, push, min, sports: [Sportarten] }
+// Summe einer Woche: { sets: Muskel -> geschätzte Sätze, pull, push, min, count, sports: [Sportarten] }
 export function weekLoad(days) {
-  const out = { sets: Object.fromEntries(Object.keys(MUSCLES).map(m => [m, 0])), pull: 0, push: 0, min: 0, count: 0, sports: [] };
-  for (const d of DAYS) for (const a of days[d.key]?.sport || []) {
-    const s = sportById(a.id);
-    if (!s) continue;
-    const f = Math.min(a.min, 180) / 60 * FACTOR[a.level]; // sehr lange Einheiten nicht endlos hochrechnen
-    for (const [m, n] of Object.entries(s.load)) out.sets[m] += n * f;
-    out.pull += s.pull * f; out.push += s.push * f; out.min += a.min; out.count++;
-    if (!out.sports.includes(s)) out.sports.push(s);
+  const total = { sets: Object.fromEntries(Object.keys(MUSCLES).map(muscle => [muscle, 0])), pull: 0, push: 0, min: 0, count: 0, sports: [] };
+  const known = new Map(allSports().map(sport => [sport.id, sport]));
+  for (const entry of DAYS.flatMap(d => days[d.key]?.sport || [])) {
+    const sport = known.get(entry.id);
+    if (!sport) continue;
+    const factor = (Math.min(entry.min, 180) / 60) * FACTOR[entry.level]; // sehr lange Einheiten nicht endlos hochrechnen
+    for (const [muscle, sets] of Object.entries(sport.load)) total.sets[muscle] += sets * factor;
+    total.pull += sport.pull * factor;
+    total.push += sport.push * factor;
+    total.min += entry.min;
+    total.count++;
+    if (!total.sports.includes(sport)) total.sports.push(sport);
   }
-  return out;
+  return total;
 }

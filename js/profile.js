@@ -5,7 +5,7 @@ import { esc } from './format.js';
 const NONE = 'keine Angabe';
 // Reihenfolge = Anzeige. opts: Auswahl, custom: Platzhalter fürs eigene Feld, num: Zahl mit [von, bis, Einheit]
 // multi: mehrere wählbar, die eigene Angabe kommt dazu. Gespeichert als Text, getrennt mit „; “.
-// Bestehende Texte nicht umbenennen: Gespeichertes stünde sonst als eigene Angabe da (Umzug: OLD_PROFILE in store.js).
+// Bestehende Texte nicht umbenennen: Gespeichertes stünde sonst als eigene Angabe da (Umzug: OLD_PROFILE in validate.js).
 const FIELDS = [
   { head: 'Was du erreichen willst' },
   { key: 'goal', label: 'Ziele', multi: true, opts: ['Muskeln aufbauen', 'Stärker werden', 'Abnehmen und Muskeln halten', 'Fit und gesund bleiben', 'Mehr Ausdauer', 'Mehr Energie im Alltag', 'Beweglicher werden', 'Bessere Haltung', 'Stabiler Rumpf', 'Besseres Gleichgewicht', 'Explosiver und schneller werden', 'Ausgleich zu meinem Sport', 'Ausgleich zum Sitzen', 'Verletzungen vorbeugen', 'Nach einer Verletzung zurückkommen', 'Stress abbauen', 'Im Alter fit bleiben'], custom: 'Noch ein Ziel, in deinen Worten' },
@@ -24,72 +24,119 @@ const FIELDS = [
   { head: 'Beschwerden' },
 ];
 const PAINS = ['Unterer Rücken', 'Oberer Rücken', 'Nacken', 'Schulter', 'Ellbogen', 'Handgelenk', 'Finger', 'Hüfte', 'Leiste', 'Oberschenkel hinten', 'Knie', 'Schienbein', 'Wade', 'Achillessehne', 'Sprunggelenk', 'Fuß'];
-const split = t => String(t || '').split(', ').filter(Boolean);
+const MANY = '; '; // trennt mehrere Angaben im gespeicherten Text
+const PAIN_SEPARATOR = ', ';
+// Einzelne Angaben aus dem gespeicherten Text
+const listOf = (text, separator = MANY) => String(text || '').split(separator).filter(Boolean);
+// Gespeicherter Text zum Lesen
+const readable = text => text.replaceAll(MANY, ', ');
 
-// Mehrfachauswahl zerlegen: bekannte Texte sind Häkchen, der Rest ist die eigene Angabe
-function parts(f, val) {
-  const all = String(val || '').split('; ').filter(Boolean);
-  return { on: f.opts.filter(o => all.includes(o)), own: all.filter(x => !f.opts.includes(x)).join('; ') };
+// ---------------------------------------------------------------- Anzeige
+// Gewählte Angabe oder „keine Angabe“
+const chosen = text => `<b${text ? '' : ' class="none"'}>${esc(text || NONE)}</b>`;
+// Wie eine Auswahlliste, nur mit mehreren Häkchen: zu sieht man das Gewählte, offen alle Möglichkeiten
+const multiPick = (key, label, value, html) => `<details class="pick" data-pick="${key}"><summary><span class="label dim">${label}</span>${chosen(value)}</summary>${html}</details>`;
+// Ein Häkchen. attribute: Kennzeichnung für bindProfile
+const checkbox = (attribute, value, isOn) => `<label><input type="checkbox" ${attribute} value="${esc(value)}" ${isOn ? 'checked' : ''}><span>${esc(value)}</span></label>`;
+
+// Zeile im Formular, passend zur Art des Felds
+function fieldHtml(field) {
+  if (field.head) return `<h3>${field.head}</h3>`;
+  const value = get().profile[field.key] || '';
+  if (field.num) return numberHtml(field, value);
+  return field.multi ? multiHtml(field, value) : selectHtml(field, value);
+}
+// Zahlenfeld mit Einheit
+const numberHtml = ({ key, label, num }, value) => `<label class="f"><span>${label} (${num[2]})</span><input data-prof="${key}" inputmode="decimal" autocomplete="off" value="${esc(value.replace('.', ','))}" placeholder="${NONE}"></label>`;
+
+// Mehrere Angaben: bekannte Texte sind Häkchen, der Rest ist die eigene Angabe
+function multiHtml({ key, label, opts, custom }, value) {
+  const all = listOf(value);
+  const own = all.filter(text => !opts.includes(text)).join(MANY);
+  const boxes = opts.map(option => checkbox(`data-multi="${key}"`, option, all.includes(option)));
+  return multiPick(key, `${label}, mehreres möglich`, readable(value), `<div class="muscle-pick">${boxes.join('')}</div>
+    <input class="own more-own" data-multi-own="${key}" maxlength="200" aria-label="${label}, eigene Angabe" placeholder="${esc(custom)}" value="${esc(own)}">`);
+}
+// Eine Angabe aus der Liste oder ein eigener Text
+function selectHtml({ key, label, opts, custom }, value) {
+  const isOwn = value && !opts.includes(value);
+  const options = opts.map(option => `<option ${option === value ? 'selected' : ''}>${esc(option)}</option>`);
+  const ownOption = custom || isOwn ? `<option value="*" ${isOwn ? 'selected' : ''}>Eigene Angabe …</option>` : '';
+  return `<label class="f"><span>${label}</span><select data-prof="${key}"><option value="">${NONE}</option>${options.join('')}${ownOption}</select></label>
+    <input class="own" data-own="${key}" maxlength="200" aria-label="${label}, eigene Angabe" placeholder="${esc(custom || '')}" value="${isOwn ? esc(value) : ''}" ${isOwn ? '' : 'hidden'}>`;
 }
 
-// Wie eine Auswahlliste, nur mit mehreren Häkchen: zu sieht man das Gewählte, offen alle Möglichkeiten
-const chosen = t => `<b${t ? '' : ' class="none"'}>${esc(t || NONE)}</b>`;
-const pick = (key, label, val, html) => `<details class="pick" data-pick="${key}"><summary><span class="label dim">${label}</span>${chosen(val)}</summary>${html}</details>`;
-
-const field = f => {
-  const val = get().profile[f.key] || '';
-  if (f.head) return `<h3>${f.head}</h3>`;
-  if (f.num) return `<label class="f"><span>${f.label} (${f.num[2]})</span><input data-prof="${f.key}" inputmode="decimal" autocomplete="off" value="${esc(val.replace('.', ','))}" placeholder="${NONE}"></label>`;
-  if (f.multi) {
-    const m = parts(f, val);
-    return pick(f.key, `${f.label}, mehreres möglich`, val.replaceAll('; ', ', '), `<div class="muscle-pick">${f.opts.map(o => `<label><input type="checkbox" data-multi="${f.key}" value="${esc(o)}" ${m.on.includes(o) ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>
-    <input class="own more-own" data-multi-own="${f.key}" maxlength="200" aria-label="${f.label}, eigene Angabe" placeholder="${esc(f.custom)}" value="${esc(m.own)}">`);
-  }
-  const own = val && !f.opts.includes(val);
-  return `<label class="f"><span>${f.label}</span><select data-prof="${f.key}"><option value="">${NONE}</option>${f.opts.map(o => `<option ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}${f.custom || own ? `<option value="*" ${own ? 'selected' : ''}>Eigene Angabe …</option>` : ''}</select></label>
-    <input class="own" data-own="${f.key}" maxlength="200" aria-label="${f.label}, eigene Angabe" placeholder="${esc(f.custom || '')}" value="${own ? esc(val) : ''}" ${own ? '' : 'hidden'}>`;
-};
-// next: Aktion des Knopfs am Ende, in der Begrüßung geht es von hier zu den Startplänen
+// Das ganze Formular. next: Aktion des Knopfs am Ende, in der Begrüßung geht es von hier zu den Startplänen
 export function profileHtml(next = 'close', nextText = 'Fertig') {
-  const p = get().profile, on = split(p.pains);
+  const { pains, limits } = get().profile;
+  const painful = listOf(pains, PAIN_SEPARATOR);
+  const boxes = PAINS.map(part => checkbox('data-pain', part, painful.includes(part)));
   return `<p class="muted small">Alles freiwillig und sofort gespeichert. Es bleibt auf diesem Gerät. Nur wenn du den Coach etwas fragst, geht es mit an den KI-Anbieter. Im kostenlosen Gemini-Kontingent darf Google solche Anfragen auswerten.</p>
-    <div class="profile">${FIELDS.map(field).join('')}
-    ${pick('pains', 'Wo es zwickt, mehreres möglich', on.join(', '), `<div class="muscle-pick">${PAINS.map(x => `<label><input type="checkbox" data-pain value="${x}" ${on.includes(x) ? 'checked' : ''}><span>${x}</span></label>`).join('')}</div>`)}
-    <label class="f"><span>Genauer, oder etwas anderes</span><input data-prof="limits" maxlength="500" value="${esc(p.limits)}" placeholder="z. B. Knie links beim Treppensteigen"></label></div>
+    <div class="profile">${FIELDS.map(fieldHtml).join('')}
+    ${multiPick('pains', 'Wo es zwickt, mehreres möglich', painful.join(PAIN_SEPARATOR), `<div class="muscle-pick">${boxes.join('')}</div>`)}
+    <label class="f"><span>Genauer, oder etwas anderes</span><input data-prof="limits" maxlength="500" value="${esc(limits)}" placeholder="z. B. Knie links beim Treppensteigen"></label></div>
     <button class="primary big" style="margin-top:14px" data-action="${next}">${nextText}</button>`;
 }
-// Speichert jede Änderung sofort. onSaved(Hinweis) nach dem Speichern
+
+// ---------------------------------------------------------------- Speichern
+// Speichert jede Änderung im Formular sofort. onSaved(Hinweis) nach dem Speichern
 export function bindProfile(box, onSaved) {
-  const set = (key, val) => {
-    update(s => { s.profile[key] = val; }); onSaved('Gespeichert');
-    const line = box.querySelector(`[data-pick="${key}"] summary b`); if (line) line.outerHTML = chosen(val.replaceAll('; ', ', '));
+  const save = (key, value) => {
+    update(s => {
+      s.profile[key] = value;
+    });
+    onSaved('Gespeichert');
+    const summary = box.querySelector(`[data-pick="${key}"] summary b`);
+    if (summary) summary.outerHTML = chosen(readable(value));
   };
-  box.addEventListener('change', e => {
-    const t = e.target, { prof, own } = t.dataset;
-    if ('pain' in t.dataset) return set('pains', [...box.querySelectorAll('[data-pain]:checked')].map(i => i.value).join(', '));
-    const multi = t.dataset.multi || t.dataset.multiOwn;
-    if (multi) return set(multi, [...[...box.querySelectorAll(`[data-multi="${multi}"]:checked`)].map(i => i.value), box.querySelector(`[data-multi-own="${multi}"]`).value.trim()].filter(Boolean).join('; '));
-    if (own) return set(own, t.value.trim());
+  const checkedIn = selector => [...box.querySelectorAll(`${selector}:checked`)].map(input => input.value);
+  const saveMulti = key => {
+    const own = box.querySelector(`[data-multi-own="${key}"]`).value.trim();
+    save(key, [...checkedIn(`[data-multi="${key}"]`), own].filter(Boolean).join(MANY));
+  };
+  const saveNumber = ({ key, label, num: [min, max, unit] }, text) => {
+    const number = parseFloat(text.replace(',', '.'));
+    if (text && !(number >= min && number <= max)) onSaved(`${label}: bitte ${min} bis ${max} ${unit}`);
+    else save(key, text ? String(Math.round(number * 10) / 10) : '');
+  };
+  const saveSelect = (key, value) => {
+    const isOwn = value === '*';
+    const ownInput = box.querySelector(`[data-own="${key}"]`);
+    ownInput.hidden = !isOwn;
+    if (!isOwn) return save(key, value);
+    ownInput.focus();
+    const text = ownInput.value.trim();
+    if (text) save(key, text); // sonst gilt die alte Angabe, bis etwas dasteht
+  };
+  box.addEventListener('change', ({ target }) => {
+    const { pain, multi, multiOwn, own, prof } = target.dataset;
+    const text = target.value.trim();
+    if (pain !== undefined) return save('pains', checkedIn('[data-pain]').join(PAIN_SEPARATOR));
+    if (multi || multiOwn) return saveMulti(multi || multiOwn);
+    if (own) return save(own, text);
     if (!prof) return;
-    const f = FIELDS.find(x => x.key === prof);
-    if (f?.num) {
-      const n = parseFloat(t.value.replace(',', '.')), [min, max, unit] = f.num;
-      if (t.value.trim() && !(n >= min && n <= max)) return onSaved(`${f.label}: bitte ${min} bis ${max} ${unit}`);
-      return set(prof, t.value.trim() ? String(Math.round(n * 10) / 10) : '');
-    }
-    if (!f?.opts) return set(prof, t.value.trim());
-    const text = box.querySelector(`[data-own="${prof}"]`);
-    text.hidden = t.value !== '*';
-    if (t.value === '*') { text.focus(); if (text.value.trim()) set(prof, text.value.trim()); } // sonst gilt die alte Angabe, bis etwas dasteht
-    else set(prof, t.value);
+    const field = FIELDS.find(item => item.key === prof);
+    if (field?.num) saveNumber(field, text);
+    else if (field?.opts) saveSelect(prof, target.value);
+    else save(prof, text);
   });
 }
+
+// ---------------------------------------------------------------- Zusammenfassungen
 // Kurz für die Einstellungen
-const short = t => { const l = String(t || '').split('; ').filter(Boolean); return l.slice(0, 2).join(', ') + (l.length > 2 ? ` und ${l.length - 2} mehr` : ''); };
-export const profileSummary = () => { const p = get().profile; return [short(p.goal), p.days, short(p.equipment), p.age && `Alter ${p.age}`].filter(Boolean).join(' · ') || 'Noch nichts eingetragen'; };
-// Für den Coach
+export function profileSummary() {
+  const { goal, days, equipment, age } = get().profile;
+  const firstTwo = text => {
+    const all = listOf(text);
+    return all.slice(0, 2).join(', ') + (all.length > 2 ? ` und ${all.length - 2} mehr` : '');
+  };
+  return [firstTwo(goal), days, firstTwo(equipment), age && `Alter ${age}`].filter(Boolean).join(' · ') || 'Noch nichts eingetragen';
+}
+// Vollständig für den Coach
 export function profileText() {
-  const p = get().profile;
-  return [...FIELDS.filter(f => f.key && p[f.key]).map(f => `${f.label}: ${p[f.key]}${f.num ? ' ' + f.num[2] : ''}`),
-    `Beschwerden / Einschränkungen: ${[p.pains, p.limits].filter(Boolean).join('. ') || 'keine angegeben'}`].join('\n');
+  const { profile } = get();
+  const known = FIELDS.filter(field => field.key && profile[field.key]);
+  const lines = known.map(({ key, label, num }) => `${label}: ${profile[key]}${num ? ' ' + num[2] : ''}`);
+  const complaints = [profile.pains, profile.limits].filter(Boolean).join('. ') || 'keine angegeben';
+  return [...lines, `Beschwerden / Einschränkungen: ${complaints}`].join('\n');
 }

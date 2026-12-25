@@ -17,13 +17,17 @@
 // Rechte Seite: Ziele werden wie für die linke angegeben (x spiegelt sich automatisch), mit eigener Angabe möglich.
 import * as T from './vendor/three.min.js';
 
+// Vektor aus einer Liste
 const V = a => new T.Vector3(a[0], a[1], a[2]);
 const D = Math.PI / 180;
 const X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0), Z = new T.Vector3(0, 0, 1);
+// Drehung um die Achse ax mit dem Winkel a (Bogenmaß)
 const qAxis = (ax, a) => new T.Quaternion().setFromAxisAngle(ax, a);
+// Drehung aus drei Winkeln in Grad
 const qEuler = r => new T.Quaternion().setFromEuler(new T.Euler(r[0] * D, r[1] * D, r[2] * D, 'ZYX'));
 // Starre Lage: Ruhepunkt pr -> Weltpunkt pw, Drehung q
 const rigid = (q, pr, pw) => new T.Matrix4().compose(pw.clone().sub(pr.clone().applyQuaternion(q)), q, new T.Vector3(1, 1, 1));
+// Drehung um die Achse ax durch den Punkt p
 const about = (ax, a, p) => rigid(qAxis(ax, a), p, p);
 
 const O3 = [0, 0, 0], UP = [0, 0, 1], FWD = [0, -1, 0];
@@ -34,8 +38,10 @@ const PRON_MIN = -25 * D;      // Unterarm: von leicht über die Supination hina
 
 // Angabe für einen Arm oder ein Bein von einer Körperseite auf die andere spiegeln
 const mirX = v => [-v[0], v[1], v[2]], mirR = v => [v[0], -v[1], -v[2]];
+// Spiegelt eine ganze Angabe: Ziele und Richtungen, den Fuß als Drehung
 const mirSpec = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, !v ? v : /^(t|pole|grip|palm|fdir)$/.test(k) ? mirX(v) : k === 'foot' ? mirR(v) : v]));
 
+// Baut das Skelett aus den Gelenkpunkten J. solve() macht daraus die Lagen aller Knochen für eine Haltung
 export function makeRig(J) {
   const P = k => V(J[k]);
   const pel = P('pelvis'), lp = P('lpiv'), tp = P('tpiv'), np_ = P('npiv'), hp = P('hpiv');
@@ -312,7 +318,9 @@ export function prepare(rig, mo, bones) {
   }
   return { ...mo, keys };
 }
+// Arm ohne festen Griff, darf also im Bogen schwingen
 const free = a => a.fist < 1 || a.bow;
+// Haltung zwischen a und b. Freie Arme gehen im Bogen statt geradeaus
 function blend(a, b, t) {
   const o = lerpPose(a, b, t);
   if (String(a.root.rest) !== String(b.root.rest)) delete o.root.rest;
@@ -324,6 +332,7 @@ function blend(a, b, t) {
   }
   return o;
 }
+// Sanft anfahren und abbremsen, x von 0 bis 1
 export const ease = x => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 // Bewegung: keys = [{ d: Dauer s, label, pose }], wiederholt; Zeit t in [0,1). Während d geht es von der vorigen Haltung in pose dieses Schrittes.
 export function sample(motion, t) {

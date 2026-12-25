@@ -10,6 +10,7 @@ const E = EXTRA3D;
 // ---------- Copenhagen Plank: linker Unterarm am Boden, rechter Fuß innen auf der Bank (Kopf nach +x) ----------
 const cpFoot = { t: [-790, -52, 470], footFollow: true, pole: [0, -1, 0] };
 const cpArms = { L: { t: [505, -350, 32], pole: [0, 0.2, -1], grip: X_ }, R: { f: 't', t: [-215, -190, 860], pole: [-1, 0.6, 0], grip: Z_ } };
+// Copenhagen Plank: Hüfte oben oder abgesenkt
 const cpPose = up => ({
   root: up ? place([0, 85, 0], [163, -74, 1326], [500, -52, 318]) : place([0, 64, 0], [163, -74, 1326], [500, -52, 318]),
   neck: [0, 0, up ? 0 : -8], arm: cpArms,
@@ -27,8 +28,10 @@ E.copenhagen_plank = {
 };
 
 // ---------- Ab Wheel: das Becken schwenkt um die Knie, die Hände bleiben auf Achshöhe des Rades ----------
+// Becken beim Knien: um tilt Grad um die Knie geschwenkt, r Grad geneigt
 const kneel = (tilt, r) => ({ r: [r, 0, 0], rest: HIP, world: [0, 0, 42], lever: HIP.map((v, i) => v - KN[i]), tilt });
 const awLeg = { L: { t: [95, 362, 45], foot: [150, 0, 0], pole: [0, -0.7, -1] } };
+// Ganze Haltung am Rad. y: Lage der Hände
 const awPose = (tilt, r, spine, neck, y, pole) => ({ root: kneel(tilt, r), spine: [spine, 0, 0], neck: [neck, 0, 0], leg: awLeg, arm: { L: { t: [115, y, 81], pole, grip: X_ } } });
 const awIn = awPose(4, 58, 14, -10, -560, [1, 0.3, 0]);
 const awOut = awPose(72, 76, 5, -6, -1530, [1, 0, 0.4]);

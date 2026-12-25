@@ -11,6 +11,7 @@ const hang = { hang: [35, -10], pole: [0.6, 1, 0], grip: Y_ };
 const kneel = { t: [95, 362, 45], foot: [150, 0, 0], pole: [0, -0.7, -1] }; // Unterschenkel liegt am Boden
 
 // ---------- Yoga ----------
+// Herabschauender Hund: Füße um th Grad auf die Ballen gekippt
 const ddFeet = th => ({ L: { ...onBall([100, 305, -14], th), pole: [0, -1, 0.2] } });
 const ddHand = { t: [215, -905, 34], pole: [0.8, 0.5, 0.2], grip: Y_ };
 const ddPlank = { root: place([70, 0, 0], AN, onBall([0, 305, -14], 72).t), arm: { L: ddHand }, leg: ddFeet(72) };
@@ -95,6 +96,7 @@ M.yoga_triangle = {
 const teStand = { root: { p: [0, 0, -5] }, arm: { L: hang }, leg: { L: FOOT(45, -52, 4), R: FOOT(-95, -52, -8) } };
 const prayer = { f: 't', t: [22, -300, 1210], pole: [1, 0.2, -0.8], grip: Z_ };
 const teFoot = { t: [-40, -80, 640], foot: [90, 0, -90], pole: [-1, -0.25, 0] };
+// Baum: Arme a, ein Fuß am Oberschenkel
 const teTree = a => ({ root: { p: [-10, 0, -5] }, arm: { L: a }, leg: { L: FOOT(45, -52, 4), R: teFoot } });
 M.yoga_tree = {
   view: 165, el: 6, props: [],
@@ -210,6 +212,7 @@ M.yoga_seated_fold = {
 };
 
 const hbBody = { root: place([-92, 0, 0], HIP, [0, 0, 122]), neck: [6, 0, 0] };
+// Glückliches Baby: Hände und Füße dx mm weiter außen
 const hbPose = dx => ({ ...hbBody, arm: { L: { t: [280 + dx, 235, 585], pole: [1, 0.6, -0.6], grip: X_ } }, leg: { L: { t: [250 + dx, 265, 530], foot: [178, 0, 0], pole: [0.9, 0.7, 0] } } });
 M.yoga_happy_baby = {
   view: 60, el: 14, props: [],
@@ -222,6 +225,7 @@ M.yoga_happy_baby = {
 // ---------- Surf-Vorbereitung ----------
 // Surfstellung: Brett entlang y (vorn −y), linker Fuß vorn, Brust zeigt nach −x
 const ssLegs = { L: { t: [10, -270, 54], foot: [0, 0, -55], pole: [-0.75, -0.6, 0.1] }, R: { t: [10, 300, 54], foot: [0, 0, -88], pole: [-1, -0.25, 0.1] } };
+// Surfstellung: Becken auf Höhe z, um lean Grad vorgeneigt, Brustkorb um tw Grad gedreht
 const ssPose = (z, lean, tw = 0) => ({ root: place([lean, 0, -72], HIP, [55 + (660 - z) * 0.45, 15, z]), spine: [6, tw, 0], neck: [-12, -50, 0], leg: ssLegs });
 const ssArms = { L: { t: [-190, -560, 900], pole: [0.3, 0.2, -1], grip: Y_ }, R: { t: [-190, 480, 880], pole: [0.3, 0.2, -1], grip: Y_ } };
 const ssLow = { ...ssPose(500, 34), arm: ssArms };
@@ -261,6 +265,7 @@ const paddle = [
   { f: 't', t: [440, 40, 1290], pole: [0.6, 1, 0.4], shrug: 10, pro: -18, grip: X_ },   // Ellbogen hoch nach vorn
 ];
 const pdBody = { root: place([90, 0, 0], HIP, [0, 0, 118]), neck: [-6, 0, 0], leg: { L: prLeg.L, R: mir(prLeg.L) } };
+// Paddeln: Schritt i des Armzugs, Brustkorb um tw Grad gedreht. Der andere Arm ist zwei Schritte weiter
 const pdPose = (i, tw) => ({ ...pdBody, spine: [-26, tw, 0], arm: { L: paddle[i % 4], R: mir(paddle[(i + 2) % 4]) } });
 M.surf_paddle = {
   view: 60, el: 14, props: [],
@@ -274,6 +279,7 @@ M.surf_paddle = {
 
 // Gestreckte Arme von vorn oben zur Hüfte
 const bpBody = { root: { p: [0, 150, -70], r: [38, 0, 0] }, spine: [-4, 0, 0], neck: [-20, 0, 0], leg: STAND(120) };
+// Arme um deg Grad angehoben, 0 = hängend
 const bpArm = (deg, o = {}) => { const a = deg * Math.PI / 180; return { L: { f: 't', t: [200, -74 - 545 * Math.sin(a), 1326 - 545 * Math.cos(a)], pole: [1, 0.6, 0], grip: X_, bow: 1, ...o } }; };
 M.surf_band_pull = {
   view: 80, el: 8, props: [{ k: 'band', anchors: [[0, -1150, 1650], [0, -1150, 1650]] }, { k: 'bar', a: [0, -1175, -14], b: [0, -1175, 1950], r: 30 }],
@@ -287,6 +293,7 @@ M.surf_band_pull = {
   ],
 };
 
+// Außenrotation: Hände innen oder außen
 const erArm = out => ({ L: { f: 't', t: out ? [470, -225, 1062] : [175, -368, 1062], pole: [0.15, 1, -0.4], pro: out ? -16 : 0, grip: Y_ } });
 M.surf_band_er = {
   view: 155, el: 12, props: [{ k: 'band' }],
@@ -298,6 +305,7 @@ M.surf_band_er = {
   ],
 };
 
+// Y-T-W: Bauchlage, Brust angehoben oder abgelegt, Arme a
 const ytwPose = (lift, a) => ({ root: place([90, 0, 0], HIP, [0, 0, 118]), spine: [lift ? -14 : 0, 0, 0], neck: [lift ? 2 : -8, 0, 0], arm: { L: { f: 't', grip: Z_, ...a } }, leg: prLeg });
 const yLow = ytwPose(0, { t: [430, -180, 1810], pole: [0.6, 0.6, -0.6], shrug: 10 });
 M.surf_ytw = {
@@ -325,6 +333,7 @@ M.surf_squat_jump = {
   ],
 };
 
+// Russian Twist: Brustkorb um tw Grad gedreht
 const rtPose = tw => ({ root: place([-34, 0, 0], HIP, [0, 0, 112]), spine: [14, tw, 0], neck: [8, -tw * 0.3, 0], arm: { L: { f: 't', t: [28, -400, 1080], pole: [1, 0.2, -0.6], grip: Z_ } }, leg: { L: { t: [70, -520, 190], foot: [-12, 0, 0], pole: [0, 0, 1] } } });
 M.surf_russian_twist = {
   view: 140, el: 14, props: [],
@@ -354,7 +363,9 @@ const skL = {
   arm: { L: { t: [560, 190, 700], pole: [0.4, 1, 0], grip: Y_ }, R: { t: [230, -440, 760], pole: [-1, 0.2, -0.6], grip: Y_ } },
   leg: { L: { t: [400, -52, 54], foot: [0, 0, 6], pole: [0.05, -1, 0] }, R: { t: [420, 420, 210], foot: [50, 0, 0], pole: [-0.5, -1, -0.4] } },
 };
+// Spiegelt eine ganze Haltung auf die andere Seite
 const mirPose = p => ({ root: { p: [-p.root.p[0], p.root.p[1], p.root.p[2]], r: [p.root.r[0], -p.root.r[1], -p.root.r[2]] }, spine: [p.spine[0], -p.spine[1], -p.spine[2]], neck: [p.neck[0], -p.neck[1], -p.neck[2]], arm: { L: mir(p.arm.R), R: mir(p.arm.L) }, leg: { L: mir(p.leg.R), R: mir(p.leg.L) } });
+// Skatersprung in der Luft. dir: Sprungrichtung
 const skAir = dir => ({
   root: { p: [0, 40, 60], r: [12, 0, 0] }, spine: [2, 0, 0], neck: [-8, 0, 0],
   arm: { L: { t: [420, -180, 960], pole: [0.8, 0.6, -0.4], grip: Y_ }, R: { t: [-420, -180, 960], pole: [-0.8, 0.6, -0.4], grip: Y_ } },

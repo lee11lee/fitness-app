@@ -6,9 +6,8 @@ const FIELDS = ['id', 'name', 'en', 'equipment', 'level', 'pattern', 'primary', 
 
 // Nur die Übungen selbst. Plan, Verlauf, Chat und Schlüssel sind nicht dabei.
 export function ownExercises(appVersion) {
-  const s = get();
-  return JSON.stringify({
-    type: 'fitnessapp-uebungen', appVersion,
-    exercises: s.custom.map(ex => ({ ...Object.fromEntries(FIELDS.filter(f => f in ex).map(f => [f, ex[f]])), ownVideo: s.videos[ex.id] || '' })),
-  });
+  const { custom, videos } = get();
+  const pick = ex => Object.fromEntries(FIELDS.filter(key => key in ex).map(key => [key, ex[key]]));
+  const exercises = custom.map(ex => ({ ...pick(ex), ownVideo: videos[ex.id] || '' }));
+  return JSON.stringify({ type: 'fitnessapp-uebungen', appVersion, exercises });
 }

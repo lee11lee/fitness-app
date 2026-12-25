@@ -1,0 +1,15 @@
+// Liste hinter dem i-Knopf in der Kopfzeile, vorerst zum Testen. Bei jeder neuen Version oben einen Eintrag ergänzen
+// (tests/statisch.mjs prüft das) und unten den ältesten streichen, zehn reichen.
+// v: Version, d: Datum, t: kurzer Titel, x: was sich für Lee ändert.
+export const UPDATES = [
+  { v: '1.70.0', d: '25.12.', t: 'Normal oder Experte', x: 'Ganz oben in den Einstellungen wählst du die Ansicht. „Normal“ blendet Fachwerte wie Trainingsziele, Supersätze, Hebel und die Tabellen in Balance aus. Bei dir ist „Experte“ an, es bleibt also alles wie bisher.' },
+  { v: '1.69.0', d: '24.12.', t: 'Schneller und aufgeräumt', x: 'Der Plan ist beim Öffnen schneller da. Der Code ist neu geordnet, an der Bedienung ändert sich nichts. Die Vorschau der Startpläne nennt wieder die richtige Woche.' },
+  { v: '1.68.0', d: '24.12.', t: 'Vollbild und ruhigere Hebel', x: 'Das 3D-Modell geht jetzt ins Vollbild, dort kannst du zoomen. Last- und Kraftarm sind nur noch farbige Linien, die Legende steht darunter. Daneben blendest du alles aus oder ein.' },
+  { v: '1.67.0', d: '24.12.', t: 'Fehler melden', x: 'Oben in diesem Fenster öffnet „Fehler melden“ das gemeinsame Trello-Board.' },
+  { v: '1.66.0', d: '24.12.', t: 'Letzte Updates', x: 'Der i-Knopf neben „Aktualisieren“ zeigt, was sich zuletzt geändert hat.' },
+  { v: '1.65.0', d: '24.12.', t: 'Plan für 8 Wochen', x: 'Der Wochenplan geht acht Wochen weit. Läuft ein Programm, siehst du die kommenden Wochen als Vorschau.' },
+  { v: '1.64.0', d: '24.12.', t: 'Trainingsziele', x: 'Ziel je Trainingstag, zum Beispiel Hypertrophie oder Maximalkraft. Sätze, Pausen und Aufwärmsätze passen sich an. „Reihenfolge ordnen“ unter „Mehr“ sortiert die Übungen.' },
+  { v: '1.63.0', d: '24.12.', t: 'Hip Thrust', x: 'Bewegung und Widerstandskurve beim Hip Thrust folgen jetzt Messwerten aus Studien.' },
+  { v: '1.62.0', d: '24.12.', t: 'Widerstandskurve', x: 'Bei 57 Übungen zeigt „Hebel“, wo die Bewegung schwer und wo sie leicht ist. Einschalten unter Einstellungen → 3D-Modell.' },
+  { v: '1.61.1', d: '23.12.', t: 'Leisten stehen fest', x: 'Kopfzeile und Menüleiste wandern beim Scrollen nicht mehr mit.' },
+];

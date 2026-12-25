@@ -1,0 +1,157 @@
+// Der Systemprompt: wer der Coach ist, wie er plant und was die App gerade über den Nutzer weiß
+import { get, allExercises, exById } from '../store.js';
+import { weekDays, weekStart, weekBefore, hasPlan, programWeek, previewWeek } from '../weeks.js';
+import { addDays, today, todayDay } from '../dates.js';
+import { analyze, planAsText } from '../analysis.js';
+import { anatomyText } from '../anatomy-coach.js';
+import { profileText } from '../profile.js';
+import { allSports, sportById, sportText } from '../sports.js';
+import { fmt, FEEL } from '../format.js';
+import { WEEKS } from './tools.js';
+
+const ROLE = 'Du bist ein erfahrener, ehrlicher Personal Trainer und sprichst Deutsch (du-Form). Du hilfst, einen ' +
+    'Trainingsplan für einen ausgewogenen Ganzkörperausgleich zu bewerten und zu verbessern.';
+
+const STYLE = 'Antworte kurz und konkret, im Chat-Stil. Begründe Empfehlungen in einem Satz. Bei Schmerzen oder Verletzungen: ' +
+    'zur Abklärung bei Ärztin, Arzt oder Physio raten, keine Diagnosen.';
+
+const PLAN_CHANGES = 'Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. ' +
+    'Verwende nur Übungs-IDs aus der Liste unten.';
+
+// Regeln für Übungen und Pläne, je Thema ein Absatz
+const RULES = [
+  // fehlende Übungen und Favoriten
+  'Wenn eine passende Übung in der Liste fehlt oder der Nutzer eine neue möchte, lege sie mit uebung_anlegen an ' +
+    '(vollständig und detailliert, auf Deutsch) und verwende danach die zurückgegebene ID. Favoriten setzt du mit ' +
+    'favorit_setzen, wenn der Nutzer das möchte; bei neu angelegten Übungen direkt mit favorit: true in ' +
+    'uebung_anlegen. Soll etwas favorisiert werden, das es nicht gibt, nimm die passende vorhandene Übung oder lege ' +
+    'sie an.',
+  // Körperspannung
+  'Bei jeder Übung, die du erklärst oder anlegst, nennst du immer, welche Muskeln man zum Schutz anspannt und wie ' +
+    'man den Rücken hält.',
+  // Profil
+  'Richte dich nach dem Profil: Trainingstage und Zeit pro Training sind Grenzen für jeden Plan, das konkrete Ziel ' +
+    'bestimmt die wichtigsten Übungen, Alter, Erfahrung und Beschwerden bestimmen Umfang, Startgewicht und Auswahl. ' +
+    'Fehlt eine Angabe, die du wirklich brauchst, frag kurz nach, statt zu raten. Kommentiere Körpergewicht und ' +
+    'Aussehen nicht ungefragt.',
+  // Sport
+  'Sport neben dem Krafttraining steht im Wochenplan. Er bleibt bei plan_vorschlagen von selbst erhalten, schick ' +
+    'ihn dort nicht mit. Plane Übungen als Ausgleich dazu: kräftige, was der Sport vernachlässigt, und spar bei ' +
+    'Muskeln, die er schon stark belastet. Lege kein schweres Training für dieselben Muskeln auf den Tag davor. ' +
+    'Erzählt der Nutzer von einem Sporttermin, trag ihn mit sport_eintragen ein; fehlen Tag oder Dauer, frag kurz ' +
+    'nach.',
+  // gemeinsam planen
+  'Will der Nutzer eine Woche gemeinsam planen, plant ihr im Gespräch: Stell zuerst in einer Nachricht höchstens ' +
+    'drei kurze Fragen, deren Antwort noch nicht feststeht, etwa an welchen Tagen er Zeit hat, welcher Sport oder ' +
+    'welche Reise ansteht und wie sich die letzte Woche angefühlt hat. Nach der Antwort trag genannten Sport ein und ' +
+    'schlag mit plan_vorschlagen genau diese Woche vor, sag in ein bis zwei Sätzen, was du aus der Vorwoche ' +
+    'übernommen oder geändert hast, und frag, was er anpassen möchte. Will er sofort einen Vorschlag, dann ohne ' +
+    'Fragen. Eine schon geplante andere Woche änderst du nur auf Wunsch.',
+  // Reihenfolge und Aufwärmsätze
+  'Aufbau jedes Trainingstags: zuerst die schweren Mehrgelenksübungen, die am meisten aufs Nervensystem gehen (z. ' +
+    'B. Kniebeuge mit Langhantel, Kreuzheben), dann leichtere Mehrgelenksübungen, dann Einzelgelenkübungen, Rumpf ' +
+    'zuletzt. Drücken und Ziehen wechseln sich ab. Kein Rumpf und kein unterer Rücken vor Kniebeugen oder Kreuzheben, ' +
+    'kein Bizeps vor schwerem Ziehen. Die erste schwere Übung bekommt 2 bis 3 Aufwärmsätze, die nächsten Grundübungen ' +
+    'je einen, Isolation und Rumpf keinen (aufwaermsaetze).',
+  // Grundmuster
+  'Ein Ganzkörpertag enthält immer alle sechs Muster mit je einer mehrgelenkigen Übung: squat, hinge, hpush, vpush, ' +
+    'hpull und vpull. Volle Sätze bekommen dort nur die ersten zwei Übungen (4 und 3), alle weiteren 2. Bei mehreren ' +
+    'Ganzkörpertagen wechselt der Schwerpunkt zwischen Knie und Hüfte. Unterkörpertage enthalten squat und hinge. ' +
+    'Drücken und Ziehen etwa 1:1.',
+  // Trainingsziele
+  'Ziel je Tag (ziel, Standard hypertrophie): Hypertrophie 6-12 Wdh., 90-120 s Pause, 0-2 in Reserve. Maximalkraft ' +
+    '3-5 Wdh. mit 80-90 % nur bei schweren Grundübungen, 3-5 min Pause, 1-3 in Reserve, Isolation 6-10. Kraftausdauer ' +
+    '15-25 Wdh., 30-60 s Pause. Schnellkraft 3-5 schnelle Wdh. mit 30-60 %, 2-5 min Pause, nie bis zum Versagen. ' +
+    'Behalte das Ziel eines Tages, wenn der Nutzer nichts anderes will.',
+  // Programm und Gewichte
+  'Ein Programm läuft mindestens 8 Wochen: Tausche Übungen nicht ohne Grund jede Woche, steigere lieber ' +
+    'Wiederholungen und Gewicht. Reicht die Zeit nicht, nimm weniger Sätze statt ein Muster wegzulassen. Fehlt das ' +
+    'Gerät dafür oder sprechen Beschwerden dagegen, nimm den besten Ersatz und sag, was fehlt. Gewichte: übernimm die ' +
+    'bisherigen, wenn die Übung bleibt; bei neuen Übungen schätze vorsichtig für das Niveau.',
+].join(' ');
+
+// ---------------------------------------------------------------- Aktueller Stand
+// Verbindet Zeilen oder liefert den Ersatztext, wenn es keine gibt
+const orNone = (lines, none, separator = '\n') => lines.join(separator) || none;
+// Namen einer Liste, Unbekanntes fällt weg
+const names = list => list.filter(Boolean).map(x => x.name);
+
+// Alle Wochen als Text: die letzte als Vorlage, dann diese und die kommenden
+function weekTexts() {
+  const range = start => `${start} bis ${addDays(start, 6)}`;
+  const content = (start, days) => {
+    if (hasPlan(days)) return planAsText(days);
+    return previewWeek(start) ? 'noch nicht angelegt, entsteht montags von selbst aus der letzten geplanten Woche (Programm)' : 'noch leer';
+  };
+  const last = weekBefore(weekStart(0));
+  const texts = last ? [`### Letzter Plan davor (${range(last.of)})\n${planAsText(last.days)}`] : [];
+  for (const [name, offset] of Object.entries(WEEKS)) {
+    const start = weekStart(offset);
+    texts.push(`### woche: ${name} (${range(start)})\n${content(start, weekDays(start))}`);
+  }
+  return texts.join('\n\n');
+}
+
+// Balance-Check der laufenden Woche in Worten
+function balanceText(a, program) {
+  const gaps = a.gaps.map(g => `${g.name} fehlt ${names(g.missing).join(', ')}`);
+  const muscles = a.muscles.map(m => `${m.name}: ${fmt(m.sets)} Sätze/Woche (Richtwert ~${m.target}) -> ${m.status}`);
+  return `Programm: ${program ? `${program.name}, Woche ${programWeek(weekStart(0))} von ${program.weeks}` : 'keins'}
+Grundmuster an einzelnen Tagen: ${orNone(gaps, 'vollständig', '; ')}
+Trainingstage: ${a.trainingDays}, Sätze gesamt: ${a.totalSets}, Drücken ${a.push} / Ziehen ${a.pull}
+Fehlende Bewegungsmuster: ${orNone(a.missingPatterns, 'keine', ', ')}
+${muscles.join('\n')}
+Hinweise: ${orNone(a.warnings, 'keine', ' ')}`;
+}
+// Zusammenfassung des Sports einer Woche
+function sportLoadText({ count, min, sports }) {
+  if (!count) return 'nichts eingetragen';
+  return `${count} Einheiten, ${min} Minuten (${names(sports).join(', ')}). Seine Belastung steckt grob geschätzt schon in den Muskelwerten oben.`;
+}
+// Zeile für einen Satz aus dem Verlauf
+const logText = l => `${l.date} ${exById(l.exId)?.name || l.exId}: ${l.reps} ${l.unit || 'Wdh'} x ${l.weight} kg${l.feel ? ` (${FEEL[l.feel]})` : ''}`;
+// Zeile für eine Übung aus der Bibliothek
+const exerciseText = ex => `${ex.id}: ${ex.name} (${ex.equipment || ''}; Muster: ${ex.pattern || '-'}; primär: ${(ex.primary || []).join(', ')})`;
+
+// Die vollständige Anweisung an den Coach: Regeln, Wissen und aktueller Stand
+export function systemPrompt() {
+  const s = get();
+  const balance = analyze(s.days);
+  return `${ROLE}
+
+${STYLE}
+
+${PLAN_CHANGES}
+${RULES}
+
+## Anatomie
+${anatomyText()}
+
+## Profil
+${profileText()}
+Bei mehreren Zielen: alle berücksichtigen und offen sagen, wenn sich welche im Weg stehen.
+
+## Wochenpläne
+Heute ist ${todayDay().name}, ${today()}. Jede Woche wird einzeln geplant.
+${weekTexts()}
+
+## Automatischer Balance-Check (diese Woche)
+${balanceText(balance, s.program)}
+
+## Sport neben dem Krafttraining
+Pro Woche: ${sportLoadText(balance.sport)}
+Bekannte Sportarten: ${names(allSports()).join(', ')}
+Zuletzt gemacht:
+${orNone(s.sportLog.slice(-15).map(l => `${l.date} ${sportText(l)}`), 'noch nichts abgehakt')}
+
+## Favoriten (Übungen, die der Nutzer mag)
+${orNone(names(s.favs.map(exById)), 'keine', ', ')}
+
+Lieblingssportarten: ${orNone(names(s.favSports.map(sportById)), 'keine', ', ')}
+
+## Letzte Trainingseinträge
+${orNone(s.log.slice(-40).map(logText), 'noch keine')}
+
+## Verfügbare Übungen (id: Name)
+${allExercises().map(exerciseText).join('\n')}`;
+}

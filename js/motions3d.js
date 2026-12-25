@@ -17,7 +17,9 @@ function rot(r, v) {
   [x, y] = [x * Math.cos(c) - y * Math.sin(c), x * Math.sin(c) + y * Math.cos(c)];
   return [x, y, z];
 }
+// Punkt a minus Punkt b
 const sub = (a, b) => a.map((x, i) => x - b[i]);
+// Punkt a plus Punkt b
 const add = (a, b) => a.map((x, i) => x + b[i]);
 // Becken so legen, dass der Ruhepunkt rest nach der Drehung r am Weltpunkt world liegt
 export const place = (r, rest, world) => ({ p: sub(sub(world, PEL), rot(r, sub(rest, PEL))), r, rest, world });
@@ -26,6 +28,7 @@ export const place = (r, rest, world) => ({ p: sub(sub(world, PEL), rot(r, sub(r
 export const onBall = (ball, th, rz = 0) => ({ t: add(sub(ball, rot([th, 0, rz], BALL)), [0, 0, Math.max(0, th) * 0.65]), foot: [th, 0, rz] });
 // Stehender Fuß, flach am Boden
 export const FOOT = (x, y = -52, rz = 12, pole = [0.25, -1, 0]) => ({ t: [x, y, 54], foot: [0, 0, rz], pole });
+// Beide Füße flach am Boden. x: Abstand zur Mitte, rz: Zehen nach außen
 export const STAND = (x = 105, rz = 10) => ({ L: FOOT(x, -52, rz) });
 
 export const MOTIONS3D = {};
@@ -59,6 +62,7 @@ M.goblet_squat = {
 const LP_R = [-50, 0, 0], LP_HIP = [70, -40, 420];
 const lpBody = place(LP_R, HIP, [0, -40, 420]);
 const lpD = [0, -0.707, 0.707];
+// Beinpresse: Füße s mm von der Hüfte entfernt
 const lpLeg = s => ({ L: { t: add([118, -40, 420], lpD.map(x => x * s)), foot: [-135, 0, 8], pole: [0.35, 0.6, 0.7] } });
 const lpArm = { L: { t: [300, 40, 430], pole: [1, 0.3, -0.3] } };
 M.leg_press = {
@@ -71,6 +75,7 @@ M.leg_press = {
   ],
 };
 
+// Hängende Arme. dx, dy: Hände neben und hinter der Schulter
 const hangArm = (dx = 60, dy = -20, extra = {}) => ({ L: { hang: [dx, dy], pole: [0.6, 1, 0], ...extra } });
 M.rdl = {
   view: 100, el: 8, props: [{ k: 'barbell' }],
@@ -101,6 +106,7 @@ M.deadlift = {
 const htTop = place([-83, 0, 0], HIP, [0, -90, 468]);
 const htBot = place([-45, 0, 0], HIP, [0, -28, 162]);
 const htLeg = { L: { t: [150, -470, 54], foot: [0, 0, 10], pole: [0.3, 0, 1] } };
+// Hip Thrust: Hände an der Stange auf der Hüfte
 const htArm = (y, z) => ({ L: { t: [380, y, z], pole: [0.5, 0, -1] } });
 M.hip_thrust = {
   view: 70, el: 12, props: [{ k: 'barbell' }, { k: 'box', box: [[-600, 380, -14], [600, 700, 420]] }],
@@ -176,6 +182,7 @@ M.step_up = {
 // Beinbeuger liegend: Bauchlage, Kopf nach −y, Knie über der Bankkante
 const lcBody = place([90, 0, 0], HIP, [0, 0, 562]);
 const lcArm = { L: { t: [210, -560, 455], pole: [0.4, 0.3, -1] } };
+// Beinbeuger: Knie um deg Grad gebeugt
 const lcLeg = deg => { const a = deg * RAD; return { L: { t: [110, 405 + 362 * Math.cos(a), 525 + 362 * Math.sin(a)], footFollow: true, pole: [0, 0, -1] } }; };
 M.leg_curl = {
   view: 90, el: 10, props: [{ k: 'box', box: [[-200, -900, 300], [200, 330, 430]] }, { k: 'roller', side: 'back' }],
@@ -189,6 +196,7 @@ M.leg_curl = {
 
 // Beinstrecker: sitzend, Knie an der Sitzkante
 const leBody = place([-6, 0, 0], HIP, [0, -80, 560]);
+// Beinstrecker: Unterschenkel um deg Grad angehoben, 0 = hängend, 90 = Bein gestreckt
 const leLeg = (deg) => { const a = deg * RAD; return { L: { t: [95, -490 - 362 * Math.sin(a), 545 - 362 * Math.cos(a)], footFollow: true, pole: [0, -0.4, 1] } }; };
 const leArm = { L: { t: [290, -60, 520], pole: [1, 0.3, 0] } };
 M.leg_ext = {
@@ -203,8 +211,11 @@ M.leg_ext = {
 
 // Wadenheben: Fußballen auf einer Stufe (Höhe 100), Ferse frei
 const STEP = 100;
+// Fußballen auf der Stufe
 const cfBall = x => [x, -185, -14 + STEP + 14];
+// Wadenheben auf der Stufe: Füße um th Grad gekippt
 const calfLegs = th => ({ L: { ...onBall(cfBall(110), th, 8), pole: [0.1, -1, 0] } });
+// Der Körper dazu, senkrecht über den Füßen
 const calfBody = th => { const an = onBall(cfBall(0), th).t; return { root: { p: [0, an[1] - AN[1] + 6, an[2] - AN[2] - 3], r: [2, 0, 0] } }; };
 M.calf_raise = {
   view: 80, el: 6, props: [{ k: 'dumbbell' }, { k: 'box', box: [[-300, -330, -14], [300, -150, STEP]] }],
@@ -216,8 +227,11 @@ M.calf_raise = {
   ],
 };
 
+// Fußballen flach am Boden
 const flBall = x => [x, -185, -14];
+// Wadenheben am Boden: Füße um th Grad gekippt
 const flLegs = (th, x = 105) => ({ L: { ...onBall(flBall(x), th, 8), pole: [0.1, -1, 0] } });
+// Der Körper dazu. dz: Höhe zusätzlich, r: Vorneigung
 const flBody = (th, dz = 0, r = 2) => { const an = onBall(flBall(0), th).t; return { p: [0, an[1] - AN[1] + 6, an[2] - AN[2] - 3 + dz], r: [r, 0, 0] }; };
 const wallArm = { L: { t: [230, -560, 1250], pole: [0.8, 0.5, -1] } };
 M.achilles_iso = {
@@ -238,7 +252,9 @@ M.achilles_slow_straight = {
     { d: 3.0, label: '3 s langsam absenken', pose: { root: flBody(0), arm: wallArm, leg: flLegs(0) } },
   ],
 };
+// Wadenheben mit gebeugten Knien: Füße um th Grad gekippt
 const bentLegs = th => ({ L: { ...onBall(flBall(105), th, 8), pole: [0.1, -1, 0] } });
+// Der Körper dazu, tiefer und weiter hinten
 const bentBody = th => { const an = onBall(flBall(0), th).t; return { p: [0, an[1] - AN[1] + 90, an[2] - AN[2] - 90], r: [10, 0, 0] }; };
 M.achilles_slow_bent = {
   view: 80, el: 6, props: [{ k: 'box', box: [[-500, -700, -14], [500, -620, 1900]] }],
@@ -265,6 +281,7 @@ M.achilles_eccentric = {
 // ---------- Drücken ----------
 // Bankdrücken: Rückenlage (Kopf nach +y), Bankoberkante 430
 const BENCH_BODY = { root: { p: [0, 150, -304], r: [-77, 0, 0] }, spine: [-10, 0, 0], neck: [-18, 0, 0], leg: { L: { t: [215, -280, 54], foot: [0, 0, 10], pole: [0.25, -1, 0.2] } } };
+// Arme an der Stange beim Bankdrücken. pole: wohin die Ellbogen zeigen
 const benchArm = (y, z, pole) => ({ arm: { L: { t: [300, y, z], pole, pro: -14, shrug: -10 } } });
 const BENCH = { k: 'box', box: [[-140, -60, 160], [140, 1000, 430]] };
 M.bench_press = {
@@ -276,6 +293,7 @@ M.bench_press = {
     { d: 1.0, label: 'Kraftvoll hochdrücken, leicht Richtung Schultern', pose: { ...BENCH_BODY, ...benchArm(590, 1110, [0.8, -0.5, -0.4]) } },
   ],
 };
+// Arme mit Kurzhanteln. pron: Drehung der Unterarme
 const dbBenchArm = (x, y, z, pole, pron) => ({ arm: { L: { t: [x, y, z], pole, pro: -14, shrug: -10, pron } } });
 M.db_bench = {
   view: 55, el: 14, props: [{ k: 'dumbbell' }, BENCH],
@@ -302,6 +320,7 @@ M.incline_db = {
 // Liegestütz: Bauchlage, Kopf nach −y, auf den Fäusten, Drehpunkt Sprunggelenke
 const puAn = onBall([0, 760, -14], 72).t;
 const puFeet = { L: { ...onBall([95, 760, -14], 72), pole: [0, 0, -1] } };
+// Liegestütz: Hände am Boden, pole: wohin die Ellbogen zeigen
 const puArm = pole => ({ L: { t: [235, -450, 40], pole } });
 M.pushup = {
   view: 120, el: 12, props: [],
@@ -372,6 +391,7 @@ M.pullup = {
   ],
 };
 
+// Latzug: Sitz, r Grad zurückgelehnt (negativ)
 const latSeat = r => ({ root: place([r, 0, 0], HIP, [0, 20, 545]), leg: { L: { t: [150, -420, 54], foot: [0, 0, 10], pole: [0.2, -1, 0.3] } } });
 M.lat_pulldown = {
   view: 25, el: 10, props: [{ k: 'cable', anchor: [0, -130, 2350], mode: 'bar', w: 1100 }, { k: 'box', box: [[-200, -130, 160], [200, 160, 440]] }, { k: 'slab', c: [0, -280, 680], size: [420, 110, 80] }],
@@ -409,6 +429,7 @@ M.db_row = {
   ],
 };
 
+// Rudern am Kabel: Sitz, r Grad vorgeneigt
 const crSeat = r => ({ root: place([r, 0, 0], HIP, [0, 0, 420]), leg: { L: { t: [130, -720, 240], foot: [-72, 0, 6], pole: [0.2, 0, 1] } } });
 M.cable_row = {
   view: 80, el: 12, props: [{ k: 'cable', anchor: [0, -1500, 830], mode: 'mid' }, { k: 'box', box: [[-200, -250, -14], [200, 250, 330]] }, { k: 'slab', c: [0, -800, 230], size: [520, 40, 360] }],
@@ -455,6 +476,7 @@ M.band_pull_apart = {
 };
 
 // ---------- Arme ----------
+// Ellbogen um deg Grad gebeugt
 const curl = (deg, pron) => ({ L: { f: 't', curl: deg, pron } });
 M.db_curl = {
   view: 120, el: 8, props: [{ k: 'dumbbell' }],
@@ -485,6 +507,7 @@ M.triceps_pushdown = {
 };
 // Rücken zum Kabelzug, Schrittstellung: Seil kommt von unten hinten
 const ohBody = { root: { p: [0, -20, -30], r: [14, 0, 0] }, neck: [-6, 0, 0], leg: { L: FOOT(100, -260, 6, [0.1, -1, 0]), R: { t: [-100, 240, 72], foot: [16, 0, 6], pole: [-0.1, -1, 0] } } };
+// Trizeps über Kopf: Arme nach oben gestreckt oder hinter dem Kopf
 const ohArm = up => ({ L: { f: 't', bow: 1, t: up ? [80, -420, 1900] : [80, 60, 1500], pole: up ? [0.5, -1, -0.2] : [0.25, -1, 0.7], shrug: 20 } });
 M.oh_triceps = {
   view: 110, el: 8, props: [{ k: 'cable', anchor: [0, 1050, 120], mode: 'rope' }],
@@ -536,6 +559,7 @@ M.dead_bug = {
   ],
 };
 
+// Pallof Press: Hände d mm weiter von der Brust weg
 const pfArm = d => ({ L: { t: [25, -250 - d, 1200], pole: [0.8, 0.3, -0.6] } });
 const pfLeg = { L: FOOT(175, -52, 12, [0.3, -1, 0]) };
 M.pallof = {
@@ -560,6 +584,7 @@ M.hanging_leg_raise = {
 };
 
 const fwArm = hangArm(55, 0, { pron: 80, shrug: -10 });
+// Gehen: Körper, dz: Auf und Ab beim Schritt
 const fwBody = dz => ({ p: [0, -40, dz] });
 const fwA = { L: FOOT(100, -170, 6), R: { ...onBall([-100, -10, -14], 28), pole: [0, -1, 0] } };
 const fwB = { L: FOOT(100, -70, 6), R: { t: [-100, -150, 150], foot: [-5, 0, 0], pole: [0, -1, 0] } };

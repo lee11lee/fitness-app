@@ -19,10 +19,63 @@
   <link rel="preload" href="fonts/BarlowCondensed-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/BarlowCondensed-600.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
+  <!-- Alles, was der Plan zum Start braucht, lädt gleichzeitig statt nacheinander. Die Liste prüft tests/statisch.mjs. -->
+  <link rel="modulepreload" href="js/alternatives.js">
+  <link rel="modulepreload" href="js/analysis.js">
+  <link rel="modulepreload" href="js/audio.js">
+  <link rel="modulepreload" href="js/backup.js">
+  <link rel="modulepreload" href="js/dates.js">
+  <link rel="modulepreload" href="js/exercises-flow.js">
+  <link rel="modulepreload" href="js/exercises.js">
+  <link rel="modulepreload" href="js/find.js">
+  <link rel="modulepreload" href="js/format.js">
+  <link rel="modulepreload" href="js/goals.js">
+  <link rel="modulepreload" href="js/log.js">
+  <link rel="modulepreload" href="js/motions3d-coach.js">
+  <link rel="modulepreload" href="js/motions3d-extra.js">
+  <link rel="modulepreload" href="js/motions3d.js">
+  <link rel="modulepreload" href="js/progress.js">
+  <link rel="modulepreload" href="js/safety.js">
+  <link rel="modulepreload" href="js/short.js">
+  <link rel="modulepreload" href="js/sports.js">
+  <link rel="modulepreload" href="js/store.js">
+  <link rel="modulepreload" href="js/today.js">
+  <link rel="modulepreload" href="js/traits.js">
+  <link rel="modulepreload" href="js/tts.js">
+  <link rel="modulepreload" href="js/validate.js">
+  <link rel="modulepreload" href="js/version.js">
+  <link rel="modulepreload" href="js/warmup.js">
+  <link rel="modulepreload" href="js/wav.js">
+  <link rel="modulepreload" href="js/weeks.js">
+  <link rel="modulepreload" href="js/dialogs/day-picker.js">
+  <link rel="modulepreload" href="js/dialogs/plan-item.js">
+  <link rel="modulepreload" href="js/system/offline.js">
+  <link rel="modulepreload" href="js/system/updater.js">
+  <link rel="modulepreload" href="js/training/announcements.js">
+  <link rel="modulepreload" href="js/training/hold-timer.js">
+  <link rel="modulepreload" href="js/training/session.js">
+  <link rel="modulepreload" href="js/training/workout.js">
+  <link rel="modulepreload" href="js/ui/actions.js">
+  <link rel="modulepreload" href="js/ui/day-status.js">
+  <link rel="modulepreload" href="js/ui/dom.js">
+  <link rel="modulepreload" href="js/ui/exercise-list.js">
+  <link rel="modulepreload" href="js/ui/exercise-media.js">
+  <link rel="modulepreload" href="js/ui/haptics.js">
+  <link rel="modulepreload" href="js/ui/modal.js">
+  <link rel="modulepreload" href="js/ui/notify.js">
+  <link rel="modulepreload" href="js/ui/parts.js">
+  <link rel="modulepreload" href="js/ui/pointer.js">
+  <link rel="modulepreload" href="js/ui/router.js">
+  <link rel="modulepreload" href="js/ui/sort.js">
+  <link rel="modulepreload" href="js/ui/swipe.js">
+  <link rel="modulepreload" href="js/ui/touch.js">
+  <link rel="modulepreload" href="js/ui/week-texts.js">
+  <link rel="modulepreload" href="js/views/plan-view.js">
 </head>
 <body>
   <header class="top">
     <div class="ttl"><h1 id="title">Wochenplan</h1><span class="meta" id="meta"></span></div>
+    <button class="gear info" id="news" data-action="news" aria-label="Letzte Updates" title="Letzte Updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 10v10M12 4v3"/></svg></button>
     <button class="gear refresh" data-action="force-reload" aria-label="Aktualisieren" title="Aktualisieren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
     <button class="gear" data-action="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h18M3 12h18M3 18h18"/><rect x="7" y="4" width="3" height="4" fill="#000"/><rect x="14" y="10" width="3" height="4" fill="#000"/><rect x="5" y="16" width="3" height="4" fill="#000"/></svg></button>
   </header>

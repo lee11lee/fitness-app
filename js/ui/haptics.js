@@ -1,9 +1,12 @@
 // Spürbares Feedback beim Tippen. Android: Vibration-API. iPhone (iOS 18+): Safari hat keine Vibration-API,
 // löst aber beim Umschalten eines <input switch> ein kurzes Haptik-Signal aus. Dafür wird bei jedem Tipp
 // ein unsichtbarer Schalter kurz in <head> gehängt, angeklickt und wieder entfernt (wie die Bibliothek ios-haptics).
-export function haptic() {
+function haptic() {
   try {
-    if (navigator.vibrate) { navigator.vibrate(12); return; }
+    if (navigator.vibrate) {
+      navigator.vibrate(12);
+      return;
+    }
     const label = document.createElement('label');
     label.ariaHidden = 'true';
     label.style.display = 'none';
@@ -14,7 +17,7 @@ export function haptic() {
     document.head.appendChild(label);
     label.click();
     label.remove();
-  } catch { }
+  } catch {} // ohne Haptik geht alles andere weiter
 }
 
 // Nur bei echten Schaltflächen und Reitern. NIE bei Eingabefeldern, Auswahllisten oder Flächen,
@@ -22,10 +25,9 @@ export function haptic() {
 // stiehlt auf iOS sonst den Fokus, und Felder und Listen lassen sich nicht mehr antippen.
 export function installHaptics() {
   document.addEventListener('click', e => {
-    const t = e.target;
-    if (!t.closest || t.closest('input, select, textarea, label.f, option')) return;
-    const el = t.closest('button, .btn, [data-tab], label.toggle, summary, [data-action]');
-    if (!el || el.dataset.action === 'modal-bg') return;
-    haptic();
+    const { target } = e;
+    if (!target.closest || target.closest('input, select, textarea, label.f, option')) return;
+    const control = target.closest('button, .btn, [data-tab], label.toggle, summary, [data-action]');
+    if (control && control.dataset.action !== 'modal-bg') haptic();
   }, true);
 }

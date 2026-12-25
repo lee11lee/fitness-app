@@ -12,6 +12,7 @@ const WALL = /^(achilles_iso|achilles_slow_straight|achilles_slow_bent|knee_to_w
 const OPEN = /yoga_(warrior|triangle|tree|chair|low_lunge|boat|forward|seated)|surf_(ytw|paddle|stance|popup)|wall_angel|bird_dog|superman|open_book|side_plank|hollow|dead_bug|chest_stretch|copenhagen/;
 const ONE_HAND = { achilles_eccentric: 'L', pallof: null };
 
+// Ergänzt die Bewegung mo der Übung id einmalig um Fingerhaltungen: Faust an Geräten, sonst offene oder aufgestützte Hand
 function dress(id, mo) {
   if (mo.dressed) return; mo.dressed = true;
   const holds = !NO_GRIP.test(id) && (mo.props || []).some(p => HOLD.test(p.k));

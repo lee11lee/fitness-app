@@ -2,6 +2,9 @@ const L=require('./lib');let bad=0;const ok=(n,c,x='')=>{if(!c)bad++;console.log
 const pe=a=>a.errs.filter(e=>!/Access is denied/.test(e)).filter(e=>/^PE/.test(e)||/Content Security|Refused/.test(e));
 const S=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('fitnessapp.v1')));
 const T={
+async updates(){const a=await L.open({state:L.st()}),p=a.page,{version}=JSON.parse(require('fs').readFileSync(__dirname+'/../version.json'));await p.click('[data-tab=library]');await p.click('[data-action=news]');
+ok('Letzte Updates: aktuelle Version zuerst',(await p.innerText('.news-item >> nth=0')).includes('v'+version));ok('Fehler melden öffnet das Board, nie einen Einladungslink',/^https:\/\/trello\.com\/b\/\w+$/.test(await p.getAttribute('#bug-new','href'))&&(await p.innerText('.modal')).includes(`Version ${version}`));
+await p.click('[data-action=close]');ok('Schließen führt zurück',await p.isVisible('.lib-item >> nth=0')&&!pe(a).length,pe(a).join());await a.done()},
 async xss(){const st=L.st();st.custom=[{id:'c_x',custom:true,byCoach:true,name:'Böse',steps:[],cues:[],primary:[],secondary:[],equipment:'',imageUrl:'https://x/"onerror="window.P1=1',video:'javascript:window.P2=1',defaults:{sets:'<img src=x onerror=window.P3=1>',reps:'<img src=x onerror=window.P4=1>',weight:0,rest:9}}];st.favs=['c_x'];st.videos={plank:'javascript:alert(1)'};
 const x=await L.open({state:st});await x.page.click('[data-tab=library]');await x.page.click('.lib-item >> nth=0');await x.page.waitForTimeout(400);const r=await x.page.evaluate(()=>[window.P1,window.P3,window.P4,document.querySelector('.modal a.yt').getAttribute('href')]);ok('XSS dicht',!r[0]&&!r[1]&&!r[2]&&/^https:\/\/www.youtube/.test(r[3]),JSON.stringify(r));
 await x.page.evaluate(()=>{const d=document.createElement('div');d.innerHTML='<img src=nix onerror="window.P5=1">';document.body.append(d)});await x.page.waitForTimeout(300);ok('CSP blockt Inline-Code',!(await x.page.evaluate(()=>window.P5)));await x.done()},
