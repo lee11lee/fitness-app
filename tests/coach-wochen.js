@@ -109,6 +109,24 @@ const T = {
       ok('Denkstufe', levels.join() === (old ? 'low,' : 'low') && new Set(urls).size === 1, `${levels.join()} ${urls.join()}`); ok('Keine Fehlerkarte', !(await p.locator('#chat-err').count())); await a.done();
     }
   },
+  // Ein stummes Modell hält den Coach nicht auf: Nach 10 s fragt die App das nächste und beginnt danach gleich mit ihm
+  async stumm() {
+    const a = await L.open({ state: { ...program(), settings: { geminiKey: 'AIzaTEST' } }, net: true }), { page: p } = a; let urls = [], broken = false;
+    await a.c.route(u => !u.hostname.includes('localhost'), r => {
+      const url = r.request().url(); if (!/generativelanguage/.test(url)) return r.abort();
+      const model = url.match(/models\/([^:]+)/)[1]; urls.push(model); const headers = { 'access-control-allow-origin': '*' };
+      if (broken) return r.fulfill({ status: 400, contentType: 'application/json', headers, body: JSON.stringify({ error: { code: 400, message: 'API key not valid.' } }) });
+      if (model === 'gemini-flash-latest') return; // schweigt
+      r.fulfill({ contentType: 'text/event-stream', headers, body: 'data: ' + JSON.stringify({ modelVersion: 'lite-test', usageMetadata: { thoughtsTokenCount: 12, candidatesTokenCount: 5 }, candidates: [{ content: { parts: [{ text: 'Geheimer Gedanke', thought: true }, { text: 'Passt gut.' }] }, finishReason: 'STOP' }] }) + '\n\n' });
+    });
+    const send = async () => { urls = []; const t = Date.now(); await p.fill('#chat-in', 'Hallo'); await p.click('[data-action=chat-send]'); await L.bis(async () => !(await p.locator('[data-action=chat-stop]').count())); return Date.now() - t; };
+    await p.click('[data-tab=chat]'); let ms = await send();
+    ok('Zweites Modell springt ein', ms > 9000 && ms < 14000 && urls.join() === 'gemini-flash-latest,gemini-flash-lite-latest', `${ms} ${urls}`);
+    ok('Antwort da, Gedanken nicht', /Passt gut/.test(await p.innerText('.chat')) && !/Geheimer/.test(await p.innerText('main')) && !/Geheimer/.test(JSON.stringify(await read(p))));
+    await p.click('.timing summary'); ok('Zeiten je Schritt', /Schritt 1: lite-test, Reaktion nach 1\d,?\d* s.*12 Tokens gedacht, 5 geschrieben/.test(await p.innerText('.timing')), await p.innerText('.timing')); await pic(p, 'coach-zeiten');
+    ms = await send(); ok('Danach gleich das schnelle Modell', ms < 5000 && urls.join() === 'gemini-flash-lite-latest', `${ms} ${urls}`);
+    broken = true; ms = await send(); ok('Falscher Schlüssel sofort gemeldet', ms < 5000 && urls.length === 1 && /API key not valid/.test(await p.innerText('#chat-err')), `${ms} ${urls}`); await a.done();
+  },
   // Lees Wünsche vom 26.12.: Datum am Vorschlag, heute dazulegen ohne Abgehaktes zu ersetzen, im Chat rückgängig machen
   async heute() {
     const state = () => { const s = program(); s.log = [1, 2].map(set => ({ id: 'l' + set, date: iso(new Date()), day: L.tk, uid: 'a', exId: 'goblet_squat', set, reps: '8', weight: 22.5 })); return s; };
