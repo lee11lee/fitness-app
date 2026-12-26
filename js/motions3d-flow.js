@@ -12,9 +12,9 @@ const kneel = { t: [95, 362, 45], foot: [150, 0, 0], pole: [0, -0.7, -1] }; // U
 
 // ---------- Yoga ----------
 // Herabschauender Hund: Füße um th Grad auf die Ballen gekippt
-const ddFeet = th => ({ L: { ...onBall([100, 305, -14], th), pole: [0, -1, 0.2] } });
+const ddFeet = th => ({ L: { ...onBall([100, 305, -14], th), pole: [0, -1, 0.2], detour: [0, 0, 28] } });
 const ddHand = { t: [215, -905, 34], pole: [0.8, 0.5, 0.2], grip: Y_ };
-const ddPlank = { root: place([70, 0, 0], AN, onBall([0, 305, -14], 72).t), arm: { L: ddHand }, leg: ddFeet(72) };
+const ddPlank = { root: place([74.3, 0, 0], AN, onBall([0, 305, -14], 72).t), neck: [-8, 0, 0], arm: { L: ddHand }, leg: ddFeet(72) };
 const ddDog = { root: place([124, 0, 0], HIP, [0, -14, 668]), spine: [-4, 0, 0], neck: [4, 0, 0], arm: { L: { ...ddHand, shrug: 25 } }, leg: ddFeet(0) };
 M.yoga_downdog = {
   view: 80, el: 8, props: [],
@@ -41,8 +41,8 @@ M.yoga_cobra = {
 
 const chHand = { t: [185, -640, 32], pole: [0.7, 0.8, 0.3], grip: Y_ };
 const chKnee = { L: { ...kneel, t: [80, 362, 62], pole: [0.45, -1, -0.5] } };
-const chQuad = { root: place([74, 0, 0], HIP, [0, -30, 462]), arm: { L: chHand }, leg: chKnee };
-const chDown = { root: place([84, 0, 0], HIP, [0, 335, 268]), spine: [26, 0, 0], neck: [-14, 0, 0], arm: { L: { ...chHand, shrug: 20 } }, leg: chKnee };
+const chQuad = { root: place([84.8, 0, 0], HIP, [0, -30, 462]), neck: [-10, 0, 0], arm: { L: chHand }, leg: chKnee };
+const chDown = { root: { ...place([84, 0, 0], HIP, [0, 335, 268]), detour: [0, 0, 45] }, spine: [26, 0, 0], neck: [-14, 0, 0], arm: { L: { ...chHand, shrug: 20 } }, leg: chKnee };
 M.yoga_child = {
   view: 80, el: 10, props: [],
   keys: [
@@ -136,8 +136,8 @@ M.yoga_low_lunge = {
 };
 
 const piLegs = { L: { t: [-75, -260, 40], foot: [0, 90, 0], pole: [1, -1, 0] }, R: { t: [-95, 755, 48], foot: [158, 0, 0], pole: [0, 0, -1] } };
-const piUp = { root: place([34, 0, 0], HIP, [0, 0, 128]), spine: [-24, 0, 0], neck: [0, 0, 0], arm: { L: { t: [215, -270, 34], pole: [0.6, 1, 0], grip: Y_ } }, leg: piLegs };
-const piDown = { root: place([62, 0, 0], HIP, [0, 0, 128]), spine: [22, 0, 0], neck: [8, 0, 0], arm: { L: { t: [210, -900, 32], pole: [0.8, 0.5, 0.3], grip: Y_ } }, leg: piLegs };
+const piUp = { root: place([59, 0, 0], HIP, [0, 0, 136]), spine: [-24, 0, 0], neck: [-14, 0, 0], arm: { L: { t: [215, -330, 34], pole: [0.6, 1, 0], grip: Y_ } }, leg: piLegs };
+const piDown = { root: place([62, 0, 0], HIP, [0, 0, 136]), spine: [22, 0, 0], neck: [8, 0, 0], arm: { L: { t: [210, -900, 32], pole: [0.8, 0.5, 0.3], grip: Y_ } }, leg: piLegs };
 M.yoga_pigeon = {
   view: 110, el: 14, props: [],
   keys: [
@@ -149,7 +149,7 @@ M.yoga_pigeon = {
 };
 
 const ffStand = { root: { p: [0, 0, -6] }, arm: { L: { ...up, f: 'w', pole: [1, 0.3, 0] } }, leg: { L: FOOT(80, -52, 0, [0, -1, 0]) } };
-const ffDown = { root: { p: [0, 85, -18], r: [104, 0, 0] }, spine: [42, 0, 0], neck: [10, 0, 0], arm: { L: { t: [150, -190, 40], pole: [0.8, 0.4, 0.3], grip: X_ } }, leg: { L: FOOT(80, -52, 0, [0, -1, 0]) } };
+const ffDown = { root: { p: [0, 85, -18], r: [107, 0, 0] }, spine: [42, 0, 0], neck: [10, 0, 0], arm: { L: { t: [150, -190, 40], pole: [0.8, 0.4, 0.3], grip: X_ } }, leg: { L: FOOT(80, -52, 0, [0, -1, 0]) } };
 M.yoga_forward_fold = {
   view: 80, el: 6, props: [],
   keys: [
@@ -171,8 +171,8 @@ M.yoga_bridge = {
   ],
 };
 
-const boSit = { root: place([-14, 0, 0], HIP, [0, 0, 108]), spine: [4, 0, 0], arm: { L: { t: [200, -410, 420], pole: [1, 0.2, -0.6], grip: Y_ } }, leg: { L: { t: [75, -470, 54], foot: [0, 0, 0], pole: [0, 0, 1] } } };
-const boUp = { root: place([-36, 0, 0], HIP, [0, 0, 112]), spine: [6, 0, 0], neck: [8, 0, 0], arm: { L: { t: [205, -260, 480], pole: [1, 0.2, -0.6], grip: Y_ } }, leg: { L: { t: [60, -560, 615], foot: [-40, 0, 0], pole: [0, 0, 1] } } };
+const boSit = { root: place([-14, 0, 0], HIP, [0, 0, 56]), spine: [4, 0, 0], arm: { L: { t: [200, -410, 370], pole: [1, 0.2, -0.6], grip: Y_ } }, leg: { L: { t: [75, -470, 54], foot: [0, 0, 0], pole: [0, 0, 1] } } };
+const boUp = { root: place([-36, 0, 0], HIP, [0, 0, 62]), spine: [6, 0, 0], neck: [8, 0, 0], arm: { L: { t: [205, -260, 430], pole: [1, 0.2, -0.6], grip: Y_ } }, leg: { L: { t: [60, -560, 565], foot: [-40, 0, 0], pole: [0, 0, 1] } } };
 M.yoga_boat = {
   view: 80, el: 8, props: [],
   keys: [
@@ -199,8 +199,8 @@ M.yoga_camel = {
 };
 
 const sfLeg = { L: { t: [85, -750, 62], foot: [-80, 0, 0], pole: [0, 0, 1] } };
-const sfUp = { root: place([4, 0, 0], HIP, [0, 0, 104]), arm: { L: { ...up, f: 'w', t: [140, -95, 1235] } }, leg: sfLeg };
-const sfDown = { root: place([42, 0, 0], HIP, [0, 0, 104]), spine: [40, 0, 0], neck: [10, 0, 0], arm: { L: { t: [150, -745, 150], pole: [1, 0, 0.4], grip: X_ } }, leg: sfLeg };
+const sfUp = { root: place([4, 0, 0], HIP, [0, 0, 65]), arm: { L: { ...up, f: 'w', t: [140, -95, 1195] } }, leg: sfLeg };
+const sfDown = { root: place([42, 0, 0], HIP, [0, 0, 60]), spine: [40, 0, 0], neck: [10, 0, 0], arm: { L: { t: [150, -745, 150], pole: [1, 0, 0.4], grip: X_ } }, leg: sfLeg };
 M.yoga_seated_fold = {
   view: 80, el: 8, props: [],
   keys: [
@@ -211,7 +211,7 @@ M.yoga_seated_fold = {
   ],
 };
 
-const hbBody = { root: place([-92, 0, 0], HIP, [0, 0, 122]), neck: [6, 0, 0] };
+const hbBody = { root: place([-88, 0, 0], HIP, [0, 0, 94]), neck: [6, 0, 0] };
 // Glückliches Baby: Hände und Füße dx mm weiter außen
 const hbPose = dx => ({ ...hbBody, arm: { L: { t: [280 + dx, 235, 585], pole: [1, 0.6, -0.6], grip: X_ } }, leg: { L: { t: [250 + dx, 265, 530], foot: [178, 0, 0], pole: [0.9, 0.7, 0] } } });
 M.yoga_happy_baby = {
@@ -229,10 +229,10 @@ const ssLegs = { L: { t: [10, -270, 54], foot: [0, 0, -55], pole: [-0.75, -0.6, 
 const ssPose = (z, lean, tw = 0) => ({ root: place([lean, 0, -72], HIP, [55 + (660 - z) * 0.45, 15, z]), spine: [6, tw, 0], neck: [-12, -50, 0], leg: ssLegs });
 const ssArms = { L: { t: [-190, -560, 900], pole: [0.3, 0.2, -1], grip: Y_ }, R: { t: [-190, 480, 880], pole: [0.3, 0.2, -1], grip: Y_ } };
 const ssLow = { ...ssPose(500, 34), arm: ssArms };
-const puLow = { root: place([88, 0, 0], HIP, [0, 0, 118]), spine: [-24, 0, 0], neck: [-14, 0, 0], arm: { L: { t: [215, -400, 32], pole: [0.3, 1, 0.5], grip: Y_ }, R: { t: [-215, -400, 32], pole: [-0.3, 1, 0.5], grip: Y_ } }, leg: { L: prLeg.L, R: mir(prLeg.L) } };
+const puLow = { root: { ...place([88, 0, 0], HIP, [0, 0, 118]), detour: [0, 0, 55] }, spine: [-24, 0, 0], neck: [-14, 0, 0], arm: { L: { t: [215, -400, 32], pole: [0.3, 1, 0.5], grip: Y_ }, R: { t: [-215, -400, 32], pole: [-0.3, 1, 0.5], grip: Y_ } }, leg: { L: prLeg.L, R: mir(prLeg.L) } };
 const puHands = { L: { t: [215, -480, 32], pole: [0.6, 1, 0.2], grip: Y_ }, R: { t: [-215, -480, 32], pole: [-0.6, 1, 0.2], grip: Y_ } };
-const puTuck = { root: place([90, 0, -10], HIP, [0, 60, 600]), spine: [6, 0, 0], neck: [-20, 0, 0], arm: puHands, leg: { L: { t: [60, -160, 130], foot: [10, 0, -20], pole: [0.9, -1, 0.7] }, R: { ...onBall([-90, 520, -14], 50, -20), pole: [-0.5, -1, 0] } } };
-const puPush = { root: place([86, 0, -4], HIP, [0, 40, 420]), spine: [-4, 0, 0], neck: [-18, 0, 0], arm: puHands, leg: { L: { t: [85, 420, 150], foot: [80, 0, 0], pole: [1, -0.8, 0.2] }, R: { ...onBall([-85, 760, -14], 70), pole: [0, -0.3, -1] } } };
+const puTuck = { root: place([99, 0, -10], HIP, [0, 60, 600]), spine: [6, 0, 0], neck: [-20, 0, 0], arm: puHands, leg: { L: { t: [60, -160, 130], foot: [10, 0, -20], pole: [0.9, -1, 0.7] }, R: { ...onBall([-90, 520, -14], 50, -20), pole: [-0.5, -1, 0] } } };
+const puPush = { root: place([86, 0, -4], HIP, [0, 40, 420]), spine: [-4, 0, 0], neck: [-18, 0, 0], arm: puHands, leg: { L: { t: [85, 420, 185], foot: [80, 0, 0], pole: [1, -0.8, 0.2], detour: [0, 0, 90] }, R: { ...onBall([-85, 760, -14], 70), pole: [0, -0.3, -1], detour: [0, 0, 25] } } };
 M.surf_popup = {
   view: 235, el: 14, props: [],
   keys: [
@@ -261,7 +261,7 @@ M.surf_stance = {
 const paddle = [
   { f: 't', t: [185, -230, 1890], pole: [1, 0.3, 0.2], shrug: 25, pro: 6, grip: X_ },   // vorn eintauchen
   { f: 't', t: [300, -290, 1440], pole: [1, 0.2, 0.6], shrug: 5, pro: 4, grip: X_ },    // Zug unter der Schulter
-  { f: 't', t: [250, -120, 790], pole: [0.7, 1, 0], shrug: -10, pro: -8, grip: X_ },    // am Oberschenkel heraus
+  { f: 't', t: [250, -60, 790], pole: [0.7, 1, 0], tuck: 70, shrug: -10, pro: -8, grip: X_ },    // am Oberschenkel heraus
   { f: 't', t: [440, 40, 1290], pole: [0.6, 1, 0.4], shrug: 10, pro: -18, grip: X_ },   // Ellbogen hoch nach vorn
 ];
 const pdBody = { root: place([90, 0, 0], HIP, [0, 0, 118]), neck: [-6, 0, 0], leg: { L: prLeg.L, R: mir(prLeg.L) } };
@@ -307,7 +307,7 @@ M.surf_band_er = {
 
 // Y-T-W: Bauchlage, Brust angehoben oder abgelegt, Arme a
 const ytwPose = (lift, a) => ({ root: place([90, 0, 0], HIP, [0, 0, 118]), spine: [lift ? -14 : 0, 0, 0], neck: [lift ? 2 : -8, 0, 0], arm: { L: { f: 't', grip: Z_, ...a } }, leg: prLeg });
-const yLow = ytwPose(0, { t: [430, -180, 1810], pole: [0.6, 0.6, -0.6], shrug: 10 });
+const yLow = ytwPose(0, { t: [430, -145, 1810], pole: [0.6, 0.6, -0.6], shrug: 10 });
 M.surf_ytw = {
   view: 30, el: 32, props: [],
   keys: [
@@ -334,7 +334,7 @@ M.surf_squat_jump = {
 };
 
 // Russian Twist: Brustkorb um tw Grad gedreht
-const rtPose = tw => ({ root: place([-34, 0, 0], HIP, [0, 0, 112]), spine: [14, tw, 0], neck: [8, -tw * 0.3, 0], arm: { L: { f: 't', t: [28, -400, 1080], pole: [1, 0.2, -0.6], grip: Z_ } }, leg: { L: { t: [70, -520, 190], foot: [-12, 0, 0], pole: [0, 0, 1] } } });
+const rtPose = tw => ({ root: place([-34, 0, 0], HIP, [0, 0, 61]), spine: [14, tw, 0], neck: [8, -tw * 0.3, 0], arm: { L: { f: 't', t: [28, -400, 1080], pole: [1, 0.2, -0.6], grip: Z_ } }, leg: { L: { t: [70, -520, 190], foot: [-12, 0, 0], pole: [0, 0, 1] } } });
 M.surf_russian_twist = {
   view: 140, el: 14, props: [],
   keys: [
@@ -345,9 +345,10 @@ M.surf_russian_twist = {
   ],
 };
 
-const mcBody = { root: place([70, 0, 0], AN, onBall([0, 760, -14], 72).t), neck: [-6, 0, 0], arm: { L: { t: [225, -450, 40], pole: [0.6, 0.6, 0.1], grip: Y_ } } };
-const mcBack = { ...onBall([95, 760, -14], 72), pole: [0, 0, -1] };
-const mcIn = { t: [85, 150, 165], foot: [75, 0, 0], pole: [0.1, -1, -0.2] };
+// Die Hüfte ist etwas höher als im Liegestütz, sonst passt das Knie beim Wechsel nicht zwischen Rumpf und Boden durch
+const mcBody = { root: place([79.5, 0, 0], HIP, [0, 2, 398]), neck: [-10, 0, 0], arm: { L: { t: [225, -450, 40], pole: [0.6, 0.6, 0.1], grip: Y_ } } };
+const mcBack = { ...onBall([95, 760, -14], 72), pole: [0.18, -1, 0.1] };
+const mcIn = { t: [85, 10, 190], foot: [75, 0, 0], pole: [0.18, -1, 0.1], detour: [0, 0, 60] };
 M.surf_mountain_climber = {
   view: 80, el: 10, props: [],
   keys: [

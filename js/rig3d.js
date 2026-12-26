@@ -12,8 +12,12 @@
 //                    fist / open 0…1: Faust um eine Stange / gestreckte Finger (sonst locker),
 //                    flat 0…1 mit palm (Richtung Handrücken) und fdir (Fingerrichtung): Hand liegt flach auf, t = Punkt darunter,
 //                    loose: Hände halten nichts Gemeinsames (Kurzhanteln), bow: Hand geht trotz Griff im Bogen um die Schulter,
+//                    tuck: so viele mm zieht der Ellbogen den freien Arm auf halbem Weg an, damit die Finger nicht durch den Boden streifen,
 //                    grip:[x,y,z] Richtung der Knöchellinie (Welt bzw. Brustkorb bei f:'t'), dreht den Unterarm passend }
-//   leg.L / leg.R: { t:[x,y,z] Ziel des Sprunggelenks, f:'w'|'p', pole:[...] Knierichtung, foot:[rx,ry,rz] Fußlage in Welt (Grad) }
+//   leg.L / leg.R: { t:[x,y,z] Ziel des Sprunggelenks, f:'w'|'p', pole:[...] Knierichtung, foot:[rx,ry,rz] Fußlage in Welt (Grad),
+//                    swing: Winkel in Grad, dann ist t das feste Knie und der Unterschenkel dreht darum (Beinbeuger, Beinstrecker) }
+//   detour:[x,y,z] an einem Bein oder am root mit world: Auf dem Weg zu dieser Haltung und zurück weicht der Punkt in der Mitte
+//                    um so viel von der geraden Linie ab, z. B. damit ein Fuß über den Boden gehoben statt hindurchgezogen wird
 // Rechte Seite: Ziele werden wie für die linke angegeben (x spiegelt sich automatisch), mit eigener Angabe möglich.
 import * as T from './vendor/three.min.js';
 
@@ -39,7 +43,7 @@ const PRON_MIN = -25 * D;      // Unterarm: von leicht über die Supination hina
 // Angabe für einen Arm oder ein Bein von einer Körperseite auf die andere spiegeln
 const mirX = v => [-v[0], v[1], v[2]], mirR = v => [v[0], -v[1], -v[2]];
 // Spiegelt eine ganze Angabe: Ziele und Richtungen, den Fuß als Drehung
-const mirSpec = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, !v ? v : /^(t|pole|grip|palm|fdir)$/.test(k) ? mirX(v) : k === 'foot' ? mirR(v) : v]));
+const mirSpec = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, !v ? v : /^(t|pole|grip|palm|fdir|detour)$/.test(k) ? mirX(v) : k === 'foot' ? mirR(v) : v]));
 
 // Baut das Skelett aus den Gelenkpunkten J. solve() macht daraus die Lagen aller Knochen für eine Haltung
 export function makeRig(J) {
@@ -158,7 +162,7 @@ export function makeRig(J) {
           q = t < 0.5 ? fr[0].q.clone().slerp(m, t * 2) : m.slerp(fr[1].q, t * 2 - 1);
         } else q = fr[0].q.clone().slerp(fr[1].q, t);
         const d = X.clone().applyQuaternion(q);
-        two = twoBone(S, S.clone().addScaledVector(d, fr[0].dist + (fr[1].dist - fr[0].dist) * t), lenUa, len, Y.clone().applyQuaternion(q));
+        two = twoBone(S, S.clone().addScaledVector(d, fr[0].dist + (fr[1].dist - fr[0].dist) * t - 4 * t * (1 - t) * (spec.arc[1].tuck || spec.arc[0].tuck || 0)), lenUa, len, Y.clone().applyQuaternion(q));
       }
       const { E, W: Wc, pp } = two;
       const u = E.clone().sub(S).normalize(), l = Wc.clone().sub(E).normalize();
@@ -205,7 +209,9 @@ export function makeRig(J) {
   }
   function leg(Mp, qP, spec) {
     const frame = spec.f || 'w';
-    let W = V(spec.t); if (frame === 'p') W = W.applyMatrix4(Mp);
+    let W = V(spec.t);
+    if (spec.swing != null) W.add(new T.Vector3(0, Math.cos(spec.swing * D), Math.sin(spec.swing * D)).multiplyScalar(lenSh - 1));
+    if (frame === 'p') W = W.applyMatrix4(Mp);
     const pole = V(spec.pole || [0.1, -1, 0]);
     const S = L.hip.clone().applyMatrix4(Mp);
     const { E, W: Wc, pp } = twoBone(S, W, lenTh, lenSh, frame === 'p' ? pole.applyQuaternion(qP) : pole);
@@ -320,10 +326,17 @@ export function prepare(rig, mo, bones) {
 }
 // Arm ohne festen Griff, darf also im Bogen schwingen
 const free = a => a.fist < 1 || a.bow;
+// Umweg eines Punkts key zwischen den Angaben a und b bei t: in der Mitte am größten, an beiden Enden null
+function sidestep(o, a, b, t, key) {
+  const d = b?.detour || a?.detour;
+  if (d && String(a[key]) !== String(b[key])) o[key] = o[key].map((x, i) => x + 4 * t * (1 - t) * d[i]);
+}
 // Haltung zwischen a und b. Freie Arme gehen im Bogen statt geradeaus
 function blend(a, b, t) {
   const o = lerpPose(a, b, t);
   if (String(a.root.rest) !== String(b.root.rest)) delete o.root.rest;
+  sidestep(o.root, a.root, b.root, t, 'world');
+  if (o.leg) for (const sd of ['L', 'R']) sidestep(o.leg[sd], a.leg?.[sd], b.leg?.[sd], t, 't');
   if (o.arm) for (const sd of ['L', 'R']) {
     const x = a.arm?.[sd], y = b.arm?.[sd];
     if (!x || !y) continue;
