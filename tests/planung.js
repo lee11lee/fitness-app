@@ -59,6 +59,9 @@ const T = {
     st.days.fr = { title: 'Ruhetag', items: [], sport: [{ uid: 's2', id: 'run', min: 40, level: 2 }, { uid: 's3', id: 'swim', min: 40, level: 2 }] };
     st.days.sa = { title: 'Ruhetag', items: [], sport: [{ uid: 's4', id: 'sp_rad', min: 40, level: 2 }] };
     const a = await L.open({ state: st }), p = a.page, warm = async k => (await S(p)).days[k].warmup;
+    const title = k => p.inputValue(`[data-action=day-title][data-day=${k}]`);
+    ok('Tag heißt wie der Sport', await title(L.tk) === 'Bouldern' && await title('fr') === 'Laufen + Schwimmen' && await title('sa') === 'Einrad' && await title('so') === 'Ruhetag', await title('fr')); await shot(p, 'sport-titel');
+    await p.click(`[data-action=move-day][data-day=${L.tk}]`); ok('Auch beim Verschieben', /Laufen \+ Schwimmen/i.test(await p.innerText('.modal'))); await p.click('.modal [data-action=close]');
     await p.click(`[data-action=warmup-add][data-day=${L.tk}]`); ok('Aufwärmen fürs Bouldern', (await warm(L.tk)).join() === 'surf_scap_pushup,yoga_downdog,surf_cossack,surf_mountain_climber', await warm(L.tk));
     await p.click('.warm-row'); const t = await p.innerText('.modal'); ok('Text zum Bouldern', /Aufwärmen für Bouldern/i.test(t) && /ohne Geräte/.test(t) && /leichte Boulder/.test(t) && !/Rudergerät/.test(t), t); await shot(p, 'aufwaermen-sport');
     const seen = new Set(); for (let i = 0; i < 14; i++) { await p.click('[data-action=warmup-swap] >> nth=0'); (await warm(L.tk)).forEach(x => seen.add(x)); }
