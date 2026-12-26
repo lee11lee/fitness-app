@@ -33,17 +33,17 @@ class GeminiError extends Error {
 const fatal = message => new GeminiError(message, { fatal: true });
 
 // Kurzes Nachdenken: Ohne Angabe überlegen die Flash-Modelle vor jeder Antwort deutlich länger. „low“ kennen alle ab
-// Gemini 3, „minimal“ lehnt 3.8 Flash ab
-export const QUICK_THINKING = { thinkingConfig: { thinkingLevel: 'low' } };
+// Gemini 3, „minimal“ lehnt 3.8 Flash ab. Die Gedanken kommen mit, damit man früh merkt, ob ein Modell überhaupt arbeitet
+export const QUICK_THINKING = { thinkingConfig: { thinkingLevel: 'low', includeThoughts: true } };
 // Dieselbe Anfrage ohne Denkstufe, für ältere Modelle aus den Einstellungen
 const withoutThinking = ({ generationConfig: { thinkingConfig, ...generationConfig }, ...body }) => ({ ...body, generationConfig });
 
 // ---------------------------------------------------------------- Anfragen
 // Schickt die Anfrage und liefert die Antwortteile. Bei Überlastung (429/500/503), Verbindungsabbruch, Funkstille oder
 // unbrauchbarer Antwort wird wiederholt und dann das nächste Modell probiert. Liefert nie eine leere Antwort, sondern
-// wirft einen Fehler. onText: gestreamter Text, onModel: welches Modell geantwortet hat, onRestart: schon gezeigten Text
-// verwerfen, signal: Abbruch durch den Nutzer
-export async function geminiRequest(models, body, { onText = () => {}, onModel = () => {}, onRestart = () => {}, signal } = {}) {
+// wirft einen Fehler. onText: gestreamter Text, onData: Stück der Antwort angekommen, onModel: welches Modell
+// geantwortet hat und seine Angaben dazu, onRestart: schon gezeigten Text verwerfen, signal: Abbruch durch den Nutzer
+export async function geminiRequest(models, body, { onText = () => {}, onData = () => {}, onModel = () => {}, onRestart = () => {}, signal } = {}) {
   let lastError = null;
   let timeouts = 0;
   let stream = true;
@@ -54,8 +54,9 @@ export async function geminiRequest(models, body, { onText = () => {}, onModel =
       if (signal?.aborted) throw fatal('Abgebrochen.');
       if (lastError) onRestart();
       try {
-        const parts = await requestOnce(model, body, onText, stream, signal);
-        onModel(model);
+        const answer = await requestOnce(model, body, { onText, onData }, stream, signal);
+        const parts = answer.usableParts();
+        onModel(model, answer.stats);
         return parts;
       } catch (e) {
         if (signal?.aborted) throw fatal('Abgebrochen.');
@@ -85,8 +86,8 @@ export async function geminiText(models, body) {
 // Sichtbarer Text einer Antwort, ohne die Gedanken des Modells
 export const textOf = parts => parts.filter(part => part.text && !part.thought).map(part => part.text).join('').trim();
 
-// Ein einzelner Versuch
-async function requestOnce(model, body, onText, stream, signal) {
+// Ein einzelner Versuch, liefert die gesammelte Antwort
+async function requestOnce(model, body, handlers, stream, signal) {
   const controller = new AbortController();
   const cancel = () => controller.abort();
   signal?.addEventListener('abort', cancel);
@@ -98,7 +99,7 @@ async function requestOnce(model, body, onText, stream, signal) {
     timedOut = true;
     cancel();
   }, 1000);
-  const answer = new GeminiAnswer(onText);
+  const answer = new GeminiAnswer(handlers);
   try {
     const method = stream ? 'streamGenerateContent?alt=sse' : 'generateContent';
     const response = await post(`${API}/${encodeURIComponent(model)}:${method}`, geminiKey(), body, controller.signal);
@@ -114,7 +115,7 @@ async function requestOnce(model, body, onText, stream, signal) {
     clearInterval(watch);
     signal?.removeEventListener('abort', cancel);
   }
-  return answer.usableParts();
+  return answer;
 }
 
 // Sammelt die Stücke einer Antwort
@@ -123,8 +124,11 @@ class GeminiAnswer {
   #finish = ''; // Abschlussgrund
   #blocked = ''; // Grund einer Sperre
 
-  constructor(onText) {
+  stats = {}; // genauer Modellname und verbrauchte Tokens: { version, thinking, output }
+
+  constructor({ onText, onData }) {
     this.onText = onText;
+    this.onData = onData;
   }
 
   // Nimmt ein Stück der Antwort auf und gibt neuen Text gleich weiter
@@ -133,7 +137,14 @@ class GeminiAnswer {
     const candidate = chunk.candidates?.[0];
     if (candidate?.finishReason) this.#finish = candidate.finishReason;
     if (chunk.promptFeedback?.blockReason) this.#blocked = chunk.promptFeedback.blockReason;
-    for (const part of candidate?.content?.parts || []) {
+    if (chunk.modelVersion) this.stats.version = chunk.modelVersion;
+    if (chunk.usageMetadata) {
+      const { thoughtsTokenCount: thinking = 0, candidatesTokenCount: output = 0 } = chunk.usageMetadata;
+      Object.assign(this.stats, { thinking, output });
+    }
+    const parts = candidate?.content?.parts || [];
+    if (parts.length) this.onData();
+    for (const part of parts) {
       this.#parts.push(part);
       if (part.text && !part.thought) this.onText(part.text);
     }
