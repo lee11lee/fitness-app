@@ -42,6 +42,7 @@ const defaultState = () => ({
     welcomed: false,
     expert: false, // Expertenmodus: zeigt auch Fachwerte wie Trainingsziele und Hebel
   },
+  proposals: [], // Planvorschläge vom Coach { start, days, summary, once, date, status }, siehe coach/proposals.js
   chat: [], // Verlauf mit Claude
   gchat: [], // Verlauf mit Gemini
 });

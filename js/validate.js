@@ -178,6 +178,19 @@ function cleanProgram(p) {
   return { name: text(p.name, 80) || 'Mein Plan', start: p.start, weeks: integer(p.weeks, 8, 8, 52), ease: !!p.ease };
 }
 
+// Planvorschlag vom Coach. Er enthält nur geänderte Tage, ohne Sport und Aufwärmen: Die bleiben beim Übernehmen stehen
+function cleanProposal(p) {
+  const days = Object.entries(cleanDays(object(p.days))).map(([key, { title, goal, items }]) => [key, { title, goal, items }]);
+  return {
+    start: p.start,
+    days: Object.fromEntries(days),
+    summary: text(p.summary, 1000),
+    once: !!p.once,
+    date: isIsoDate(p.date) ? p.date : p.start,
+    status: ['taken', 'discarded'].includes(p.status) ? p.status : 'open',
+  };
+}
+
 // Der vorherige Plan für „Zurückholen“
 function cleanUndoPlan(value) {
   const undo = object(value);
@@ -249,6 +262,7 @@ export function cleanState(value) {
   s.spoken = mapEntries(s.spoken, always, ids => list(ids).filter(isId));
   s.profile = mapEntries(s.profile, always, v => OLD_PROFILE.get(v) || text(v, 2000));
   s.settings = cleanSettings(s.settings);
+  s.proposals = list(s.proposals).filter(p => isIsoDate(p?.start)).map(cleanProposal).filter(p => Object.keys(p.days).length);
   s.chat = list(s.chat).filter(m => m?.role && Array.isArray(m.content));
   s.gchat = list(s.gchat).filter(m => m?.role && Array.isArray(m.parts));
   return s;

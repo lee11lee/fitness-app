@@ -154,7 +154,7 @@ function balanceForSport(days, sports) {
 // ---------------------------------------------------------------- Plan als Text
 // Für den Coach und seine Vorschläge
 export function planAsText(days) {
-  return DAYS.flatMap(d => dayAsText(d.name, days[d.key])).join('\n');
+  return DAYS.filter(d => days[d.key]).flatMap(d => dayAsText(d.name, days[d.key])).join('\n');
 }
 // Zeilen für einen Tag
 function dayAsText(name, day) {

@@ -6,7 +6,8 @@ const noErrors = errs => ok('Keine Fehler', !errs.filter(e => !/ERR_FAILED|Acces
 const ALL = ['diese', 'naechste', 'uebernaechste', 'in_3_wochen', 'in_4_wochen', 'in_5_wochen', 'in_6_wochen', 'in_7_wochen'];
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const monday = n => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() - (d.getDay() + 6) % 7 + 7 * n); return iso(d); };
-const plan = (wochen, id, extra = {}) => ({ functionCall: { name: 'plan_vorschlagen', args: { wochen, dauerhaft: true, zusammenfassung: `Plan mit ${id}`, tage: { mo: { titel: 'Neu', uebungen: [{ id, saetze: 3, wdh: '8', gewicht: 60, pause: 90 }] } }, ...extra } } });
+const LEER = Object.fromEntries(['di', 'mi', 'do', 'fr', 'sa', 'so'].map(k => [k, { titel: 'Ruhetag', uebungen: [] }]));
+const plan = (wochen, id, extra = {}) => ({ functionCall: { name: 'plan_vorschlagen', args: { wochen, dauerhaft: true, zusammenfassung: `Plan mit ${id}`, tage: { mo: { titel: 'Neu', uebungen: [{ id, saetze: 3, wdh: '8', gewicht: 60, pause: 90 }] }, ...LEER }, ...extra } } });
 const weekOf = (s, n) => (n ? s.weeks[monday(n)] : s.days);
 const exercises = (s, n) => (weekOf(s, n) ? Object.values(weekOf(s, n)).flatMap(d => d.items.map(it => it.exId)).join() : '');
 // Öffnet die App, schickt eine Nachricht und lässt „Gemini“ mit diesen Werkzeugaufrufen antworten
@@ -43,7 +44,7 @@ const T = {
   // Einmalige Ausnahme: Die Woche danach läuft weiter wie vorher. Dauerhaft: Spätere Wochen bauen darauf auf
   async ausnahme() {
     for (const dauerhaft of [false, true]) {
-      const a = await ask(program(), [plan([{ woche: 'uebernaechste' }], 'back_squat', { dauerhaft })]), { page: p } = a; await p.click('[data-action=apply-proposal]'); await p.click('[data-tab=plan]');
+      const a = await ask(program(), [plan([{ woche: 'uebernaechste' }], 'back_squat', { dauerhaft })]), { page: p } = a; await p.click('[data-action=apply-proposal]'); ok('Plan zeigt die geänderte Woche', /Back Squat|Kniebeuge/i.test(await p.innerText('main'))); await p.click('.week-bar .now');
       const seen = []; for (let n = 1; n < 5; n++) { await p.click('[aria-label="Woche vor"]'); const t = await p.innerText('main'); seen.push(/Goblet/i.test(t) ? 'alt' : 'neu'); }
       ok(dauerhaft ? 'Dauerhaft: spätere Wochen ziehen mit' : 'Ausnahme: nur diese Woche', seen.join() === (dauerhaft ? 'alt,neu,neu,neu' : 'alt,neu,alt,alt'), seen.join());
       noErrors(a.errs); await a.done();
@@ -60,6 +61,37 @@ const T = {
     noErrors(a.errs); await a.done();
     const b = await ask(program(), [plan([{ woche: 'diese' }], 'back_squat', { tage: { mo: { titel: 'Beine', uebungen: [{ id: 'back_squat', saetze: 3, wdh: '8', gewicht: 60, pause: 90 }] }, di: { titel: 'Physio', uebungen: [] }, mi: { titel: 'Ruhe', uebungen: [] } } })]);
     await b.page.click('[data-action=apply-proposal]'); const t = (await read(b.page)).days; ok('Namen aus dem Planvorschlag', t.mo.title === 'Beine' && t.di.title === 'Physio' && t.mi.title === 'Ruhetag', `${t.di.title} ${t.mi.title}`); await b.done();
+  },
+  // Lees Fall vom 26.12.: Heute war Surfen, der Coach legt Ausgleichsübungen für heute dazu. Danach stehen sie sichtbar im Plan
+  async ausgleich() {
+    const tag = L.tk, state = () => { const s = program(); s.days[tag] = { title: 'Ruhetag', items: [], sport: [{ uid: 'surf1', id: 'surf', min: 90, level: 2 }] }; s.days.mo = { title: 'Beine', items: [L.it('back_squat', 'm1')], warmup: ['yoga_cat_cow'] }; s.folded = { [iso(new Date())]: iso(new Date()) }; return s; };
+    const neu = { functionCall: { name: 'uebung_anlegen', args: { name: 'Schulterkreisen am Boden', name_englisch: 'Floor shoulder circles', saetze: 2, wdh: '10', gewicht: 0, pause: 30, hauptmuskeln: ['shoulders'] } } };
+    const heute = ids => plan([{ woche: 'diese' }], '', { dauerhaft: false, zusammenfassung: 'Ausgleich zum Surfen', tage: { [tag]: { titel: 'Ausgleich', uebungen: ids.map(id => ({ id, saetze: 2, wdh: '10', gewicht: 0, pause: 45 })) } } });
+    // Neue Übung und Plan in derselben Antwort: Die ID kennt der Coach noch nicht, er nennt den Namen
+    const a = await ask(state(), [neu, heute(['Schulterkreisen am Boden', 'bird_dog'])]), { page: p } = a;
+    await pic(p, 'coach-ausgleich-karte'); await p.click('[data-action=apply-proposal]'); const s = await read(p);
+    ok('Beide Übungen stehen heute im Plan', s.days[tag].items.map(it => it.exId).join() === `${s.custom[0].id},bird_dog`, JSON.stringify(s.days[tag].items.map(it => it.exId)));
+    ok('Surfen bleibt', s.days[tag].sport.length === 1);
+    ok('Nicht genannte Tage bleiben, wie sie waren', s.days.mo.title === 'Beine' && s.days.mo.items[0]?.uid === 'm1' && s.days.mo.warmup.length === 1, JSON.stringify(s.days.mo));
+    ok('Plan ist offen und der Tag aufgeklappt', await p.locator(`.day.today .ex-row:has-text("Bird Dog")`).isVisible()); await pic(p, 'coach-ausgleich-plan');
+    noErrors(a.errs); await a.done();
+    // Erfundene ID: keine Karte, auf der Übungen fehlen, sondern eine Rückmeldung an den Coach
+    const b = await ask(state(), [heute(['bird_dog', 'gibt_es_nicht'])]);
+    ok('Erfundene Übung: kein halber Vorschlag', !(await b.page.locator('.proposal').count()) && /gibt_es_nicht/.test(b.bodies[1])); await b.done();
+    const c = await ask(state(), [plan([{ woche: 'diese' }], '', { tage: { samstag: { titel: 'X', uebungen: [] } } })]);
+    ok('Kein bekannter Tag: kein leerer Vorschlag', !(await c.page.locator('.proposal').count())); await c.done();
+  },
+  // Der Coach weiß bei der nächsten Nachricht, was er vorgeschlagen hat und was daraus wurde. Ein offener Vorschlag übersteht den Neustart
+  async gedaechtnis() {
+    const a = await ask(program(), [plan([{ woche: 'diese' }], '', { zusammenfassung: 'Strandausgleich', tage: { [L.tk]: { titel: 'Strand', uebungen: [{ id: 'bird_dog', saetze: 2, wdh: '10', gewicht: 0, pause: 45 }] } } })]), { page: p } = a;
+    const send = async text => { const n = a.bodies.length; await p.click('[data-tab=chat]'); await p.fill('#chat-in', text); await p.click('[data-action=chat-send]'); await L.bis(async () => a.bodies.length > n && !(await p.locator('[data-action=chat-stop]').count())); return JSON.parse(a.bodies.at(-1)).systemInstruction.parts[0].text.split('## Deine letzten Planvorschläge')[1].split('\n## ')[0]; };
+    ok('Vorher keine Vorschläge', /noch keine/.test(JSON.parse(a.bodies[0]).systemInstruction.parts[0].text.split('## Deine letzten Planvorschläge')[1].slice(0, 20)));
+    await p.reload(); await p.click('[data-tab=chat]'); ok('Vorschlag nach Neustart noch da', await L.bis(async () => await p.locator('.proposal').count() === 1));
+    let t = await send('Er fehlt im Plan'); ok('Coach weiß: noch offen', /Strandausgleich/.test(t) && /OFFEN/.test(t) && /bird_dog/.test(t), t);
+    await p.click('[data-action=apply-proposal]'); let s = await read(p); ok('Nach Neustart übernommen, Karte weg', s.days[L.tk].items.map(it => it.exId).join() === 'bird_dog' && s.proposals[0].status === 'taken');
+    await p.click('[data-action=undo-plan]'); t = await send('Er fehlt immer noch'); ok('Coach weiß: übernommen', /ÜBERNOMMEN/.test(t) && !/OFFEN/.test(t) && !(await p.locator('.proposal').count()), t);
+    await p.click('[data-action=chat-clear]'); s = await read(p); ok('Verlauf löschen vergisst Vorschläge', !s.proposals.length);
+    noErrors(a.errs); await a.done();
   },
   async unsinn() {
     const a = await ask(program(), [plan([{ woche: 'in_9_wochen' }], 'back_squat')]);
