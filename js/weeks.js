@@ -1,6 +1,6 @@
 // Der Wochenplan über mehrere Wochen. Jede Woche hat ihren eigenen Plan. Beim Planen gilt die gerade angesehene Woche
 // (0 = diese), beim Trainieren immer die laufende. start ist überall der Montag einer Woche als Datum.
-import { get, update, save } from './store.js';
+import { get, update, save, exById } from './store.js';
 import { mainItems, planned } from './today.js';
 import { emptyWeek, uid } from './validate.js';
 import { DAYS, WEEK_MS, addDays, keyOf, mondayOf, trainDay, today, isPast } from './dates.js';
@@ -201,6 +201,18 @@ export function swapDays(a, b) {
 
 // Ersetzt den Plan einer Woche (Startplan, Link, Coach, leeren), siehe setPlans
 export const setPlan = (days, label, start = weekStart(), program) => setPlans([{ start, days }], label, program);
+
+// Ganze Woche aus einzelnen geänderten Tagen: Alle anderen bleiben, wie sie gerade zu sehen sind. Sport lässt setPlans ohnehin stehen
+export function fillWeek(start, changed) {
+  const shown = shownDays(start);
+  const unchanged = key => {
+    const { sport, ...day } = copy(shown[key]);
+    return day;
+  };
+  // Kopie, damit Vorschlag und Plan nicht dieselben Einträge teilen. Inzwischen gelöschte Übungen fallen weg
+  const replaced = day => ({ ...copy(day), items: copy(day.items).filter(it => exById(it.exId)) });
+  return Object.fromEntries(DAYS.map(({ key }) => [key, changed[key] ? replaced(changed[key]) : unchanged(key)]));
+}
 
 // Ersetzt den Plan einer oder mehrerer Wochen. Sport bleibt stehen, alles zusammen lässt sich mit einem Tipp zurückholen.
 // plans: [{ start, days, once }], once = die folgende Woche des Programms bleibt, wie sie in der Vorschau steht

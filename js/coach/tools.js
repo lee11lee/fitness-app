@@ -38,14 +38,20 @@ function restTitle(title) {
   return !name || /^(ruhe|pause|frei\b|rest\b)/i.test(name) ? 'Ruhetag' : name.slice(0, 80);
 }
 
-// Wandelt den vorgeschlagenen Tag in das Format der App um. percent, extraSets: Anpassung für diese Woche
+// Übung zu dem, was das Modell als ID schickt. Legt es Übung und Plan in einer Antwort an, kennt es die neue ID noch nicht und nennt den Namen
+function findExercise(idOrName) {
+  const name = String(idOrName ?? '').trim().toLowerCase();
+  return exById(idOrName) || allExercises().find(ex => ex.name.toLowerCase() === name);
+}
+
+// Wandelt den vorgeschlagenen Tag in das Format der App um. Alle Übungen darin müssen bekannt sein. percent, extraSets: Anpassung für diese Woche
 function toDay(day, percent, extraSets) {
-  const known = list(day?.uebungen).filter(x => exById(x?.id));
-  if (!known.length) return { title: restTitle(day?.titel), items: [], goal: undefined };
+  const wanted = list(day.uebungen).map(x => ({ ...x, id: findExercise(x.id).id }));
+  if (!wanted.length) return { title: restTitle(day.titel), items: [], goal: undefined };
   const { title, goal, items } = cleanDay({
     title: String(day.titel || 'Training'),
     goal: GOAL_KEYS[day.ziel],
-    items: known.map(x => {
+    items: wanted.map(x => {
       const values = cleanSets({ sets: x.saetze, reps: x.wdh, weight: x.gewicht, rest: x.pause });
       return {
         exId: x.id,
@@ -59,7 +65,7 @@ function toDay(day, percent, extraSets) {
   });
   // Supersatz: eine Übung und die nächste bekommen dieselbe Kennung
   items.forEach((it, i) => {
-    if (known[i].supersatz === true && items[i + 1] && !it.ss) it.ss = items[i + 1].ss = uid();
+    if (wanted[i].supersatz === true && items[i + 1] && !it.ss) it.ss = items[i + 1].ss = uid();
   });
   return { title, items, goal };
 }
@@ -79,7 +85,7 @@ function wantedWeeks({ wochen, woche }) {
 
 const planTool = {
   name: 'plan_vorschlagen',
-  description: 'Schlägt den Plan für eine oder mehrere der acht Wochen vor. Gilt derselbe Plan in mehreren Wochen, einmal mit allen Wochen aufrufen; unterscheiden sich die Übungen oder Wiederholungen, je Abschnitt einmal aufrufen. Alle Vorschläge sammeln sich, der Nutzer sieht sie und übernimmt sie zusammen. Ein neuer Vorschlag ersetzt den offenen für dieselbe Woche. Nur verwenden, wenn der Nutzer Änderungen möchte oder zustimmt. Immer den vollständigen Plan für alle 7 Tage schicken (Ruhetage mit leerer Liste).',
+  description: 'Schlägt den Plan für eine oder mehrere der acht Wochen vor. Gilt derselbe Plan in mehreren Wochen, einmal mit allen Wochen aufrufen; unterscheiden sich die Übungen oder Wiederholungen, je Abschnitt einmal aufrufen. Alle Vorschläge sammeln sich, der Nutzer sieht sie und übernimmt sie zusammen. Ein neuer Vorschlag ersetzt den offenen für dieselbe Woche. Nur verwenden, wenn der Nutzer Änderungen möchte oder zustimmt. Nur die Tage schicken, die sich ändern, jeden davon mit allen Übungen, auch den bisherigen, die bleiben sollen. Tage, die fehlen, bleiben, wie sie sind. Eine leere Liste macht einen Tag zum Ruhetag. Neue Übungen vorher mit uebung_anlegen anlegen.',
   input_schema: {
     type: 'object',
     properties: {
@@ -100,7 +106,7 @@ const planTool = {
       zusammenfassung: { type: 'string', description: 'Kurz, was sich ändert und warum.' },
       tage: {
         type: 'object',
-        description: 'Schlüssel: mo, di, mi, do, fr, sa, so',
+        description: 'Schlüssel: mo, di, mi, do, fr, sa, so. Nur Tage, die sich ändern.',
         properties: Object.fromEntries(DAYS.map(d => [d.key, {
           type: 'object',
           properties: {
@@ -126,7 +132,6 @@ const planTool = {
           },
           required: ['titel', 'uebungen'],
         }])),
-        required: DAYS.map(d => d.key),
       },
     },
     required: ['wochen', 'dauerhaft', 'zusammenfassung', 'tage'],
@@ -135,18 +140,20 @@ const planTool = {
   // Zeigt den Vorschlag an, übernommen wird er erst per Knopf
   run(args, onProposal) {
     if (!args.tage) return failed('Ungültiger Plan, Feld tage fehlt.');
-    const wanted = DAYS.flatMap(({ key }) => list(args.tage[key]?.uebungen).map(x => x?.id));
-    const unknown = wanted.filter(id => !exById(id));
+    const changed = DAYS.map(d => d.key).filter(key => args.tage[key]);
+    if (!changed.length) return failed('In tage steht kein Wochentag. Erlaubt sind: mo, di, mi, do, fr, sa, so.');
+    // Lieber gar kein Vorschlag als einer, in dem Übungen fehlen: Der Nutzer würde ihn übernehmen und sie im Plan vermissen
+    const unknown = changed.flatMap(key => list(args.tage[key].uebungen).map(x => x?.id)).filter(id => !findExercise(id));
+    if (unknown.length) return failed(`Kein Vorschlag angezeigt, diese Übungen gibt es nicht: ${unknown.join(', ')}. Nimm IDs aus der Liste oder lege sie mit uebung_anlegen an und schick den Vorschlag dann noch einmal.`);
     const targets = wantedWeeks(args);
     const wrong = targets.filter(({ name }) => !Object.hasOwn(WEEKS, name));
     if (wrong.length) return failed(`Unbekannte Woche. Erlaubt sind: ${Object.keys(WEEKS).join(', ')}`);
     const summary = String(args.zusammenfassung || '');
     for (const { name, percent, extraSets } of targets) {
-      const days = Object.fromEntries(DAYS.map(({ key }) => [key, toDay(args.tage[key], percent, extraSets)]));
+      const days = Object.fromEntries(changed.map(key => [key, toDay(args.tage[key], percent, extraSets)]));
       onProposal({ summary, days, start: startOf(name), once: args.dauerhaft === false });
     }
-    const note = unknown.length ? ` Unbekannte IDs wurden weggelassen: ${unknown.join(', ')}` : '';
-    return done(`Vorschlag für ${count(targets.length, 'Woche', 'Wochen')} wurde dem Nutzer mit einem Übernehmen-Button angezeigt. Er entscheidet selbst.${note}`);
+    return done(`Vorschlag für ${count(targets.length, 'Woche', 'Wochen')} wurde dem Nutzer mit einem Übernehmen-Button angezeigt. Erst wenn er darauf tippt, steht er im Plan.`);
   },
   label: args => ({ plan: args.zusammenfassung || '' }),
 };
