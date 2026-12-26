@@ -2,9 +2,11 @@
 // input_schema), eine Funktion run(args, onProposal), die { ok, text } für das Modell liefert, und eine Zeile für den Chat (label).
 import { update, allExercises, exById, isFav } from '../store.js';
 import { weekDays, weekStart } from '../weeks.js';
+import { smallestStep } from '../progress.js';
 import { DAYS } from '../dates.js';
 import { uid, cleanDay, cleanExercise, cleanSets, cleanSport } from '../validate.js';
 import { MUSCLES, PATTERNS, GROUPS } from '../exercises.js';
+import { count } from '../format.js';
 import { LEVELS, findSport, newSport, sportById } from '../sports.js';
 
 // Name der Woche für das Modell -> Abstand zur laufenden Woche
@@ -23,19 +25,31 @@ const failed = text => ({ ok: false, text });
 // ---------------------------------------------------------------- Plan vorschlagen
 const GOAL_KEYS = { hypertrophie: 'hyp', maximalkraft: 'max', kraftausdauer: 'end', schnellkraft: 'pow' };
 
-// Wandelt den vorgeschlagenen Tag in das Format der App um
-function toDay(day) {
+// Gewicht für eine leichtere oder schwerere Woche, auf den kleinsten Sprung der Übung gerundet
+function scaledWeight(exId, weight, percent) {
+  if (!(weight > 0) || percent === 100) return weight;
+  const step = smallestStep(exById(exId), weight);
+  return Math.max(step, Math.round((weight * percent) / 100 / step) * step);
+}
+
+// Wandelt den vorgeschlagenen Tag in das Format der App um. percent, extraSets: Anpassung für diese Woche
+function toDay(day, percent, extraSets) {
   const known = list(day?.uebungen).filter(x => exById(x?.id));
   if (!known.length) return { title: 'Ruhetag', items: [], goal: undefined };
   const { title, goal, items } = cleanDay({
     title: String(day.titel || 'Training'),
     goal: GOAL_KEYS[day.ziel],
-    items: known.map(x => ({
-      exId: x.id,
-      ...cleanSets({ sets: x.saetze, reps: x.wdh, weight: x.gewicht, rest: x.pause }),
-      note: x.notiz,
-      warm: x.aufwaermsaetze,
-    })),
+    items: known.map(x => {
+      const values = cleanSets({ sets: x.saetze, reps: x.wdh, weight: x.gewicht, rest: x.pause });
+      return {
+        exId: x.id,
+        ...values,
+        sets: values.sets + extraSets, // cleanDay hält die Grenzen ein
+        weight: scaledWeight(x.id, values.weight, percent),
+        note: x.notiz,
+        warm: x.aufwaermsaetze,
+      };
+    }),
   });
   // Supersatz: eine Übung und die nächste bekommen dieselbe Kennung
   items.forEach((it, i) => {
@@ -44,13 +58,39 @@ function toDay(day) {
   return { title, items, goal };
 }
 
+// Zahl zwischen min und max, sonst fallback
+const between = (value, min, max, fallback) => (Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback);
+// Gewünschte Wochen: [{ name, percent, extraSets }], jede nur einmal
+function wantedWeeks({ wochen, woche }) {
+  const entries = list(wochen).length ? wochen : [woche || 'diese'];
+  const byName = new Map();
+  for (const entry of entries) {
+    const { woche: name, gewicht_prozent, saetze_plus } = typeof entry === 'string' ? { woche: entry } : entry || {};
+    byName.set(name, { name, percent: between(gewicht_prozent, 30, 130, 100), extraSets: Math.round(between(saetze_plus, -3, 3, 0)) });
+  }
+  return [...byName.values()];
+}
+
 const planTool = {
   name: 'plan_vorschlagen',
-  description: 'Schlägt den Plan für eine Woche vor. Der Nutzer sieht den Vorschlag und entscheidet selbst, ob er ihn übernimmt. Nur verwenden, wenn der Nutzer Änderungen möchte oder zustimmt. Immer den vollständigen Plan für alle 7 Tage schicken (Ruhetage mit leerer Liste).',
+  description: 'Schlägt den Plan für eine oder mehrere der acht Wochen vor. Gilt derselbe Plan in mehreren Wochen, einmal mit allen Wochen aufrufen; unterscheiden sich die Übungen oder Wiederholungen, je Abschnitt einmal aufrufen. Alle Vorschläge sammeln sich, der Nutzer sieht sie und übernimmt sie zusammen. Ein neuer Vorschlag ersetzt den offenen für dieselbe Woche. Nur verwenden, wenn der Nutzer Änderungen möchte oder zustimmt. Immer den vollständigen Plan für alle 7 Tage schicken (Ruhetage mit leerer Liste).',
   input_schema: {
     type: 'object',
     properties: {
-      woche: WEEK_PARAM,
+      wochen: {
+        type: 'array',
+        description: 'Alle Wochen, für die dieser Plan gilt.',
+        items: {
+          type: 'object',
+          properties: {
+            woche: WEEK_PARAM,
+            gewicht_prozent: { type: 'integer', description: 'Gewichte dieser Woche in Prozent der Angaben in tage, 30 bis 130, z. B. 60 für eine leichte Woche. Ohne Angabe 100.' },
+            saetze_plus: { type: 'integer', description: 'So viele Sätze je Übung mehr oder (negativ) weniger als in tage, -3 bis 3. Ohne Angabe 0.' },
+          },
+          required: ['woche'],
+        },
+      },
+      dauerhaft: { type: 'boolean', description: 'true = spätere, noch nicht angelegte Wochen des Programms bauen auf diesem Plan auf. false = einmalige Ausnahme (Urlaub, leichte Woche), danach geht es weiter wie bisher.' },
       zusammenfassung: { type: 'string', description: 'Kurz, was sich ändert und warum.' },
       tage: {
         type: 'object',
@@ -83,18 +123,24 @@ const planTool = {
         required: DAYS.map(d => d.key),
       },
     },
-    required: ['woche', 'zusammenfassung', 'tage'],
+    required: ['wochen', 'dauerhaft', 'zusammenfassung', 'tage'],
   },
 
   // Zeigt den Vorschlag an, übernommen wird er erst per Knopf
   run(args, onProposal) {
     if (!args.tage) return failed('Ungültiger Plan, Feld tage fehlt.');
-    const days = Object.fromEntries(DAYS.map(({ key }) => [key, toDay(args.tage[key])]));
     const wanted = DAYS.flatMap(({ key }) => list(args.tage[key]?.uebungen).map(x => x?.id));
     const unknown = wanted.filter(id => !exById(id));
-    onProposal({ summary: String(args.zusammenfassung || ''), days, start: startOf(args.woche) });
+    const targets = wantedWeeks(args);
+    const wrong = targets.filter(({ name }) => !Object.hasOwn(WEEKS, name));
+    if (wrong.length) return failed(`Unbekannte Woche. Erlaubt sind: ${Object.keys(WEEKS).join(', ')}`);
+    const summary = String(args.zusammenfassung || '');
+    for (const { name, percent, extraSets } of targets) {
+      const days = Object.fromEntries(DAYS.map(({ key }) => [key, toDay(args.tage[key], percent, extraSets)]));
+      onProposal({ summary, days, start: startOf(name), once: args.dauerhaft === false });
+    }
     const note = unknown.length ? ` Unbekannte IDs wurden weggelassen: ${unknown.join(', ')}` : '';
-    return done('Vorschlag wurde dem Nutzer mit einem Übernehmen-Button angezeigt. Er entscheidet selbst.' + note);
+    return done(`Vorschlag für ${count(targets.length, 'Woche', 'Wochen')} wurde dem Nutzer mit einem Übernehmen-Button angezeigt. Er entscheidet selbst.${note}`);
   },
   label: args => ({ plan: args.zusammenfassung || '' }),
 };

@@ -86,10 +86,11 @@ class PlanView extends View {
   #undoHtml() {
     const undo = get().undoPlan;
     if (!undo || workout.session || Date.now() - undo.at > UNDO_MS) return '';
-    if ((undo.of || weeks.weekStart(0)) !== weeks.weekStart()) return '';
+    const changed = [undo.of || weeks.weekStart(0), ...(undo.others || []).map(week => week.of)];
+    if (!changed.includes(weeks.weekStart())) return '';
     return introBox(
       esc(undo.label),
-      'Dein vorheriger Plan ist noch da.',
+      changed.length > 1 ? `Dein vorheriger Plan ist noch da. „Zurückholen“ gilt für alle ${changed.length} geänderten Wochen.` : 'Dein vorheriger Plan ist noch da.',
       '<button data-action="undo-plan-ok">So lassen</button><button data-action="undo-plan">Zurückholen</button>',
     );
   }

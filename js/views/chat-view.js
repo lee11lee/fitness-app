@@ -17,6 +17,7 @@ const VOICE_HINT = { start: 'Mikrofon startet …', rec: 'Ich höre zu …', bus
 // Vorschläge für die erste Nachricht: [Knopf, Nachricht]
 const QUESTIONS = [
   ['Nächste Woche planen', 'Lass uns gemeinsam die nächste Woche planen.'],
+  ['Alle 8 Wochen anpassen', 'Ich möchte mein Training für alle 8 Wochen anpassen. Frag mich kurz, was sich ändern soll.'],
   ['Macht mein Plan Sinn?', 'Macht mein Plan Sinn? Was würdest du verbessern?'],
   ['Was fehlt mir?', 'Welche Übungen fehlen mir für einen guten Ganzkörperausgleich? Schlag mir einen verbesserten Plan vor.'],
   ['Wie steigern?', 'Wie sollte ich Gewicht und Wiederholungen in den nächsten Wochen steigern?'],
@@ -40,7 +41,7 @@ class ChatView extends View {
   title = 'Coach';
   #draft = ''; // angefangene Nachricht, übersteht Tabwechsel und Neuzeichnen
   #error = '';
-  #proposal = null; // Planvorschlag, wartet auf „Übernehmen“: { days, start, summary }
+  #proposals = []; // Planvorschläge, höchstens einer je Woche, warten auf „Übernehmen“: { start, days, summary, once }
   #reply = null; // Antwort, die gerade entsteht: { text, startedAt, abort }
   #voice = { state: '', startedAt: 0 }; // state: '' | 'start' | 'rec' | 'busy'
 
@@ -101,13 +102,18 @@ class ChatView extends View {
       ${open === 'tools' ? '<br><span class="muted">Was oben als erledigt steht, ist gespeichert.</span>' : ''}
       ${open ? '<div class="btn-row" style="margin-top:10px"><button data-action="chat-discard">Verwerfen</button><button class="primary" data-action="chat-retry">Nochmal versuchen</button></div>' : ''}</div>`;
   }
-  // Planvorschlag des Coachs
+  // Planvorschlag des Coachs. Bei mehreren Wochen ist jede zugeklappt
   #proposalHtml() {
-    if (!this.#proposal) return '';
-    const { start, summary, days } = this.#proposal;
-    return `<div class="card proposal" style="margin-top:12px"><span class="section-label">Planvorschlag · ${weekRange(start)}</span><p class="small">${esc(summary)}</p>
-      <pre class="small muted" style="white-space:pre-wrap">${esc(planAsText(days))}</pre>
-      <div class="btn-row"><button data-action="discard-proposal">Verwerfen</button><button class="primary" data-action="apply-proposal">Übernehmen</button></div></div>`;
+    const proposals = this.#proposals;
+    if (!proposals.length) return '';
+    const isSingle = proposals.length === 1;
+    const planHtml = ({ days }) => `<pre class="small muted" style="white-space:pre-wrap">${esc(planAsText(days))}</pre>`;
+    const summaries = [...new Set(proposals.map(proposal => proposal.summary))].filter(Boolean);
+    const weekHtml = proposal => `<details><summary>${weekRange(proposal.start)}</summary>${planHtml(proposal)}</details>`;
+    return `<div class="card proposal" style="margin-top:12px"><span class="section-label">Planvorschlag · ${isSingle ? weekRange(proposals[0].start) : `${proposals.length} Wochen`}</span>
+      ${summaries.map(summary => `<p class="small">${esc(summary)}</p>`).join('')}
+      ${isSingle ? planHtml(proposals[0]) : proposals.map(weekHtml).join('')}
+      <div class="btn-row"><button data-action="discard-proposal">Verwerfen</button><button class="primary" data-action="apply-proposal">${isSingle ? 'Übernehmen' : 'Alle übernehmen'}</button></div></div>`;
   }
 
   // ------------------------------------------------------------ Eingabefeld
@@ -194,7 +200,7 @@ class ChatView extends View {
           reply.text = '';
           this.#refreshAtEnd();
         },
-        onProposal: proposal => { this.#proposal = proposal; },
+        onProposal: proposal => this.#addProposal(proposal),
       });
       this.#refreshAtEnd();
       await done;
@@ -231,26 +237,30 @@ class ChatView extends View {
   clear() {
     if (!confirm('Chatverlauf löschen?')) return;
     conversation().clear();
-    this.#proposal = null;
+    this.#proposals = [];
     this.#error = '';
     this.render();
   }
 
   // ------------------------------------------------------------ Planvorschlag
-  // Übernimmt den Planvorschlag
+  // Merkt sich einen Vorschlag, er ersetzt den offenen für dieselbe Woche
+  #addProposal(proposal) {
+    this.#proposals = [...this.#proposals.filter(other => other.start !== proposal.start), proposal].sort((a, b) => (a.start < b.start ? -1 : 1));
+  }
+  // Übernimmt alle offenen Vorschläge
   applyProposal() {
-    const { days, start } = this.#proposal;
-    const upcoming = Array.from({ length: weeks.WEEKS_AHEAD + 1 }, (_, n) => n);
-    const n = upcoming.find(offset => weeks.weekStart(offset) === start);
-    if (n === undefined) return toast('Diese Woche ist schon vorbei');
-    const program = get().program ? undefined : { name: 'Plan vom Coach' }; // ein laufendes Programm läuft mit dem neuen Plan weiter
-    weeks.setPlan(days, 'Neuer Plan vom Coach', start, program);
-    toast(`Übernommen für ${weekRef(n)}`);
+    const upcoming = Array.from({ length: weeks.WEEKS_AHEAD + 1 }, (_, n) => weeks.weekStart(n));
+    const plans = this.#proposals.filter(({ start }) => upcoming.includes(start));
+    if (!plans.length) return toast('Diese Woche ist schon vorbei');
+    // Ein laufendes Programm läuft mit dem neuen Plan weiter. Eine einmalige Ausnahme beginnt keines
+    const program = get().program || plans.every(plan => plan.once) ? undefined : { name: 'Plan vom Coach' };
+    weeks.setPlans(plans, 'Neuer Plan vom Coach', program);
+    toast(`Übernommen für ${plans.length > 1 ? `${plans.length} Wochen` : weekRef(upcoming.indexOf(plans[0].start))}`);
     this.discardProposal();
   }
-  // Lehnt den Planvorschlag ab
+  // Verwirft die offenen Vorschläge
   discardProposal() {
-    this.#proposal = null;
+    this.#proposals = [];
     this.render();
   }
 

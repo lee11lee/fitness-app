@@ -10,7 +10,7 @@ import { repsUnit } from './format.js';
 const MAX_AGE = 5 * WEEK_MS; // nach einer längeren Pause nicht gleich steigern
 
 // Üblicher kleinster Sprung: Kurzhanteln 1 oder 2 kg, sonst 2,5 kg, schwere Beinübungen 5 kg
-function smallestStep(ex, weight) {
+export function smallestStep(ex, weight) {
   if (weight < 10) return 1;
   if (/kurzhantel|kettlebell/i.test(ex.equipment) && !/langhantel|kabel|maschine/i.test(ex.equipment)) return 2;
   return ['squat', 'hinge'].includes(ex.pattern) && weight >= 60 ? 5 : 2.5;

@@ -92,7 +92,7 @@ function adoptMerged(s) {
   if (!s.custom.some(ex => MERGED[ex.id])) return s;
   const newId = id => MERGED[id] || id;
   const newIds = ids => [...new Set(ids.map(newId))];
-  for (const day of [...allWeeks(s), s.undoPlan?.days || {}].flatMap(Object.values)) {
+  for (const day of [...allWeeks(s), s.undoPlan?.days || {}, ...(s.undoPlan?.others || []).map(week => week.days)].flatMap(Object.values)) {
     for (const it of day.items) {
       it.exId = newId(it.exId);
       if (it.plain) it.plain.exId = newId(it.plain.exId);

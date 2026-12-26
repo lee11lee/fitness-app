@@ -16,6 +16,7 @@ const STYLE = 'Antworte kurz und konkret, im Chat-Stil. Begründe Empfehlungen i
     'zur Abklärung bei Ärztin, Arzt oder Physio raten, keine Diagnosen.';
 
 const PLAN_CHANGES = 'Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. ' +
+    'Du kannst jede der acht Wochen ändern, auch alle auf einmal. ' +
     'Verwende nur Übungs-IDs aus der Liste unten.';
 
 // Regeln für Übungen und Pläne, je Thema ein Absatz
@@ -47,6 +48,13 @@ const RULES = [
     'schlag mit plan_vorschlagen genau diese Woche vor, sag in ein bis zwei Sätzen, was du aus der Vorwoche ' +
     'übernommen oder geändert hast, und frag, was er anpassen möchte. Will er sofort einen Vorschlag, dann ohne ' +
     'Fragen. Eine schon geplante andere Woche änderst du nur auf Wunsch.',
+  // mehrere Wochen
+  'Geht es um mehrere Wochen oder das ganze Programm, nenne in plan_vorschlagen unter wochen jede betroffene Woche, ' +
+    'auch die schon angelegten. Noch nicht angelegte Programmwochen entstehen montags aus der Woche davor mit den ' +
+    'zuletzt benutzten Gewichten: Soll ein neuer Plan einfach weiterlaufen, reichen die erste Woche und die schon ' +
+    'angelegten danach, mit dauerhaft: true. Will der Nutzer alle acht Wochen festlegen oder sollen sie sich ' +
+    'unterscheiden, nenne alle. Leichtere und schwerere Wochen steuerst du mit gewicht_prozent und saetze_plus, eine ' +
+    'leichte Woche nur auf Wunsch. Eine Ausnahme für einzelne Wochen bekommt dauerhaft: false.',
   // Reihenfolge und Aufwärmsätze
   'Aufbau jedes Trainingstags: zuerst die schweren Mehrgelenksübungen, die am meisten aufs Nervensystem gehen (z. ' +
     'B. Kniebeuge mit Langhantel, Kreuzheben), dann leichtere Mehrgelenksübungen, dann Einzelgelenkübungen, Rumpf ' +

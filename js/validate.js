@@ -181,12 +181,14 @@ function cleanProgram(p) {
 function cleanUndoPlan(value) {
   const undo = object(value);
   if (!isObject(undo.days)) return null;
+  const cleanWeek = days => Object.fromEntries(DAYS.map(({ key }) => [key, cleanDay(object(object(days)[key]))]));
   return {
     label: text(undo.label, 60),
     at: number(undo.at, 0, 0, 1e14),
     of: isIsoDate(undo.of) ? undo.of : '',
     ...('program' in undo && { program: cleanProgram(undo.program) }),
-    days: Object.fromEntries(DAYS.map(({ key }) => [key, cleanDay(object(undo.days[key]))])),
+    days: cleanWeek(undo.days),
+    others: list(undo.others).filter(week => isIsoDate(week?.of)).map(week => ({ of: week.of, days: cleanWeek(week.days) })), // weitere Wochen derselben Änderung
   };
 }
 
