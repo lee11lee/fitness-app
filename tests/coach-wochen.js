@@ -61,6 +61,22 @@ const T = {
     const b = await ask(program(), [plan([{ woche: 'diese' }], 'back_squat', { tage: { mo: { titel: 'Beine', uebungen: [{ id: 'back_squat', saetze: 3, wdh: '8', gewicht: 60, pause: 90 }] }, di: { titel: 'Physio', uebungen: [] }, mi: { titel: 'Ruhe', uebungen: [] } } })]);
     await b.page.click('[data-action=apply-proposal]'); const t = (await read(b.page)).days; ok('Namen aus dem Planvorschlag', t.mo.title === 'Beine' && t.di.title === 'Physio' && t.mi.title === 'Ruhetag', `${t.di.title} ${t.mi.title}`); await b.done();
   },
+  // Der Coach denkt nur kurz nach. Lehnt ein älteres Modell die Denkstufe ab, geht dieselbe Anfrage ohne sie durch
+  async denkstufe() {
+    for (const old of [false, true]) {
+      const a = await L.open({ state: { ...program(), settings: { geminiKey: 'AIzaTEST' } }, net: true }), { page: p } = a; const levels = [], urls = [];
+      await a.c.route(u => !u.hostname.includes('localhost'), r => {
+        if (!/generativelanguage/.test(r.request().url())) return r.abort();
+        const level = r.request().postDataJSON().generationConfig?.thinkingConfig?.thinkingLevel; levels.push(level); urls.push(r.request().url());
+        const headers = { 'access-control-allow-origin': '*' };
+        if (old && level) return r.fulfill({ status: 400, contentType: 'application/json', headers, body: JSON.stringify({ error: { code: 400, status: 'INVALID_ARGUMENT', message: 'Thinking level is not supported for this model.' } }) });
+        r.fulfill({ contentType: 'text/event-stream', headers, body: 'data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Passt gut.' }] }, finishReason: 'STOP' }] }) + '\n\n' });
+      });
+      await p.click('[data-tab=chat]'); await p.fill('#chat-in', 'Hallo'); await p.click('[data-action=chat-send]');
+      ok(old ? 'Älteres Modell antwortet auch' : 'Antwort da', await L.bis(async () => /Passt gut/.test(await p.innerText('main')) && !(await p.locator('[data-action=chat-stop]').count())));
+      ok('Denkstufe', levels.join() === (old ? 'low,' : 'low') && new Set(urls).size === 1, `${levels.join()} ${urls.join()}`); ok('Keine Fehlerkarte', !(await p.locator('#chat-err').count())); await a.done();
+    }
+  },
   async unsinn() {
     const a = await ask(program(), [plan([{ woche: 'in_9_wochen' }], 'back_squat')]);
     ok('Unbekannte Woche ändert nichts', !(await a.page.locator('.proposal').count()) && /Unbekannte Woche/.test(a.bodies[1])); await a.done();
