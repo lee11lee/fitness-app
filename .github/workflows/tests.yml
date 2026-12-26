@@ -10,6 +10,11 @@ jobs:
   app:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Vier Rechner gleichzeitig, jeder nimmt ein Viertel der Tests (tests/alle.js). Fällt eins durch, laufen die anderen weiter.
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [1/4, 2/4, 3/4, 4/4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,3 +28,5 @@ jobs:
         working-directory: tests
       - run: npm test
         working-directory: tests
+        env:
+          TEIL: ${{ matrix.teil }}

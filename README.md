@@ -63,7 +63,7 @@ python3 -m http.server 8000
 ```
 cd tests && npm ci && npx playwright install chromium && npm test
 ```
-Laufen auf GitHub bei jedem Pull Request (`.github/workflows/tests.yml`). Einzeln: `node planung.js`, mit Bildern: `SHOTS=/tmp/bilder node planung.js`.
+Laufen auf GitHub bei jedem Pull Request (`.github/workflows/tests.yml`), verteilt auf vier Rechner (`TEIL=1/4 npm test`). Einzeln: `node planung.js`, mit Bildern: `SHOTS=/tmp/bilder node planung.js`.
 
 Bilder: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense / Public Domain).
 Körperkarte: [js-rich-body-highlighter](https://github.com/crmapache/js-rich-body-highlighter) (MIT), Bilder in `img/anatomy/`, Umrisse in `js/bodypaths.js`.
