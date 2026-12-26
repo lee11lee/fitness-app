@@ -1,2 +1,2 @@
 // Bei jeder Änderung hochzählen UND version.json anpassen.
-export const APP_VERSION = '1.79.0';
+export const APP_VERSION = '1.80.0';

@@ -11,7 +11,7 @@ const logs = (exId, n, reps, weight, sets, unit) => Array.from({ length: sets },
 const T = {
   async start() {
     const a = await L.open(), p = a.page;
-    ok('Begrüßung beim ersten Start', await p.isVisible('text=Willkommen')); await shot(p, 'willkommen');
+    ok('Begrüßung beim ersten Start', await L.bis(() => p.isVisible('text=Willkommen'))); await shot(p, 'willkommen');
     await p.click('[data-action=welcome-done][data-next=plans]'); await shot(p, 'plaene');
     await p.click('[data-action=plan-show][data-id=gk3]'); await shot(p, 'vorschau'); await p.click('[data-action=plan-take]');
     let s = await S(p); ok('Startplan übernommen', s.days.mo.items.length === 7 && s.days.fr.items.length === 7 && s.days.mo.items[0].exId === 'back_squat' && s.days.mo.items[0].warm === 2 && s.settings.welcomed && !s.undoPlan); await shot(p, 'plan');
@@ -90,7 +90,7 @@ const T = {
     await p.click('[data-action=start]'); await shot(p, 'steigern'); await p.click('[data-action=up-take]'); const s = await S(p); ok('Steigern übernimmt', s.days[L.tk].items[0].weight === 24.5 && await p.inputValue('#wo-weight') === '24,5' && !(await p.locator('.up-box').count()));
     await p.click('[data-tab=balance]'); await p.click('[data-action=rev-on]'); await shot(p, 'rueckblick'); ok('Rückblick', (await p.locator('.cal .tr').count()) >= 1 && /SÄTZE/i.test(await p.innerText('main')));
     await p.evaluate(d => document.querySelector(`[data-date="${d}"]`)?.click(), iso(3)); if (await p.locator('.cal .sel.tr').count()) { ok('Bestwert der Woche oder Tag', /22,5 kg/.test(await p.innerText('main'))); if (SHOT) await p.screenshot({ path: SHOT + '/rueckblick2.png', fullPage: true }); }
-    await p.click('[data-action=rev-month] >> nth=0'); await p.click('[data-action=rev-month] >> nth=0'); await p.click('[data-action=rev-month] >> nth=1'); ok('Monate blättern', !pe(a).length && await wide(p) <= 0, pe(a).join()); await p.click('[data-action=rev-off]'); ok('zurück zum Plan-Check', await p.isVisible('.score-plate')); await a.done();
+    await p.click('[data-action=rev-month] >> nth=0'); await p.click('[data-action=rev-month] >> nth=0'); await p.click('[data-action=rev-month] >> nth=1'); ok('Monate blättern', !pe(a).length && await wide(p) <= 0, pe(a).join()); await p.click('[data-action=rev-off]'); ok('zurück zum Plan-Check', await p.isVisible('.balance')); await a.done();
   },
   async zuklappen() {
     const st = L.st(), other = 'fr'; st.days[other] = { title: 'Beine', items: [L.it('goblet_squat', 'x')] };

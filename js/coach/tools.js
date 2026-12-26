@@ -2,6 +2,7 @@
 // input_schema), eine Funktion run(args, onProposal), die { ok, text } für das Modell liefert, und eine Zeile für den Chat (label).
 import { update, allExercises, exById, isFav } from '../store.js';
 import { dayDate, keepPreview, shownDays, weekDays, weekStart } from '../weeks.js';
+import { needOf, needsNoGear } from '../alternatives.js';
 import { smallestStep } from '../progress.js';
 import { DAYS, dayWithDate, isPast, today } from '../dates.js';
 import { uid, cleanDay, cleanExercise, cleanSets, cleanSport } from '../validate.js';
@@ -352,8 +353,63 @@ const sportTool = {
   },
 };
 
+// ---------------------------------------------------------------- Einzelne Übungen vorschlagen
+const MAX_OFFERS = 4; // je Liste
+const OFFER_LIST = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: {
+      id: { type: 'string', description: 'Übungs-ID aus der Liste im Systemprompt' },
+      saetze: { type: 'integer' },
+      wdh: { type: 'string', description: 'z. B. "8-10" oder "30 Sek"' },
+      gewicht: { type: 'number', description: 'kg, 0 = Körpergewicht' },
+      pause: { type: 'integer', description: 'Sekunden' },
+      warum: { type: 'string', description: 'Höchstens 10 Wörter in Alltagssprache, was die Übung bringt.' },
+    },
+    required: ['id', 'saetze', 'wdh', 'gewicht', 'pause', 'warum'],
+  },
+};
+// Bekannte Übungen einer Liste: [{ id, values, why }]. Ohne Geräte fällt weg, was doch ein Gerät braucht
+function offersFrom(entries, withoutGear) {
+  const fits = entry => {
+    const ex = exById(entry?.id);
+    return ex && !(withoutGear && needOf(ex) && !needsNoGear(ex)); // Bei eigenen Übungen ist das Gerät oft unbekannt
+  };
+  const unique = list(entries).filter(fits).filter((entry, i, all) => all.findIndex(other => other.id === entry.id) === i);
+  return unique.slice(0, MAX_OFFERS).map(entry => ({
+    id: entry.id,
+    values: cleanSets({ sets: entry.saetze, reps: entry.wdh, weight: withoutGear ? 0 : entry.gewicht, rest: entry.pause }),
+    why: String(entry.warum || '').slice(0, 120),
+  }));
+}
+
+const offerTool = {
+  name: 'uebungen_vorschlagen',
+  description: 'Zeigt dem Nutzer einzelne Übungen als Ergänzung zu seinem Plan, in zwei Listen: mit und ohne Geräte. Zu jeder gibt es einen Knopf, mit dem er sie selbst auf heute, morgen oder einen anderen Tag legt. Der übrige Plan bleibt unverändert.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      mit_geraeten: { ...OFFER_LIST, description: 'Zwei bis vier Übungen mit Geräten, die der Nutzer laut Profil hat.' },
+      ohne_geraete: { ...OFFER_LIST, description: 'Zwei bis vier Übungen nur mit Körpergewicht oder Matte, überall machbar.' },
+    },
+    required: ['mit_geraeten', 'ohne_geraete'],
+  },
+
+  // Die Karte steht im Chatverlauf, gespeichert wird erst per Knopf
+  run(args) {
+    const { gear, bare } = this.label(args).offers;
+    if (!gear.length && !bare.length) return failed('Keine der IDs passt. Nimm IDs aus der Liste der verfügbaren Übungen, unter ohne_geraete nur Übungen ohne Geräte.');
+    const shown = [...gear, ...bare].map(({ id }) => id);
+    const dropped = [...list(args.mit_geraeten), ...list(args.ohne_geraete)].map(entry => entry?.id).filter(id => !shown.includes(id));
+    return done(`Dem Nutzer mit Knöpfen zum Eintragen angezeigt.${dropped.length ? ` Weggelassen (unbekannt, zu viele oder braucht Geräte): ${dropped.join(', ')}` : ''}`);
+  },
+  // Karte im Chat
+  label: args => ({ offers: { gear: offersFrom(args.mit_geraeten, false), bare: offersFrom(args.ohne_geraete, true) } }),
+};
+
 // ---------------------------------------------------------------- Für die Gespräche
-const TOOLS = [planTool, nameTool, exerciseTool, favouriteTool, sportTool];
+const TOOLS = [planTool, offerTool, nameTool, exerciseTool, favouriteTool, sportTool];
 // Werkzeug zu dem Namen, den das Modell nennt
 const toolByName = name => TOOLS.find(tool => tool.name === name);
 
@@ -372,5 +428,5 @@ export function runTool(name, args, onProposal) {
     return failed(`Fehler im Werkzeug: ${e?.message || e}`);
   }
 }
-// Anzeige eines Werkzeugaufrufs im Chat: { plan } oder { info, exName }
+// Anzeige eines Werkzeugaufrufs im Chat: { plan }, { offers } oder { info, exName }
 export const toolLabel = (name, args) => toolByName(name)?.label(args || {}) || { info: name };

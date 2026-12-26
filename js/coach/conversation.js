@@ -78,7 +78,7 @@ class Conversation {
     else if (kind === 'tools') this.add(this.interruptedMessage());
   }
 
-  // Einheitliche Anzeige: [{ role: 'u' | 'a', text } oder { role: 'a', plan | info }]
+  // Einheitliche Anzeige: [{ role: 'u' | 'a', text } oder { role: 'a', plan | offers | info }]
   displayMessages() {
     return this.history.flatMap(message => {
       const text = this.textIn(message).trim();

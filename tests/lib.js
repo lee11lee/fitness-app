@@ -10,6 +10,8 @@ await page.addInitScript(()=>new MutationObserver(l=>{for(const m of l)for(const
 if(!o.net)await c.route(u=>!u.hostname.includes('localhost'),r=>r.abort());
 if(o.state)await page.addInitScript(st=>{if(!localStorage.getItem('fitnessapp.v1'))localStorage.setItem('fitnessapp.v1',JSON.stringify(st))},o.state);
 const url=`http://localhost:${s.address().port}/fitness-app/`;await page.goto(url+(o.hash||''));await page.waitForTimeout(500);return{b,c,page,errs,s,url,done:async()=>{await b.close();s.close()}}};
+// Klappt in der Balance alles unter „Genauer ansehen“ auf, denn innerText liest nur Sichtbares
+exports.aufklappen=async p=>{await p.waitForSelector('.bal-more');await p.evaluate(()=>document.querySelectorAll('.bal-more details').forEach(d=>{d.open=true}))};
 // Startet die Testfälle einer Datei, höchstens drei gleichzeitig: Jeder öffnet einen eigenen Browser, alle auf einmal überlasten den Rechner
 exports.alle=async(T,namen,fehler)=>{const q=[...namen];await Promise.all([1,2,3].map(async()=>{for(let k;(k=q.shift());)await T[k]().catch(e=>fehler(k,e))}))};
 // Wartet, bis eine Bedingung stimmt, höchstens 15 s. Statt fester Wartezeiten, denn die Rechner bei GitHub sind mal schnell, mal sehr langsam

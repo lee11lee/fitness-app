@@ -71,6 +71,12 @@ ok('Balance: Punktzahl', res.score === Math.round(60 * 3 / 17 + 40 * 3 / 9) && r
 week.mi.items[0] = item('band_row', 1, { swap: { date: '2026-01-01', exId: 'db_row', sets: 3, reps: '10', weight: 0, rest: 60 } }); ok('Balance: nur heute Getauschtes ändert nichts', analyze(week).pull === 3);
 const hours = (min, level = 2) => sportLoad([{ uid: 'x', id: 'hike', min, level }]).sets.quads; ok('Sport: Dauer und Anstrengung', hours(60) === 2 && hours(180) === 6 && hours(300) === 8 && hours(60, 1) === 1 && hours(60, 3) === 3);
 ok('Ausgleich: alle Übungen bekannt', C.COUNTER_IDS.every(exById), C.COUNTER_IDS.filter(id => !exById(id)).join());
+// Vorschläge der Balance: bekannte Übungen, ohne Geräte wirklich ohne, und sie verbessern die Woche
+{ const { COMPLEMENT_IDS, suggestComplement, analyzeWith } = await import('../js/complement.js'), { needsNoGear } = await import('../js/alternatives.js'), few = emptyWeek(); few.mo.items = [item('db_bench', 3), item('goblet_squat', 3)];
+  ok('Balance-Vorschläge: alle Übungen bekannt', COMPLEMENT_IDS.every(exById), COMPLEMENT_IDS.filter(id => !exById(id)).join());
+  for (const withGear of [false, true]) { const ids = suggestComplement(few, '2026-12-24', { withGear }), after = analyzeWith(few, '2026-12-24', ids);
+    ok(`Balance-Vorschläge ${withGear ? 'mit' : 'ohne'} Geräte`, ids.length === 3 && new Set(ids).size === 3 && !ids.includes('db_bench') && (withGear || ids.every(id => needsNoGear(exById(id)))) && after.score > analyze(few).score && !few.do.items.length, `${ids} ${after.score}`); } }
+const noFigure = ['front', 'back'].flatMap(v => ['ok', 'low', 'missing', 'masks'].map(n => `img/balance/${v}-${n}.webp`)).filter(f => !fs.existsSync(new URL(f, root))); ok('Figur für die Balance', !noFigure.length, noFigure.join());
 // Kurzer Ausgleich gilt nur einmal: Er wandert nicht in die nächste Programmwoche und hält sie nicht auf
 { const { get, update } = await import('../js/store.js'), W = await import('../js/weeks.js'), { addDays } = await import('../js/dates.js'), now = W.weekStart(0), next = addDays(now, 7);
   update(s => { s.weekOf = now; s.days = emptyWeek(); Object.assign(s.days.mo, { title: 'A', items: [item('pushup', 3), item('bird_dog', 2, { extra: 1 })] }); s.weeks = { [next]: emptyWeek() }; s.weeks[next].mo.items = [item('dead_bug', 2, { extra: 1 })]; s.program = { name: 'P', start: now, weeks: 8, ease: false }; });

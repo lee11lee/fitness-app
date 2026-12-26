@@ -1,53 +1,71 @@
 // Reiter „Balance“: Wie ausgewogen ist der Plan der angesehenen Woche? Dazu der Rückblick auf das, was trainiert wurde.
 import { exById, isExpert } from '../store.js';
-import { shownDays } from '../weeks.js';
+import { shownDays, weekStart } from '../weeks.js';
 import { mainItems } from '../today.js';
 import { today } from '../dates.js';
-import { PATTERNS } from '../exercises.js';
+import { MUSCLE_WORDS, PATTERNS } from '../exercises.js';
 import { BASICS, MOVES } from '../traits.js';
 import { motionFor } from '../motions3d-coach.js';
 import { analyze } from '../analysis.js';
+import { analyzeWith, suggestComplement } from '../complement.js';
+import { weekReview } from '../progress.js';
 import { reviewHtml, shiftMonth } from '../ui/review.js';
-import { esc, fmtHalf } from '../format.js';
+import { count, esc, fmtHalf } from '../format.js';
 import { $view } from '../ui/dom.js';
 import { actions } from '../ui/actions.js';
 import { router, View } from '../ui/router.js';
-import { fact } from '../ui/parts.js';
+import { fact, switcher } from '../ui/parts.js';
+import { LEVEL_NAMES, figureHtml, levelOf, paintFigures } from '../ui/balance-figure.js';
 import { thumb } from '../ui/exercise-media.js';
 import { weekBar } from '../ui/week-texts.js';
+import { addAllButton, dayChoice, gearSwitch, offerDate, offerRow, withGear } from '../dialogs/offers.js';
 
 // Abschnitt mit Überschrift
 const section = (title, html) => `<span class="section-label" style="margin-top:22px">${title}</span>${html}`;
 // Karte mit einem Hinweis
 const warning = html => `<div class="card warn small">${html}</div>`;
 
-// Farbe zur Punktzahl
-function scoreColor(score) {
-  if (score >= 80) return 'var(--ink)';
-  return score >= 55 ? 'var(--accent)' : 'var(--bad)';
-}
-// Vorgeschlagene Übung mit Knopf zum Eintragen
+// Vorgeschlagene Übung mit Knopf, der nach dem Tag fragt
 function optionRow(id) {
   const ex = exById(id);
   const open = `data-action="detail" data-id="${id}"`;
   return `<div class="ex-row"><img src="${thumb(ex)}" alt="" ${open}><div class="grow" ${open}><div class="name">${esc(ex.name)}</div><div class="meta">${esc(ex.equipment)}${motionFor(ex) ? '' : ' · noch ohne 3D-Ansicht'}</div></div><button data-action="add-from-detail" data-id="${id}" aria-label="Zum Plan">+</button></div>`;
 }
+// Zugeklappter Abschnitt mit einer Zeile, die das Wichtigste schon sagt
+const fold = (title, info, html) => `<details data-fold="${title}"><summary>${title}<span class="small muted">${info}</span></summary>${html}</details>`;
+// Aufzählung in einem Satz: „Brust, Po und Waden“
+function sentence(words) {
+  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} und ${words.at(-1)}`;
+}
+// Alltagsnamen von Muskeln, höchstens max, der Rest als Zahl
+function muscleList(keys, max = 3) {
+  const isLong = keys.length > max + 1; // „und 1 weiterer“ wäre länger als der Name
+  const words = keys.slice(0, isLong ? max : max + 1).map(key => MUSCLE_WORDS[key]);
+  return sentence(isLong ? [...words, `${keys.length - max} weitere`] : words);
+}
+// Muskeln einer Stufe
+const muscleKeys = (result, level) => result.muscles.filter(muscle => levelOf(muscle) === level).map(({ key }) => key);
 
 // Bewertung der gezeigten Woche, dazu der Rückblick auf vergangene
 class BalanceView extends View {
   title = 'Balance';
   #reviewDay = ''; // gewählter Tag im Rückblick, leer = Balance des Plans
+  #side = 'back'; // Seite der Figuren: hinten liegt, was am häufigsten zu kurz kommt
+  #skipped = new Set(); // weggetauschte Vorschläge
 
   // Kleine Zeile neben dem Titel
   meta() {
-    return `${Object.values(shownDays()).filter(day => mainItems(day).length).length} Trainingstage`;
+    return count(Object.values(shownDays()).filter(day => mainItems(day).length).length, 'Trainingstag', 'Trainingstage');
   }
 
   // Zeichnet Balance oder Rückblick
   render() {
     const day = this.#reviewDay;
-    const switcher = `<div class="media-switch"><button class="${day ? '' : 'on'}" data-action="rev-off">Plan</button><button class="${day ? 'on' : ''}" data-action="rev-on">Rückblick</button></div>`;
-    $view.innerHTML = switcher + (day ? reviewHtml(day) : this.#planHtml(analyze(shownDays())));
+    const tabs = switcher([['Plan', 'data-action="rev-off"', !day], ['Rückblick', 'data-action="rev-on"', !!day]]);
+    const open = new Set([...$view.querySelectorAll('.bal-more details[open]')].map(details => details.dataset.fold));
+    $view.innerHTML = tabs + (day ? reviewHtml(day) : this.#planHtml(analyze(shownDays())));
+    for (const details of $view.querySelectorAll('.bal-more details')) details.open = open.has(details.dataset.fold); // was offen war, bleibt offen
+    paintFigures($view);
   }
 
   // ------------------------------------------------------------ Rückblick
@@ -61,31 +79,91 @@ class BalanceView extends View {
   }
 
   // ------------------------------------------------------------ Balance des Plans
-  // result: Ergebnis von analyze(). Die Tabellen gibt es nur im Expertenmodus
+  // Erst der Überblick und was hilft, darunter zugeklappt die Einzelheiten. result: Ergebnis von analyze()
   #planHtml(result) {
-    const { gaps, warnings, sportHelp, suggestions } = result;
+    const date = offerDate(); // fehlt in früheren Wochen, dort gibt es nichts mehr einzutragen
+    const offer = date ? this.#offerFor(date) : [];
+    const after = offer.length ? analyzeWith(shownDays(), date, offer) : null;
+    return `<div class="balance">
+    ${this.#headHtml(result, after, offer.length)}
+    ${this.#figuresHtml(result, after, offer.length)}
+    ${date ? this.#offerHtml(offer, result) : ''}
+    ${this.#detailsHtml(result)}</div>${weekBar()}`;
+  }
+  // Übungen, die der Woche am meisten bringen. Sind alle Vorschläge weggetauscht, geht es von vorne los
+  #offerFor(date) {
+    const suggest = () => suggestComplement(shownDays(), date, { withGear: withGear(), avoid: [...this.#skipped] });
+    const offer = suggest();
+    if (offer.length || !this.#skipped.size) return offer;
+    this.#skipped.clear();
+    return suggest();
+  }
+  // Das Ergebnis in einem Satz
+  #headHtml(result, after, offered) {
+    const enough = muscleKeys(result, 'ok').length;
+    const total = result.muscles.length;
+    const lead = (title, text) => `<h2>${title}</h2><p class="muted">${text}</p>`;
+    if (!after) {
+      if (offerDate()) return lead('Dein Plan ist rund', `${enough} von ${total} Muskeln bekommen genug. Mehr brauchst du gerade nicht.`);
+      return lead(`${enough} von ${total} Muskeln`, 'So viele haben in dieser Woche genug bekommen.');
+    }
+    const then = muscleKeys(after, 'ok').length;
+    const title = offered === 1 ? 'Eine Übung macht deinen Plan runder' : `${offered === 2 ? 'Zwei' : 'Drei'} Übungen machen deinen Plan runder`;
+    if (!result.totalSets && !result.sport.count) return lead('Hier ist noch nichts geplant', 'Mit diesen Übungen machst du einen guten Anfang.');
+    return lead(title, then > enough ? `Dann bekommen ${then} statt ${enough} von ${total} Muskeln genug.` : `${enough} von ${total} Muskeln bekommen schon genug, die anderen kommen damit näher heran.`);
+  }
+  // Der Körper jetzt und mit den Vorschlägen
+  #figuresHtml(result, after, offered) {
+    const figure = (data, title) => `<figure><figcaption>${title}</figcaption>${figureHtml(data, this.#side, `${title}: Genug haben ${muscleList(muscleKeys(data, 'ok'), 20) || 'noch keine Muskeln'}`)}</figure>`;
+    const legend = Object.entries(LEVEL_NAMES).map(([level, name]) => `<span><i class="lv-dot ${level}"></i>${name}</span>`).join('');
+    const sideButton = (side, name) => `<button class="${this.#side === side ? 'on' : ''}" aria-pressed="${this.#side === side}" data-action="bal-side" data-side="${side}">${name}</button>`;
+    return `<div class="bal-figs" data-action="bal-turn">${figure(result, after ? 'Jetzt' : 'Deine Woche')}${after ? `<span class="bal-arrow" aria-hidden="true">→</span>${figure(after, offered === 1 ? 'Mit der Übung' : 'Mit den Übungen')}` : ''}</div>
+    <div class="bal-key"><div>${legend}</div><div class="bal-sides" role="group" aria-label="Seite der Figur">${sideButton('back', 'Hinten')}${sideButton('front', 'Vorne')}</div></div>`;
+  }
+  // Vorschläge mit Wahl der Geräte und des Tages, dazu der Coach
+  #offerHtml(offer, result) {
+    const row = id => {
+      const ex = exById(id);
+      const needy = muscles => muscles.filter(key => result.muscles.some(muscle => muscle.key === key && levelOf(muscle) !== 'ok'));
+      const main = needy(ex.primary);
+      const helped = needy(ex.secondary || []).slice(0, 2).map(key => MUSCLE_WORDS[key]);
+      const swap = `<button class="ghost" data-action="bal-swap" data-id="${id}" aria-label="${esc(ex.name)} tauschen">⇄</button>`;
+      return offerRow({ id }, `${muscleList(main.length ? main : ex.primary)}${helped.length ? `, hilft auch: ${sentence(helped)}` : ''}`, swap);
+    };
+    return `${gearSwitch()}
+    ${offer.map(row).join('')}
+    ${offer.length ? dayChoice() + (offer.length > 1 ? addAllButton(offer.map(id => ({ id })), 'primary') : '') : `<p class="muted small">${withGear() ? 'Mit' : 'Ohne'} Geräte${withGear() ? 'n' : ''} fällt der App nichts ein, das noch viel bringt.</p>`}
+    <button class="big" data-action="ask-coach">Mit Coach besprechen</button>
+    <button class="ghost bal-short" data-action="counter">Wenig Zeit? Kurz gegensteuern</button>`;
+  }
+
+  // ------------------------------------------------------------ Genauer ansehen
+  // Zugeklappte Einzelheiten. Zahlen und Tabellen für Fortgeschrittene gibt es nur im Expertenmodus
+  #detailsHtml(result) {
+    const { gaps, warnings, sportHelp, suggestions, push, pull } = result;
     const expert = isExpert();
-    return `
-    ${this.#scoreHtml(result)}
-    <button class="big" data-action="counter">Kurz gegensteuern</button>
-    ${expert ? this.#basicsHtml(result) : ''}
-    ${gaps.map(this.#gapHtml).join('')}
-    ${warnings.map(text => warning(esc(text))).join('')}
-    ${sportHelp.map(this.#sportHelpHtml).join('')}
-    ${suggestions.length ? section('Das fehlt für einen guten Ausgleich', suggestions.map(this.#suggestionHtml).join('')) : '<div class="card warn plain">Alle wichtigen Bewegungsmuster und Muskelgruppen sind abgedeckt.</div>'}
-    ${expert ? this.#patternsHtml(result) + this.#musclesHtml(result) : ''}
-    <button class="big primary" data-action="ask-coach">Plan mit dem Coach besprechen</button>${weekBar()}`;
+    const good = muscleKeys(result, 'ok');
+    const open = muscleKeys(result, 'missing');
+    const hints = [...gaps.map(this.#gapHtml), ...warnings.map(text => warning(esc(text)))];
+    return `<div class="more bal-more"><span class="section-label">Genauer ansehen</span>
+    ${fold('Was schon gut läuft', good.length ? muscleList(good) : 'Noch nichts', `<p>${good.length ? `${muscleList(good, 20)} ${good.length === 1 ? 'bekommt' : 'bekommen'} in dieser Woche genug.` : 'Trag ein paar Übungen ein, dann siehst du hier, was genug bekommt.'}</p>`)}
+    ${fold('Alle Muskeln', open.length ? `Es fehlt: ${muscleList(open, 2)}` : 'Geschafft, geplant, noch frei', this.#musclesHtml(result))}
+    ${hints.length ? fold('Worauf du achten solltest', count(hints.length, 'Hinweis', 'Hinweise'), hints.join('')) : ''}
+    ${sportHelp.length ? fold('Ausgleich zu deinem Sport', sentence(sportHelp.map(({ title }) => esc(title))), sportHelp.map(this.#sportHelpHtml).join('')) : ''}
+    ${suggestions.length ? fold('Mehr passende Übungen', 'Zum Aussuchen', suggestions.map(this.#suggestionHtml).join('')) : ''}
+    ${expert ? fold('Zahlen und Bewegungsmuster', `Drücken ${push}, Ziehen ${pull}`, this.#scoreHtml(result) + this.#basicsHtml(result) + this.#patternsHtml(result)) : ''}</div>`;
   }
   // Punktzahl und Kennzahlen
   #scoreHtml({ score, trainingDays, totalSets, push, pull }) {
     return `<div class="score-plate">
-      <div class="sc"><div class="score" style="color:${scoreColor(score)}">${score}</div><div class="sl">Balance</div></div>
+      <div class="sc"><div class="score">${score}</div><div class="sl">von 100</div></div>
       <div class="facts">
         ${fact('Tage', trainingDays)}
         ${fact('Sätze / Woche', totalSets)}
-        ${isExpert() ? fact('Drücken', push) + fact('Ziehen', pull) : ''}
+        ${fact('Drücken', push) + fact('Ziehen', pull)}
       </div>
-    </div>`;
+    </div>
+    <p class="note">Die große Zahl sagt, wie rund die Woche ist: 60 Punkte gibt es für Muskeln mit genug Sätzen, 40 für die verschiedenen Bewegungen.</p>`;
   }
   // Sätze je Grundmuster
   #basicsHtml({ basics }) {
@@ -114,15 +192,36 @@ class BalanceView extends View {
     <div class="card">${Object.entries(PATTERNS).map(row).join('')}
     <p class="note">Tragen ist optional, aber gut für Griff und Rumpf.</p></div>`);
   }
-  // Balken je Muskel mit Richtwert
+  // Balken je Muskel: schon geschafft, noch geplant, noch frei. Was fehlt, steht oben
   #musclesHtml({ muscles, sport }) {
-    const FULL_BAR = 1.5; // Balken voll beim Anderthalbfachen des Richtwerts
-    const row = muscle => `<div class="mrow">
-      <div class="row"><span class="grow">${esc(muscle.name)}</span><span class="muted">${muscle.sport ? `<span class="small">Sport ${fmtHalf(muscle.sport)} · </span>` : ''}${fmtHalf(muscle.sets)} / ~${muscle.target}</span></div>
-      <div class="bar"><i class="${muscle.status}" style="width:${Math.min(100, (muscle.ratio * 100) / FULL_BAR)}%"></i></div></div>`;
-    return section('Sätze pro Muskelgruppe und Woche', `
-    <div class="card">${muscles.map(row).join('')}
-    <p class="note">Hauptmuskel zählt einen Satz, Hilfsmuskel einen halben. Richtwerte für Einsteiger bis Mittel, Fortgeschrittene brauchen meist mehr. Blass = wenig, Rot = fehlt fast, Hell = sehr viel.${sport.count ? ' Sport ist grob geschätzt und auf Sätze umgerechnet.' : ''}</p></div>`);
+    const start = weekStart();
+    const done = weekReview(start).muscles;
+    const isPast = start < weekStart(0);
+    const order = ['missing', 'low', 'ok'];
+    const sorted = [...muscles].sort((a, b) => order.indexOf(levelOf(a)) - order.indexOf(levelOf(b)) || a.ratio - b.ratio);
+    const row = muscle => {
+      const level = levelOf(muscle);
+      const sets = Math.max(muscle.sets, done[muscle.key]);
+      const share = n => Math.min(100, (n * 100) / Math.max(muscle.target, sets));
+      const doneText = done[muscle.key] >= 0.25 ? `${fmtHalf(done[muscle.key])} geschafft, ` : '';
+      return `<button class="mus" data-action="muscle" data-m="${muscle.key}">
+        <span class="row"><i class="lv-dot ${level}"></i><b class="grow">${MUSCLE_WORDS[muscle.key]}</b><span class="muted small">${LEVEL_NAMES[level]}</span></span>
+        <span class="mus-bar" aria-hidden="true"><i class="plan" style="width:${share(sets)}%"></i><i class="done" style="width:${share(done[muscle.key])}%"></i></span>
+        <span class="muted small">${doneText}${fmtHalf(sets)} von etwa ${muscle.target} Sätzen ${isPast ? 'waren geplant' : 'geplant'}${muscle.sport >= 0.25 ? `, davon Sport ${fmtHalf(muscle.sport)}` : ''}</span></button>`;
+    };
+    return `<div class="mus-key small muted"><span><i class="done"></i>Geschafft</span><span><i class="plan"></i>Noch geplant</span><span><i></i>Noch frei</span></div>
+    ${sorted.map(row).join('')}
+    <p class="note">Tipp einen Muskel an, dann siehst du, was ihn trifft und welche Übungen passen.${isExpert() ? ' Sätze pro Muskelgruppe: Der Hauptmuskel zählt einen Satz, ein Hilfsmuskel einen halben. Die Richtwerte gelten für Einsteiger bis Mittel, Fortgeschrittene brauchen meist mehr.' : ''}${sport.count ? ' Sport ist grob geschätzt und auf Sätze umgerechnet.' : ''}</p>`;
+  }
+
+  // ------------------------------------------------------------ Bedienung
+  // Dreht die Figuren. Ohne Angabe auf die andere Seite
+  turn(side = this.#side === 'back' ? 'front' : 'back') {
+    this.#side = side;
+  }
+  // Schlägt statt dieser Übung eine andere vor
+  skip(id) {
+    this.#skipped.add(id);
   }
 }
 
@@ -143,6 +242,18 @@ actions.register({
   },
   'rev-month': data => {
     balanceView.moveReview(Number(data.n));
+    router.renderInPlace();
+  },
+  'bal-side': data => {
+    balanceView.turn(data.side);
+    router.renderInPlace();
+  },
+  'bal-turn': () => {
+    balanceView.turn();
+    router.renderInPlace();
+  },
+  'bal-swap': data => {
+    balanceView.skip(data.id);
     router.renderInPlace();
   },
 });

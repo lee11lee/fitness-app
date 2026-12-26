@@ -123,17 +123,18 @@ export function goalSetsFor(dayKey, itemUid, exId) {
   swapItem(day, it, exId);
   return { reps: it.reps, rest: it.rest };
 }
-// Trägt eine Übung an einem Tag der angesehenen Woche ein. Liefert ihre uid
-export function addToDay(dayKey, exId) {
+// Trägt eine Übung an einem Tag der angesehenen Woche ein. Liefert ihre uid.
+// values: Sätze, Wiederholungen, Gewicht und Pause, wenn sie schon feststehen (Vorschlag des Coachs)
+export function addToDay(dayKey, exId, values) {
   keepPreview();
   fold([dayKey], false); // sonst sähe man die neue Übung nicht
-  const it = newItem(exId);
+  const it = { ...newItem(exId), ...values };
   update(() => {
     const day = weekDays()[dayKey];
     if (!mainItems(day).length) day.goal = canGoal({ items: [it] }) ? DEFAULT_GOAL : undefined;
     day.items.push(it);
     // Bei Hypertrophie passt die Empfehlung der Übung
-    if (day.goal && day.goal !== DEFAULT_GOAL) Object.assign(it, goalValues(day.items, day.goal).at(-1));
+    if (!values && day.goal && day.goal !== DEFAULT_GOAL) Object.assign(it, goalValues(day.items, day.goal).at(-1));
     if (day.title === 'Ruhetag') day.title = 'Training';
   });
   return it.uid;

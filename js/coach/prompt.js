@@ -29,6 +29,11 @@ const RULES = [
     'favorit_setzen, wenn der Nutzer das möchte; bei neu angelegten Übungen direkt mit favorit: true in ' +
     'uebung_anlegen. Soll etwas favorisiert werden, das es nicht gibt, nimm die passende vorhandene Übung oder lege ' +
     'sie an.',
+  // einzelne Übungen
+  'Fragt der Nutzer nach einzelnen Übungen, die seinen Plan ergänzen, nutze sofort uebungen_vorschlagen, ohne ' +
+    'Rückfragen und immer mit beiden Listen, mit und ohne Geräte. Nimm, was der genannten Woche am meisten fehlt und ' +
+    'noch nicht im Plan steht. Danach erklärst du in höchstens drei Sätzen in Alltagssprache, warum. Den Tag wählt der ' +
+    'Nutzer mit den Knöpfen selbst. Soll sich mehr am Plan ändern, nimm plan_vorschlagen.',
   // Körperspannung
   'Bei jeder Übung, die du erklärst oder anlegst, nennst du immer, welche Muskeln man zum Schutz anspannt und wie ' +
     'man den Rücken hält.',
