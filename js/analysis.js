@@ -1,7 +1,7 @@
 // Balance-Check: Wochensätze pro Muskelgruppe, abgedeckte Bewegungsmuster und was dem Plan fehlt
 import { MUSCLES, PATTERNS, EXERCISES } from './exercises.js';
 import { exById } from './store.js';
-import { DAYS } from './dates.js';
+import { DAYS, addDays, dayWithDate } from './dates.js';
 import { mainItems, planned, partner } from './today.js';
 import { dayTitle, weekLoad, sportText } from './sports.js';
 import { traits, BASICS, MOVES } from './traits.js';
@@ -153,8 +153,9 @@ function balanceForSport(days, sports) {
 
 // ---------------------------------------------------------------- Plan als Text
 // Für den Coach und seine Vorschläge
-export function planAsText(days) {
-  return DAYS.filter(d => days[d.key]).flatMap(d => dayAsText(d.name, days[d.key])).join('\n');
+export function planAsText(days, start) {
+  const nameOf = (d, i) => (start ? dayWithDate(addDays(start, i)) : d.name);
+  return DAYS.flatMap((d, i) => (days[d.key] ? dayAsText(nameOf(d, i), days[d.key]) : [])).join('\n');
 }
 // Zeilen für einen Tag
 function dayAsText(name, day) {

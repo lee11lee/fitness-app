@@ -2,8 +2,9 @@
 // (0 = diese), beim Trainieren immer die laufende. start ist überall der Montag einer Woche als Datum.
 import { get, update, save, exById } from './store.js';
 import { mainItems, planned } from './today.js';
+import { itemStates } from './log.js';
 import { emptyWeek, uid } from './validate.js';
-import { DAYS, WEEK_MS, addDays, keyOf, mondayOf, trainDay, today, isPast } from './dates.js';
+import { DAYS, DAY_MS, WEEK_MS, addDays, keyOf, mondayOf, trainDay, today, isPast } from './dates.js';
 
 // Unabhängige Kopie
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -202,22 +203,38 @@ export function swapDays(a, b) {
 // Ersetzt den Plan einer Woche (Startplan, Link, Coach, leeren), siehe setPlans
 export const setPlan = (days, label, start = weekStart(), program) => setPlans([{ start, days }], label, program);
 
-// Ganze Woche aus einzelnen geänderten Tagen: Alle anderen bleiben, wie sie gerade zu sehen sind. Sport lässt setPlans ohnehin stehen
+// Übungen eines Tages, von denen schon mindestens ein Satz abgehakt ist
+const tickedItems = (items, date) => itemStates(items, date).filter(({ done }) => done > 0).map(({ it }) => it);
+// Hängt an base an, was mit anderen Übungen darin noch fehlt
+function withMissing(base, more) {
+  const ids = new Set(base.map(it => it.exId));
+  return [...base, ...more.filter(it => !ids.has(it.exId))];
+}
+
+// Ganze Woche aus einzelnen geänderten Tagen: Alle anderen bleiben, wie sie gerade zu sehen sind, vergangene immer. Abgehakte
+// Übungen bleiben stehen. add an einem Tag: nur dazulegen, nichts ersetzen. Sport lässt setPlans ohnehin stehen
 export function fillWeek(start, changed) {
   const shown = shownDays(start);
   const unchanged = key => {
     const { sport, ...day } = copy(shown[key]);
     return day;
   };
-  // Kopie, damit Vorschlag und Plan nicht dieselben Einträge teilen. Inzwischen gelöschte Übungen fallen weg
-  const replaced = day => ({ ...copy(day), items: copy(day.items).filter(it => exById(it.exId)) });
-  return Object.fromEntries(DAYS.map(({ key }) => [key, changed[key] ? replaced(changed[key]) : unchanged(key)]));
+  const replaced = (key, { add, ...day }) => {
+    const before = unchanged(key);
+    // Kopie, damit Vorschlag und Plan nicht dieselben Einträge teilen. Inzwischen gelöschte Übungen fallen weg
+    const items = copy(day.items).filter(it => exById(it.exId));
+    if (add && before.items.length) return { ...before, items: withMissing(before.items, items) };
+    return { ...copy(day), items: withMissing(tickedItems(before.items, dayDate(key, start)), items) };
+  };
+  const isChanged = key => changed[key] && !isPast(dayDate(key, start));
+  return Object.fromEntries(DAYS.map(({ key }) => [key, isChanged(key) ? replaced(key, changed[key]) : unchanged(key)]));
 }
 
 // Ersetzt den Plan einer oder mehrerer Wochen. Sport bleibt stehen, alles zusammen lässt sich mit einem Tipp zurückholen.
 // plans: [{ start, days, once }], once = die folgende Woche des Programms bleibt, wie sie in der Vorschau steht
 // program: undefined = laufendes Programm bleibt, null = endet, sonst { name, ease } = beginnt in der frühesten Woche
-export function setPlans(plans, label, program) {
+// alwaysUndo: auch wenn die Woche vorher leer war
+export function setPlans(plans, label, program, alwaysUndo = false) {
   const sorted = [...plans].sort((a, b) => (a.start < b.start ? -1 : 1));
   const first = sorted[0].start;
   // Beginnt ein neues Programm erst später, bleiben die Wochen des alten bis dahin stehen
@@ -229,7 +246,7 @@ export function setPlans(plans, label, program) {
   const emptied = { title: "Ruhetag", short: undefined, goal: undefined, vals: undefined, askW: undefined };
   const changesProgram = program !== undefined;
   update(s => {
-    if (others.length || hasItems(before.days)) {
+    if (alwaysUndo || others.length || hasItems(before.days)) {
       s.undoPlan = { label, at: Date.now(), ...before, others, ...(changesProgram && { program: s.program }) };
     }
     if (changesProgram) s.program = program && makeProgram(program.name, first, program.ease);
@@ -239,7 +256,10 @@ export function setPlans(plans, label, program) {
     }
   });
 }
-// Holt den vorherigen Plan aller geänderten Wochen zurück
+const UNDO_MS = 3 * DAY_MS; // so lange lässt sich ein ersetzter Plan zurückholen
+// Lässt sich die letzte Änderung noch zurückholen?
+export const canUndoPlan = () => !!get().undoPlan && Date.now() - get().undoPlan.at <= UNDO_MS;
+// Holt den vorherigen Plan aller geänderten Wochen zurück. Was seitdem abgehakt wurde, bleibt trotzdem stehen
 export function undoPlan() {
   const undo = get().undoPlan;
   update(s => {
@@ -247,10 +267,12 @@ export function undoPlan() {
       const target = weekDays(of || weekStart(0));
       for (const { key } of DAYS) {
         const { title, items, warmup, goal, vals } = days[key];
-        Object.assign(target[key], { title, items, warmup, goal, vals, askW: undefined, short: undefined });
+        const ticked = tickedItems(target[key].items, dayDate(key, of || weekStart(0)));
+        Object.assign(target[key], { title, items: withMissing(items, ticked), warmup, goal, vals, askW: undefined, short: undefined });
       }
     }
     if ('program' in undo) s.program = undo.program;
+    for (const proposal of s.proposals) if (proposal.at === undo.at) proposal.status = 'undone';
     s.undoPlan = null;
   });
 }
