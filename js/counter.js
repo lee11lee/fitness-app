@@ -25,10 +25,16 @@ const TIRED = 2; // ab so vielen Sätzen am selben Tag gilt ein Muskel als müde
 const HELP_BONUS = 0.3; // Ausgleichsübung der Sportart (help in js/sports.js)
 const LEAST = 0.02; // darunter bringt eine Übung nichts mehr
 
+// Geräte für den Vorschlag: keine oder die aus dem Profil. Steht dort nichts Passendes, gelten alle, denn man hat ja welche gewählt
+function gearFor(withGear) {
+  if (!withGear) return {};
+  const own = ownGear();
+  return own.band || own.bar || own.db ? own : { band: true, bar: true, db: true };
+}
 // Eintrag für den Plan: wenige Sätze, kurze Pausen, ohne Kurzhanteln auch kein Gewicht
-export function counterItem(id) {
+export function counterItem(id, withGear) {
   const it = newItem(id);
-  const weight = ownGear().db ? it.weight : 0;
+  const weight = gearFor(withGear).db ? it.weight : 0;
   return { ...it, sets: SETS, rest: Math.min(it.rest, MAX_REST), weight, extra: 1 };
 }
 
@@ -45,7 +51,7 @@ const effects = ex => [...ex.primary.map(muscle => [muscle, 1]), ...(ex.secondar
 // Was die Woche braucht und was am Tag schon müde ist
 function situation(date, have) {
   const day = shownDays(mondayOf(date))[keyOf(date)];
-  const result = analyze(weekWith(date, have.map(counterItem)));
+  const result = analyze(weekWith(date, have.map(id => counterItem(id))));
   const sets = Object.fromEntries(result.muscles.map(muscle => [muscle.key, muscle.sets]));
   const tired = countMuscles(mainItems(day).map(it => [exById(it.exId), Number(it.sets)]));
   const fromSport = sportLoad(day.sport).sets;
@@ -83,9 +89,9 @@ function stretchScore(ex, { sets, tired, help }, stretched) {
 }
 
 // Die nächstbeste kräftigende Übung oder undefined. have: schon gewählte, avoid: nicht vorschlagen
-function nextStrength(date, have, avoid) {
+function nextStrength(date, have, avoid, withGear) {
   const now = situation(date, have);
-  const gear = ownGear();
+  const gear = gearFor(withGear);
   const open = STRENGTH.filter(({ id, need }) => (!need || gear[need]) && !have.includes(id) && !avoid.includes(id) && !now.inDay.has(id));
   return bestOf(open.map(({ id }) => id), ex => strengthScore(ex, now));
 }
@@ -103,12 +109,13 @@ function bestOf(ids, scoreOf, least = LEAST) {
   return best?.id;
 }
 
-// Vorschlag für ein Datum: Liste von IDs. onlyStretch: nur Dehnen, sonst zwei kräftigende Übungen und zwei Dehnungen, etwa eine Viertelstunde
-export function suggestCounter(date, onlyStretch) {
+// Vorschlag für ein Datum: Liste von IDs. withGear: auch Übungen mit Band, Stange oder Kurzhanteln.
+// onlyStretch: nur Dehnen, sonst zwei kräftigende Übungen und zwei Dehnungen, etwa eine Viertelstunde
+export function suggestCounter(date, { onlyStretch, withGear }) {
   const ids = [];
   const add = (count, next) => {
     for (let i = 0; i < count; i++) {
-      const id = next(date, ids, []);
+      const id = next(date, ids, [], withGear);
       if (id) ids.push(id);
     }
   };
@@ -117,7 +124,7 @@ export function suggestCounter(date, onlyStretch) {
   return ids;
 }
 // Ersatz derselben Art für eine Übung aus der Liste oder undefined. avoid: schon gezeigte
-export function swapCounter(date, ids, id, avoid) {
+export function swapCounter(date, ids, id, avoid, withGear) {
   const have = ids.filter(other => other !== id);
-  return (exById(id).stretch ? nextStretch : nextStrength)(date, have, [id, ...avoid]);
+  return (exById(id).stretch ? nextStretch : nextStrength)(date, have, [id, ...avoid], withGear);
 }

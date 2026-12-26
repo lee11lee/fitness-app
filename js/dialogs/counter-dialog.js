@@ -1,5 +1,5 @@
 // „Kurz gegensteuern“: kurzer Ausgleich für heute oder morgen (Reiter Balance) oder für einen Tag mit Sport (Plan)
-import { update, exById } from '../store.js';
+import { get, update, exById } from '../store.js';
 import * as weeks from '../weeks.js';
 import { addDays, dayName, keyOf, mondayOf, today } from '../dates.js';
 import { counterItem, suggestCounter, swapCounter, weekWith } from '../counter.js';
@@ -18,10 +18,15 @@ import { thumb } from '../ui/exercise-media.js';
 // Offener Vorschlag. isFixed: Tag kommt aus dem Plan, seen: beim Tauschen schon gezeigte Übungen
 let draft = { date: '', isFixed: false, onlyStretch: false, ids: [], seen: [] };
 
+// Mit Geräten? Gilt, bis man es ändert. Am Anfang ohne, denn das geht überall
+const withGear = () => !!get().settings.counterGear;
+// Eintrag für den Plan, passend zur Wahl der Geräte
+const itemOf = id => counterItem(id, withGear());
+
 // Neuer Vorschlag mit geänderten Angaben
 function propose(changes) {
   draft = { ...draft, ...changes, seen: [] };
-  draft.ids = suggestCounter(draft.date, draft.onlyStretch);
+  draft.ids = suggestCounter(draft.date, { onlyStretch: draft.onlyStretch, withGear: withGear() });
 }
 
 // Öffnet den Vorschlag. Ohne date wählt man zwischen heute und morgen
@@ -35,7 +40,7 @@ const switcher = buttons => `<div class="media-switch">${buttons.map(([label, at
 // Zeichnet das Fenster
 function showDraft() {
   const { date, isFixed, onlyStretch, ids } = draft;
-  const items = ids.map(counterItem);
+  const items = ids.map(itemOf);
   const sports = weeks.shownDays(mondayOf(date))[keyOf(date)].sport.map(entry => sportName(entry.id));
   const day = `${dayName(keyOf(date))}, ${shortDate(date)}`;
   const intro = sports.length
@@ -52,6 +57,7 @@ function showDraft() {
     return [n ? 'Morgen' : 'Heute', `data-action="counter-date" data-date="${target}"`, target === date];
   }))}
     ${switcher([['Kraft + Dehnen', 'data-action="counter-kind" data-stretch=""', !onlyStretch], ['Nur Dehnen', 'data-action="counter-kind" data-stretch="1"', onlyStretch]])}
+    ${onlyStretch ? '' : switcher([['Ohne Geräte', 'data-action="counter-gear" data-on=""', !withGear()], ['Mit Geräten', 'data-action="counter-gear" data-on="1"', withGear()]])}
     <p class="muted small">${onlyStretch ? 'Dehnt, was am meisten arbeitet.' : intro}</p>
     ${items.map(row).join('') || '<p class="empty">Keine Übung ausgewählt.</p>'}
     <p class="note">Ca. ${minutes(items, {})} Minuten. ${scoreText(date, items)}</p>
@@ -67,10 +73,10 @@ function scoreText(date, items) {
 // Tauscht eine Übung. Sind alle gezeigt, geht es von vorne los
 function swap(id) {
   draft.seen.push(id);
-  let next = swapCounter(draft.date, draft.ids, id, draft.seen);
+  let next = swapCounter(draft.date, draft.ids, id, draft.seen, withGear());
   if (!next) {
     draft.seen = [id];
-    next = swapCounter(draft.date, draft.ids, id, []);
+    next = swapCounter(draft.date, draft.ids, id, [], withGear());
   }
   if (next) draft.ids = draft.ids.map(other => (other === id ? next : other));
   else toast('Mehr passende Übungen gibt es nicht');
@@ -81,7 +87,7 @@ function swap(id) {
 function addCounter() {
   const start = mondayOf(draft.date);
   const key = keyOf(draft.date);
-  const items = draft.ids.map(counterItem);
+  const items = draft.ids.map(itemOf);
   const uids = new Set(items.map(it => it.uid));
   const refresh = () => {
     if (start === weeks.weekStart(0)) workout.planChanged(key);
@@ -109,6 +115,11 @@ actions.register({
   },
   'counter-kind': data => {
     propose({ onlyStretch: !!data.stretch });
+    showDraft();
+  },
+  'counter-gear': data => {
+    update(s => { s.settings.counterGear = !!data.on; });
+    propose({});
     showDraft();
   },
   'counter-swap': data => swap(data.id),
