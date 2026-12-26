@@ -1,9 +1,9 @@
 // Werkzeuge, mit denen der Coach etwas in der App tun kann. Jedes hat eine Beschreibung für das Modell (name, description,
 // input_schema), eine Funktion run(args, onProposal), die { ok, text } für das Modell liefert, und eine Zeile für den Chat (label).
 import { update, allExercises, exById, isFav } from '../store.js';
-import { keepPreview, shownDays, weekDays, weekStart } from '../weeks.js';
+import { dayDate, keepPreview, shownDays, weekDays, weekStart } from '../weeks.js';
 import { smallestStep } from '../progress.js';
-import { DAYS } from '../dates.js';
+import { DAYS, dayWithDate, isPast, today } from '../dates.js';
 import { uid, cleanDay, cleanExercise, cleanSets, cleanSport } from '../validate.js';
 import { MUSCLES, PATTERNS, GROUPS } from '../exercises.js';
 import { count } from '../format.js';
@@ -85,7 +85,7 @@ function wantedWeeks({ wochen, woche }) {
 
 const planTool = {
   name: 'plan_vorschlagen',
-  description: 'Schlägt den Plan für eine oder mehrere der acht Wochen vor. Gilt derselbe Plan in mehreren Wochen, einmal mit allen Wochen aufrufen; unterscheiden sich die Übungen oder Wiederholungen, je Abschnitt einmal aufrufen. Alle Vorschläge sammeln sich, der Nutzer sieht sie und übernimmt sie zusammen. Ein neuer Vorschlag ersetzt den offenen für dieselbe Woche. Nur verwenden, wenn der Nutzer Änderungen möchte oder zustimmt. Nur die Tage schicken, die sich ändern, jeden davon mit allen Übungen, auch den bisherigen, die bleiben sollen. Tage, die fehlen, bleiben, wie sie sind. Eine leere Liste macht einen Tag zum Ruhetag. Neue Übungen vorher mit uebung_anlegen anlegen.',
+  description: 'Schlägt den Plan für eine oder mehrere der acht Wochen vor. Gilt derselbe Plan in mehreren Wochen, einmal mit allen Wochen aufrufen; unterscheiden sich die Übungen oder Wiederholungen, je Abschnitt einmal aufrufen. Alle Vorschläge sammeln sich, der Nutzer sieht sie und übernimmt sie zusammen. Ein neuer Vorschlag ersetzt den offenen für dieselbe Woche. Nur verwenden, wenn der Nutzer Änderungen möchte oder zustimmt. Nur die Tage schicken, die sich ändern, jeden davon mit allen Übungen, auch den bisherigen, die bleiben sollen. Soll nur etwas dazukommen, am Tag ergaenzen: true setzen und nur die neuen Übungen schicken. Tage, die fehlen, bleiben, wie sie sind, ebenso vergangene Tage und alles schon Abgehakte. Eine leere Liste macht einen Tag zum Ruhetag. Neue Übungen vorher mit uebung_anlegen anlegen.',
   input_schema: {
     type: 'object',
     properties: {
@@ -112,6 +112,7 @@ const planTool = {
           properties: {
             titel: { type: 'string', description: 'Name des Tages, z. B. "Rücken fit" oder "Physio". Eigene Namen des Nutzers behalten.' },
             ziel: { type: 'string', enum: ['hypertrophie', 'maximalkraft', 'kraftausdauer', 'schnellkraft'], description: 'Trainingsziel des Tages. Bei Yoga und Beweglichkeit weglassen.' },
+            ergaenzen: { type: 'boolean', description: 'true = die Übungen kommen zu denen dazu, die an dem Tag schon stehen. false = sie ersetzen sie.' },
             uebungen: {
               type: 'array',
               items: {
@@ -148,12 +149,18 @@ const planTool = {
     const targets = wantedWeeks(args);
     const wrong = targets.filter(({ name }) => !Object.hasOwn(WEEKS, name));
     if (wrong.length) return failed(`Unbekannte Woche. Erlaubt sind: ${Object.keys(WEEKS).join(', ')}`);
+    // Vergangenes bleibt, wie es war
+    const open = targets.map(target => ({ ...target, start: startOf(target.name) }))
+      .map(target => ({ ...target, keys: changed.filter(key => !isPast(dayDate(key, target.start))) }))
+      .filter(({ keys }) => keys.length);
+    if (!open.length) return failed(`Kein Vorschlag angezeigt, diese Tage sind schon vorbei. Heute ist ${dayWithDate(today())}.`);
     const summary = String(args.zusammenfassung || '');
-    for (const { name, percent, extraSets } of targets) {
-      const days = Object.fromEntries(changed.map(key => [key, toDay(args.tage[key], percent, extraSets)]));
-      onProposal({ summary, days, start: startOf(name), once: args.dauerhaft === false });
+    for (const { start, keys, percent, extraSets } of open) {
+      const days = Object.fromEntries(keys.map(key => [key, { ...toDay(args.tage[key], percent, extraSets), ...(args.tage[key].ergaenzen === true && { add: true }) }]));
+      onProposal({ summary, days, start, once: args.dauerhaft === false });
     }
-    return done(`Vorschlag für ${count(targets.length, 'Woche', 'Wochen')} wurde dem Nutzer mit einem Übernehmen-Button angezeigt. Erst wenn er darauf tippt, steht er im Plan.`);
+    const dates = open.flatMap(({ start, keys }) => keys.map(key => dayWithDate(dayDate(key, start))));
+    return done(`Vorschlag wurde dem Nutzer mit einem Übernehmen-Button angezeigt, für: ${dates.join('; ')}. Stimmt ein Tag nicht, schick ihn sofort richtig noch einmal. Erst wenn er darauf tippt, steht er im Plan.`);
   },
   label: args => ({ plan: args.zusammenfassung || '' }),
 };

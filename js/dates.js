@@ -47,6 +47,13 @@ export const keyOf = iso => DAYS[weekdayIndex(dateOf(iso))].key;
 // Montag der Woche, in der ein Datum liegt
 export const mondayOf = iso => addDays(iso, -weekdayIndex(dateOf(iso)));
 
+// „Samstag, 26.12. (heute)“
+export function dayWithDate(iso) {
+  const [, month, day] = iso.split('-');
+  const near = { [today()]: ' (heute)', [addDays(today(), 1)]: ' (morgen)' }[iso] || '';
+  return `${dayName(keyOf(iso))}, ${+day}.${+month}.${near}`;
+}
+
 // Der Trainingstag endet erst um 4 Uhr früh, damit ein Training über Mitternacht zusammenbleibt.
 export const trainDay = () => isoDate(new Date(Date.now() - 4 * 3600e3));
 // Liegt ein Datum vor dem laufenden Trainingstag?
