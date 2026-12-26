@@ -8,6 +8,7 @@ import { profileText } from '../profile.js';
 import { allSports, sportById, sportText } from '../sports.js';
 import { fmt, FEEL } from '../format.js';
 import { WEEKS } from './tools.js';
+import { proposalsText } from './proposals.js';
 
 const ROLE = 'Du bist ein erfahrener, ehrlicher Personal Trainer und sprichst Deutsch (du-Form). Du hilfst, einen ' +
     'Trainingsplan für einen ausgewogenen Ganzkörperausgleich zu bewerten und zu verbessern.';
@@ -15,7 +16,7 @@ const ROLE = 'Du bist ein erfahrener, ehrlicher Personal Trainer und sprichst De
 const STYLE = 'Antworte kurz und konkret, im Chat-Stil. Begründe Empfehlungen in einem Satz. Bei Schmerzen oder Verletzungen: ' +
     'zur Abklärung bei Ärztin, Arzt oder Physio raten, keine Diagnosen.';
 
-const PLAN_CHANGES = 'Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen mit dem vollständigen neuen Plan. ' +
+const PLAN_CHANGES = 'Wenn der Nutzer Änderungen am Plan möchte, nutze das Werkzeug plan_vorschlagen und schick darin nur die Tage, die sich ändern. ' +
     'Du kannst jede der acht Wochen ändern, auch alle auf einmal. ' +
     'Verwende nur Übungs-IDs aus der Liste unten.';
 
@@ -53,6 +54,13 @@ const RULES = [
     'schlag mit plan_vorschlagen genau diese Woche vor, sag in ein bis zwei Sätzen, was du aus der Vorwoche ' +
     'übernommen oder geändert hast, und frag, was er anpassen möchte. Will er sofort einen Vorschlag, dann ohne ' +
     'Fragen. Eine schon geplante andere Woche änderst du nur auf Wunsch.',
+  // beim Thema bleiben
+  'Bleib beim Thema des Gesprächs. Was du vorgeschlagen hast und was der Nutzer damit gemacht hat, steht unter ' +
+    '„Deine letzten Planvorschläge“, was wirklich im Plan steht, unter „Wochenpläne“. Sagt der Nutzer, dass etwas ' +
+    'davon fehlt oder nicht übernommen wurde, vergleiche beides: Ist der Vorschlag offen, bitte ihn, auf ' +
+    '„Übernehmen“ zu tippen. Fehlen Übungen im Plan, schick genau diesen Vorschlag noch einmal, mit denselben Übungen, ' +
+    'Werten und demselben Tag. Ein anderer Plan kommt nur, wenn er einen anderen möchte. Bei Änderungswünschen ' +
+    'ändere nur das Gewünschte und lass den Rest des Vorschlags stehen.',
   // mehrere Wochen
   'Geht es um mehrere Wochen oder das ganze Programm, nenne in plan_vorschlagen unter wochen jede betroffene Woche, ' +
     'auch die schon angelegten. Noch nicht angelegte Programmwochen entstehen montags aus der Woche davor mit den ' +
@@ -150,6 +158,9 @@ Bei mehreren Zielen: alle berücksichtigen und offen sagen, wenn sich welche im 
 ## Wochenpläne
 Heute ist ${todayDay().name}, ${today()}. Jede Woche wird einzeln geplant.
 ${weekTexts()}
+
+## Deine letzten Planvorschläge
+${proposalsText()}
 
 ## Automatischer Balance-Check (diese Woche)
 ${balanceText(balance, s.program)}

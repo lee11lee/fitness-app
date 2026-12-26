@@ -10,7 +10,7 @@ const CORE = [
   'js/player.js', 'js/profile.js', 'js/progress.js', 'js/rig3d.js', 'js/safety.js', 'js/share.js', 'js/short.js', 'js/siri.js', 'js/sports.js',
   'js/store.js', 'js/test-data.js', 'js/test-mode.js', 'js/today.js', 'js/traits.js', 'js/tts.js', 'js/updates.js', 'js/validate.js', 'js/version.js', 'js/videos.js', 'js/voice.js',
   'js/warmup.js', 'js/wav.js', 'js/weeks.js',
-  'js/complement.js', 'js/counter.js', 'js/dialogs/counter-dialog.js', 'js/dialogs/log-dialog.js', 'js/dialogs/muscle-dialog.js', 'js/dialogs/offers.js', 'js/coach/conversation.js', 'js/coach/gemini-api.js', 'js/coach/prompt.js', 'js/coach/tools.js',
+  'js/complement.js', 'js/counter.js', 'js/dialogs/counter-dialog.js', 'js/dialogs/log-dialog.js', 'js/dialogs/muscle-dialog.js', 'js/dialogs/offers.js', 'js/coach/conversation.js', 'js/coach/gemini-api.js', 'js/coach/prompt.js', 'js/coach/proposals.js', 'js/coach/tools.js',
   'js/dialogs/alternatives-list.js', 'js/dialogs/custom-exercise.js', 'js/dialogs/day-dialogs.js', 'js/dialogs/day-picker.js',
   'js/dialogs/exercise-dialog.js', 'js/dialogs/history-dialog.js', 'js/dialogs/plan-dialogs.js', 'js/dialogs/plan-item.js',
   'js/dialogs/settings-dialog.js', 'js/dialogs/siri-dialog.js', 'js/dialogs/sport-dialog.js', 'js/dialogs/test-plan.js', 'js/dialogs/today-dialogs.js',
