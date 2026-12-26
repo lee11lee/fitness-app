@@ -7,7 +7,7 @@ import { workout } from '../training/workout.js';
 import { conversation, isCoachBusy, usesGemini } from '../coach/conversation.js';
 import { addProposal, discardProposals, forgetProposals, openProposals, takeProposals, undoableProposals } from '../coach/proposals.js';
 import * as voice from '../voice.js';
-import { esc, clock, weightTxt } from '../format.js';
+import { esc, clock, fmt, weightTxt } from '../format.js';
 import { $scroll, $view, byId } from '../ui/dom.js';
 import { actions } from '../ui/actions.js';
 import { router, View } from '../ui/router.js';
@@ -72,6 +72,7 @@ class ChatView extends View {
     ${hasKey ? '' : `<div class="card warn small">${KEY_HELP[usesGemini() ? 'gemini' : 'claude']} Er wird nur auf diesem Gerät gespeichert.<br><button class="primary" style="margin-top:10px" data-action="settings" data-sec="set-key">Schlüssel eintragen</button></div>`}
     ${messages.length ? this.#clearButtonHtml() : this.#introHtml(hasKey)}
     <div class="chat">${bubbles.join('')}</div>
+    ${this.#timingHtml()}
     ${this.#errorHtml()}
     ${this.#proposalHtml()}
     <div class="chat-input">${this.#inputHtml(hasKey)}</div>`;
@@ -108,6 +109,15 @@ class ChatView extends View {
     return `<button style="width:100%;margin-bottom:12px" data-action="profile">Über dich: Ziele und Angaben für den Coach</button><span class="section-label">Frag zum Beispiel</span><div class="quick">
       ${QUESTIONS.map(button).join('')}
     </div>`;
+  }
+  // Wie lange die letzte Antwort gedauert hat, aufgeklappt je Schritt mit Modell und Umfang
+  #timingHtml() {
+    const { steps } = conversation();
+    if (isCoachBusy() || !steps.length) return '';
+    const seconds = ms => `${fmt(Math.round(ms / 100) / 10)} s`;
+    const line = ({ model, first, total, thinking = 0, output = 0 }, i) =>
+      `Schritt ${i + 1}: ${esc(model)}, Reaktion nach ${seconds(first)}, fertig nach ${seconds(total)}, ${thinking} Tokens gedacht, ${output} geschrieben`;
+    return `<details class="timing small"><summary>Antwort in ${seconds(steps.reduce((sum, step) => sum + step.total, 0))}</summary><p class="muted small">${steps.map(line).join('<br>')}</p></details>`;
   }
   // Fehlerkarte mit Knopf zum Wiederholen
   #errorHtml() {

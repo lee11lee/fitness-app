@@ -4,7 +4,8 @@
 import { get, update, recentChat } from '../store.js';
 import { claudeTools, geminiTools, runTool, toolLabel } from './tools.js';
 import { systemPrompt } from './prompt.js';
-import { geminiRequest, textOf, FLASH, FLASH_LITE, QUICK_THINKING } from './gemini-api.js';
+import { textOf, FLASH, FLASH_LITE, QUICK_THINKING } from './gemini-api.js';
+import { fastestRequest } from './gemini-race.js';
 
 const MAX_ROUNDS = 12; // Werkzeug-Runden pro Nachricht (mehrere neue Übungen brauchen mehrere)
 const CONTEXT = 40; // so viele Nachrichten gehen als Verlauf mit, ältere kosten nur Kontingent
@@ -12,6 +13,8 @@ const CONTEXT = 40; // so viele Nachrichten gehen als Verlauf mit, ältere koste
 // Gemeinsamer Ablauf für beide Anbieter: Verlauf, Werkzeug-Runden, unbeantwortete Nachrichten
 class Conversation {
   busy = false; // wartet auf eine Antwort
+
+  steps = []; // Zeiten der letzten Antwort je Schritt: { model, first, total, thinking, output }, Zeiten in ms
 
   // name: Anzeigename, historyKey: Feld im Zustand, keyName: Einstellung mit dem Schlüssel
   constructor(name, historyKey, keyName) {
@@ -45,6 +48,7 @@ class Conversation {
   // ausgeführt), onProposal (Planvorschlag), signal (Abbruch)
   async send(text, callbacks) {
     this.busy = true;
+    this.steps = [];
     try {
       if (!this.key) throw new Error(this.missingKey);
       if (text) this.add(this.userMessage(text));
@@ -115,9 +119,17 @@ class GeminiConversation extends Conversation {
       tools: geminiTools,
       generationConfig: QUICK_THINKING,
     };
-    // Innerhalb einer Antwort bleibt es beim selben Modell
-    const onModel = model => { this.#models = [model]; };
-    const message = { role: 'model', parts: await geminiRequest(this.#models, body, { onText, onModel, onRestart, signal }) };
+    const startedAt = Date.now();
+    let first = 0; // Zeit bis zum ersten Lebenszeichen
+    const onData = () => { first ||= Date.now() - startedAt; };
+    const onModel = (model, stats) => {
+      this.steps.push({ model: stats.version || model, first, total: Date.now() - startedAt, ...stats });
+      // Der nächste Schritt beginnt mit demselben Modell, die anderen bleiben als Ausweg
+      this.#models = [...new Set([model, ...this.#models])];
+    };
+    const parts = await fastestRequest(this.#models, body, { onText, onData, onModel, onRestart, signal });
+    // Gedanken gehören nicht in den Verlauf, die Signaturen daran schon
+    const message = { role: 'model', parts: parts.filter(part => !part.thought || part.thoughtSignature) };
     return { message, calls: this.callsIn(message) };
   }
 

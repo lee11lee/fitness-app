@@ -459,6 +459,8 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: 100%; pa
 .more > details > summary { padding: 6px 0; }
 .more > details[open] > summary { margin-bottom: 8px; }
 .more > details > summary .small { font: 500 13px 'Barlow', sans-serif; text-transform: none; letter-spacing: 0; margin-left: 6px; }
+.timing { border: 0; padding: 0; margin: 8px 0 0; }
+.timing summary { font: 13px/1.5 'Barlow', sans-serif; text-transform: none; letter-spacing: 0; color: var(--ink-dim); }
 .proposal details { border-style: solid; border-color: var(--hair); margin: -1px 0 0; padding: 8px 12px; }
 .anat-list details { border-style: solid; border-color: var(--hair); margin: -1px 0 0; }
 .anat-list details[open] summary { margin-bottom: 8px; }
