@@ -10,14 +10,14 @@ const C = COACH3D;
 
 // ---------- Seitenlage auf der rechten Seite (Kopf nach −x, Gesicht nach −y) ----------
 const SIDE = [0, -90, 0];
-const sideBody = { root: place(SIDE, HIP, [0, 0, 172]) };
-const SIDE_UP = 8; // Rumpf leicht nach oben geneigt: die untere Schulter liegt auf, statt im Boden zu stecken
+const sideBody = { root: place(SIDE, HIP, [0, 0, 146]) };
+const SIDE_UP = 13; // Rumpf leicht nach oben geneigt: die untere Schulter liegt auf, statt im Boden zu stecken
 const PILLOW = { k: 'box', box: [[-900, -190, -14], [-640, 130, 75]] };
 const obLegs = {
   L: { t: [362, -400, 150], foot: SIDE, pole: [0, -1, 0] },
   R: { t: [362, -400, 45], foot: SIDE, pole: [0, -1, 0] },
 };
-const obLow = { t: [-500, -612, 32], pole: [0, 0, 1], pro: 20, grip: X_ };
+const obLow = { t: [-500, -595, 32], pole: [0, 0, 1], pro: 20, grip: X_ };
 // Offenes Buch: Brustkorb um tw Grad gedreht, obere Hand bei t
 const obPose = (tw, t, pro, pole) => ({ ...sideBody, spine: [0, -tw, SIDE_UP], neck: [0, -tw * 0.5, 0], leg: obLegs, arm: { L: { f: 't', t, pole, pro, grip: Z_ }, R: obLow } });
 C.open_book = {
@@ -55,16 +55,16 @@ const quadArm = { t: [175, Q_HAND, 32], pole: [0.4, 1, 0], grip: Y_ };
 C.cat_cow = {
   view: 90, el: 10, props: [],
   keys: [
-    { d: 1.8, label: 'Kuh: Bauch sinken lassen, Brust und Blick nach vorn', pose: { root: place([88, 0, 0], HIP, [0, 0, 445]), spine: [-20, 0, 0], neck: [-28, 0, 0], arm: { L: { ...quadArm, pro: -12 } }, leg: { L: kneeLeg } } },
-    { d: 0.6, label: 'Kurz halten und einatmen', pose: { root: place([88, 0, 0], HIP, [0, 0, 445]), spine: [-20, 0, 0], neck: [-28, 0, 0], arm: { L: { ...quadArm, pro: -12 } }, leg: { L: kneeLeg } } },
+    { d: 1.8, label: 'Kuh: Bauch sinken lassen, Brust und Blick nach vorn', pose: { root: place([99.5, 0, 0], HIP, [0, 0, 445]), spine: [-20, 0, 0], neck: [-34, 0, 0], arm: { L: { ...quadArm, pro: -12 } }, leg: { L: kneeLeg } } },
+    { d: 0.6, label: 'Kurz halten und einatmen', pose: { root: place([99.5, 0, 0], HIP, [0, 0, 445]), spine: [-20, 0, 0], neck: [-34, 0, 0], arm: { L: { ...quadArm, pro: -12 } }, leg: { L: kneeLeg } } },
     { d: 1.8, label: 'Katze: Rücken rund nach oben, Kinn zur Brust', pose: { root: place([48, 0, 0], HIP, [0, 0, 440]), spine: [48, 0, 0], neck: [38, 0, 0], arm: { L: { ...quadArm, pro: 18 } }, leg: { L: kneeLeg } } },
     { d: 0.6, label: 'Kurz halten und ausatmen', pose: { root: place([48, 0, 0], HIP, [0, 0, 440]), spine: [48, 0, 0], neck: [38, 0, 0], arm: { L: { ...quadArm, pro: 18 } }, leg: { L: kneeLeg } } },
   ],
 };
-const bdBody = { root: place([73, 0, 0], HIP, [0, 0, 445]), neck: [-8, 0, 0] };
+const bdBody = { root: place([83.8, 0, 0], HIP, [0, 0, 445]), neck: [-14, 0, 0] };
 // Arm oder Bein auf die andere Seite spiegeln
 const mirX = s => ({ ...s, t: [-s.t[0], s.t[1], s.t[2]], ...(s.pole ? { pole: [-s.pole[0], s.pole[1], s.pole[2]] } : {}) });
-const bdArm = { t: [190, -1150, 640], pole: [0.3, 0, -1], shrug: 15, grip: Y_ };
+const bdArm = { t: [190, -1150, 640], pole: [0.3, 0, -1], shrug: 15, tuck: 130, grip: Y_ };
 const bdLeg = { t: [95, 765, 500], foot: [100, 0, 0], pole: [0, 0, -1] };
 const bdRest = { ...bdBody, arm: { L: quadArm, R: mirX(quadArm) }, leg: { L: kneeLeg, R: mirX(kneeLeg) } };
 const bdA = { ...bdBody, arm: { L: quadArm, R: mirX(bdArm) }, leg: { L: bdLeg, R: mirX(kneeLeg) } };
@@ -146,12 +146,12 @@ C.nordic_curl = {
   keys: [
     { d: 0.6, label: 'Knien, Füße fest fixiert, Körper gerade', pose: ncPose(2, { t: [190, -330, 1160] }) },
     { d: 2.8, label: 'So langsam wie möglich nach vorn sinken, Hüfte gestreckt', pose: ncPose(60, { t: [190, -400, 1200] }) },
-    { d: 0.5, label: 'Unten mit den Händen abfangen', pose: ncPose(68, { t: [200, -420, 1210] }) },
+    { d: 0.5, label: 'Unten mit den Händen abfangen', pose: ncPose(68, { t: [200, -400, 1210] }) },
     { d: 1.2, label: 'Mit den Händen abstoßen und wieder hoch', pose: ncPose(2, { t: [190, -330, 1160] }) },
   ],
 };
 const kwLegs = { L: FOOT(100, -300, 0, [0, -1, 0]), R: { ...onBall([-100, 330, -14], 40), pole: [0, -1, -0.2] } };
-const kwArm = { L: { t: [200, -530, 1120], pole: [0.8, 0.5, -1], grip: Z_ } };
+const kwArm = { L: { t: [200, -562, 1120], pole: [0.8, 0.5, -1], grip: Z_ } };
 C.knee_to_wall = {
   view: 80, el: 6, props: [{ k: 'box', box: [[-450, -650, -14], [450, -562, 1500]] }],
   keys: [
@@ -178,7 +178,7 @@ C.wall_sit = {
   ],
 };
 // Wandengel: Arme oben oder unten
-const waPose = up => ({ root: { p: [0, 0, -40] }, arm: { L: { t: up ? [250, 38, 1840] : [420, 38, 1420], pole: up ? [1, 0, -0.4] : [0.6, 0, -1], shrug: up ? 15 : -10, pro: -14, grip: X_ } }, leg: { L: FOOT(110, -200, 8) } });
+const waPose = up => ({ root: { p: [0, 0, -40] }, arm: { L: { t: up ? [250, 58, 1840] : [420, 62, 1420], pole: up ? [1, 0, -0.4] : [0.6, 0, -1], shrug: up ? 15 : -10, pro: -14, grip: X_ } }, leg: { L: FOOT(110, -200, 8) } });
 C.wall_angel = {
   view: 160, el: 8, props: [WALL(82)],
   keys: [
@@ -211,7 +211,7 @@ C.chest_stretch = {
   ],
 };
 const slArm = { L: { hang: [15, -10], pole: [0.6, 1, 0], grip: Y_ } };
-const slLegs = { L: FOOT(60, -52, 4, [0.05, -1, 0]), R: { f: 'p', t: [-85, -45, 115], pole: [0, -1, 0], footFollow: true } };
+const slLegs = { L: FOOT(60, -52, 4, [0.05, -1, 0]), R: { f: 'p', t: [-85, -45, 137], pole: [0, -1, 0], footFollow: true } };
 const slTop = { root: { p: [-10, 0, -8], r: [3, 0, 0] }, arm: slArm, leg: slLegs };
 const slBot = { root: { p: [-10, 205, -90], r: [76, 0, 0] }, spine: [-4, 0, 0], neck: [-22, 0, 0], arm: slArm, leg: { L: slLegs.L, R: { ...slLegs.R, t: [-85, -20, 58] } } };
 C.single_leg_rdl = {
@@ -251,18 +251,18 @@ const spPose = (pro, r) => ({ ...spu, root: place([r, 0, 0], AN, onBall([0, 760,
 C.scap_pushup = {
   view: 110, el: 14, props: [],
   keys: [
-    { d: 0.9, label: 'Liegestütz oben, Arme bleiben gestreckt', pose: spPose(20, 69.5) },
-    { d: 0.9, label: 'Brustkorb sinken lassen, Schulterblätter zusammen', pose: spPose(-22, 72.5) },
-    { d: 0.4, label: 'Kurz halten, Ellbogen nicht beugen', pose: spPose(-22, 72.5) },
-    { d: 0.9, label: 'Boden wegdrücken, Schulterblätter auseinander', pose: spPose(20, 69.5) },
+    { d: 0.9, label: 'Liegestütz oben, Arme bleiben gestreckt', pose: spPose(20, 72) },
+    { d: 0.9, label: 'Brustkorb sinken lassen, Schulterblätter zusammen', pose: spPose(-22, 77) },
+    { d: 0.4, label: 'Kurz halten, Ellbogen nicht beugen', pose: spPose(-22, 77) },
+    { d: 0.9, label: 'Boden wegdrücken, Schulterblätter auseinander', pose: spPose(20, 72) },
   ],
 };
 
 // ---------- Band ----------
 // Rudern im Sitzen: Körper r Grad geneigt
-const sbSeat = (r, sp = 0) => ({ root: place([r, 0, 0], HIP, [0, 0, 100]), spine: [sp, 0, 0], leg: { L: { t: [100, -745, 62], foot: [-80, 0, 4], pole: [0.1, 0, 1] } } });
+const sbSeat = (r, sp = 0) => ({ root: place([r, 0, 0], HIP, [0, 0, 60]), spine: [sp, 0, 0], leg: { L: { t: [100, -745, 62], foot: [-80, 0, 4], pole: [0.1, 0, 1] } } });
 // Rudern im Sitzen: Arme lang oder gezogen
-const sbArm = pull => ({ L: pull ? { t: [215, -95, 370], pole: [0.25, 1, 0], pro: -20, shrug: -10, grip: Z_ } : { t: [95, -560, 400], pole: [0.6, 0.6, -0.6], pro: 14, grip: Z_ } });
+const sbArm = pull => ({ L: pull ? { t: [215, -95, 330], pole: [0.25, 1, 0], pro: -20, shrug: -10, grip: Z_ } : { t: [95, -560, 360], pole: [0.6, 0.6, -0.6], pro: 14, grip: Z_ } });
 C.seated_band_row = {
   view: 70, el: 14, props: [{ k: 'band', anchors: [[100, -815, 60], [-100, -815, 60]] }],
   keys: [
