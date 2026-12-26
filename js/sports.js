@@ -3,6 +3,7 @@
 import { MUSCLES } from './exercises.js';
 import { get } from './store.js';
 import { DAYS } from './dates.js';
+import { mainItems } from './today.js';
 import { uid } from './validate.js';
 
 // load: grob geschätzte Belastung je Stunde bei mittlerer Intensität, umgerechnet in Kraftsätze. Keine Messwerte.
@@ -64,17 +65,22 @@ export const SPORTS = [
 export const LEVELS = { 1: 'leicht', 2: 'mittel', 3: 'hart' };
 const FACTOR = { 1: 0.5, 2: 1, 3: 1.5 };
 
-// Eigene Sportart: Muskeln sind bekannt, Belastung und Ausgleich nicht
-const ownSport = sport => ({ ...sport, custom: true, also: '', load: Object.fromEntries(sport.muscles.map(muscle => [muscle, 3])), pull: 0, push: 0, why: '', help: [] });
+// Eigene Sportart: Bekannt sind nur die Muskeln. Belastung, Ziehen und Drücken werden daraus geschätzt
+const ownSport = sport => {
+  const uses = (...muscles) => (sport.muscles.some(muscle => muscles.includes(muscle)) ? 3 : 0);
+  const load = Object.fromEntries(sport.muscles.map(muscle => [muscle, 3]));
+  return { ...sport, custom: true, also: '', load, pull: uses('lats', 'upperback'), push: uses('chest', 'frontdelt'), why: '', help: [] };
+};
 // Alphabetisch, damit man in der langen Liste schnell findet, was man sucht
 export const allSports = () => [...SPORTS, ...get().sports.map(ownSport)].sort((a, b) => a.name.localeCompare(b.name, 'de'));
 // Sportart zu einer ID, auch eigene
 export const sportById = id => allSports().find(sport => sport.id === id);
 // Name einer Sportart
 export const sportName = id => sportById(id)?.name || 'Sport';
-// Titel eines Tages im Plan. Steht nur Sport an und hat der Tag keinen eigenen Titel, heißt er wie der Sport: „Bouldern + Laufen“
+// Titel eines Tages im Plan. Ohne Training und eigenen Titel heißt er wie der Sport, „Bouldern + Laufen“, oder „Ausgleich“
 export function dayTitle(day) {
-  if (day.items.length || !day.sport.length || day.title !== 'Ruhetag') return day.title;
+  if (mainItems(day).length || day.title !== 'Ruhetag') return day.title;
+  if (!day.sport.length) return day.items.length ? 'Ausgleich' : day.title;
   return [...new Set(day.sport.map(entry => sportName(entry.id)))].join(' + ');
 }
 

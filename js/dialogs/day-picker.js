@@ -2,7 +2,7 @@
 import { exById } from '../store.js';
 import { week, setWeek, shownDays, dayDate } from '../weeks.js';
 import { DAYS, today } from '../dates.js';
-import { sportName } from '../sports.js';
+import { dayTitle, sportName } from '../sports.js';
 import { esc } from '../format.js';
 import { actions } from '../ui/actions.js';
 import { modal } from '../ui/modal.js';
@@ -30,7 +30,7 @@ export function openDayPicker(kind, id) {
   const { name, attributes, info, note } = KINDS[kind];
   const days = shownDays();
   const button = d => `<button class="${dayDate(d.key) === today() ? 'on' : ''}" data-day="${d.key}" ${attributes(id)}>
-      <span class="d">${d.short}</span> <span class="dt">${shortDate(dayDate(d.key))}</span> ${esc(days[d.key].title)} <span class="x">${info(days[d.key])}</span></button>`;
+      <span class="d">${d.short}</span> <span class="dt">${shortDate(dayDate(d.key))}</span> ${esc(dayTitle(days[d.key]))} <span class="x">${info(days[d.key])}</span></button>`;
   modal.open(`${name(id)} hinzufügen`, `<span class="section-label">An welchem Tag?</span>${weekPicker(week(), 'pick-week', `data-id="${id}" data-kind-of="${kind}"`)}<div class="btn-list">
     ${DAYS.map(button).join('')}</div>
     ${note}`);

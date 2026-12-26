@@ -3,7 +3,7 @@ import { update, get, exById, newItem, isFav, isExpert } from '../store.js';
 import { weekDays, weekStart, fold, keepPreview } from '../weeks.js';
 import { dayName } from '../dates.js';
 import { lastLog } from '../log.js';
-import { partner } from '../today.js';
+import { mainItems, partner } from '../today.js';
 import { uid } from '../validate.js';
 import { alternatives } from '../alternatives.js';
 import { canGoal, goalValues, DEFAULT_GOAL } from '../goals.js';
@@ -130,7 +130,7 @@ export function addToDay(dayKey, exId) {
   const it = newItem(exId);
   update(() => {
     const day = weekDays()[dayKey];
-    if (!day.items.length) day.goal = canGoal({ items: [it] }) ? DEFAULT_GOAL : undefined;
+    if (!mainItems(day).length) day.goal = canGoal({ items: [it] }) ? DEFAULT_GOAL : undefined;
     day.items.push(it);
     // Bei Hypertrophie passt die Empfehlung der Übung
     if (day.goal && day.goal !== DEFAULT_GOAL) Object.assign(it, goalValues(day.items, day.goal).at(-1));

@@ -42,6 +42,8 @@ export function addDays(iso, count) {
   date.setDate(date.getDate() + count);
   return isoDate(date);
 }
+// Schlüssel des Wochentags zu einem Datum
+export const keyOf = iso => DAYS[weekdayIndex(dateOf(iso))].key;
 // Montag der Woche, in der ein Datum liegt
 export const mondayOf = iso => addDays(iso, -weekdayIndex(dateOf(iso)));
 

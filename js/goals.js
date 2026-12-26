@@ -1,6 +1,6 @@
 // Trainingsziele und die eine zentrale Reihenfolge-Logik. Aus Ziel und Position im Tag folgen Sätze, Wiederholungen, Pause und Aufwärmsätze.
 import { exById } from './store.js';
-import { partner } from './today.js';
+import { mainItems, partner } from './today.js';
 import { lastTime, history } from './log.js';
 import { DAY_MS } from './dates.js';
 import { repsUnit } from './format.js';
@@ -155,7 +155,7 @@ export function goalValues(items, goal, easy = false) {
   let basicCount = 0;
   return items.map(it => {
     const ex = exOf(it);
-    if (!ex || isRehab(ex)) return null;
+    if (!ex || isRehab(ex) || it.extra) return null;
     const t = traits(ex);
     const basic = isBasic(t);
     const pos = basic ? basicCount++ : Infinity; // wievielte Grundübung
@@ -219,7 +219,7 @@ export function setGoal(day, goal, easy = false) {
   day.askW = day.goal && weightHints(day).length ? true : undefined;
 }
 // Ziele sind nur sinnvoll, wo es Kraftübungen gibt. Maximalkraft braucht etwas zum Beladen.
-export const canGoal = day => day.items.some(it => {
+export const canGoal = day => mainItems(day).some(it => {
   const ex = exOf(it);
   return ex && !isRehab(ex);
 });
@@ -235,7 +235,7 @@ const JUMP = { knee: 'surf_squat_jump', hip: 'kb_swing' };
 export function explosiveSwaps(day) {
   const swaps = [];
   for (const [move, to] of Object.entries(JUMP)) {
-    const found = day.items.filter(exOf).map(it => ({ uid: it.uid, ...traits(exOf(it)) })).filter(t => t.multi && t.move === move);
+    const found = mainItems(day).filter(exOf).map(it => ({ uid: it.uid, ...traits(exOf(it)) })).filter(t => t.multi && t.move === move);
     if (found.length && !found.some(t => t.explosive)) swaps.push({ uid: found[0].uid, to });
   }
   return swaps;
@@ -267,7 +267,7 @@ function estimateMax(it, before) {
 export function weightHints(day) {
   if (!day.goal) return [];
   const before = day.vals?.own || day.vals?.hyp || {};
-  return day.items.map(it => weightHint(it, day.goal, before[it.uid])).filter(Boolean);
+  return mainItems(day).map(it => weightHint(it, day.goal, before[it.uid])).filter(Boolean);
 }
 // Vorschlag für eine Übung, null = passt schon oder zu wenig bekannt
 function weightHint(it, goal, before) {

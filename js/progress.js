@@ -78,7 +78,7 @@ export function weekReview(monday) {
   const muscles = countMuscles(done.map(entry => [exById(entry.exId), 1]));
   for (const muscle in muscles) muscles[muscle] += sport[muscle];
   return {
-    sets: done.length,
+    sets: done.filter(entry => !exById(entry.exId)?.stretch).length, // Dehnen zählt wie in der Balance nicht als Satz
     days: new Set(done.map(entry => entry.date)).size,
     sportMin: sportEntries.reduce((sum, entry) => sum + entry.min, 0),
     muscles, sport,

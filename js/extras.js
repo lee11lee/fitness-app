@@ -8,7 +8,9 @@ import { balanceView } from './views/balance-view.js';
 import { chatView } from './views/chat-view.js';
 // Diese Fenster öffnen sich nur über ihre Knöpfe (actions.register)
 import './dialogs/custom-exercise.js';
+import './dialogs/counter-dialog.js';
 import './dialogs/day-dialogs.js';
+import './dialogs/log-dialog.js';
 import './dialogs/sport-dialog.js';
 import './dialogs/test-plan.js';
 import './dialogs/today-dialogs.js';

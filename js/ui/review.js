@@ -3,10 +3,10 @@ import { get, exById } from '../store.js';
 import { DAYS, addDays, dateOf, isoDate, mondayOf, today } from '../dates.js';
 import { MUSCLES } from '../exercises.js';
 import { TARGET } from '../analysis.js';
-import { LEVELS, sportName, sportText } from '../sports.js';
-import { sportDone } from '../log.js';
-import { plannedSport } from '../weeks.js';
-import { dateDe, esc, fmt, fmtHalf, muscleName, setTxt } from '../format.js';
+import { LEVELS, dayTitle, sportName, sportText } from '../sports.js';
+import { openItems, sportDone } from '../log.js';
+import { plannedDay } from '../weeks.js';
+import { count, dateDe, esc, fmt, fmtHalf, muscleName, setTxt } from '../format.js';
 import { weekReview } from '../progress.js';
 import { fact, unit } from './parts.js';
 
@@ -23,7 +23,7 @@ export function shiftMonth(iso, n) {
 // Kompletter Rückblick zum gewählten Tag
 export function reviewHtml(selected) {
   const monday = mondayOf(selected);
-  return calendarHtml(selected) + dayHtml(selected) + openSportHtml(monday) + weekHtml(monday);
+  return calendarHtml(selected) + dayHtml(selected) + missedHtml(monday) + weekHtml(monday);
 }
 
 // ---------------------------------------------------------------- Kalender
@@ -76,15 +76,25 @@ function dayHtml(day) {
   const exIds = [...new Set(log.map(entry => entry.exId))];
   return `<div class="card"><div class="lead">${dateDe(day)}</div>${log.length || sport.length ? '' : '<p class="muted small">Nichts abgehakt.</p>'}
     ${sport.map(sportRow).join('')}${exIds.map(exerciseRow).join('')}
-    <button class="small" style="margin-top:8px" data-action="log-sport" data-date="${day}">+ Sport nachtragen</button></div>`;
+    <div class="btn-row"><button class="small" data-action="log-sport" data-date="${day}">+ Sport</button><button class="small" data-action="log-exercise" data-date="${day}">+ Übung</button></div></div>`;
 }
-// Geplanter Sport der Woche bis heute, der noch keinen Haken hat
-function openSportHtml(monday) {
+// Was bis heute in der Woche geplant war und noch keinen Haken hat: Sport und Trainings ohne einen einzigen Satz
+function missedHtml(monday) {
   const dates = DAYS.map((d, i) => addDays(monday, i)).filter(date => date <= today());
-  const row = (entry, date) => `<div class="row open-sport"><span class="grow">${esc(sportText(entry))}<br><span class="muted small">${dateDe(date)}</span></span>
-      <button class="small" data-action="sport-done" data-date="${date}" data-uid="${esc(entry.uid)}">Abhaken</button></div>`;
-  const rows = dates.flatMap(date => plannedSport(date).filter(entry => !sportDone(entry, date)).map(entry => row(entry, date)));
-  return rows.length ? card('Geplanter Sport ohne Haken', rows.join('')) : '';
+  const row = (text, date, attributes) => `<div class="row missed"><span class="grow">${esc(text)}<br><span class="muted small">${dateDe(date)}</span></span>
+      <button class="small" data-date="${date}" ${attributes}>Abhaken</button></div>`;
+  const rows = dates.flatMap(date => {
+    const day = plannedDay(date);
+    if (!day) return [];
+    const sport = day.sport.filter(entry => !sportDone(entry, date));
+    const open = openItems(day.items, date);
+    const isMissed = open.length && !get().log.some(entry => entry.date === date);
+    return [
+      ...sport.map(entry => row(sportText(entry), date, `data-action="sport-done" data-uid="${esc(entry.uid)}"`)),
+      ...(isMissed ? [row(`${dayTitle(day)}, ${count(open.length, 'Übung', 'Übungen')}`, date, 'data-action="log-day"')] : []),
+    ];
+  });
+  return rows.length ? card('Geplant, ohne Haken', rows.join('')) : '';
 }
 
 // ---------------------------------------------------------------- Woche

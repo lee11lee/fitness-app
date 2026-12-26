@@ -1,9 +1,9 @@
 // Der Wochenplan über mehrere Wochen. Jede Woche hat ihren eigenen Plan. Beim Planen gilt die gerade angesehene Woche
 // (0 = diese), beim Trainieren immer die laufende. start ist überall der Montag einer Woche als Datum.
 import { get, update, save } from './store.js';
-import { planned } from './today.js';
+import { mainItems, planned } from './today.js';
 import { emptyWeek, uid } from './validate.js';
-import { DAYS, WEEK_MS, addDays, mondayOf, trainDay, today, isPast } from './dates.js';
+import { DAYS, WEEK_MS, addDays, keyOf, mondayOf, trainDay, today, isPast } from './dates.js';
 
 // Unabhängige Kopie
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -30,15 +30,17 @@ export function weekDays(start = weekStart()) {
   return start === weekStart(0) ? s.days : (s.weeks[start] ||= emptyWeek());
 }
 
-// Geplanter Sport an einem Datum, nur zum Lesen. Legt anders als weekDays() keine Woche an
-export function plannedSport(date) {
+// Geplanter Tag an einem Datum oder undefined, nur zum Lesen. Legt anders als weekDays() keine Woche an
+export function plannedDay(date) {
   const start = mondayOf(date);
   const days = start === weekStart(0) ? get().days : get().weeks[start];
-  return days?.[DAYS.find(d => dayDate(d.key, start) === date).key].sport || [];
+  return days?.[keyOf(date)];
 }
 
 // Steht irgendwo eine Übung?
 const hasItems = days => Object.values(days).some(d => d.items.length);
+// Steht irgendwo Training, mehr als nur ein kurzer Ausgleich?
+const hasTraining = days => Object.values(days).some(d => mainItems(d).length);
 // Steht irgendwo eine Übung oder Sport?
 export const hasPlan = days => Object.values(days).some(d => d.items.length || d.sport.length);
 // Sortiert nach dem Montag
@@ -116,7 +118,7 @@ function nextProgramDay(source, grow) {
     }
     return x;
   };
-  const items = day.items.map(old => {
+  const items = mainItems(day).map(old => {
     const it = endEase({ ...planned(old), uid: uid() });
     newUid[old.uid] = it.uid;
     const lastSet = get().log.findLast(entry => entry.uid === old.uid && entry.exId === it.exId);
@@ -131,14 +133,18 @@ function nextProgramDay(source, grow) {
 }
 // Trainingstage und benannte Tage, mit denen das Programm eine Woche ohne Übungen füllt, aus der letzten geplanten. null = nichts zu füllen.
 function programDays(start) {
-  const source = weeksWhere(hasItems).filter(w => w.of < start).at(-1);
-  if (!source || hasItems(weekDays(start))) return null;
+  const source = weeksWhere(hasTraining).filter(w => w.of < start).at(-1);
+  const target = weekDays(start);
+  if (!source || hasTraining(target)) return null;
   const grow = !easyWeek(start);
-  const next = day => {
-    if (day.items.length) return nextProgramDay(day, grow);
+  const next = (day, key) => {
+    if (mainItems(day).length) { // ein schon geplanter Ausgleich bleibt stehen
+      const program = nextProgramDay(day, grow);
+      return { ...program, items: [...program.items, ...target[key].items] };
+    }
     return day.title === 'Ruhetag' ? null : { title: day.title }; // eigener Name wie „Physio“ zieht mit
   };
-  return Object.fromEntries(DAYS.map(({ key }) => [key, next(source.days[key])]).filter(([, day]) => day));
+  return Object.fromEntries(DAYS.map(({ key }) => [key, next(source.days[key], key)]).filter(([, day]) => day));
 }
 // Legt eine Woche des Programms an. Gibt zurück, ob etwas dazukam.
 function continueProgram(start) {
@@ -173,11 +179,11 @@ export function copyWeek(start = weekStart()) {
   const days = copy(source.days);
   update(() => {
     for (const { key } of DAYS) {
-      const { title, warmup, goal, sport, items } = days[key];
+      const { title, warmup, goal, sport } = days[key];
       target[key] = {
         title, warmup, goal,
         sport: sport.map(a => ({ ...a, uid: uid() })),
-        items: items.map(it => ({ ...planned(it), uid: uid() })),
+        items: mainItems(days[key]).map(it => ({ ...planned(it), uid: uid() })),
       };
     }
   });

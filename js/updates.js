@@ -2,7 +2,7 @@
 // (tests/statisch.mjs prüft das) und unten den ältesten streichen, zehn reichen.
 // v: Version, d: Datum, t: kurzer Titel, x: was sich für Lee ändert.
 export const UPDATES = [
-  { v: '1.73.0', d: '26.12.', t: 'Sport zählt im Rückblick', x: 'Vergessenen Sport hakst du jetzt nachträglich ab, im Plan oder unter Balance im Rückblick. Dort kannst du auch Sport nachtragen und die Dauer ändern. Die Muskeln der Sportart zählen im Rückblick mit, je nach Dauer und Anstrengung.' },
+  { v: '1.73.0', d: '26.12.', t: 'Nachträglich abhaken und Ausgleich', x: 'Vergessene Übungen und Sport hakst du jetzt nachträglich ab, im Plan oder unter Balance im Rückblick. Dort zählen auch die Muskeln der Sportart mit, je nach Dauer und Anstrengung. Neu ist „Kurz gegensteuern“ in der Balance und „+ Ausgleich“ an Sporttagen: ein paar kurze Übungen und Dehnungen, die zu deiner Woche passen.' },
   { v: '1.72.0', d: '26.12.', t: 'Coach plant alle 8 Wochen', x: 'Der Coach kann jetzt mehrere oder alle acht Wochen auf einmal ändern. Du übernimmst sie mit einem Tipp und kannst alles zusammen zurückholen. Er kann auch Tage benennen, zum Beispiel „Rücken fit“ oder „Physio“.' },
   { v: '1.71.1', d: '26.12.', t: 'Sportart als Titel', x: 'Tage nur mit Sport heißen im Wochenplan jetzt wie die Sportart, zum Beispiel „Bouldern“ statt „Sport“.' },
   { v: '1.71.0', d: '26.12.', t: 'Testplan', x: 'In den Einstellungen schaltest du einen ausgefüllten Testplan ein und wieder aus. Deine echten Daten bleiben dabei unverändert.' },

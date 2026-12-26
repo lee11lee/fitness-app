@@ -58,6 +58,23 @@ const plain = allExercises().filter(e => /^Bauch rundum leicht anspannen und wei
 ok('Anspannen und Rücken bei jeder Übung', !plain.length, plain.map(e => e.id).join());
 const noImg = allExercises().filter(e => !fs.existsSync(new URL(`img/thumb/${e.id}.jpg`, root)));
 ok('Vorschaubild bei jeder Übung', !noImg.length, noImg.map(e => e.id).join());
+// Balance von Hand nachgerechnet. Mo: 4 × Goblet Squat, 3 × Liegestütze, 2 × Kindhaltung (Dehnen zählt nicht). Mi: 3 × Kurzhantel-Rudern. Fr: 2 Std. Surfen
+const { analyze, TARGET } = await import('../js/analysis.js'), { emptyWeek } = await import('../js/validate.js'), { sportLoad } = await import('../js/sports.js'), C = await import('../js/counter.js');
+const item = (exId, sets, more) => ({ uid: exId, exId, sets, reps: '10', weight: 0, rest: 60, ...more }), week = emptyWeek();
+Object.assign(week.mo, { title: 'A', items: [item('goblet_squat', 4), item('pushup', 3), item('yoga_child', 2)] }); Object.assign(week.mi, { title: 'B', items: [item('db_row', 3)] }); week.fr.sport = [{ uid: 's', id: 'surf', min: 120, level: 2 }];
+const res = analyze(week), got = Object.fromEntries(res.muscles.map(m => [m.key, m.sets]));
+const want = { chest: 3, lats: 9, upperback: 9, frontdelt: 2.5, sidedelt: 2, reardelt: 3.5, biceps: 1.5, triceps: 4.5, forearms: 0, quads: 6, hamstrings: 0, glutes: 6, adductors: 2, calves: 0, abs: 3.5, obliques: 0, lowerback: 4 };
+const wrong = Object.keys(want).filter(k => Math.abs(want[k] - got[k]) > 1e-9);
+ok('Balance: Sätze je Muskel wie von Hand gerechnet', !wrong.length && Object.keys(want).length === Object.keys(TARGET).length, wrong.map(k => `${k} ${got[k]} statt ${want[k]}`).join());
+// Genug (ab 80 % vom Richtwert): lats, upperback, lowerback = 3 von 17. Muster: squat, hpush, hpull = 3 von 9
+ok('Balance: Punktzahl', res.score === Math.round(60 * 3 / 17 + 40 * 3 / 9) && res.totalSets === 10 && res.trainingDays === 2 && res.push === 3 && res.pull === 3 && res.sport.pull === 6 && res.sport.push === 2, `${res.score}`);
+week.mi.items[0] = item('band_row', 1, { swap: { date: '2026-01-01', exId: 'db_row', sets: 3, reps: '10', weight: 0, rest: 60 } }); ok('Balance: nur heute Getauschtes ändert nichts', analyze(week).pull === 3);
+const hours = (min, level = 2) => sportLoad([{ uid: 'x', id: 'hike', min, level }]).sets.quads; ok('Sport: Dauer und Anstrengung', hours(60) === 2 && hours(180) === 6 && hours(300) === 8 && hours(60, 1) === 1 && hours(60, 3) === 3);
+ok('Ausgleich: alle Übungen bekannt', C.COUNTER_IDS.every(exById), C.COUNTER_IDS.filter(id => !exById(id)).join());
+// Kurzer Ausgleich gilt nur einmal: Er wandert nicht in die nächste Programmwoche und hält sie nicht auf
+{ const { get, update } = await import('../js/store.js'), W = await import('../js/weeks.js'), { addDays } = await import('../js/dates.js'), now = W.weekStart(0), next = addDays(now, 7);
+  update(s => { s.weekOf = now; s.days = emptyWeek(); Object.assign(s.days.mo, { title: 'A', items: [item('pushup', 3), item('bird_dog', 2, { extra: 1 })] }); s.weeks = { [next]: emptyWeek() }; s.weeks[next].mo.items = [item('dead_bug', 2, { extra: 1 })]; s.program = { name: 'P', start: now, weeks: 8, ease: false }; });
+  ok('Ausgleich läuft im Programm nicht weiter', W.previewWeek(next)?.mo.items.map(it => it.exId).join() === 'pushup,dead_bug', JSON.stringify(W.previewWeek(next)?.mo.items)); }
 const noSport = [...SPORTS.map(s => s.id), 'eigene'].filter(id => !fs.existsSync(new URL(`img/sport/${id}.jpg`, root)));
 ok('Vorschaubild bei jeder Sportart', !noSport.length, noSport.join());
 const { ANATOMY } = await import('../js/anatomy.js'), { DEEP, DEEP_IDS, sourcesFor, anatomyText } = await import('../js/anatomy-coach.js');

@@ -2,8 +2,8 @@
 import { MUSCLES, PATTERNS, EXERCISES } from './exercises.js';
 import { exById } from './store.js';
 import { DAYS } from './dates.js';
-import { planned, partner } from './today.js';
-import { weekLoad, sportText } from './sports.js';
+import { mainItems, planned, partner } from './today.js';
+import { dayTitle, weekLoad, sportText } from './sports.js';
 import { traits, BASICS, MOVES } from './traits.js';
 import { GOALS, fullBody, missingBasics } from './goals.js';
 import { fmt, fmtHalf } from './format.js';
@@ -34,8 +34,9 @@ export function countMuscles(list) {
 
 // Bewertet die Tage einer Woche. Das Ergebnis zeigt views/balance-view.js
 export function analyze(days) {
-  const trained = DAYS.map(d => days[d.key]?.items || []).filter(items => items.length);
-  const work = trained.flat().map(it => [exById(it.exId), Number(it.sets) || 0]).filter(([ex]) => ex && !ex.stretch); // Kraftübungen
+  const planDays = DAYS.map(d => days[d.key]).filter(Boolean);
+  const trainingDays = planDays.filter(day => mainItems(day).length).length;
+  const work = planDays.flatMap(day => day.items).map(planned).map(it => [exById(it.exId), Number(it.sets) || 0]).filter(([ex]) => ex && !ex.stretch); // Kraftübungen
   const { patterns, basics } = countMoves(work);
   const sport = weekLoad(days); // geschätzt, zählt bei den Muskeln mit, aber nicht als Kraftsatz oder Bewegungsmuster
   const sets = countMuscles(work);
@@ -47,9 +48,9 @@ export function analyze(days) {
   return {
     patterns, basics, muscles, missingPatterns, push, pull, sport,
     score: scoreOf(muscles, missingPatterns),
-    trainingDays: trained.length,
+    trainingDays,
     totalSets: work.reduce((sum, [, n]) => sum + n, 0),
-    warnings: findWarnings({ push, pull, sport, sets, basics, trainingDays: trained.length }),
+    warnings: findWarnings({ push, pull, sport, sets, basics, trainingDays }),
     gaps: findGaps(days),
     suggestions: suggest(missingPatterns, muscles),
     sportHelp: balanceForSport(days, sport.sports),
@@ -94,14 +95,14 @@ function findWarnings({ push, pull, sport, sets, basics, trainingDays }) {
   const enoughLegs = knee + hip >= 6;
   const pullSports = sport.sports.filter(s => s.pull).map(s => s.name).join(' und ');
   return [
-    push > 0 && allPull / allPush < 0.8 && `Du drückst mehr als du ziehst (${fmt(allPush)} Sätze Drücken vs. ${fmt(allPull)} Sätze Ziehen). Für gesunde Schultern und gute Haltung sollte Ziehen mindestens gleich viel sein.`,
+    (push > 0 || sport.push >= 3) && allPull / allPush < 0.8 && `Du drückst mehr als du ziehst (${fmtHalf(allPush)} Sätze Drücken vs. ${fmtHalf(allPull)} Sätze Ziehen). Für gesunde Schultern und gute Haltung sollte Ziehen mindestens gleich viel sein.`,
     sport.pull >= 3 && allPush < allPull * 0.5 && `Mit ${pullSports} ziehst du viel mehr als du drückst (etwa ${Math.round(allPull)} zu ${Math.round(allPush)} Sätze). Plane Drücken ein, zum Beispiel Liegestütze oder Schulterdrücken.`,
     sets.quads > 0 && sets.hamstrings / sets.quads < 0.6 && `Die Oberschenkel-Rückseite bekommt deutlich weniger als die Vorderseite (${fmtHalf(sets.hamstrings)} vs. ${fmtHalf(sets.quads)} Sätze). Das ist ein typischer Grund für Knie- und Zerrungsprobleme.`,
     sets.reardelt < 3 && push > 6 && 'Die hintere Schulter wird kaum trainiert, obwohl du viel drückst. Face Pulls oder Band Pull-Aparts helfen gegen nach vorne gezogene Schultern.',
     trainingDays === 1 && 'Mit nur einem Trainingstag pro Woche ist jeder Muskel nur einmal dran. Zwei bis vier Tage bringen deutlich mehr.',
     enoughLegs && hip < knee * 0.5 && `Kniedominante Übungen überwiegen (${fmt(knee)} Sätze gegenüber ${fmt(hip)} hüftdominanten). Plane mehr Hüftbeuge ein, zum Beispiel Rumänisches Kreuzheben oder Hip Thrust.`,
     enoughLegs && knee < hip * 0.5 && `Hüftdominante Übungen überwiegen (${fmt(hip)} Sätze gegenüber ${fmt(knee)} kniedominanten). Plane mehr Kniebeugen ein, zum Beispiel Goblet Squat oder Beinpresse.`,
-    allPull > allPush * 1.5 && push > 0 && sport.pull < 3 && `Du ziehst deutlich mehr als du drückst (${fmt(pull)} zu ${fmt(push)} Sätzen). Etwa gleich viel ist ein guter Richtwert.`,
+    allPull > allPush * 1.5 && push > 0 && sport.pull < 3 && `Du ziehst deutlich mehr als du drückst (${fmtHalf(allPull)} zu ${fmtHalf(allPush)} Sätzen). Etwa gleich viel ist ein guter Richtwert.`,
   ].filter(Boolean);
 }
 
@@ -115,11 +116,11 @@ function findGaps(days) {
     const t = traits(ex);
     return t.move === move && t.multi && !t.explosive;
   }).slice(0, 3).map(ex => ex.id);
-  return DAYS.filter(d => days[d.key]?.items.length)
+  return DAYS.filter(d => days[d.key] && mainItems(days[d.key]).length)
     .map(d => ({
       name: d.name,
       title: days[d.key].title,
-      missing: missingOn(days[d.key]).map(move => ({ name: MOVES[move], options: optionsFor(move) })),
+      missing: missingOn({ ...days[d.key], items: mainItems(days[d.key]) }).map(move => ({ name: MOVES[move], options: optionsFor(move) })),
     }))
     .filter(gap => gap.missing.length);
 }
@@ -165,7 +166,7 @@ function dayAsText(name, day) {
   const goal = day.goal ? ` (Ziel ${GOALS[day.goal].name})` : '';
   const warmup = (day.warmup || []).map(id => exById(id)?.name).filter(Boolean);
   return [
-    `${name}: ${day.title}${goal}`,
+    `${name}: ${dayTitle(day)}${goal}`,
     ...sport,
     ...(day.warmup?.length ? [`  - Aufwärmen: ${warmup.join(', ')}`] : []),
     ...day.items.map((it, i) => itemAsText(planned(it), partner(day.items, i) === i + 1)),
@@ -179,6 +180,7 @@ function itemAsText(it, isPaired) {
     `Pause ${it.rest}s`,
     it.warm && `davor ${it.warm} Aufwärmsätze`,
     isPaired && 'Supersatz mit der nächsten Übung',
+    it.extra && 'kurzer Ausgleich, nur dieses Mal',
   ].filter(Boolean).join(', ');
   return `  - ${exById(it.exId)?.name || it.exId}: ${details}${it.note ? ` (${it.note})` : ''}`;
 }

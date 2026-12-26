@@ -133,7 +133,7 @@ function cleanGoalValues(values) {
   );
 }
 
-// Übung im Plan. ss: gleicher Wert bei zwei Nachbarn = Supersatz, ease: Einstiegswochen, plain: vor der explosiven Variante
+// Übung im Plan. ss: gleicher Wert bei zwei Nachbarn = Supersatz, ease: Einstiegswochen, extra: kurzer Ausgleich, plain: vor der explosiven Variante
 function cleanItem(it) {
   return {
     ...it,
@@ -144,6 +144,7 @@ function cleanItem(it) {
     ss: isId(it.ss) ? it.ss : undefined,
     swap: cleanSwap(it.swap),
     ease: it.ease ? 1 : undefined,
+    extra: it.extra ? 1 : undefined,
     plain: isId(it.plain?.exId) ? { exId: it.plain.exId, weight: number(it.plain.weight, 0, 0, 1000) } : undefined,
   };
 }

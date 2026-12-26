@@ -4,6 +4,7 @@ import { hasPlan } from '../weeks.js';
 import { DAYS, todayKey } from '../dates.js';
 import { setsToday, lastTime } from '../log.js';
 import { dayProgress, todayItems } from '../today.js';
+import { dayTitle } from '../sports.js';
 import { youtubeSearchUrl } from '../exercises.js';
 import { warmAmount, warmSets } from '../warmup.js';
 import { suggestion, effort } from '../progress.js';
@@ -89,7 +90,7 @@ class WorkoutView extends View {
   #dayButtons(trainingDays) {
     const { days } = get();
     const buttons = trainingDays.map(d => `<button class="${d.key === todayKey() ? 'on' : ''}" data-action="start" data-day="${d.key}">
-          <span class="d">${d.short}</span> ${esc(days[d.key].title)} <span class="x">${this.#dayStatus(d.key)}</span><span class="chev">›</span></button>`);
+          <span class="d">${d.short}</span> ${esc(dayTitle(days[d.key]))} <span class="x">${this.#dayStatus(d.key)}</span><span class="chev">›</span></button>`);
     const started = trainingDays.filter(d => {
       const { sets, total } = dayProgress(d.key);
       return sets > 0 && sets < total;
@@ -117,7 +118,7 @@ class WorkoutView extends View {
       return `<div class="ex-row prep ${on ? 'on' : ''}"><img src="${thumb(ex)}" alt="" data-action="detail" data-id="${id}"><div class="grow" data-action="prep-tick" data-id="${id}"><div class="name">${esc(ex.name)}</div><div class="meta"><span class="n">${esc(warmAmount(id))}</span></div></div>
       <button class="small ${on ? 'on' : ''}" data-action="prep-tick" data-id="${id}" aria-pressed="${on}" aria-label="${esc(ex.name)} abhaken">${on ? '✓' : 'Fertig'}</button></div>`;
     };
-    return `<div class="wo-top"><span class="grow">${esc(day.title)} · Aufwärmen</span><button class="danger" data-action="wo-stop">Beenden</button></div>
+    return `<div class="wo-top"><span class="grow">${esc(dayTitle(day))} · Aufwärmen</span><button class="danger" data-action="wo-stop">Beenden</button></div>
     <p class="muted small">Zuerst 2 bis 3 Minuten locker in Bewegung kommen, zum Beispiel zügig gehen, Rad oder Rudergerät.</p>
     ${ids.map(row).join('')}
     <button class="big ${allDone ? 'primary' : ''}" style="margin-top:14px" data-action="prep-done">${allDone ? 'Training starten' : 'Weiter zum Training'}</button>

@@ -1,6 +1,6 @@
 // Sport neben dem Krafttraining eintragen, ändern und eigene Sportarten anlegen
 import { update, allWeeks, isFavSport } from '../store.js';
-import { weekDays, dayDate, fold, plannedSport } from '../weeks.js';
+import { weekDays, dayDate, fold, plannedDay } from '../weeks.js';
 import { dayName } from '../dates.js';
 import { cleanSport, uid } from '../validate.js';
 import { LEVELS, findSport, newSport, sportById, sportName } from '../sports.js';
@@ -53,7 +53,7 @@ function openSportEditor(dayKey, sportId, itemUid) {
 // Erledigter Sport im Verlauf. itemUid: vorhandener Eintrag. Ein neuer übernimmt, was an dem Tag geplant war, damit nichts doppelt steht
 function openLogEditor(date, sportId, itemUid) {
   const logged = loggedSport(itemUid, date);
-  const entry = logged || plannedSport(date).find(x => x.id === sportId && !sportDone(x, date)) || newSport(sportId);
+  const entry = logged || plannedDay(date)?.sport.find(x => x.id === sportId && !sportDone(x, date)) || newSport(sportId);
   const target = `data-date="${date}" data-id="${entry.id}" data-uid="${entry.uid}"`;
   openEditor(entry, dateDe(date), `<button class="primary big" style="margin-top:12px" data-action="save-log-sport" ${target}>Speichern</button>
     ${logged ? `<div class="btn-row"><button class="danger" data-action="del-log-sport" ${target}>Aus dem Verlauf entfernen</button></div>` : ''}`);
@@ -142,7 +142,7 @@ actions.register({
   'save-own-sport': saveOwnSport,
   'del-own-sport': data => deleteOwnSport(data.id),
   'sport-done': data => {
-    const entry = plannedSport(data.date).find(x => x.uid === data.uid);
+    const entry = plannedDay(data.date)?.sport.find(x => x.uid === data.uid);
     if (!entry) return;
     toggleSportDone(entry, data.date);
     router.renderInPlace();

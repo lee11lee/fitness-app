@@ -3,7 +3,7 @@
 import { get, exById, allExercises } from './store.js';
 import { DAYS } from './dates.js';
 import { weekDays } from './weeks.js';
-import { planned } from './today.js';
+import { mainItems, planned } from './today.js';
 import { uid, cleanDay, cleanExercise, ytId } from './validate.js';
 import { startWeight } from './plans.js';
 
@@ -54,8 +54,8 @@ export async function planUrl(personal) {
   const days = {};
   for (const { key } of DAYS) {
     const day = week[key];
-    if (!day.items.length) continue;
-    const items = day.items.map(planned);
+    const items = mainItems(day).map(planned);
+    if (!items.length) continue;
     days[key] = { t: day.title, z: day.goal, w: day.warmup, i: items.map(it => packItem(it, personal)) };
     for (const id of [...items.map(it => it.exId), ...day.warmup]) used.add(id);
   }
