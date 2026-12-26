@@ -47,7 +47,7 @@ const T = {
     await p.click('[data-action=prep-done]'); ok('Aufwärmsatz 1 mit 30 kg', /AUFWÄRMSATZ/i.test(await p.innerText('.target')) && /30/.test(await p.innerText('.target')), await p.innerText('.target')); await shot(p, 'aufwaermsatz');
     await p.click('[data-action=set-done]'); await p.click('[data-action=set-done]'); s = await S(p); ok('Danach Arbeitssatz, nichts gezählt', !s.log.length && /^1/.test((await p.innerText('.target .pv')).trim()) && await p.isVisible('#wo-reps'));
     await p.click('[data-action=set-done]'); await p.click('[data-action=undo-set]'); ok('Rückgängig ohne neues Aufwärmen', await p.isVisible('#wo-reps'));
-    for (let i = 0; i < 3; i++) { await p.click('[data-action=set-done]'); await p.click('[data-action=rest-skip]').catch(() => { }, { timeout: 500 }); if (await p.locator('.done-n').count()) break; }
+    for (let i = 0; i < 3; i++) { await p.click('[data-action=set-done]'); if (await p.locator('.done-n').or(p.locator('[data-action=rest-skip]')).first().getAttribute('data-action') !== 'rest-skip') break; await p.click('[data-action=rest-skip]'); }
     ok('Training fertig', await p.isVisible('.done-n') && (await S(p)).log.length === 3); await p.click('[data-tab=plan]'); await p.click('.warm-row'); await p.click('[data-action=warmup-clear]'); ok('Aufwärmen entfernt', !(await S(p)).days[L.tk].warmup.length && !(await p.locator('.warm-row').count()));
     ok('keine Fehler (Aufwärmen)', !pe(a).length, pe(a).join()); await a.done();
   },
