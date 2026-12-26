@@ -49,6 +49,18 @@ const T = {
       noErrors(a.errs); await a.done();
     }
   },
+  // Tage benennen: Ein Tag ohne Übungen und ein Trainingstag, in allen Wochen, ohne die Vorschau festzuschreiben
+  async namen() {
+    const name = (tag, text) => ({ functionCall: { name: 'tag_benennen', args: { wochen: ALL, tag, name: text } } });
+    const a = await ask(program(), [name('so', 'Physio'), name(L.tk, 'Rücken fit')]), { page: p } = a; const s = await read(p);
+    ok('Tage benannt', s.days.so.title === 'Physio' && s.days[L.tk].title === 'Rücken fit' && s.days[L.tk].items.length === 3); ok('Kommende Wochen bleiben Vorschau', ALL.slice(1).every((_, i) => !exercises(s, i + 1)));
+    ok('Zeile im Chat', /Sonntag benannt: Physio/.test(await p.innerText('main'))); ok('Coach sieht die Namen', /Sonntag: Physio \(ohne Übungen\)/.test(a.bodies[1]));
+    await p.click('[data-tab=plan]'); const title = k => p.inputValue(`[data-action=day-title][data-day=${k}]`); await pic(p, 'coach-namen');
+    for (let n = 0; n < 8; n++) { if (n) await p.click('[aria-label="Woche vor"]'); if (await title('so') !== 'Physio' || await title(L.tk) !== 'Rücken fit') ok(`Name in Woche ${n + 1}`, false, await title('so')); }
+    noErrors(a.errs); await a.done();
+    const b = await ask(program(), [plan([{ woche: 'diese' }], 'back_squat', { tage: { mo: { titel: 'Beine', uebungen: [{ id: 'back_squat', saetze: 3, wdh: '8', gewicht: 60, pause: 90 }] }, di: { titel: 'Physio', uebungen: [] }, mi: { titel: 'Ruhe', uebungen: [] } } })]);
+    await b.page.click('[data-action=apply-proposal]'); const t = (await read(b.page)).days; ok('Namen aus dem Planvorschlag', t.mo.title === 'Beine' && t.di.title === 'Physio' && t.mi.title === 'Ruhetag', `${t.di.title} ${t.mi.title}`); await b.done();
+  },
   async unsinn() {
     const a = await ask(program(), [plan([{ woche: 'in_9_wochen' }], 'back_squat')]);
     ok('Unbekannte Woche ändert nichts', !(await a.page.locator('.proposal').count()) && /Unbekannte Woche/.test(a.bodies[1])); await a.done();

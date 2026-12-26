@@ -158,7 +158,10 @@ export function planAsText(days) {
 // Zeilen für einen Tag
 function dayAsText(name, day) {
   const sport = (day?.sport || []).map(entry => `  - Sport: ${sportText(entry)}`);
-  if (!day?.items?.length) return [`${name}: ${sport.length ? 'kein Krafttraining' : 'Ruhetag'}`, ...sport];
+  if (!day?.items?.length) {
+    const ownTitle = day?.title && day.title !== 'Ruhetag' ? `${day.title} (ohne Übungen)` : '';
+    return [`${name}: ${ownTitle || (sport.length ? 'kein Krafttraining' : 'Ruhetag')}`, ...sport];
+  }
   const goal = day.goal ? ` (Ziel ${GOALS[day.goal].name})` : '';
   const warmup = (day.warmup || []).map(id => exById(id)?.name).filter(Boolean);
   return [

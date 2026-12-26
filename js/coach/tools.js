@@ -1,7 +1,7 @@
 // Werkzeuge, mit denen der Coach etwas in der App tun kann. Jedes hat eine Beschreibung für das Modell (name, description,
 // input_schema), eine Funktion run(args, onProposal), die { ok, text } für das Modell liefert, und eine Zeile für den Chat (label).
 import { update, allExercises, exById, isFav } from '../store.js';
-import { weekDays, weekStart } from '../weeks.js';
+import { keepPreview, shownDays, weekDays, weekStart } from '../weeks.js';
 import { smallestStep } from '../progress.js';
 import { DAYS } from '../dates.js';
 import { uid, cleanDay, cleanExercise, cleanSets, cleanSport } from '../validate.js';
@@ -32,10 +32,16 @@ function scaledWeight(exId, weight, percent) {
   return Math.max(step, Math.round((weight * percent) / 100 / step) * step);
 }
 
+// Titel eines Tages ohne Übungen: ein eigener Name wie „Physio“ bleibt, alles wie „Ruhe“ oder „Pause“ heißt Ruhetag
+function restTitle(title) {
+  const name = String(title || '').trim();
+  return !name || /^(ruhe|pause|frei\b|rest\b)/i.test(name) ? 'Ruhetag' : name.slice(0, 80);
+}
+
 // Wandelt den vorgeschlagenen Tag in das Format der App um. percent, extraSets: Anpassung für diese Woche
 function toDay(day, percent, extraSets) {
   const known = list(day?.uebungen).filter(x => exById(x?.id));
-  if (!known.length) return { title: 'Ruhetag', items: [], goal: undefined };
+  if (!known.length) return { title: restTitle(day?.titel), items: [], goal: undefined };
   const { title, goal, items } = cleanDay({
     title: String(day.titel || 'Training'),
     goal: GOAL_KEYS[day.ziel],
@@ -98,7 +104,7 @@ const planTool = {
         properties: Object.fromEntries(DAYS.map(d => [d.key, {
           type: 'object',
           properties: {
-            titel: { type: 'string' },
+            titel: { type: 'string', description: 'Name des Tages, z. B. "Rücken fit" oder "Physio". Eigene Namen des Nutzers behalten.' },
             ziel: { type: 'string', enum: ['hypertrophie', 'maximalkraft', 'kraftausdauer', 'schnellkraft'], description: 'Trainingsziel des Tages. Bei Yoga und Beweglichkeit weglassen.' },
             uebungen: {
               type: 'array',
@@ -143,6 +149,38 @@ const planTool = {
     return done(`Vorschlag für ${count(targets.length, 'Woche', 'Wochen')} wurde dem Nutzer mit einem Übernehmen-Button angezeigt. Er entscheidet selbst.${note}`);
   },
   label: args => ({ plan: args.zusammenfassung || '' }),
+};
+
+// ---------------------------------------------------------------- Tag benennen
+const nameTool = {
+  name: 'tag_benennen',
+  description: 'Gibt einem Wochentag im Plan einen Namen, z. B. "Rücken fit" oder "Physio", auch Tagen ohne Übungen. Gilt sofort, Übungen und Sport bleiben unverändert. Nur nutzen, wenn der Nutzer das möchte.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      wochen: { type: 'array', items: WEEK_PARAM, description: 'In welchen Wochen. Soll der Name immer gelten, alle acht nennen.' },
+      tag: { type: 'string', enum: DAYS.map(d => d.key) },
+      name: { type: 'string', description: 'Kurzer Name, höchstens 40 Zeichen. "Ruhetag" entfernt den eigenen Namen an einem Tag ohne Übungen.' },
+    },
+    required: ['wochen', 'tag', 'name'],
+  },
+
+  // Benennt den Tag in allen genannten Wochen, früheste zuerst
+  run(args) {
+    const day = DAYS.find(d => d.key === args.tag);
+    const name = String(args.name || '').trim().slice(0, 40);
+    const offsets = [...new Set(list(args.wochen))].map(week => (Object.hasOwn(WEEKS, week) ? WEEKS[week] : -1)).sort((a, b) => a - b);
+    if (!day || !name) return failed('Tag oder Name fehlt.');
+    if (!offsets.length || offsets[0] < 0) return failed(`Unbekannte Woche. Erlaubt sind: ${Object.keys(WEEKS).join(', ')}`);
+    for (const start of offsets.map(weekOffset => weekStart(weekOffset))) {
+      if (shownDays(start)[day.key].title === name) continue; // Programmwochen übernehmen den Namen schon aus der Woche davor
+      keepPreview(start);
+      update(() => { weekDays(start)[day.key].title = name; });
+    }
+    return done(`${day.name} heißt jetzt „${name}“ (${count(offsets.length, 'Woche', 'Wochen')}).`);
+  },
+  // Zeile im Chat
+  label: args => ({ info: `${DAYS.find(d => d.key === args.tag)?.name || 'Tag'} benannt: ${args.name || ''}` }),
 };
 
 // ---------------------------------------------------------------- Übung anlegen
@@ -301,7 +339,7 @@ const sportTool = {
 };
 
 // ---------------------------------------------------------------- Für die Gespräche
-const TOOLS = [planTool, exerciseTool, favouriteTool, sportTool];
+const TOOLS = [planTool, nameTool, exerciseTool, favouriteTool, sportTool];
 // Werkzeug zu dem Namen, den das Modell nennt
 const toolByName = name => TOOLS.find(tool => tool.name === name);
 

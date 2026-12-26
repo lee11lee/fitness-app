@@ -2,7 +2,7 @@
 // (tests/statisch.mjs prüft das) und unten den ältesten streichen, zehn reichen.
 // v: Version, d: Datum, t: kurzer Titel, x: was sich für Lee ändert.
 export const UPDATES = [
-  { v: '1.72.0', d: '26.12.', t: 'Coach plant alle 8 Wochen', x: 'Der Coach kann jetzt mehrere oder alle acht Wochen auf einmal ändern. Du übernimmst sie mit einem Tipp und kannst alles zusammen zurückholen.' },
+  { v: '1.72.0', d: '26.12.', t: 'Coach plant alle 8 Wochen', x: 'Der Coach kann jetzt mehrere oder alle acht Wochen auf einmal ändern. Du übernimmst sie mit einem Tipp und kannst alles zusammen zurückholen. Er kann auch Tage benennen, zum Beispiel „Rücken fit“ oder „Physio“.' },
   { v: '1.71.1', d: '26.12.', t: 'Sportart als Titel', x: 'Tage nur mit Sport heißen im Wochenplan jetzt wie die Sportart, zum Beispiel „Bouldern“ statt „Sport“.' },
   { v: '1.71.0', d: '26.12.', t: 'Testplan', x: 'In den Einstellungen schaltest du einen ausgefüllten Testplan ein und wieder aus. Deine echten Daten bleiben dabei unverändert.' },
   { v: '1.70.0', d: '25.12.', t: 'Normal oder Experte', x: 'Ganz oben in den Einstellungen wählst du die Ansicht. „Normal“ blendet Fachwerte wie Trainingsziele, Supersätze, Hebel und die Tabellen in Balance aus. Bei dir ist „Experte“ an, es bleibt also alles wie bisher.' },

@@ -122,13 +122,16 @@ function nextProgramDay(source, grow) {
   const vals = day.vals && Object.fromEntries(Object.entries(day.vals).map(([goal, values]) => [goal, moveValues(values)]));
   return { title: day.title, warmup: day.warmup, items, goal: day.goal, vals, askW: undefined, short: undefined };
 }
-// Trainingstage, mit denen das Programm eine Woche ohne Übungen füllt, aus der letzten geplanten. null = nichts zu füllen.
+// Trainingstage und benannte Tage, mit denen das Programm eine Woche ohne Übungen füllt, aus der letzten geplanten. null = nichts zu füllen.
 function programDays(start) {
   const source = weeksWhere(hasItems).filter(w => w.of < start).at(-1);
   if (!source || hasItems(weekDays(start))) return null;
   const grow = !easyWeek(start);
-  const trained = DAYS.filter(({ key }) => source.days[key].items.length);
-  return Object.fromEntries(trained.map(({ key }) => [key, nextProgramDay(source.days[key], grow)]));
+  const next = day => {
+    if (day.items.length) return nextProgramDay(day, grow);
+    return day.title === 'Ruhetag' ? null : { title: day.title }; // eigener Name wie „Physio“ zieht mit
+  };
+  return Object.fromEntries(DAYS.map(({ key }) => [key, next(source.days[key])]).filter(([, day]) => day));
 }
 // Legt eine Woche des Programms an. Gibt zurück, ob etwas dazukam.
 function continueProgram(start) {

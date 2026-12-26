@@ -55,6 +55,9 @@ const RULES = [
     'angelegten danach, mit dauerhaft: true. Will der Nutzer alle acht Wochen festlegen oder sollen sie sich ' +
     'unterscheiden, nenne alle. Leichtere und schwerere Wochen steuerst du mit gewicht_prozent und saetze_plus, eine ' +
     'leichte Woche nur auf Wunsch. Eine Ausnahme für einzelne Wochen bekommt dauerhaft: false.',
+  // Namen der Tage
+  'Will der Nutzer einen Tag nur umbenennen (z. B. „Rücken fit“, „Physio“), nimm tag_benennen statt plan_vorschlagen. ' +
+    'Gib Tagen in Vorschlägen kurze, passende Namen und behalte die Namen, die schon im Plan stehen.',
   // Reihenfolge und Aufwärmsätze
   'Aufbau jedes Trainingstags: zuerst die schweren Mehrgelenksübungen, die am meisten aufs Nervensystem gehen (z. ' +
     'B. Kniebeuge mit Langhantel, Kreuzheben), dann leichtere Mehrgelenksübungen, dann Einzelgelenkübungen, Rumpf ' +
