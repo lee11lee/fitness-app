@@ -8,6 +8,7 @@ import { mainItems } from './today.js';
 import { sportById, sportLoad } from './sports.js';
 import { ownGear } from './warmup.js';
 import { traits } from './traits.js';
+import { isGentle } from './fit.js';
 
 // Kräftigend, schnell aufgebaut und ohne hohe Last. need: braucht dieses Gerät
 const STRENGTH = [
@@ -62,7 +63,7 @@ function situation(date, have) {
     help: new Set(sports.flatMap(sport => sport.help)),
     push: result.push + result.sport.push,
     pull: result.pull + result.sport.pull,
-    inDay: new Set(day.items.map(it => it.exId)),
+    inDay: day.items.map(it => it.exId),
   };
 }
 
@@ -88,40 +89,70 @@ function stretchScore(ex, { sets, tired, help }, stretched) {
   return score + (help.has(ex.id) ? HELP_BONUS : 0);
 }
 
-// Die nächstbeste kräftigende Übung oder undefined. have: schon gewählte, avoid: nicht vorschlagen
-function nextStrength(date, have, avoid, withGear) {
+// Kräftigende Übungen, die noch frei sind, die nützlichste zuerst: [{ id, score }]. have: schon gewählte.
+// Was zu Beschwerden aus „Über dich“ nicht passt, fehlt
+function rankStrength(date, have, withGear) {
   const now = situation(date, have);
   const gear = gearFor(withGear);
-  const open = STRENGTH.filter(({ id, need }) => (!need || gear[need]) && !have.includes(id) && !avoid.includes(id) && !now.inDay.has(id));
-  return bestOf(open.map(({ id }) => id), ex => strengthScore(ex, now));
+  const open = STRENGTH.filter(({ id, need }) => (!need || gear[need]) && !have.includes(id) && !now.inDay.includes(id));
+  return ranked(open.map(({ id }) => id), ex => strengthScore(ex, now));
+}
+// Dehnungen, die noch frei sind, die passendste zuerst: [{ id, score }]. Was am Tag schon gedehnt wird, zählt weniger
+function rankStretch(date, have) {
+  const now = situation(date, []);
+  const stretched = {};
+  const planned = [...now.inDay, ...have].map(exById).filter(ex => ex?.stretch);
+  for (const [muscle, share] of planned.flatMap(effects)) stretched[muscle] = (stretched[muscle] || 0) + 2 * share;
+  const open = STRETCH.filter(id => !have.includes(id) && !now.inDay.includes(id));
+  return ranked(open, ex => stretchScore(ex, now, stretched));
+}
+// IDs mit Punktzahl, die höchste zuerst
+function ranked(ids, scoreOf) {
+  return ids.map(exById).filter(isGentle).map(ex => ({ id: ex.id, score: scoreOf(ex) })).sort((a, b) => b.score - a.score);
+}
+
+// Die nächstbeste kräftigende Übung oder undefined, wenn keine mehr etwas bringt. avoid: nicht vorschlagen
+function nextStrength(date, have, avoid, withGear) {
+  return rankStrength(date, have, withGear).find(({ id, score }) => score >= LEAST && !avoid.includes(id))?.id;
 }
 // Die nächstbeste Dehnung oder undefined
 function nextStretch(date, have, avoid) {
-  const now = situation(date, []);
-  const stretched = {};
-  for (const [muscle, share] of have.map(exById).filter(ex => ex.stretch).flatMap(effects)) stretched[muscle] = (stretched[muscle] || 0) + 2 * share;
-  const open = STRETCH.filter(id => !have.includes(id) && !avoid.includes(id) && !now.inDay.has(id));
-  return bestOf(open, ex => stretchScore(ex, now, stretched), 0);
-}
-// ID mit der höchsten Punktzahl, sofern sie über least liegt
-function bestOf(ids, scoreOf, least = LEAST) {
-  const [best] = ids.map(id => ({ id, score: scoreOf(exById(id)) })).filter(entry => entry.score >= least).sort((a, b) => b.score - a.score);
-  return best?.id;
+  return rankStretch(date, have).find(({ id }) => !avoid.includes(id))?.id;
 }
 
+// Steht an dem Tag schon ein kurzer Ausgleich?
+export const hasCounter = date => shownDays(mondayOf(date))[keyOf(date)].items.some(it => it.extra);
+
 // Vorschlag für ein Datum: Liste von IDs. withGear: auch Übungen mit Band, Stange oder Kurzhanteln.
-// onlyStretch: nur Dehnen, sonst zwei kräftigende Übungen und zwei Dehnungen, etwa eine Viertelstunde
-export function suggestCounter(date, { onlyStretch, withGear }) {
+// onlyStretch: nur Dehnen, sonst zwei kräftigende Übungen und zwei Dehnungen, etwa eine Viertelstunde.
+// Steht dort schon ein Ausgleich, sind es zum Erweitern halb so viele. more: so viele hat man zusätzlich verlangt
+export function suggestCounter(date, { onlyStretch, withGear, more = { strength: 0, stretch: 0 } }) {
   const ids = [];
+  const each = hasCounter(date) ? 1 : 2;
   const add = (count, next) => {
     for (let i = 0; i < count; i++) {
       const id = next(date, ids, [], withGear);
       if (id) ids.push(id);
     }
   };
-  if (!onlyStretch) add(2, nextStrength);
-  add(4 - ids.length, nextStretch);
+  const strength = onlyStretch ? 0 : each + more.strength;
+  add(strength, nextStrength);
+  add(onlyStretch ? 2 * each + more.stretch : each + more.stretch + strength - ids.length, nextStretch); // fehlt es an Kraftübungen, füllen Dehnungen auf
   return ids;
+}
+// Noch eine Übung dazu: die nächstbeste kräftigende oder Dehnung. undefined, wenn nichts mehr passt
+export function moreCounter(date, ids, { stretch, withGear }) {
+  return (stretch ? nextStretch : nextStrength)(date, ids, [], withGear);
+}
+// Alles, was man noch dazunehmen kann, zum Selbstaussuchen: { strength, stretch }, je IDs, das Nützlichste zuerst
+export function counterChoices(date, ids, withGear) {
+  const idsOf = list => list.map(({ id }) => id);
+  return { strength: idsOf(rankStrength(date, ids, withGear)), stretch: idsOf(rankStretch(date, ids)) };
+}
+// Fügt eine Übung an: Kräftigendes kommt vor die Dehnungen
+export function withExercise(ids, id) {
+  const at = exById(id).stretch ? -1 : ids.findIndex(other => exById(other).stretch);
+  return at < 0 ? [...ids, id] : [...ids.slice(0, at), id, ...ids.slice(at)];
 }
 // Ersatz derselben Art für eine Übung aus der Liste oder undefined. avoid: schon gezeigte
 export function swapCounter(date, ids, id, avoid, withGear) {
