@@ -12,8 +12,8 @@ if(o.state)await page.addInitScript(st=>{if(!localStorage.getItem('fitnessapp.v1
 const url=`http://localhost:${s.address().port}/fitness-app/`;await page.goto(url+(o.hash||''));await page.waitForTimeout(500);return{b,c,page,errs,s,url,done:async()=>{await b.close();s.close()}}};
 // Klappt in der Balance alles unter „Genauer ansehen“ auf, denn innerText liest nur Sichtbares
 exports.aufklappen=async p=>{await p.waitForSelector('.bal-more');await p.evaluate(()=>document.querySelectorAll('.bal-more details').forEach(d=>{d.open=true}))};
-// Startet die Testfälle einer Datei, höchstens drei gleichzeitig: Jeder öffnet einen eigenen Browser, alle auf einmal überlasten den Rechner
-exports.alle=async(T,namen,fehler)=>{const q=[...namen];await Promise.all([1,2,3].map(async()=>{for(let k;(k=q.shift());)await T[k]().catch(e=>fehler(k,e))}))};
+// Startet die Testfälle einer Datei, höchstens drei gleichzeitig: Jeder öffnet einen eigenen Browser, alle auf einmal überlasten den Rechner. Mit TEIL=2/4 nur jeder vierte Fall, siehe alle.js
+exports.alle=async(T,namen,fehler)=>{const[teil,von]=(process.env.TEIL||'1/1').split('/').map(Number),q=[...namen].filter((_,i)=>i%von===teil-1);await Promise.all([1,2,3].map(async()=>{for(let k;(k=q.shift());)await T[k]().catch(e=>fehler(k,e))}))};
 // Wartet, bis eine Bedingung stimmt, höchstens 15 s. Statt fester Wartezeiten, denn die Rechner bei GitHub sind mal schnell, mal sehr langsam
 exports.bis=async f=>{for(const t=Date.now();;){try{if(await f())return true}catch{}if(Date.now()-t>15000)return false;await new Promise(r=>setTimeout(r,50))}};
 const it=(exId,uid,sets=3,reps='10',weight=0)=>({uid,exId,sets,reps,weight,rest:90,note:''});
