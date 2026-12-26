@@ -72,6 +72,11 @@ export const allSports = () => [...SPORTS, ...get().sports.map(ownSport)].sort((
 export const sportById = id => allSports().find(sport => sport.id === id);
 // Name einer Sportart
 export const sportName = id => sportById(id)?.name || 'Sport';
+// Titel eines Tages im Plan. Steht nur Sport an und hat der Tag keinen eigenen Titel, heißt er wie der Sport: „Bouldern + Laufen“
+export function dayTitle(day) {
+  if (day.items.length || !day.sport.length || day.title !== 'Ruhetag') return day.title;
+  return [...new Set(day.sport.map(entry => sportName(entry.id)))].join(' + ');
+}
 
 // Eintrag für den Wochenplan: Minuten und Intensität 1 bis 3
 export const newSport = (id, min = 60, level = 2) => ({ uid: uid(), id, min, level });

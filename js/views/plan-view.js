@@ -8,7 +8,7 @@ import { sportDone } from '../log.js';
 import { backupDue, backupLater } from '../backup.js';
 import { canGoal, explosiveSwaps, weightHints } from '../goals.js';
 import { suggestion } from '../progress.js';
-import { LEVELS, sportName } from '../sports.js';
+import { LEVELS, dayTitle, sportName } from '../sports.js';
 import { warmMinutes } from '../warmup.js';
 import { esc, count, fmt, raiseTxt, warmTxt, weightTxt } from '../format.js';
 import { APP_VERSION } from '../version.js';
@@ -86,10 +86,11 @@ class PlanView extends View {
   #undoHtml() {
     const undo = get().undoPlan;
     if (!undo || workout.session || Date.now() - undo.at > UNDO_MS) return '';
-    if ((undo.of || weeks.weekStart(0)) !== weeks.weekStart()) return '';
+    const changed = [undo.of || weeks.weekStart(0), ...(undo.others || []).map(week => week.of)];
+    if (!changed.includes(weeks.weekStart())) return '';
     return introBox(
       esc(undo.label),
-      'Dein vorheriger Plan ist noch da.',
+      changed.length > 1 ? `Dein vorheriger Plan ist noch da. „Zurückholen“ gilt für alle ${changed.length} geänderten Wochen.` : 'Dein vorheriger Plan ist noch da.',
       '<button data-action="undo-plan-ok">So lassen</button><button data-action="undo-plan">Zurückholen</button>',
     );
   }
@@ -157,11 +158,10 @@ class PlanView extends View {
   }
   // Kopf eines Tages: Datum, Titel und Knöpfe
   #dayHeadHtml({ key, short, name }, day, { date, isToday, filled, folded, state, readOnly }) {
-    const title = !day.items.length && day.sport.length && day.title === 'Ruhetag' ? 'Sport' : day.title;
     const fold = filled ? `data-action="fold" data-day="${key}"` : '';
     return `<div class="day-head">
         <span class="dname" ${fold}>${short}<small>${shortDate(date)}</small></span>
-        <input class="grow" value="${esc(title)}" data-action="day-title" data-day="${key}" ${readOnly ? 'readonly' : ''} aria-label="Titel ${name}">
+        <input class="grow" value="${esc(dayTitle(day))}" data-action="day-title" data-day="${key}" ${readOnly ? 'readonly' : ''} aria-label="Titel ${name}">
         ${folded ? this.#kindDots(day) : ''}
         ${folded && state === 'done' ? '<span class="cnt" aria-label="Erledigt">✓</span>' : ''}
         ${isToday ? '<span class="pill fill">Heute</span>' : this.#countHtml(day, date, folded)}

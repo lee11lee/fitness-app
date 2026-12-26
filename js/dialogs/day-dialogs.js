@@ -5,6 +5,7 @@ import { DAYS, dayName, today, isPast } from '../dates.js';
 import { uid } from '../validate.js';
 import { GOALS, setGoal, goalOk, weightHints, explosiveSwaps, sortItems } from '../goals.js';
 import { startWeight } from '../plans.js';
+import { dayTitle } from '../sports.js';
 import { esc, count } from '../format.js';
 import { workout } from '../training/workout.js';
 import { actions } from '../ui/actions.js';
@@ -122,8 +123,7 @@ function openMoveDialog(dayKey, n) {
   const button = ({ key, short, date }) => {
     const day = days[key];
     const isTaken = day.items.length || day.sport.length;
-    const title = isTaken && day.title === 'Ruhetag' ? 'Sport' : day.title;
-    return `<button data-action="move-to" data-day="${dayKey}" data-to="${key}" data-n="${n}"><span class="d">${short}</span> <span class="dt">${shortDate(date)}</span> ${esc(title)}<span class="x">${isTaken ? 'tauscht' : 'frei'}</span></button>`;
+    return `<button data-action="move-to" data-day="${dayKey}" data-to="${key}" data-n="${n}"><span class="d">${short}</span> <span class="dt">${shortDate(date)}</span> ${esc(dayTitle(day))}<span class="x">${isTaken ? 'tauscht' : 'frei'}</span></button>`;
   };
   modal.open(`${dayName(dayKey)} verschieben`, `${weekPicker(n, 'move-day', `data-day="${dayKey}"`)}
     ${targets.length ? `<div class="btn-list">${targets.map(button).join('')}</div>` : '<p class="empty">In dieser Woche ist kein Tag mehr übrig.</p>'}

@@ -122,13 +122,16 @@ function nextProgramDay(source, grow) {
   const vals = day.vals && Object.fromEntries(Object.entries(day.vals).map(([goal, values]) => [goal, moveValues(values)]));
   return { title: day.title, warmup: day.warmup, items, goal: day.goal, vals, askW: undefined, short: undefined };
 }
-// Trainingstage, mit denen das Programm eine Woche ohne Übungen füllt, aus der letzten geplanten. null = nichts zu füllen.
+// Trainingstage und benannte Tage, mit denen das Programm eine Woche ohne Übungen füllt, aus der letzten geplanten. null = nichts zu füllen.
 function programDays(start) {
   const source = weeksWhere(hasItems).filter(w => w.of < start).at(-1);
   if (!source || hasItems(weekDays(start))) return null;
   const grow = !easyWeek(start);
-  const trained = DAYS.filter(({ key }) => source.days[key].items.length);
-  return Object.fromEntries(trained.map(({ key }) => [key, nextProgramDay(source.days[key], grow)]));
+  const next = day => {
+    if (day.items.length) return nextProgramDay(day, grow);
+    return day.title === 'Ruhetag' ? null : { title: day.title }; // eigener Name wie „Physio“ zieht mit
+  };
+  return Object.fromEntries(DAYS.map(({ key }) => [key, next(source.days[key])]).filter(([, day]) => day));
 }
 // Legt eine Woche des Programms an. Gibt zurück, ob etwas dazukam.
 function continueProgram(start) {
@@ -183,30 +186,44 @@ export function swapDays(a, b) {
   update(() => { [weekA[a.key], weekB[b.key]] = [withoutToday(weekB[b.key]), withoutToday(weekA[a.key])]; });
 }
 
-// Ersetzt den Plan einer Woche (Startplan, Link, Coach, leeren). Sport bleibt stehen, der alte Plan lässt sich zurückholen.
-// program: undefined = laufendes Programm bleibt, null = endet, sonst { name, ease } = beginnt in dieser Woche
-export function setPlan(days, label, start = weekStart(), program) {
+// Ersetzt den Plan einer Woche (Startplan, Link, Coach, leeren), siehe setPlans
+export const setPlan = (days, label, start = weekStart(), program) => setPlans([{ start, days }], label, program);
+
+// Ersetzt den Plan einer oder mehrerer Wochen. Sport bleibt stehen, alles zusammen lässt sich mit einem Tipp zurückholen.
+// plans: [{ start, days, once }], once = die folgende Woche des Programms bleibt, wie sie in der Vorschau steht
+// program: undefined = laufendes Programm bleibt, null = endet, sonst { name, ease } = beginnt in der frühesten Woche
+export function setPlans(plans, label, program) {
+  const sorted = [...plans].sort((a, b) => (a.start < b.start ? -1 : 1));
+  const first = sorted[0].start;
   // Beginnt ein neues Programm erst später, bleiben die Wochen des alten bis dahin stehen
-  if (program) for (let n = 1; weekStart(n) < start; n++) keepPreview(weekStart(n));
-  const target = weekDays(start);
+  if (program) for (let n = 1; weekStart(n) < first; n++) keepPreview(weekStart(n));
+  const starts = sorted.map(plan => plan.start);
+  const kept = sorted.filter(plan => plan.once).map(plan => addDays(plan.start, 7)).filter(start => !starts.includes(start) && previewWeek(start));
+  const [before, ...others] = [...starts, ...kept].map(start => ({ of: start, days: copy(weekDays(start)) }));
+  kept.forEach(keepPreview);
   const emptied = { title: "Ruhetag", short: undefined, goal: undefined, vals: undefined, askW: undefined };
   const changesProgram = program !== undefined;
   update(s => {
-    if (hasItems(target)) {
-      s.undoPlan = { label, at: Date.now(), of: start, days: copy(target), ...(changesProgram && { program: s.program }) };
+    if (others.length || hasItems(before.days)) {
+      s.undoPlan = { label, at: Date.now(), ...before, others, ...(changesProgram && { program: s.program }) };
     }
-    if (changesProgram) s.program = program && makeProgram(program.name, start, program.ease);
-    for (const { key } of DAYS) Object.assign(target[key], { ...emptied, items: [] }, days[key]);
+    if (changesProgram) s.program = program && makeProgram(program.name, first, program.ease);
+    for (const { start, days } of sorted) {
+      const target = weekDays(start);
+      for (const { key } of DAYS) Object.assign(target[key], { ...emptied, items: [] }, days[key]);
+    }
   });
 }
-// Holt den vorherigen Plan zurück
+// Holt den vorherigen Plan aller geänderten Wochen zurück
 export function undoPlan() {
   const undo = get().undoPlan;
-  const target = weekDays(undo.of || weekStart(0));
   update(s => {
-    for (const { key } of DAYS) {
-      const { title, items, warmup, goal, vals } = undo.days[key];
-      Object.assign(target[key], { title, items, warmup, goal, vals, askW: undefined, short: undefined });
+    for (const { of, days } of [undo, ...(undo.others || [])]) {
+      const target = weekDays(of || weekStart(0));
+      for (const { key } of DAYS) {
+        const { title, items, warmup, goal, vals } = days[key];
+        Object.assign(target[key], { title, items, warmup, goal, vals, askW: undefined, short: undefined });
+      }
     }
     if ('program' in undo) s.program = undo.program;
     s.undoPlan = null;
