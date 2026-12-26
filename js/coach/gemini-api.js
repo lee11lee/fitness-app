@@ -22,7 +22,7 @@ const post = (url, key, body, signal) =>
   fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body), signal });
 
 // Fehler mit Angaben für den nächsten Versuch. fatal: nicht wiederholen, timeout: keine Antwort, status: HTTP-Status,
-// noStream: ohne Streaming nochmal probieren, quota: Kontingent leer
+// noStream: ohne Streaming nochmal probieren, noThinking: Modell kennt die Denkstufe nicht, quota: Kontingent leer
 class GeminiError extends Error {
   constructor(message, details = {}) {
     super(message);
@@ -31,6 +31,12 @@ class GeminiError extends Error {
 }
 // Fehler, bei dem ein neuer Versuch nichts bringt
 const fatal = message => new GeminiError(message, { fatal: true });
+
+// Kurzes Nachdenken: Ohne Angabe überlegen die Flash-Modelle vor jeder Antwort deutlich länger. „low“ kennen alle ab
+// Gemini 3, „minimal“ lehnt 3.8 Flash ab
+export const QUICK_THINKING = { thinkingConfig: { thinkingLevel: 'low' } };
+// Dieselbe Anfrage ohne Denkstufe, für ältere Modelle aus den Einstellungen
+const withoutThinking = ({ generationConfig: { thinkingConfig, ...generationConfig }, ...body }) => ({ ...body, generationConfig });
 
 // ---------------------------------------------------------------- Anfragen
 // Schickt die Anfrage und liefert die Antwortteile. Bei Überlastung (429/500/503), Verbindungsabbruch, Funkstille oder
@@ -53,6 +59,11 @@ export async function geminiRequest(models, body, { onText = () => {}, onModel =
         return parts;
       } catch (e) {
         if (signal?.aborted) throw fatal('Abgebrochen.');
+        if (e.noThinking && body.generationConfig?.thinkingConfig) {
+          body = withoutThinking(body);
+          attempt = -1; // sofort nochmal beim selben Modell
+          continue;
+        }
         if (e.fatal) throw e;
         lastError = e;
         if (e.timeout && ++timeouts >= MAX_TIMEOUTS) throw e;
@@ -164,7 +175,8 @@ async function httpError(response) {
     const message = 'Das kostenlose Gemini-Kontingent ist gerade aufgebraucht. Die App versucht es später automatisch nochmal.';
     return new GeminiError(message, { status, quota: true, detail });
   }
-  return new GeminiError('Gemini ' + detail, { status, fatal: !RETRY_STATUS.includes(status) });
+  const noThinking = status === 400 && /thinking/i.test(detail);
+  return new GeminiError('Gemini ' + detail, { status, noThinking, fatal: !RETRY_STATUS.includes(status) });
 }
 
 // Liest eine gestreamte Antwort (Server-Sent Events) Zeile für Zeile

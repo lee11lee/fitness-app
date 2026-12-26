@@ -4,7 +4,7 @@
 import { get, update, recentChat } from '../store.js';
 import { claudeTools, geminiTools, runTool, toolLabel } from './tools.js';
 import { systemPrompt } from './prompt.js';
-import { geminiRequest, textOf, FLASH, FLASH_LITE } from './gemini-api.js';
+import { geminiRequest, textOf, FLASH, FLASH_LITE, QUICK_THINKING } from './gemini-api.js';
 
 const MAX_ROUNDS = 12; // Werkzeug-Runden pro Nachricht (mehrere neue Übungen brauchen mehrere)
 const CONTEXT = 40; // so viele Nachrichten gehen als Verlauf mit, ältere kosten nur Kontingent
@@ -113,6 +113,7 @@ class GeminiConversation extends Conversation {
       systemInstruction: { parts: [{ text: systemPrompt() }] },
       contents: this.#contents(),
       tools: geminiTools,
+      generationConfig: QUICK_THINKING,
     };
     // Innerhalb einer Antwort bleibt es beim selben Modell
     const onModel = model => { this.#models = [model]; };
