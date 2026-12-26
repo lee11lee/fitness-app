@@ -14,9 +14,6 @@ function weekName(n) {
 }
 // Name mitten im Satz: „nächste Woche“
 export const weekNameInText = n => lowerFirst(weekName(n));
-// Wie weekNameInText, spätere Wochen mit Datum
-export const weekRef = n => (WEEK_NAMES[n] ? weekNameInText(n) : `die Woche ab ${shortDate(weeks.weekStart(n))}`);
-
 // „24.12.“
 export function shortDate(iso) {
   const [, month, day] = iso.split('-');

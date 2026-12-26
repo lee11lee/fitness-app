@@ -180,14 +180,15 @@ function cleanProgram(p) {
 
 // Planvorschlag vom Coach. Er enthält nur geänderte Tage, ohne Sport und Aufwärmen: Die bleiben beim Übernehmen stehen
 function cleanProposal(p) {
-  const days = Object.entries(cleanDays(object(p.days))).map(([key, { title, goal, items }]) => [key, { title, goal, items }]);
+  const days = Object.entries(cleanDays(object(p.days))).map(([key, { title, goal, items }]) => [key, { title, goal, items, add: p.days[key].add ? true : undefined }]);
   return {
     start: p.start,
     days: Object.fromEntries(days),
     summary: text(p.summary, 1000),
     once: !!p.once,
     date: isIsoDate(p.date) ? p.date : p.start,
-    status: ['taken', 'discarded'].includes(p.status) ? p.status : 'open',
+    at: number(p.at, 0, 0, 1e14), // übernommen: undoPlan.at, darüber findet „Rückgängig“ ihn
+    status: ['taken', 'discarded', 'undone'].includes(p.status) ? p.status : 'open',
   };
 }
 

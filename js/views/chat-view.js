@@ -1,19 +1,18 @@
 // Reiter „Coach“: Chat mit Gemini oder Claude, Spracheingabe und Planvorschläge
-import { get } from '../store.js';
 import * as weeks from '../weeks.js';
-import { DAYS, isPast, keyOf } from '../dates.js';
+import { dayWithDate, isPast, keyOf } from '../dates.js';
 import { analyze, planAsText } from '../analysis.js';
 import { MUSCLE_WORDS } from '../exercises.js';
 import { workout } from '../training/workout.js';
 import { conversation, isCoachBusy, usesGemini } from '../coach/conversation.js';
-import { addProposal, forgetProposals, openProposals, settleProposals } from '../coach/proposals.js';
+import { addProposal, discardProposals, forgetProposals, openProposals, takeProposals, undoableProposals } from '../coach/proposals.js';
 import * as voice from '../voice.js';
 import { esc, clock, weightTxt } from '../format.js';
 import { $scroll, $view, byId } from '../ui/dom.js';
 import { actions } from '../ui/actions.js';
 import { router, View } from '../ui/router.js';
 import { toast } from '../ui/notify.js';
-import { weekNameInText, weekRange, weekRef } from '../ui/week-texts.js';
+import { weekNameInText, weekRange } from '../ui/week-texts.js';
 import { addAllButton, dayChoice, gearSwitch, offerDate, offerRow, withGear } from '../dialogs/offers.js';
 import { findMissingPhotos } from '../dialogs/exercise-dialog.js';
 
@@ -118,18 +117,35 @@ class ChatView extends View {
       ${open === 'tools' ? '<br><span class="muted">Was oben als erledigt steht, ist gespeichert.</span>' : ''}
       ${open ? '<div class="btn-row" style="margin-top:10px"><button data-action="chat-discard">Verwerfen</button><button class="primary" data-action="chat-retry">Nochmal versuchen</button></div>' : ''}</div>`;
   }
-  // Planvorschlag des Coachs. Bei mehreren Wochen ist jede zugeklappt
+  // Planvorschlag des Coachs, darüber der zuletzt übernommene. Er zeigt den Tag so, wie er nach dem Übernehmen aussieht
   #proposalHtml() {
-    const proposals = openProposals();
-    if (!proposals.length) return '';
-    const isSingle = proposals.length === 1;
-    const planHtml = ({ days }) => `<pre class="small muted" style="white-space:pre-wrap">${esc(planAsText(days))}${DAYS.every(d => days[d.key]) ? '' : '\n\nAlle anderen Tage bleiben, wie sie sind.'}</pre>`;
-    const summaries = [...new Set(proposals.map(proposal => proposal.summary))].filter(Boolean);
-    const weekHtml = proposal => `<details><summary>${weekRange(proposal.start)}</summary>${planHtml(proposal)}</details>`;
-    return `<div class="card proposal" style="margin-top:12px"><span class="section-label">Planvorschlag · ${isSingle ? weekRange(proposals[0].start) : `${proposals.length} Wochen`}</span>
+    const taken = undoableProposals();
+    const open = openProposals().map(proposal => {
+      const week = weeks.fillWeek(proposal.start, proposal.days);
+      const days = Object.fromEntries(Object.keys(proposal.days).map(key => [key, week[key]]));
+      return { ...proposal, days };
+    });
+    const takenHtml = taken.length ? `<div class="card proposal taken" style="margin-top:12px"><span class="section-label">✓ Übernommen · ${this.#whenText(taken)}</span>
+      <details><summary>Was eingetragen wurde</summary>${taken.map(this.#planHtml).join('')}</details>
+      <div class="btn-row"><button data-action="undo-proposal">Rückgängig</button><button data-action="show-proposal">Im Plan ansehen</button></div></div>` : '';
+    if (!open.length) return takenHtml;
+    const isSingle = open.length === 1;
+    const summaries = [...new Set(open.map(proposal => proposal.summary))].filter(Boolean);
+    const weekHtml = proposal => `<details><summary>${weekRange(proposal.start)}</summary>${this.#planHtml(proposal)}</details>`;
+    return `${takenHtml}<div class="card proposal open" style="margin-top:12px"><span class="section-label">Planvorschlag · ${this.#whenText(open)}</span>
       ${summaries.map(summary => `<p class="small">${esc(summary)}</p>`).join('')}
-      ${isSingle ? planHtml(proposals[0]) : proposals.map(weekHtml).join('')}
+      ${isSingle ? this.#planHtml(open[0]) : open.map(weekHtml).join('')}
+      <p class="note">Alles andere bleibt, wie es ist, auch was du schon abgehakt hast.</p>
       <div class="btn-row"><button data-action="discard-proposal">Verwerfen</button><button class="primary" data-action="apply-proposal">${isSingle ? 'Übernehmen' : 'Alle übernehmen'}</button></div></div>`;
+  }
+  // Die Tage eines Vorschlags mit Datum
+  #planHtml = ({ days, start }) => `<pre class="small muted" style="white-space:pre-wrap">${esc(planAsText(days, start))}</pre>`;
+  // Für wann: ein einzelner Tag mit Datum, sonst die Woche oder die Zahl der Wochen
+  #whenText(proposals) {
+    if (proposals.length > 1) return `${proposals.length} Wochen`;
+    const [{ start, days }] = proposals;
+    const keys = Object.keys(days);
+    return keys.length === 1 ? dayWithDate(weeks.dayDate(keys[0], start)) : weekRange(start);
   }
 
   // ------------------------------------------------------------ Eingabefeld
@@ -261,20 +277,30 @@ class ChatView extends View {
   // ------------------------------------------------------------ Planvorschlag
   // Übernimmt alle offenen Vorschläge und zeigt den ersten geänderten Tag im Plan
   applyProposal() {
-    const upcoming = Array.from({ length: weeks.WEEKS_AHEAD + 1 }, (_, n) => weeks.weekStart(n));
-    const plans = openProposals();
-    if (!plans.length) return toast('Diese Woche ist schon vorbei');
-    // Ein laufendes Programm läuft mit dem neuen Plan weiter. Eine einmalige Ausnahme beginnt keines
-    const program = get().program || plans.every(plan => plan.once) ? undefined : { name: 'Plan vom Coach' };
-    weeks.setPlans(plans.map(plan => ({ ...plan, days: weeks.fillWeek(plan.start, plan.days) })), 'Neuer Plan vom Coach', program);
-    toast(`Übernommen für ${plans.length > 1 ? `${plans.length} Wochen` : weekRef(upcoming.indexOf(plans[0].start))}`);
-    settleProposals('taken');
-    this.#showInPlan(plans[0], upcoming.indexOf(plans[0].start));
+    if (!openProposals().length) return toast('Diese Woche ist schon vorbei');
+    const taken = takeProposals();
+    toast(`Übernommen: ${this.#whenText(taken)}`);
+    this.#syncWorkout(taken);
+    this.showInPlan(taken[0]);
+  }
+  // Nimmt den zuletzt übernommenen Vorschlag wieder aus dem Plan
+  undoProposal() {
+    const taken = undoableProposals();
+    if (!taken.length) return this.render();
+    weeks.undoPlan();
+    this.#syncWorkout(taken);
+    toast('Rückgängig gemacht, dein Plan ist wie vorher');
+    this.render();
+  }
+  // Ein laufendes Training zieht mit, wenn sich sein Tag geändert hat
+  #syncWorkout(proposals) {
+    const current = proposals.find(({ start }) => start === weeks.weekStart(0));
+    if (current) Object.keys(current.days).forEach(key => workout.planChanged(key));
   }
   // Öffnet den Plan in der Woche des Vorschlags. Geänderte Tage klappen auf, sonst sähe man die neuen Übungen nicht
-  #showInPlan({ start, days }, offset) {
+  showInPlan({ start, days }) {
+    const offset = Array.from({ length: weeks.WEEKS_AHEAD + 1 }, (_, n) => weeks.weekStart(n)).indexOf(start);
     const changed = Object.keys(days).filter(key => days[key].items.length && !isPast(weeks.dayDate(key, start)));
-    if (!offset) changed.forEach(key => workout.planChanged(key));
     router.go('plan'); // springt zur laufenden Woche
     weeks.setWeek(offset);
     weeks.fold(changed, false);
@@ -283,7 +309,7 @@ class ChatView extends View {
   }
   // Verwirft die offenen Vorschläge
   discardProposal() {
-    settleProposals('discarded');
+    discardProposals();
     this.render();
   }
 
@@ -365,6 +391,8 @@ actions.register({
   'chat-discard': () => chatView.discardUnanswered(),
   'chat-clear': () => chatView.clear(),
   'apply-proposal': () => chatView.applyProposal(),
+  'undo-proposal': () => chatView.undoProposal(),
+  'show-proposal': () => chatView.showInPlan(undoableProposals()[0]),
   'discard-proposal': () => chatView.discardProposal(),
   voice: () => chatView.toggleVoice(),
   'plan-coach': () => chatView.planWeek(),

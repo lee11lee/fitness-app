@@ -1,7 +1,8 @@
 // Der Systemprompt: wer der Coach ist, wie er plant und was die App gerade über den Nutzer weiß
 import { get, allExercises, exById } from '../store.js';
 import { weekDays, weekStart, weekBefore, hasPlan, programWeek, previewWeek } from '../weeks.js';
-import { addDays, today, todayDay } from '../dates.js';
+import { addDays, dayWithDate, keyOf, mondayOf, today, todayKey } from '../dates.js';
+import { itemStates, sportDone } from '../log.js';
 import { analyze, planAsText } from '../analysis.js';
 import { anatomyText } from '../anatomy-coach.js';
 import { profileText } from '../profile.js';
@@ -54,6 +55,11 @@ const RULES = [
     'schlag mit plan_vorschlagen genau diese Woche vor, sag in ein bis zwei Sätzen, was du aus der Vorwoche ' +
     'übernommen oder geändert hast, und frag, was er anpassen möchte. Will er sofort einen Vorschlag, dann ohne ' +
     'Fragen. Eine schon geplante andere Woche änderst du nur auf Wunsch.',
+  // der richtige Tag
+  'Setz Übungen genau auf den Tag, um den es geht. Sagt der Nutzer „heute“ oder „morgen“ oder geht es um etwas, das ' +
+    'er heute gemacht hat, nimm Woche und Tag aus der Zeile „Heute ist“, nie einen anderen Tag. Willst du einen anderen ' +
+    'empfehlen, frag zuerst. Nenn in deiner Antwort den Tag mit Datum. Soll an einem Tag etwas dazukommen, nimm ' +
+    'ergaenzen: true. Was schon abgehakt ist, bleibt immer stehen.',
   // beim Thema bleiben
   'Bleib beim Thema des Gesprächs. Was du vorgeschlagen hast und was der Nutzer damit gemacht hat, steht unter ' +
     '„Deine letzten Planvorschläge“, was wirklich im Plan steht, unter „Wochenpläne“. Sagt der Nutzer, dass etwas ' +
@@ -104,16 +110,29 @@ const names = list => list.filter(Boolean).map(x => x.name);
 function weekTexts() {
   const range = start => `${start} bis ${addDays(start, 6)}`;
   const content = (start, days) => {
-    if (hasPlan(days)) return planAsText(days);
+    if (hasPlan(days)) return planAsText(days, start);
     return previewWeek(start) ? 'noch nicht angelegt, entsteht montags von selbst aus der letzten geplanten Woche (Programm)' : 'noch leer';
   };
   const last = weekBefore(weekStart(0));
-  const texts = last ? [`### Letzter Plan davor (${range(last.of)})\n${planAsText(last.days)}`] : [];
+  const texts = last ? [`### Letzter Plan davor (${range(last.of)})\n${planAsText(last.days, last.of)}`] : [];
   for (const [name, offset] of Object.entries(WEEKS)) {
     const start = weekStart(offset);
     texts.push(`### woche: ${name} (${range(start)})\n${content(start, weekDays(start))}`);
   }
   return texts.join('\n\n');
+}
+
+// Heute und morgen so, wie plan_vorschlagen sie braucht, und was heute schon geschafft ist
+function todayText() {
+  const target = date => `woche: ${mondayOf(date) > weekStart(0) ? 'naechste' : 'diese'}, Tag: ${keyOf(date)}`;
+  const day = weekDays(weekStart(0))[todayKey()];
+  const done = [
+    ...itemStates(day.items, today()).filter(x => x.done).map(x => `${exById(x.it.exId).name} (${x.done} ${x.done === 1 ? 'Satz' : 'Sätze'})`),
+    ...day.sport.filter(entry => sportDone(entry, today())).map(sportText),
+  ];
+  const tomorrow = addDays(today(), 1);
+  return `Heute ist ${dayWithDate(today())}, ${today()} (${target(today())}). Morgen ist ${dayWithDate(tomorrow)} (${target(tomorrow)}).
+Heute schon abgehakt: ${orNone(done, 'nichts', ', ')}`;
 }
 
 // Balance-Check der laufenden Woche in Worten
@@ -156,7 +175,8 @@ ${profileText()}
 Bei mehreren Zielen: alle berücksichtigen und offen sagen, wenn sich welche im Weg stehen.
 
 ## Wochenpläne
-Heute ist ${todayDay().name}, ${today()}. Jede Woche wird einzeln geplant.
+${todayText()}
+Jede Woche wird einzeln geplant.
 ${weekTexts()}
 
 ## Deine letzten Planvorschläge

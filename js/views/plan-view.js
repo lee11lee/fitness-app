@@ -26,7 +26,6 @@ import { kindDot } from '../ui/exercise-list.js';
 import { dayBanner, dayMinutes, dayState } from '../ui/day-status.js';
 import { emptyWeekHtml, shortDate, weekBar, weekRange } from '../ui/week-texts.js';
 
-const UNDO_MS = 3 * DAY_MS; // so lange lässt sich ein ersetzter Plan zurückholen
 const GRIP_ICON = '<svg viewBox="0 0 20 14" width="20" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 2h18M1 7h18M1 12h18"/></svg>';
 const FOLD_ICON = '<svg viewBox="0 0 16 10" width="16" height="10" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 2l6 6 6-6"/></svg>';
 const START_LABEL = { none: 'Starten', partial: 'Weitermachen', done: 'Nochmal trainieren' };
@@ -85,7 +84,7 @@ class PlanView extends View {
   // Nach dem Ersetzen eines Plans: der alte lässt sich ein paar Tage zurückholen
   #undoHtml() {
     const undo = get().undoPlan;
-    if (!undo || workout.session || Date.now() - undo.at > UNDO_MS) return '';
+    if (!weeks.canUndoPlan() || workout.session) return '';
     const changed = [undo.of || weeks.weekStart(0), ...(undo.others || []).map(week => week.of)];
     if (!changed.includes(weeks.weekStart())) return '';
     return introBox(
