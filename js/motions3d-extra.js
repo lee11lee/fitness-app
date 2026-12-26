@@ -12,7 +12,7 @@ const cpFoot = { t: [-790, -52, 470], footFollow: true, pole: [0, -1, 0] };
 const cpArms = { L: { t: [505, -350, 32], pole: [0, 0.2, -1], grip: X_ }, R: { f: 't', t: [-215, -190, 860], pole: [-1, 0.6, 0], grip: Z_ } };
 // Copenhagen Plank: Hüfte oben oder abgesenkt
 const cpPose = up => ({
-  root: up ? place([0, 85, 0], [163, -74, 1326], [500, -52, 318]) : place([0, 64, 0], [163, -74, 1326], [500, -52, 318]),
+  root: up ? place([0, 85, 0], [163, -74, 1326], [500, -52, 298]) : place([0, 64, 0], [163, -74, 1326], [500, -52, 298]),
   neck: [0, 0, up ? 0 : -8], arm: cpArms,
   leg: { L: up ? { t: [-774, -52, 282], pole: [0, -1, 0], footFollow: true } : { t: [-735, -52, 45], pole: [0, -1, 0], footFollow: true }, R: cpFoot },
 });
@@ -111,13 +111,13 @@ const tgHand = { t: [-470, 215, 32], fdir: [-0.7, 0.7, 0], pole: [-0.3, 0.6, -1]
 const tgFoot = { t: [150, -400, 54], foot: [0, 0, 8], pole: [0.2, -0.5, 1] };
 const tgFlat = { t: [-190, -745, 45], foot: [-80, 0, -10], pole: [-0.1, 0, 1] };
 const tgKnee = { t: [-95, 425, 45], foot: [150, 0, 0], pole: [0, -0.7, -1] };
-const tgLie = { root: place([-90, 0, 0], PEL, [0, 0, 104]), neck: [6, 0, 0], arm: { L: tgL, R: { t: [-560, 110, 32], fdir: [-0.8, -0.6, 0], pole: [-0.3, 1, 0], grip: X_ } }, leg: { L: tgFoot, R: tgFlat } };
+const tgLie = { root: place([-90, 0, 0], PEL, [0, 0, 104]), neck: [6, 0, 0], arm: { L: tgL, R: { t: [-550, 120, 32], fdir: [-0.8, -0.6, 0], pole: [-0.3, 1, 0], grip: X_ } }, leg: { L: tgFoot, R: tgFlat } };
 const tgElbow = { root: place([-55, -25, 0], PEL, [0, 0, 104]), neck: [6, 0, 0], arm: { L: tgL, R: tgHand }, leg: { L: tgFoot, R: tgFlat } };
 const tgSit = { root: place([-25, -22, 0], PEL, [0, 0, 104]), neck: [-6, 0, 0], arm: { L: tgL, R: tgHand }, leg: { L: tgFoot, R: tgFlat } };
-const tgSweep = { root: place([0, -62, -25], PEL, [60, -15, 490]), neck: [0, 0, 0], arm: { L: tgL, R: tgHand }, leg: { L: tgFoot, R: tgKnee } };
-const tgPass = { root: place([-10, -48, -12], PEL, [45, -5, 400]), arm: { L: tgL, R: tgHand }, leg: { L: tgFoot, R: { t: [-90, -80, 115], foot: [20, 0, -5], pole: [-0.7, -1, 0.2] } } };
+const tgSweep = { root: place([0, -73, -25], PEL, [60, -15, 490]), neck: [0, 0, 0], arm: { L: tgL, R: tgHand }, leg: { L: tgFoot, R: tgKnee } };
+const tgPass = { root: place([-10, -61, -12], PEL, [45, -5, 400]), arm: { L: tgL, R: tgHand }, leg: { L: tgFoot, R: { t: [-90, -80, 115], foot: [20, 0, -5], pole: [-0.7, -1, 0.2], detour: [0, 0, 130] } } };
 const tgHalf = { root: place([-3, 0, 0], HIP, [0, 40, 443]), arm: { L: tgL, R: { hang: [-45, -10], pole: [-0.6, 1, 0], grip: Y_ } }, leg: { L: tgFoot, R: tgKnee } };
-const tgRise = { root: place([14, 0, 0], HIP, [0, -60, 640]), arm: tgHalf.arm, leg: { L: tgFoot, R: { ...onBall([-105, 470, -14], 60), pole: [-0.1, -1, -0.2] } } };
+const tgRise = { root: place([14, 0, 0], HIP, [0, -60, 640]), arm: tgHalf.arm, leg: { L: tgFoot, R: { ...onBall([-105, 470, -14], 60), pole: [-0.1, -1, -0.2], detour: [0, 0, 60] } } };
 const tgStand = { root: { p: [0, -348, -8] }, arm: tgHalf.arm, leg: { L: tgFoot, R: FOOT(-115, -400, -8) } };
 E.turkish_getup = {
   view: 215, el: 12, props: [{ k: 'kettlebell', side: 'L', rack: 1, r: 85 }],

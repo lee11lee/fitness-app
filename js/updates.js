@@ -2,6 +2,7 @@
 // (tests/statisch.mjs prüft das) und unten den ältesten streichen, zehn reichen.
 // v: Version, d: Datum, t: kurzer Titel, x: was sich für Lee ändert.
 export const UPDATES = [
+  { v: '1.83.0', d: '26.12.', t: '3D: niemand schwebt mehr', x: 'Beim Liegestütz schwebten oben die Hände über dem Boden. Alle 3D-Bewegungen sind neu nachgemessen, bei rund 40 Bewegungen liegen Hände, Füße, Gesäß und Geräte jetzt richtig auf. Knie und Füße gehen unterwegs nicht mehr durch Boden, Bank oder Kasten.' },
   { v: '1.82.0', d: '26.12.', t: 'Wirklich ohne Geräte', x: '„Ohne Geräte“ schlägt nur noch Übungen vor, für die du nichts außer dir selbst, Boden oder Wand brauchst. Zusatzgewichte kommen dort nicht mehr vor. Neu dabei sind Wandsitz und Beckenheben am Boden.' },
   { v: '1.81.0', d: '26.12.', t: 'Coach wartet nicht mehr', x: 'Meldet sich das Gemini-Modell nach 10 Sekunden nicht, fragt die App ein zweites und nimmt, wer zuerst antwortet. Unter der Antwort steht, wie lange sie gedauert hat. Antippen zeigt jeden Schritt.' },
   { v: '1.80.0', d: '26.12.', t: 'Balance: vorher und nachher', x: 'Die Balance zeigt jetzt an der 3D-Figur, was genug bekommt und was fehlt, und wie es mit drei passenden Übungen aussieht, mit oder ohne Geräte. Du legst sie mit einem Tipp auf heute, morgen oder einen anderen Tag. „Mit Coach besprechen“ schickt dem Coach gleich, was fehlt, und er schlägt Übungen vor, die du genauso einträgst. Einzelheiten stehen zugeklappt darunter.' },
@@ -11,5 +12,4 @@ export const UPDATES = [
   { v: '1.75.0', d: '26.12.', t: 'Gegensteuern ohne Geräte', x: 'Beim kurzen Ausgleich wählst du jetzt „Ohne Geräte“ oder „Mit Geräten“. Die App merkt sich deine Wahl.' },
   { v: '1.74.0', d: '26.12.', t: 'Kästchen zum Abhaken', x: 'Im Wochenplan hat jede Übung heute und an vergangenen Tagen ein Kästchen zum Abhaken. Tippst du einen Haken nochmal an, kannst du ihn nach einer Rückfrage wieder wegnehmen, auch beim Sport.' },
   { v: '1.73.0', d: '26.12.', t: 'Nachträglich abhaken und Ausgleich', x: 'Vergessene Übungen und Sport hakst du jetzt nachträglich ab, im Plan oder unter Balance im Rückblick. Dort zählen auch die Muskeln der Sportart mit, je nach Dauer und Anstrengung. Neu ist „Kurz gegensteuern“ in der Balance und „+ Ausgleich“ an Sporttagen: ein paar kurze Übungen und Dehnungen, die zu deiner Woche passen.' },
-  { v: '1.72.0', d: '26.12.', t: 'Coach plant alle 8 Wochen', x: 'Der Coach kann jetzt mehrere oder alle acht Wochen auf einmal ändern. Du übernimmst sie mit einem Tipp und kannst alles zusammen zurückholen. Er kann auch Tage benennen, zum Beispiel „Rücken fit“ oder „Physio“.' },
 ];
