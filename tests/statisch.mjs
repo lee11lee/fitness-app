@@ -76,6 +76,12 @@ ok('Ausgleich: alle Übungen bekannt', C.COUNTER_IDS.every(exById), C.COUNTER_ID
   ok('Balance-Vorschläge: alle Übungen bekannt', COMPLEMENT_IDS.every(exById), COMPLEMENT_IDS.filter(id => !exById(id)).join());
   for (const withGear of [false, true]) { const ids = suggestComplement(few, '2026-12-24', { withGear }), after = analyzeWith(few, '2026-12-24', ids);
     ok(`Balance-Vorschläge ${withGear ? 'mit' : 'ohne'} Geräte`, ids.length === 3 && new Set(ids).size === 3 && !ids.includes('db_bench') && (withGear || ids.every(id => needsNoGear(exById(id)))) && after.score > analyze(few).score && !few.do.items.length, `${ids} ${after.score}`); } }
+// „Ohne Geräte“ heißt: kein Zusatzgewicht, auch nicht wahlweise. Weder in der Balance noch beim kurzen Ausgleich oder beim Tauschen
+{ const { needsNoGear } = await import('../js/alternatives.js'), { suggestComplement } = await import('../js/complement.js'), day = '2026-12-24', seen = new Set();
+  for (let ids; (ids = suggestComplement(emptyWeek(), day, { withGear: false, avoid: [...seen] })).length;) ids.forEach(id => seen.add(id));
+  let ids = C.suggestCounter(day, { withGear: false }); for (let i = 0; i < 40; i++) { const id = ids[i % ids.length], next = C.swapCounter(day, ids, id, [...seen], false); seen.add(id); if (next) ids = ids.map(x => x === id ? next : x); }
+  const bad = [...seen, ...ids].filter(id => !needsNoGear(exById(id)) || exById(id).defaults.weight);
+  ok('Ohne Geräte: nie ein Zusatzgewicht', seen.size > 14 && !bad.length && seen.has('wall_sit') && !needsNoGear(exById('reverse_lunge')) && !needsNoGear(exById('surf_sl_rdl')), `${seen.size} ${bad}`); }
 const noFigure = ['front', 'back'].flatMap(v => ['ok', 'low', 'missing', 'masks'].map(n => `img/balance/${v}-${n}.webp`)).filter(f => !fs.existsSync(new URL(f, root))); ok('Figur für die Balance', !noFigure.length, noFigure.join());
 // Kurzer Ausgleich gilt nur einmal: Er wandert nicht in die nächste Programmwoche und hält sie nicht auf
 { const { get, update } = await import('../js/store.js'), W = await import('../js/weeks.js'), { addDays } = await import('../js/dates.js'), now = W.weekStart(0), next = addDays(now, 7);

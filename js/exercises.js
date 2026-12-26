@@ -342,6 +342,38 @@ export const EXERCISES = [
     audio: 'Nordic Curl. Knie auf der Matte, Füße fest fixiert, Körper gerade. Spann Gesäß und Bauch an und sink so langsam wie möglich nach vorne. Achte darauf, dass die Hüfte gestreckt bleibt, und fang dich unten mit den Händen ab.',
   },
   {
+    id: 'glute_bridge', name: 'Beckenheben am Boden', en: 'glute bridge', img: '3d/glute_bridge',
+    pattern: 'hinge', primary: ['glutes'], secondary: ['hamstrings', 'lowerback'],
+    why: 'Der große Gesäßmuskel zieht vom Becken zum Oberschenkel und streckt die Hüfte, die Beinbeuger helfen mit. Weil du auf dem Rücken liegst, trägt die Wirbelsäule dabei kaum Last.',
+    equipment: 'Matte', level: 'Einsteiger',
+    defaults: { sets: 3, reps: '12-15', weight: 0, rest: 60 },
+    setup: 'Rückenlage, Füße hüftbreit nah am Gesäß aufgestellt. Arme liegen neben dem Körper, Bauch leicht angespannt.',
+    steps: [
+      'Die Fersen in den Boden drücken und das Becken heben.',
+      'Oben bilden Schultern, Hüfte und Knie eine Linie. Gesäß eine Sekunde fest anspannen.',
+      'Langsam wieder ablegen.',
+    ],
+    cues: ['Kraft aus dem Gesäß, nicht aus dem unteren Rücken.', 'Knie zeigen in Richtung der Fußspitzen.', 'Schwerer: oben länger halten oder ein Bein ausstrecken.'],
+    mistakes: ['Ins Hohlkreuz drücken statt die Hüfte zu strecken.', 'Knie fallen nach innen.', 'Mit Schwung nach oben.'],
+    audio: 'Beckenheben am Boden. Rückenlage, Füße hüftbreit nah am Gesäß. Drück die Fersen in den Boden und heb das Becken, bis Schultern, Hüfte und Knie eine Linie bilden. Achte darauf, dass die Kraft aus dem Gesäß kommt und du nicht ins Hohlkreuz gehst.',
+  },
+  {
+    id: 'wall_sit', name: 'Wandsitz', en: 'wall sit', img: '3d/wall_sit',
+    pattern: 'squat', primary: ['quads'], secondary: ['glutes'],
+    why: 'Die Oberschenkelvorderseite hält das Knie gegen dein Körpergewicht, ohne dass sich etwas bewegt. Je näher die Oberschenkel an der Waagrechten sind, desto mehr muss sie leisten.',
+    equipment: 'Wand', level: 'Einsteiger',
+    defaults: { sets: 3, reps: '30-45 Sek', weight: 0, rest: 60 },
+    setup: 'Rücken flach an die Wand, Füße hüftbreit etwa einen halben Meter davor.',
+    steps: [
+      'An der Wand hinunterrutschen, bis Hüfte und Knie etwa 90 Grad haben.',
+      'Halten und ruhig weiteratmen, die ganzen Füße bleiben am Boden.',
+      'Über die Fersen wieder hochdrücken.',
+    ],
+    cues: ['Knie stehen über den Füßen.', 'Leichter: weniger tief sitzen.', 'Hände nicht auf den Oberschenkeln abstützen.'],
+    mistakes: ['Füße zu nah an der Wand.', 'Unterer Rücken löst sich von der Wand.', 'Luft anhalten.'],
+    audio: 'Wandsitz. Rücken flach an die Wand, Füße hüftbreit davor. Rutsch hinunter, bis Hüfte und Knie etwa rechtwinklig sind, und halte. Achte darauf, dass der ganze Rücken an der Wand bleibt und du ruhig weiteratmest.',
+  },
+  {
     id: 'copenhagen_plank', name: 'Copenhagen Plank', en: 'copenhagen plank', img: '3d/copenhagen_plank',
     pattern: 'antirot', primary: ['adductors'], secondary: ['obliques', 'abs', 'glutes'],
     why: 'Die Adduktoren ziehen vom Schambein und Sitzbein zur Innenseite des Oberschenkels und führen das Bein zur Mitte. Hier drückt das obere Bein in die Bank und trägt damit dein Becken. Die seitlichen Bauchmuskeln halten den Rumpf gerade.',
@@ -395,7 +427,7 @@ export const EXERCISES = [
     id: 'achilles_slow_straight', name: 'Achilles: Langsames Fersenheben (Knie gestreckt)', en: 'slow heavy calf raise achilles', img: 'Standing_Calf_Raises',
     pattern: null, primary: ['calves'], secondary: [],
     why: 'Mit gestrecktem Knie ist der Zwillingswadenmuskel gespannt. Langsames Heben und Senken belastet Muskel und Achillessehne gleichmäßig und baut ihre Belastbarkeit auf.',
-    equipment: 'Flacher Boden, später Rucksack mit Gewicht', level: 'Einsteiger',
+    equipment: 'Flacher Boden', level: 'Einsteiger',
     defaults: { sets: 3, reps: '15', weight: 0, rest: 90 },
     setup: 'Flacher Boden, keine Stufe. Füße hüftbreit, Knie gestreckt aber nicht durchgedrückt, eine Hand an der Wand.',
     steps: [
@@ -411,7 +443,7 @@ export const EXERCISES = [
     id: 'achilles_slow_bent', name: 'Achilles: Langsames Fersenheben (Knie gebeugt)', en: 'bent knee calf raise soleus', img: 'Standing_Calf_Raises',
     pattern: null, primary: ['calves'], secondary: [],
     why: 'Der Zwillingswadenmuskel entspringt über dem Knie. Mit gebeugtem Knie ist er schon verkürzt und kann wenig beitragen. Dann arbeitet vor allem der Schollenmuskel, der unter dem Knie entspringt und einen großen Teil der Kraft auf die Achillessehne bringt.',
-    equipment: 'Flacher Boden, später Rucksack mit Gewicht', level: 'Einsteiger',
+    equipment: 'Flacher Boden', level: 'Einsteiger',
     defaults: { sets: 3, reps: '15', weight: 0, rest: 90 },
     setup: 'Wie beim Fersenheben, aber die Knie etwa 30 bis 45 Grad gebeugt und während der ganzen Übung so halten. Hand an der Wand.',
     steps: [
@@ -1122,10 +1154,11 @@ const VIDEOS = {
   dead_bug: '0XVbn86Btj0', pallof: 'iBDXkpKDRy8', hanging_leg_raise: 'JXztA3fLp50', farmers_walk: 'VBobkldqqvk',
   // Squat University
   front_squat: 'G-Vamqoy8qM', nordic_curl: 'htyDuCI8cm8', copenhagen_plank: '6OZA6IRF1rw', ab_wheel: 'YgIf-8yklUA', turkish_getup: 'jFK8FOiLa_M',
+  glute_bridge: 'tl6xvm4-Qk0',
   // MTMT
   bird_dog: 'NFZ_KomXVB8', open_book: 'TxNvQqcEV48',
   // auf Lees Kanälen kein passendes Video
-  chest_stretch: 'c709Ym6HWHc', band_row: '0wrB8VduUnM', superman: 'UXUGfiNL1lI', tibialis_raise: 'VzIcGAgBiaM', dead_hang: 'Nc-JGSZZMAQ', cable_fly: 'PRw7ieDBLl4', chinup: 'mRy9m2Q9_1I', reverse_fly: '3MKmYlhxgOo',
+  chest_stretch: 'c709Ym6HWHc', band_row: '0wrB8VduUnM', superman: 'UXUGfiNL1lI', tibialis_raise: 'VzIcGAgBiaM', dead_hang: 'Nc-JGSZZMAQ', cable_fly: 'PRw7ieDBLl4', chinup: 'mRy9m2Q9_1I', reverse_fly: '3MKmYlhxgOo', wall_sit: 'JaZNYM3zAP0',
 };
 for (const ex of EXERCISES) if (VIDEOS[ex.id]) ex.video = 'https://www.youtube.com/watch?v=' + VIDEOS[ex.id];
 

@@ -300,7 +300,7 @@ C.band_pulldown = {
 
 for (const [k, mo] of Object.entries(C)) MOTIONS3D['coach_' + k] = mo;
 // Eingebaute Übungen mit einer Bewegung von oben (Übungs-ID = Schlüssel)
-for (const k of ['nordic_curl', 'dead_hang', 'bird_dog', 'tibialis_raise', 'open_book', 'chest_stretch', 'band_row', 'superman']) MOTIONS3D[k] = C[k];
+for (const k of ['nordic_curl', 'dead_hang', 'bird_dog', 'tibialis_raise', 'open_book', 'chest_stretch', 'band_row', 'superman', 'glute_bridge', 'wall_sit']) MOTIONS3D[k] = C[k];
 for (const [k, mo] of Object.entries(EXTRA3D)) MOTIONS3D[k] = C[k] = mo;
 
 // Name (deutsch oder englisch, klein geschrieben) → Bewegung. Der erste Treffer gilt. Varianten mit anderem Ablauf ausschließen.
