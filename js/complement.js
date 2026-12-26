@@ -11,8 +11,9 @@ const WITH_GEAR = [
   'lat_pulldown', 'db_row', 'cable_row', 'band_row', 'face_pull', 'reverse_fly', 'band_pull_apart', 'db_curl', 'hammer_curl', 'triceps_pushdown',
   'oh_triceps', 'pallof', 'farmers_walk', 'copenhagen_plank', 'step_up',
 ];
+// Nur der eigene Körper, höchstens mit Matte, Wand oder Stuhl. Nichts, wofür Bild oder Anleitung Hanteln zeigen
 const WITHOUT_GEAR = [
-  'pushup', 'reverse_lunge', 'surf_sl_rdl', 'surf_cossack', 'achilles_slow_straight', 'surf_paddle', 'surf_ytw', 'superman', 'side_plank',
+  'pushup', 'wall_sit', 'glute_bridge', 'surf_cossack', 'achilles_slow_straight', 'surf_paddle', 'surf_ytw', 'superman', 'side_plank',
   'dead_bug', 'bird_dog', 'plank',
 ];
 export const COMPLEMENT_IDS = [...WITH_GEAR, ...WITHOUT_GEAR]; // für tests/statisch.mjs

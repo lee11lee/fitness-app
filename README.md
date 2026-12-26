@@ -3,7 +3,7 @@
 Persönlicher Wochenplan als Web-App (PWA), läuft komplett im Browser und kostenlos auf GitHub Pages.
 
 ## Funktionen
-- **Übungsbibliothek** mit 90 Übungen: Bilder, Ausgangsposition, Schritt-für-Schritt-Ausführung, „Darauf achten", häufige Fehler, YouTube-Link (Suche oder eigener eingebetteter Link). Eigene Übungen anlegbar.
+- **Übungsbibliothek** mit 92 Übungen: Bilder, Ausgangsposition, Schritt-für-Schritt-Ausführung, „Darauf achten", häufige Fehler, YouTube-Link (Suche oder eigener eingebetteter Link). Eigene Übungen anlegbar.
 - **Wochenplan** Mo–So mit Sätzen, Wiederholungen, Gewicht, Pause und Notiz pro Übung.
 - **Wochen einzeln planen**: unten zwischen früheren, dieser und den nächsten sieben Wochen blättern. Der Coach ändert eine, mehrere oder alle acht Wochen auf einmal, eine leere Woche kannst du auch aus der Vorwoche kopieren. Am Montag rückt der vorbereitete Plan nach, frühere Wochen bleiben gespeichert.
 - **Balance**: zeigt an der 3D-Figur, welche Muskeln genug bekommen, was fehlt und wie es mit bis zu drei passenden Übungen aussähe (`js/complement.js`), mit oder ohne Geräte, eintragbar auf heute, morgen oder einen anderen Tag (`js/dialogs/offers.js`). „Mit Coach besprechen“ schickt dem Coach, was fehlt, er antwortet mit eintragbaren Übungen. Zugeklappt darunter: Sätze je Muskel (geschafft, geplant, frei), Hinweise wie Drücken gegen Ziehen, im Expertenmodus Zahlen und Bewegungsmuster. Die Figur ist vorgerendert (`img/balance/`, neu bauen mit `node tools/balancefigur/bauen.js`).

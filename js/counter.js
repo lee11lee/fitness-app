@@ -11,10 +11,10 @@ import { traits } from './traits.js';
 
 // Kräftigend, schnell aufgebaut und ohne hohe Last. need: braucht dieses Gerät
 const STRENGTH = [
-  ...['pushup', 'surf_scap_pushup', 'surf_ytw', 'superman', 'reverse_lunge', 'surf_sl_rdl', 'surf_cossack', 'achilles_slow_straight', 'tibialis_raise', 'dead_bug', 'bird_dog', 'side_plank'].map(id => ({ id })),
+  ...['pushup', 'surf_scap_pushup', 'surf_ytw', 'superman', 'wall_sit', 'glute_bridge', 'surf_cossack', 'achilles_slow_straight', 'tibialis_raise', 'dead_bug', 'bird_dog', 'side_plank'].map(id => ({ id })),
   ...['band_row', 'band_pull_apart', 'surf_band_er'].map(id => ({ id, need: 'band' })),
   { id: 'dead_hang', need: 'bar' },
-  ...['db_row', 'lateral_raise', 'hammer_curl'].map(id => ({ id, need: 'db' })),
+  ...['reverse_lunge', 'surf_sl_rdl', 'db_row', 'lateral_raise', 'hammer_curl'].map(id => ({ id, need: 'db' })),
 ];
 const STRETCH = ['chest_stretch', 'open_book', 'yoga_downdog', 'yoga_child', 'yoga_cobra', 'yoga_cat_cow', 'yoga_low_lunge', 'yoga_pigeon', 'yoga_forward_fold', 'yoga_happy_baby', 'yoga_triangle'];
 export const COUNTER_IDS = [...STRENGTH.map(entry => entry.id), ...STRETCH]; // für tests/statisch.mjs

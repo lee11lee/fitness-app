@@ -43,7 +43,7 @@ const T = {
     await p.click('.warm-row'); await shot(p, 'aufwaermen'); await p.click('[data-action=warmup-swap] >> nth=0'); s = await S(p); ok('Tauschen', s.days[L.tk].warmup.length === 4 && s.days[L.tk].warmup[0] !== ids[0] && new Set(s.days[L.tk].warmup).size === 4);
     await p.click('[data-action=warmup-del] >> nth=0'); await p.click('[data-action=warmup-more]'); ok('Löschen und noch eine', (await S(p)).days[L.tk].warmup.length === 4); await p.click('.modal .big[data-action=close]');
     await p.click('[data-action=start]'); ok('Training beginnt mit Aufwärmen', (await p.locator('.prep').count()) === 4); await p.click('.prep button >> nth=0'); await shot(p, 'aufwaermseite');
-    await p.reload(); await p.waitForTimeout(300); ok('Haken übersteht Neustart', (await p.locator('.prep.on').count()) === 1);
+    await p.reload(); ok('Haken übersteht Neustart', await L.bis(async () => (await p.locator('.prep.on').count()) === 1));
     await p.click('[data-action=prep-done]'); ok('Aufwärmsatz 1 mit 30 kg', /AUFWÄRMSATZ/i.test(await p.innerText('.target')) && /30/.test(await p.innerText('.target')), await p.innerText('.target')); await shot(p, 'aufwaermsatz');
     await p.click('[data-action=set-done]'); await p.click('[data-action=set-done]'); s = await S(p); ok('Danach Arbeitssatz, nichts gezählt', !s.log.length && /^1/.test((await p.innerText('.target .pv')).trim()) && await p.isVisible('#wo-reps'));
     await p.click('[data-action=set-done]'); await p.click('[data-action=undo-set]'); ok('Rückgängig ohne neues Aufwärmen', await p.isVisible('#wo-reps'));

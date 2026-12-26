@@ -2,7 +2,7 @@
 // input_schema), eine Funktion run(args, onProposal), die { ok, text } für das Modell liefert, und eine Zeile für den Chat (label).
 import { update, allExercises, exById, isFav } from '../store.js';
 import { dayDate, keepPreview, shownDays, weekDays, weekStart } from '../weeks.js';
-import { needOf, needsNoGear } from '../alternatives.js';
+import { needsNoGear } from '../alternatives.js';
 import { smallestStep } from '../progress.js';
 import { DAYS, dayWithDate, isPast, today } from '../dates.js';
 import { uid, cleanDay, cleanExercise, cleanSets, cleanSport } from '../validate.js';
@@ -374,7 +374,7 @@ const OFFER_LIST = {
 function offersFrom(entries, withoutGear) {
   const fits = entry => {
     const ex = exById(entry?.id);
-    return ex && !(withoutGear && needOf(ex) && !needsNoGear(ex)); // Bei eigenen Übungen ist das Gerät oft unbekannt
+    return ex && (!withoutGear || needsNoGear(ex, true)); // Bei eigenen Übungen ist das Gerät oft unbekannt
   };
   const unique = list(entries).filter(fits).filter((entry, i, all) => all.findIndex(other => other.id === entry.id) === i);
   return unique.slice(0, MAX_OFFERS).map(entry => ({
@@ -391,7 +391,7 @@ const offerTool = {
     type: 'object',
     properties: {
       mit_geraeten: { ...OFFER_LIST, description: 'Zwei bis vier Übungen mit Geräten, die der Nutzer laut Profil hat.' },
-      ohne_geraete: { ...OFFER_LIST, description: 'Zwei bis vier Übungen nur mit Körpergewicht oder Matte, überall machbar.' },
+      ohne_geraete: { ...OFFER_LIST, description: 'Zwei bis vier Übungen nur mit dem eigenen Körper, höchstens mit Matte, Stuhl, Wand oder Treppenstufe. Keine Zusatzgewichte, auch keine Übung, bei der „Kurzhanteln oder Körpergewicht“ steht.' },
     },
     required: ['mit_geraeten', 'ohne_geraete'],
   },
