@@ -31,24 +31,25 @@ export const lastLog = exId => get().log.findLast(entry => entry.exId === exId) 
 // ---------------------------------------------------------------- Nachtragen
 const byDate = (a, b) => a.date.localeCompare(b.date);
 
-// Was von den Übungen eines Tages noch keinen Haken hat: [{ it, done, left }], done und left in Sätzen.
+// Stand jeder Übung eines Tages: [{ it, entries, done, left }], entries aus dem Verlauf, done und left in Sätzen.
 // Ein Training über Mitternacht steht unter dem nächsten Datum, die uid zeigt, dass es dazugehört.
-export function openItems(items, date) {
+export function itemStates(items, date) {
   const uids = new Set(items.map(it => it.uid));
   const near = get().log.filter(entry => entry.date === date || entry.date === addDays(date, 1));
   const others = near.filter(entry => entry.date === date && !uids.has(entry.uid)); // ältere Einträge ohne passende uid
   return items.filter(it => exById(it.exId)).map(it => {
     const sets = Number(it.sets) || 0;
-    let done = near.filter(entry => entry.uid === it.uid).length;
-    while (done < sets) {
+    const entries = near.filter(entry => entry.uid === it.uid);
+    while (entries.length < sets) {
       const i = others.findIndex(entry => entry.exId === it.exId);
       if (i < 0) break;
-      others.splice(i, 1);
-      done++;
+      entries.push(...others.splice(i, 1));
     }
-    return { it, done, left: sets - done };
-  }).filter(({ left }) => left > 0);
+    return { it, entries, done: entries.length, left: Math.max(0, sets - entries.length) };
+  });
 }
+// Nur die Übungen, die noch offene Sätze haben
+export const openItems = (items, date) => itemStates(items, date).filter(({ left }) => left > 0);
 // Schreibt Sätze nachträglich in den Verlauf, einsortiert nach Datum
 export const logSets = entries => update(s => { s.log = [...s.log, ...entries].sort(byDate); });
 // Nimmt genau diese Sätze wieder heraus
