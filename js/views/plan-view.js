@@ -151,7 +151,7 @@ class PlanView extends View {
       ${this.#dayHeadHtml(weekday, day, { ...mode, date, isToday, filled, folded, state })}
       ${folded ? '' : `${progress ? dayBanner(key, progress) : ''}
       ${mode.readOnly ? '' : this.#goalHtml(key, day) + this.#warmupHtml(key, day)}
-      ${day.sport.map(entry => this.#sportHtml(key, entry, isToday, mode.isOld)).join('')}
+      ${day.sport.map(entry => this.#sportHtml(key, entry, date, mode.isOld)).join('')}
       ${day.items.map((it, i) => this.#itemHtml(key, day, it, i, mode.readOnly)).join('')}
       ${mode.readOnly ? '' : this.#dayFootHtml(key, day, mode.live && state)}`}
     </div>`;
@@ -175,10 +175,11 @@ class PlanView extends View {
     const kinds = new Set([...day.sport.map(() => 'sport'), ...exercises.map(kindOf)]);
     return `<span class="dots">${[...kinds].map(kindDot).join('')}</span>`;
   }
-  // Erledigte Sätze an vergangenen Tagen, sonst der Umfang
+  // Erledigte Sätze oder Sport an vergangenen Tagen, sonst der Umfang
   #countHtml(day, date, folded) {
     const done = isPast(date) ? get().log.filter(entry => entry.date === date).length : 0;
     if (done) return `<span class="cnt">✓ ${count(done, 'Satz', 'Sätze')}</span>`;
+    if (isPast(date) && day.sport.some(entry => sportDone(entry, date))) return '<span class="cnt">✓ Sport</span>';
     if (!day.items.length) return '';
     const sets = day.items.reduce((sum, it) => sum + (Number(it.sets) || 0), 0);
     return `<span class="cnt">${day.items.length} Üb${folded ? '' : ` · ${sets} Sätze`}</span>`;
@@ -227,13 +228,14 @@ class PlanView extends View {
     if (!n || !isFilled(day)) return '';
     return `<button class="warm-row" data-action="warmup" data-day="${key}"><b>Aufwärmen</b> ${count(n, 'Übung', 'Übungen')} · ca. ${warmMinutes(n)} Min<span class="chev">›</span></button>`;
   }
-  // Zeile für einen Sport
-  #sportHtml(key, entry, isToday, isOld) {
+  // Zeile für einen Sport. Abhaken geht heute und an allen vergangenen Tagen
+  #sportHtml(key, entry, date, isOld) {
     const target = `data-day="${key}" data-uid="${entry.uid}"`;
-    const done = isToday && sportDone(entry);
+    const canTick = date <= today();
+    const done = canTick && sportDone(entry, date);
     return `<div class="ex-row sport-row" data-kind="sport" ${isOld ? '' : 'data-swipe="sport"'} ${target}><div class="grow sport-tap" ${isOld ? '' : 'data-action="edit-sport"'} ${target}><img src="${sportThumb(entry.id)}" alt="" loading="lazy">
       <div><div class="name">${esc(sportName(entry.id))}</div><div class="meta"><span class="n">${entry.min} Min</span> · ${LEVELS[entry.level]}</div></div></div>
-    ${isToday ? `<button class="small ${done ? 'on' : ''}" data-action="sport-done" ${target} aria-pressed="${done}">${done ? '✓ Gemacht' : 'Abhaken'}</button>` : ''}</div>`;
+    ${canTick ? `<button class="small ${done ? 'on' : ''}" data-action="sport-done" data-date="${date}" ${target} aria-pressed="${done}">${done ? '✓ Gemacht' : 'Abhaken'}</button>` : ''}</div>`;
   }
   // Zeile für eine Übung
   #itemHtml(key, day, it, i, readOnly) {

@@ -12,13 +12,13 @@ export const SPORTS = [
     why: 'Bouldern zieht viel und drückt kaum. Drücken und Außenrotation halten Schultern und Ellbogen im Gleichgewicht.', help: ['pushup', 'surf_band_er', 'face_pull', 'db_ohp', 'chest_stretch'] },
   { id: 'swim', name: 'Schwimmen', also: 'swimming kraulen', load: { lats: 4, upperback: 1.5, frontdelt: 1.5, reardelt: 1, triceps: 2, abs: 1, glutes: 1 }, pull: 4, push: 0,
     why: 'Der Armzug dreht die Schultern nach innen. Außenrotation, hintere Schulter und eine bewegliche Brustwirbelsäule gleichen das aus, dazu Kraft für die Beine.', help: ['surf_band_er', 'face_pull', 'open_book', 'goblet_squat', 'rdl'] },
-  { id: 'surf', name: 'Surfen', also: 'surfing wellenreiten', load: { lats: 3, upperback: 2, lowerback: 2, triceps: 1.5, reardelt: 1, quads: 1, glutes: 1 }, pull: 3, push: 1,
+  { id: 'surf', name: 'Surfen', also: 'surfing wellenreiten', load: { lats: 3, upperback: 2, lowerback: 2, triceps: 1.5, reardelt: 1, sidedelt: 1, frontdelt: 0.5, quads: 1, glutes: 1 }, pull: 3, push: 1,
     why: 'Langes Paddeln belastet Schultern und unteren Rücken in Streckung. Vorderer Rumpf, Außenrotation und Hüftbeweglichkeit helfen dagegen.', help: ['surf_band_er', 'dead_bug', 'open_book', 'surf_cossack', 'yoga_child'] },
   { id: 'run', name: 'Laufen', also: 'joggen running', load: { calves: 4, quads: 2, hamstrings: 2, glutes: 2, shin: 1 }, pull: 0, push: 0,
     why: 'Laufen fordert die Beine immer in derselben Richtung. Einbeinige Kraft, Gesäß und kräftige Waden helfen Knien und Achillessehne.', help: ['surf_sl_rdl', 'bulgarian', 'calf_raise', 'side_plank', 'tibialis_raise'] },
   { id: 'bike', name: 'Radfahren', also: 'fahrrad cycling rennrad mountainbike spinning', load: { quads: 4, glutes: 2, calves: 1.5, hamstrings: 1 }, pull: 0, push: 0,
     why: 'Auf dem Rad bleibt der Rücken rund und die Hüfte gebeugt. Rudern, Beinrückseite und Hüftstreckung gleichen das aus.', help: ['rdl', 'hip_thrust', 'cable_row', 'yoga_low_lunge', 'open_book'] },
-  { id: 'hike', name: 'Wandern', also: 'hiking bergsteigen trekking', load: { quads: 1.5, glutes: 1.5, calves: 1.5, hamstrings: 0.5 }, pull: 0, push: 0,
+  { id: 'hike', name: 'Wandern', also: 'hiking bergsteigen trekking', load: { quads: 2, glutes: 1.5, calves: 1.5, hamstrings: 1 }, pull: 0, push: 0,
     why: 'Bergab bremsen vor allem die Oberschenkel. Kontrolliertes Absteigen und stabile Hüften schonen die Knie.', help: ['step_up', 'reverse_lunge', 'calf_raise', 'side_plank'] },
   { id: 'ball', name: 'Fußball', also: 'soccer fussball', load: { quads: 2.5, hamstrings: 2.5, adductors: 2, calves: 2.5, glutes: 2 }, pull: 0, push: 0,
     why: 'Sprints und Richtungswechsel belasten Beinrückseite und Leiste. Genau die lassen sich gezielt kräftigen.', help: ['nordic_curl', 'copenhagen_plank', 'surf_sl_rdl', 'side_plank', 'pushup'] },
@@ -94,14 +94,20 @@ export function findSport(name) {
   return allSports().find(isMatch) || null;
 }
 
-// Summe einer Woche: { sets: Muskel -> geschätzte Sätze, pull, push, min, count, sports: [Sportarten] }
-export function weekLoad(days) {
+// Stunden, die für die Belastung zählen: bis drei ganz, darüber halb. Lange Touren werden lockerer
+function loadHours(min) {
+  const hours = min / 60;
+  return Math.min(hours, 3) + Math.max(hours - 3, 0) / 2;
+}
+
+// Belastung aus Sporteinträgen, geplant oder erledigt: { sets: Muskel -> geschätzte Sätze, pull, push, min, count, sports: [Sportarten] }
+export function sportLoad(entries) {
   const total = { sets: Object.fromEntries(Object.keys(MUSCLES).map(muscle => [muscle, 0])), pull: 0, push: 0, min: 0, count: 0, sports: [] };
   const known = new Map(allSports().map(sport => [sport.id, sport]));
-  for (const entry of DAYS.flatMap(d => days[d.key]?.sport || [])) {
+  for (const entry of entries) {
     const sport = known.get(entry.id);
     if (!sport) continue;
-    const factor = (Math.min(entry.min, 180) / 60) * FACTOR[entry.level]; // sehr lange Einheiten nicht endlos hochrechnen
+    const factor = loadHours(entry.min) * FACTOR[entry.level];
     for (const [muscle, sets] of Object.entries(sport.load)) total.sets[muscle] += sets * factor;
     total.pull += sport.pull * factor;
     total.push += sport.push * factor;
@@ -111,3 +117,5 @@ export function weekLoad(days) {
   }
   return total;
 }
+// Belastung durch den geplanten Sport einer Woche
+export const weekLoad = days => sportLoad(DAYS.flatMap(d => days[d.key]?.sport || []));

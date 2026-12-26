@@ -1,12 +1,12 @@
 // Sport neben dem Krafttraining eintragen, ändern und eigene Sportarten anlegen
-import { get, update, allWeeks, isFavSport } from '../store.js';
-import { weekDays, dayDate, fold } from '../weeks.js';
+import { update, allWeeks, isFavSport } from '../store.js';
+import { weekDays, dayDate, fold, plannedSport } from '../weeks.js';
 import { dayName } from '../dates.js';
 import { cleanSport, uid } from '../validate.js';
 import { LEVELS, findSport, newSport, sportById, sportName } from '../sports.js';
 import { MUSCLES } from '../exercises.js';
-import { toggleSportDone } from '../log.js';
-import { esc, muscleName } from '../format.js';
+import { loggedSport, logSport, sportDone, toggleSportDone, unlogSport } from '../log.js';
+import { dateDe, esc, muscleName } from '../format.js';
 import { valueOf } from '../ui/dom.js';
 import { actions } from '../ui/actions.js';
 import { router } from '../ui/router.js';
@@ -19,54 +19,83 @@ import { sportsFavFirst } from '../ui/exercise-list.js';
 import { openDayPicker } from './day-picker.js';
 import { removeFromDay } from './plan-item.js';
 
-// Sportart für einen Tag wählen
-function openSportPicker(dayKey) {
-  const button = sport => `<button data-action="pick-sport" data-day="${dayKey}" data-id="${sport.id}"><img class="thumb" src="${sportThumb(sport.id)}" alt="" loading="lazy">${esc(sport.name)}${isFavSport(sport.id) ? ' ' + STAR : ''}<span class="chev" style="margin-left:auto">›</span></button>`;
-  modal.open(`Sport am ${dayName(dayKey)}`, `<p class="muted small">Sport zählt im Balance-Check mit, und der Coach plant den Ausgleich dazu.</p>
+// Wohin der Sport kommt, als Attribute für die Knöpfe: Tag im Plan (day) oder Datum im Verlauf (date)
+const targetAttrs = ({ day, date }) => (date ? `data-date="${date}"` : `data-day="${day || ''}"`);
+
+// Sportart für einen Tag im Plan oder zum Nachtragen wählen. target: { day } oder { date }
+function openSportPicker(target) {
+  const attrs = targetAttrs(target);
+  const button = sport => `<button data-action="pick-sport" ${attrs} data-id="${sport.id}"><img class="thumb" src="${sportThumb(sport.id)}" alt="" loading="lazy">${esc(sport.name)}${isFavSport(sport.id) ? ' ' + STAR : ''}<span class="chev" style="margin-left:auto">›</span></button>`;
+  const note = target.date ? 'Was hast du gemacht? Danach gibst du Dauer und Anstrengung an.' : 'Sport zählt im Balance-Check mit, und der Coach plant den Ausgleich dazu.';
+  modal.open(`Sport am ${target.date ? dateDe(target.date) : dayName(target.day)}`, `<p class="muted small">${note}</p>
     <div class="btn-list">${sportsFavFirst().map(button).join('')}</div>
-    <button style="width:100%;margin-top:10px" data-action="new-sport" data-day="${dayKey}">+ Andere Sportart</button>`);
+    <button style="width:100%;margin-top:10px" data-action="new-sport" ${attrs}>+ Andere Sportart</button>`);
 }
 
-// Dauer und Anstrengung. itemUid: Eintrag, der schon im Plan steht, sonst ein neuer mit der Sportart sportId
-function openSportEditor(dayKey, sportId, itemUid) {
-  const entry = weekDays()[dayKey].sport.find(x => x.uid === itemUid) || newSport(sportId);
+// Fenster für Dauer und Anstrengung. when: Tag als Text, buttons: Knöpfe darunter
+function openEditor(entry, when, buttons) {
   const sport = sportById(entry.id);
   const level = ([value, label]) => `<option value="${value}" ${Number(value) === entry.level ? 'selected' : ''}>${label}</option>`;
   modal.open(sportName(entry.id), `<img class="sport-pic" src="${sportThumb(entry.id)}" alt="">
-    <p class="muted small">${dayName(dayKey)}, ${shortDate(dayDate(dayKey))}</p>
+    <p class="muted small">${when}</p>
     <label class="f"><span>Dauer (Minuten)</span><input id="sp-min" inputmode="numeric" autocomplete="off" value="${entry.min}"></label>
     <label class="f"><span>Wie anstrengend?</span><select id="sp-level">${Object.entries(LEVELS).map(level).join('')}</select></label>
     ${sport?.why ? `<p class="note">${esc(sport.why)}</p>` : ''}
-    <button class="primary big" style="margin-top:12px" data-action="save-sport" data-day="${dayKey}" data-id="${entry.id}" data-uid="${itemUid || ''}">Speichern</button>
-    ${itemUid ? `<div class="btn-row"><button class="danger" data-action="del-sport" data-day="${dayKey}" data-uid="${itemUid}">Aus dem Plan entfernen</button></div>` : ''}
+    ${buttons}
     ${sport?.custom ? `<button class="ghost small danger" data-action="del-own-sport" data-id="${entry.id}">Sportart ganz löschen</button>` : ''}`);
 }
-// Trägt Sport ein oder ändert den Eintrag. Ohne uid ist er neu
+// Sport im Plan. itemUid: Eintrag, der schon dort steht, sonst ein neuer mit der Sportart sportId
+function openSportEditor(dayKey, sportId, itemUid) {
+  const entry = weekDays()[dayKey].sport.find(x => x.uid === itemUid) || newSport(sportId);
+  openEditor(entry, `${dayName(dayKey)}, ${shortDate(dayDate(dayKey))}`, `<button class="primary big" style="margin-top:12px" data-action="save-sport" data-day="${dayKey}" data-id="${entry.id}" data-uid="${itemUid || ''}">Speichern</button>
+    ${itemUid ? `<div class="btn-row"><button class="danger" data-action="del-sport" data-day="${dayKey}" data-uid="${itemUid}">Aus dem Plan entfernen</button></div>` : ''}`);
+}
+// Erledigter Sport im Verlauf. itemUid: vorhandener Eintrag. Ein neuer übernimmt, was an dem Tag geplant war, damit nichts doppelt steht
+function openLogEditor(date, sportId, itemUid) {
+  const logged = loggedSport(itemUid, date);
+  const entry = logged || plannedSport(date).find(x => x.id === sportId && !sportDone(x, date)) || newSport(sportId);
+  const target = `data-date="${date}" data-id="${entry.id}" data-uid="${entry.uid}"`;
+  openEditor(entry, dateDe(date), `<button class="primary big" style="margin-top:12px" data-action="save-log-sport" ${target}>Speichern</button>
+    ${logged ? `<div class="btn-row"><button class="danger" data-action="del-log-sport" ${target}>Aus dem Verlauf entfernen</button></div>` : ''}`);
+}
+// Eintrag mit den Werten aus dem Fenster
+const entryFromForm = (id, itemUid) => cleanSport({ uid: itemUid || uid(), id, min: valueOf('sp-min'), level: Number(valueOf('sp-level')) });
+
+// Trägt Sport in den Plan ein oder ändert den Eintrag. Ohne uid ist er neu. Ist er schon abgehakt, ändert sich der Verlauf mit
 function saveSport({ day, id, uid: itemUid }) {
-  const entry = cleanSport({ uid: itemUid || uid(), id, min: valueOf('sp-min'), level: Number(valueOf('sp-level')) });
+  const entry = entryFromForm(id, itemUid);
   update(() => {
     const { sport } = weekDays()[day];
     const index = sport.findIndex(x => x.uid === itemUid);
     if (index >= 0) sport[index] = entry;
     else sport.push(entry);
   });
+  if (sportDone(entry, dayDate(day))) logSport(entry, dayDate(day));
   fold([day], false);
   modal.close();
   router.render();
   toast(`${sportName(id)} · ${dayName(day)}`);
 }
 
+// Speichert erledigten Sport im Verlauf, der Plan bleibt
+function saveLogSport({ date, id, uid: itemUid }) {
+  logSport(entryFromForm(id, itemUid), date);
+  modal.close();
+  router.render();
+  toast(`${sportName(id)} · ${dateDe(date)}`);
+}
+
 // ---------------------------------------------------------------- Eigene Sportart
-// Fenster für eine eigene Sportart
-function openNewSport(dayKey = '') {
+// Fenster für eine eigene Sportart. target: { day }, { date } oder leer
+function openNewSport(target) {
   const checkbox = key => `<label><input type="checkbox" value="${key}"><span>${esc(muscleName(key))}</span></label>`;
   modal.open('Andere Sportart', `<label class="f"><span>Name</span><input id="sp-name" maxlength="60" placeholder="z. B. Einrad"></label>
     <span class="label">Welche Muskeln werden müde?</span>
     <div class="muscle-pick">${Object.keys(MUSCLES).map(checkbox).join('')}</div>
-    <button class="primary big" style="margin-top:14px" data-action="save-own-sport" data-day="${dayKey}">Weiter</button>`);
+    <button class="primary big" style="margin-top:14px" data-action="save-own-sport" ${targetAttrs(target)}>Weiter</button>`);
 }
 // Speichert die eigene Sportart. Gibt es sie schon, wird die vorhandene genommen
-function saveOwnSport(dayKey) {
+function saveOwnSport({ day, date }) {
   const name = valueOf('sp-name').trim();
   if (!name) return toast('Name fehlt');
   const known = findSport(name);
@@ -75,7 +104,8 @@ function saveOwnSport(dayKey) {
     const muscles = [...document.querySelectorAll('.muscle-pick input:checked')].map(input => input.value);
     update(s => s.sports.push({ id, name, muscles }));
   }
-  if (dayKey) openSportEditor(dayKey, id);
+  if (date) openLogEditor(date, id);
+  else if (day) openSportEditor(day, id);
   else openDayPicker('sport', id);
 }
 // Löscht eine eigene Sportart samt ihren Einträgen im Plan
@@ -91,22 +121,30 @@ function deleteOwnSport(id) {
 }
 
 actions.register({
-  'add-sport': data => openSportPicker(data.day),
+  'add-sport': openSportPicker,
   'sport-day': data => openDayPicker('sport', data.id),
-  'pick-sport': data => openSportEditor(data.day, data.id),
+  'log-sport': openSportPicker,
+  'pick-sport': data => (data.date ? openLogEditor(data.date, data.id) : openSportEditor(data.day, data.id)),
   'edit-sport': data => openSportEditor(data.day, null, data.uid),
+  'edit-log-sport': data => openLogEditor(data.date, null, data.uid),
   'save-sport': saveSport,
+  'save-log-sport': saveLogSport,
+  'del-log-sport': data => {
+    unlogSport(data, data.date);
+    modal.close();
+    router.render();
+  },
   'del-sport': data => {
     modal.close();
     removeFromDay(data.day, 'sport', data.uid);
   },
-  'new-sport': data => openNewSport(data.day),
-  'save-own-sport': data => saveOwnSport(data.day),
+  'new-sport': openNewSport,
+  'save-own-sport': saveOwnSport,
   'del-own-sport': data => deleteOwnSport(data.id),
   'sport-done': data => {
-    const entry = get().days[data.day].sport.find(x => x.uid === data.uid);
+    const entry = plannedSport(data.date).find(x => x.uid === data.uid);
     if (!entry) return;
-    toggleSportDone(entry);
+    toggleSportDone(entry, data.date);
     router.renderInPlace();
   },
 });

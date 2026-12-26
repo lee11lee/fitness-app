@@ -2,6 +2,7 @@
 // (tests/statisch.mjs prüft das) und unten den ältesten streichen, zehn reichen.
 // v: Version, d: Datum, t: kurzer Titel, x: was sich für Lee ändert.
 export const UPDATES = [
+  { v: '1.73.0', d: '26.12.', t: 'Sport zählt im Rückblick', x: 'Vergessenen Sport hakst du jetzt nachträglich ab, im Plan oder unter Balance im Rückblick. Dort kannst du auch Sport nachtragen und die Dauer ändern. Die Muskeln der Sportart zählen im Rückblick mit, je nach Dauer und Anstrengung.' },
   { v: '1.72.0', d: '26.12.', t: 'Coach plant alle 8 Wochen', x: 'Der Coach kann jetzt mehrere oder alle acht Wochen auf einmal ändern. Du übernimmst sie mit einem Tipp und kannst alles zusammen zurückholen. Er kann auch Tage benennen, zum Beispiel „Rücken fit“ oder „Physio“.' },
   { v: '1.71.1', d: '26.12.', t: 'Sportart als Titel', x: 'Tage nur mit Sport heißen im Wochenplan jetzt wie die Sportart, zum Beispiel „Bouldern“ statt „Sport“.' },
   { v: '1.71.0', d: '26.12.', t: 'Testplan', x: 'In den Einstellungen schaltest du einen ausgefüllten Testplan ein und wieder aus. Deine echten Daten bleiben dabei unverändert.' },
@@ -11,5 +12,4 @@ export const UPDATES = [
   { v: '1.67.0', d: '24.12.', t: 'Fehler melden', x: 'Oben in diesem Fenster öffnet „Fehler melden“ das gemeinsame Trello-Board.' },
   { v: '1.66.0', d: '24.12.', t: 'Letzte Updates', x: 'Der i-Knopf neben „Aktualisieren“ zeigt, was sich zuletzt geändert hat.' },
   { v: '1.65.0', d: '24.12.', t: 'Plan für 8 Wochen', x: 'Der Wochenplan geht acht Wochen weit. Läuft ein Programm, siehst du die kommenden Wochen als Vorschau.' },
-  { v: '1.64.0', d: '24.12.', t: 'Trainingsziele', x: 'Ziel je Trainingstag, zum Beispiel Hypertrophie oder Maximalkraft. Sätze, Pausen und Aufwärmsätze passen sich an. „Reihenfolge ordnen“ unter „Mehr“ sortiert die Übungen.' },
 ];

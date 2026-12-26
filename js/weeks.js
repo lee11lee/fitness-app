@@ -30,6 +30,13 @@ export function weekDays(start = weekStart()) {
   return start === weekStart(0) ? s.days : (s.weeks[start] ||= emptyWeek());
 }
 
+// Geplanter Sport an einem Datum, nur zum Lesen. Legt anders als weekDays() keine Woche an
+export function plannedSport(date) {
+  const start = mondayOf(date);
+  const days = start === weekStart(0) ? get().days : get().weeks[start];
+  return days?.[DAYS.find(d => dayDate(d.key, start) === date).key].sport || [];
+}
+
 // Steht irgendwo eine Übung?
 const hasItems = days => Object.values(days).some(d => d.items.length);
 // Steht irgendwo eine Übung oder Sport?
