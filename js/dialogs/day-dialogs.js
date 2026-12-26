@@ -88,7 +88,8 @@ function openDayMenu(dayKey) {
   modal.open(`${dayName(dayKey)}: ${dayTitle(day)}`, `<div class="btn-list"><button data-action="copy-day" data-day="${dayKey}">Auf einen anderen Tag kopieren${MORE}</button>
     <button data-action="move-day" data-day="${dayKey}" data-n="${weeks.week()}">Auf einen anderen Tag verschieben${MORE}</button>
     ${n > 1 ? `<button data-action="sort-day" data-day="${dayKey}">Reihenfolge ordnen<span class="x">Schweres zuerst, Rumpf zuletzt</span></button>` : ''}
-    ${weeks.dayDate(dayKey) === today() ? `<button data-action="short" data-day="${dayKey}">Heute wenig Zeit<span class="x">nur das Wichtigste</span></button>${n ? `<button data-action="log-day" data-date="${today()}">Ohne Timer abhaken${MORE}</button>` : ''}` : ''}
+    ${n && !isPast(weeks.dayDate(dayKey)) ? `<button data-action="adapt" data-day="${dayKey}">Zeit und Geräte<span class="x">nur für diesen Tag</span></button>` : ''}
+    ${weeks.dayDate(dayKey) === today() ? `${n ? `<button data-action="log-day" data-date="${today()}">Ohne Timer abhaken${MORE}</button>` : ''}` : ''}
     <button class="danger" data-action="clear-day" data-day="${dayKey}">Tag leeren<span class="x">${contentText}</span></button></div>
     <p class="note">Was du schon abgehakt hast, bleibt beim Leeren im Verlauf.</p>`);
 }
@@ -107,7 +108,7 @@ function copyDay(fromKey, toKey) {
   const replaced = days[toKey].items.length;
   if (replaced && !confirm(`${dayName(toKey)} hat schon ${replaced} Übungen. Ersetzen?`)) return;
   update(() => {
-    days[toKey] = { ...days[toKey], title, warmup: [...warmup], goal, vals: undefined, askW: undefined, items: items.map(it => ({ ...it, uid: uid() })) };
+    days[toKey] = { ...days[toKey], title, warmup: [...warmup], goal, vals: undefined, askW: undefined, full: undefined, fit: undefined, items: items.map(it => ({ ...it, uid: uid() })) };
   });
   modal.close();
   router.render();
@@ -156,17 +157,17 @@ function clearDay(dayKey) {
     workout.end();
   }
   const start = weeks.weekStart();
-  const { title, items, sport, warmup, goal, vals } = weeks.weekDays()[dayKey];
+  const { title, items, sport, warmup, goal, vals, full, fit } = weeks.weekDays()[dayKey];
   const put = values => {
     update(() => Object.assign(weeks.weekDays(start)[dayKey], values));
     router.renderInPlace();
   };
   modal.close();
-  put({ title: 'Ruhetag', items: [], sport: [], warmup: [], goal: undefined, vals: undefined, askW: undefined });
+  put({ title: 'Ruhetag', items: [], sport: [], warmup: [], goal: undefined, vals: undefined, askW: undefined, full: undefined, fit: undefined });
   undoToast(`${dayName(dayKey)} geleert`, () => {
     const isTaken = weeks.hasPlan({ day: weeks.weekDays(start)[dayKey] });
     if (isTaken && !confirm('An dem Tag steht schon etwas Neues. Durch das Alte ersetzen?')) return;
-    put({ title, items, sport, warmup, goal, vals });
+    put({ title, items, sport, warmup, goal, vals, full, fit });
   });
 }
 

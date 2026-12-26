@@ -23,7 +23,7 @@ const FIELDS = [
   { key: 'work', label: 'Alltag', multi: true, opts: ['Überwiegend sitzend', 'Viel stehen und gehen', 'Körperlich anstrengend', 'Viel Autofahren', 'Schichtarbeit', 'Viel auf Reisen', 'Kleine Kinder', 'Wenig Schlaf', 'Viel Stress'], custom: 'Was deinen Alltag sonst ausmacht' },
   { head: 'Beschwerden' },
 ];
-const PAINS = ['Unterer Rücken', 'Oberer Rücken', 'Nacken', 'Schulter', 'Ellbogen', 'Handgelenk', 'Finger', 'Hüfte', 'Leiste', 'Oberschenkel hinten', 'Knie', 'Schienbein', 'Wade', 'Achillessehne', 'Sprunggelenk', 'Fuß'];
+export const PAINS = ['Unterer Rücken', 'Oberer Rücken', 'Nacken', 'Schulter', 'Ellbogen', 'Handgelenk', 'Finger', 'Hüfte', 'Leiste', 'Oberschenkel hinten', 'Knie', 'Schienbein', 'Wade', 'Achillessehne', 'Sprunggelenk', 'Fuß'];
 const MANY = '; '; // trennt mehrere Angaben im gespeicherten Text
 const PAIN_SEPARATOR = ', ';
 // Einzelne Angaben aus dem gespeicherten Text

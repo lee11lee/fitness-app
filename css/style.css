@@ -414,7 +414,7 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .msg.a ul { margin: 4px 0 8px; padding-left: 20px; }
 /* Coach: Eingabefeld klebt immer direkt auf der Tab-Leiste, auch bei kurzem Chat; darunter scheint nichts durch. */
 body.tab-chat main { display: flex; flex-direction: column; min-height: 100%; padding-bottom: calc(var(--nav-h, calc(42px + var(--safe-b))) + var(--short)); }
-.chat-clear { align-self: center; }
+.chat-clear, .chat-report { align-self: center; }
 .chat-input { position: sticky; bottom: calc(var(--nav-h, calc(42px + var(--safe-b))) + var(--short) - 1px); z-index: 10; display: flex; gap: 0; padding: 10px 0; margin-top: auto; background: var(--bg); }
 .chat-input::before { content: ""; position: absolute; left: 0; right: 0; top: -14px; height: 14px; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
 .chat { padding-bottom: 10px; }
@@ -540,3 +540,10 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: 100%; pa
 .lv-cap { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: 13px; color: var(--muted); }
 .lv-nums:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; } .lv-nums b { display: block; font: 600 24px/1.1 var(--semi); font-variant-numeric: tabular-nums; } .lv-nums span { font-size: 13px; } .lv-nums i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; }
 .lv-say { margin: 8px 0 0; font: 500 13px/1.35 'Barlow', sans-serif; }
+
+/* Woche planen und Tag umstellen */
+.wp-days { display: grid; } .wp-days button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; text-align: left; letter-spacing: 0; text-transform: none; }
+.wp-days button + button { border-top: 0; } .wp-days button b { flex: 0 0 26px; } .wp-days button.on { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.wp-days button:not(.on) span { color: var(--ink-dim); }
+.adapt-times button, .wp-times button { min-height: 40px; }
+.offer .why { color: var(--ink); }

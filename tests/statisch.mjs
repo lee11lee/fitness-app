@@ -34,6 +34,17 @@ ok('Unterkörpertage: Knie und Hüfte', legs.length === 2 && !legs.some(d => G.m
 ok('Schwerpunkt wechselt', gym.every(p => { const l = daysOf(p).filter(d => !/^Oberk/.test(d.title)).map(d => T(d.items[0]).move); return l.every((m, i) => !i || m !== l[i - 1]); }));
 const order = gym.flatMap(p => daysOf(p)).filter(d => { const t = d.items.map(it => G.tier(exById(it.exId))); return t.some((x, i) => i && x < t[i - 1]); });
 ok('Reihenfolge: Schweres zuerst, Rumpf zuletzt', !order.length, order.map(d => d.title).join());
+// Der Wochenplaner hält dieselben Regeln ein
+const { planWeek } = await import('../js/planner.js'), W = await import('../js/weeks.js'), { needsNoGear } = await import('../js/alternatives.js'), { AVOID } = await import('../js/fit.js'), { PAINS } = await import('../js/profile.js'), { get } = await import('../js/store.js'), { adaptDay } = await import('../js/adapt.js');
+const planFor = (profile, kinds, min) => { const own = get().profile; get().profile = profile; const w = planWeek(W.weekStart(1), kinds, min); get().profile = own; return Object.values(w).filter(d => d.items.length); }, gym3 = { mo: 'gear', mi: 'gear', fr: 'gear' }, studio = { equipment: 'Fitnessstudio', level: 'Mittel' };
+const own3 = planFor(studio, gym3, 60), firsts = own3.map(d => T(d.items[0]).move), own4 = planFor(studio, { mo: 'gear', di: 'gear', do: 'gear', fr: 'gear' }, 60);
+ok('Planer: Ganzkörpertage mit sechs Mustern', own3.length === 3 && !own3.some(d => G.missingBasics(d.items).length), own3.map(d => G.missingBasics(d.items).join()).join('|'));
+ok('Planer: höchstens die gewünschte Zeit', [20, 30, 45, 60, 90].every(min => planFor(studio, gym3, min).every(d => d.items.length && minutes(d.items, {}) <= min)));
+ok('Planer: ab vier Tagen Ober- und Unterkörper im Wechsel', own4.map(d => d.title.slice(0, 5)).every((t, i, l) => !i || t !== l[i - 1]) && !own4.filter(d => /^Unter/.test(d.title)).some(d => G.missingBasics(d.items, ['knee', 'hip']).length), own4.map(d => d.title).join());
+const homeDays = planFor(studio, { mo: 'bare', mi: 'bare', fr: 'bare' }, 45).flatMap(d => d.items); ok('Planer: ohne Geräte ohne Zusatzgewicht', homeDays.length > 12 && homeDays.every(it => needsNoGear(exById(it.exId)) && !it.weight));
+const avoidBad = Object.entries(AVOID).flatMap(([part, l]) => [...(PAINS.includes(part) ? [] : [part]), ...l.filter(id => !exById(id))]); ok('Beschwerden: Stellen und Übungen bekannt', !avoidBad.length, avoidBad.join());
+const sore = Object.keys(AVOID).filter(part => planFor({ ...studio, pains: part }, gym3, 60).some(d => d.items.some(it => AVOID[part].includes(it.exId)))); ok('Planer: Rücksicht auf jede Beschwerde', !sore.length, sore.join());
+const changed = adaptDay({ items: own3[0].items, goal: 'hyp' }, { bare: true, min: 0 }).items; ok('Umstellen: ohne Geräte, nichts doppelt', changed.length >= 4 && changed.every(it => needsNoGear(exById(it.exId)) && !it.weight) && new Set(changed.map(it => it.exId)).size === changed.length);
 const mess = G.sortItems(['plank', 'db_curl', 'cable_row', 'db_bench', 'back_squat'].map((exId, i) => ({ exId, uid: 'u' + i }))).map(x => x.exId).join();
 ok('Sortierlogik', mess === 'back_squat,cable_row,db_bench,db_curl,plank', mess);
 const warm = Object.fromEntries(['hyp', 'max', 'end', 'pow'].map(g => [g, daysOf(PLANS[1], g)[0].items.map(it => it.warm).join('')]));

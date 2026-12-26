@@ -7,6 +7,16 @@ import { trainDay } from './dates.js';
 // Übungen eines Tages ohne den kurzen Ausgleich (extra, js/counter.js). Der gilt nur einmal und macht noch keinen Trainingstag
 export const mainItems = day => day.items.filter(it => !it.extra);
 
+// Der eigentliche Plan eines Tages, auch wenn er für dieses Datum umgestellt ist (js/adapt.js). Geänderte Werte und selbst
+// ergänzte Übungen kommen mit, was die App nur als Ersatz eingesetzt hat (was), nicht
+export function fullItems(day) {
+  if (!day.full) return day.items;
+  const now = new Map(day.items.map(it => [it.uid, it]));
+  const own = day.items.filter(it => !it.was && !day.full.some(x => x.uid === it.uid));
+  const weightOf = it => (day.fit?.bare ? it.weight : now.get(it.uid)?.weight ?? it.weight); // ohne Geräte steht dort 0
+  return [...day.full.map(it => ({ ...it, ...now.get(it.uid), sets: it.sets, weight: weightOf(it) })), ...own];
+}
+
 // ---------------------------------------------------------------- Supersatz
 // Partner einer Übung im Supersatz (Position) oder -1. Nur direkte Nachbarn zählen, nach dem Umsortieren löst sich das Paar.
 export function partner(items, i) {

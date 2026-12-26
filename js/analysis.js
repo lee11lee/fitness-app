@@ -1,7 +1,7 @@
 // Balance-Check: Wochensätze pro Muskelgruppe, abgedeckte Bewegungsmuster und was dem Plan fehlt
 import { MUSCLES, PATTERNS, EXERCISES } from './exercises.js';
 import { exById } from './store.js';
-import { DAYS, addDays, dayWithDate } from './dates.js';
+import { DAYS, addDays, dayWithDate, trainDay } from './dates.js';
 import { mainItems, planned, partner } from './today.js';
 import { dayTitle, weekLoad, sportText } from './sports.js';
 import { traits, BASICS, MOVES } from './traits.js';
@@ -170,11 +170,13 @@ function dayAsText(name, day) {
     `${name}: ${dayTitle(day)}${goal}`,
     ...sport,
     ...(day.warmup?.length ? [`  - Aufwärmen: ${warmup.join(', ')}`] : []),
-    ...day.items.map((it, i) => itemAsText(planned(it), partner(day.items, i) === i + 1)),
+    ...day.items.map((it, i) => itemAsText(it, partner(day.items, i) === i + 1)),
   ];
 }
-// Zeile für eine Übung. isPaired: Supersatz mit der nächsten
-function itemAsText(it, isPaired) {
+// Zeile für eine Übung. isPaired: Supersatz mit der nächsten. Nur heute Getauschtes steht so da, wie es heute dran ist
+export function itemAsText(entry, isPaired) {
+  const isSwapped = entry.swap?.date === trainDay();
+  const it = isSwapped ? entry : planned(entry);
   const details = [
     `${it.sets} x ${it.reps}`,
     it.weight ? it.weight + ' kg' : 'Körpergewicht',
@@ -182,6 +184,7 @@ function itemAsText(it, isPaired) {
     it.warm && `davor ${it.warm} Aufwärmsätze`,
     isPaired && 'Supersatz mit der nächsten Übung',
     it.extra && 'kurzer Ausgleich, nur dieses Mal',
+    isSwapped && `nur heute statt ${exById(entry.swap.exId)?.name || 'der geplanten Übung'}`,
   ].filter(Boolean).join(', ');
   return `  - ${exById(it.exId)?.name || it.exId}: ${details}${it.note ? ` (${it.note})` : ''}`;
 }

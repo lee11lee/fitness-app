@@ -133,7 +133,7 @@ function cleanGoalValues(values) {
   );
 }
 
-// Übung im Plan. ss: gleicher Wert bei zwei Nachbarn = Supersatz, ease: Einstiegswochen, extra: kurzer Ausgleich, plain: vor der explosiven Variante
+// Übung im Plan. ss: gleicher Wert bei zwei Nachbarn = Supersatz, ease: Einstiegswochen, extra: kurzer Ausgleich, was: von der App eingesetzt statt dieser Übung, plain: vor der explosiven Variante
 function cleanItem(it) {
   return {
     ...it,
@@ -145,8 +145,17 @@ function cleanItem(it) {
     swap: cleanSwap(it.swap),
     ease: it.ease ? 1 : undefined,
     extra: it.extra ? 1 : undefined,
+    was: isId(it.was) ? it.was : undefined,
     plain: isId(it.plain?.exId) ? { exId: it.plain.exId, weight: number(it.plain.weight, 0, 0, 1000) } : undefined,
   };
+}
+
+// Übungen eines Tages
+const cleanItems = items => list(items).filter(it => isId(it?.exId)).map(cleanItem);
+// Tag für dieses Datum umgestellt (js/adapt.js): full = eigentlicher Plan, fit = Wahl { bare: ohne Geräte, min: Minuten, 0 = alles }
+function cleanFit({ full, fit }) {
+  if (!isObject(fit) || !Array.isArray(full)) return {};
+  return { full: cleanItems(full), fit: { bare: !!fit.bare, min: integer(fit.min, 0, 0, 240) } };
 }
 
 // Ein Tag im Wochenplan. warmup: Übungs-IDs zum Aufwärmen, askW: nach passenden Gewichten fragen
@@ -158,7 +167,8 @@ export const cleanDay = d => ({
   goal: cleanGoal(d.goal),
   vals: cleanGoalValues(d.vals),
   askW: d.askW ? true : undefined,
-  items: list(d.items).filter(it => isId(it?.exId)).map(cleanItem),
+  items: cleanItems(d.items),
+  ...cleanFit(d),
 });
 
 // Leerer Tag

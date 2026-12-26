@@ -6,12 +6,13 @@ import { MUSCLE_WORDS } from '../exercises.js';
 import { workout } from '../training/workout.js';
 import { conversation, isCoachBusy, usesGemini } from '../coach/conversation.js';
 import { addProposal, discardProposals, forgetProposals, openProposals, takeProposals, undoableProposals } from '../coach/proposals.js';
+import { coachReport } from '../coach/report.js';
 import * as voice from '../voice.js';
 import { esc, clock, fmt, weightTxt } from '../format.js';
 import { $scroll, $view, byId } from '../ui/dom.js';
 import { actions } from '../ui/actions.js';
 import { router, View } from '../ui/router.js';
-import { toast } from '../ui/notify.js';
+import { copyText, toast } from '../ui/notify.js';
 import { weekNameInText, weekRange } from '../ui/week-texts.js';
 import { addAllButton, dayChoice, gearSwitch, offerDate, offerRow, withGear } from '../dialogs/offers.js';
 import { findMissingPhotos } from '../dialogs/exercise-dialog.js';
@@ -73,6 +74,7 @@ class ChatView extends View {
     ${messages.length ? this.#clearButtonHtml() : this.#introHtml(hasKey)}
     <div class="chat">${bubbles.join('')}</div>
     ${this.#timingHtml()}
+    ${messages.length ? this.#reportHtml() : ''}
     ${this.#errorHtml()}
     ${this.#proposalHtml()}
     <div class="chat-input">${this.#inputHtml(hasKey)}</div>`;
@@ -118,6 +120,10 @@ class ChatView extends View {
     const line = ({ model, first, total, thinking = 0, output = 0 }, i) =>
       `Schritt ${i + 1}: ${esc(model)}, Reaktion nach ${seconds(first)}, fertig nach ${seconds(total)}, ${thinking} Tokens gedacht, ${output} geschrieben`;
     return `<details class="timing small"><summary>Antwort in ${seconds(steps.reduce((sum, step) => sum + step.total, 0))}</summary><p class="muted small">${steps.map(line).join('<br>')}</p></details>`;
+  }
+  // Knopf, der alles kopiert, was man zum Nachstellen einer falschen Antwort braucht
+  #reportHtml() {
+    return isCoachBusy() ? '' : '<button class="ghost small muted chat-report" data-action="chat-report">Antwort falsch? Fehlerbericht kopieren</button>';
   }
   // Fehlerkarte mit Knopf zum Wiederholen
   #errorHtml() {
@@ -399,6 +405,7 @@ actions.register({
   'chat-stop': () => chatView.stop(),
   'chat-retry': () => chatView.send(null),
   'chat-discard': () => chatView.discardUnanswered(),
+  'chat-report': () => copyText(coachReport(), 'Kopiert, jetzt bei Claude einfügen', 'Fehlerbericht zum Kopieren'),
   'chat-clear': () => chatView.clear(),
   'apply-proposal': () => chatView.applyProposal(),
   'undo-proposal': () => chatView.undoProposal(),
