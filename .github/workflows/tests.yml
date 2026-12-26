@@ -24,7 +24,8 @@ jobs:
           cache-dependency-path: tests/package-lock.json
       - run: npm ci
         working-directory: tests
-      - run: npx playwright install --with-deps chromium
+      # Ohne --with-deps: Die Systempakete für Chrome sind schon da, das Nachladen dauerte manchmal zwei Minuten
+      - run: npx playwright install chromium
         working-directory: tests
       - run: npm test
         working-directory: tests
