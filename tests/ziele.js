@@ -44,11 +44,11 @@ const T = {
     ok('Woche 3 mit vollem Umfang', s.days.mo.items[0].sets === 4 && !s.days.mo.items[0].ease && s.days.mo.items[1].sets === 3 && /Woche 3 von 8/.test(await p.innerText('.prog-row')));
     await back(6); await p.reload(); await p.waitForSelector('[data-action=prog-again]'); s = await read(p); ok('Nach acht Wochen fragt die App, der Plan läuft weiter', s.days.mo.items.length === 7); await pic(p, 'programm-ende');
     await p.click('[data-action=prog-again]'); ok('Nochmal 8 Wochen', /Woche 1 von 8/.test(await p.innerText('.prog-row')));
-    await p.click('nav [data-tab=balance]').catch(() => p.evaluate(() => { location.hash = 'balance'; })); await p.waitForSelector('text=Die sechs Grundmuster'); await pic(p, 'balance');
+    await p.click('nav [data-tab=balance]').catch(() => p.evaluate(() => { location.hash = 'balance'; })); await L.aufklappen(p); await p.waitForSelector('text=Die sechs Grundmuster'); await pic(p, 'balance');
     ok('Keine Fehler', !errs.filter(e => !/ERR_FAILED/.test(e)).length, errs.join()); await done();
   },
   async luecke() {
-    const { page: p, errs, done } = await L.open({ state: S, hash: '#balance' }); await p.waitForSelector('text=Die sechs Grundmuster'); const t = await p.innerText('main');
+    const { page: p, errs, done } = await L.open({ state: S, hash: '#balance' }); await L.aufklappen(p); await p.waitForSelector('text=Die sechs Grundmuster'); const t = await p.innerText('main');
     ok('Balance markiert fehlende Muster am Ganzkörpertag', /fehlt Push vertikal, Pull vertikal/i.test(t), t.slice(0, 600)); await pic(p, 'balance-luecke'); ok('Keine Fehler', !errs.filter(e => !/ERR_FAILED/.test(e)).length, errs.join()); await done();
   },
 };

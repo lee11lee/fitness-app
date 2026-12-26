@@ -96,14 +96,26 @@ function optionsWithout(ex, other) {
   return options && options.filter(gear => !gear.some(name => missing.has(name)));
 }
 
+// Liefert eine Prüfung, ob ein Gerät laut „Über dich“ da ist. Im Studio gilt das für alles aus STUDIO
+function ownedGear() {
+  const own = String(get().profile.equipment || '').split('; ');
+  const inGym = own.some(name => /studio|gym/i.test(name));
+  return name => own.includes(name) || (inGym && STUDIO.has(name));
+}
+// Geht die Übung ganz ohne Geräte?
+export const needsNoGear = ex => !!needOf(ex)?.some(gear => !gear.length);
+// Geht die Übung mit der Ausstattung aus „Über dich“?
+export function fitsOwnGear(ex) {
+  const have = ownedGear();
+  return !!needOf(ex)?.some(gear => gear.every(have));
+}
+
 // Beste Alternativen: { fits: mit deiner Ausstattung möglich, others: braucht etwas, das du nicht angegeben hast }
 // Was dasselbe Gerät braucht, fällt weg. skip: Übungen, die am Tag schon stehen
 export function alternatives(id, skip = [], count = 5) {
   const ex = exById(id);
   if (!ex) return { fits: [], others: [] };
-  const own = String(get().profile.equipment || '').split('; ');
-  const inGym = own.some(name => /studio|gym/i.test(name));
-  const have = name => own.includes(name) || (inGym && STUDIO.has(name));
+  const have = ownedGear();
   const found = [];
   for (const other of allExercises()) {
     if (other.id === id || other.name === ex.name || skip.includes(other.id)) continue;

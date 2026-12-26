@@ -18,6 +18,7 @@
   --hair: color-mix(in srgb, var(--ink) 20%, transparent); --hair-strong: color-mix(in srgb, var(--ink) 32%, transparent);
   --accent-dim: color-mix(in srgb, var(--accent) 55%, transparent); --accent-soft: color-mix(in srgb, var(--accent) 22%, transparent); --bad: #D8695E; --ok: #8FA86A;
   --text: var(--ink); --muted: var(--ink-dim); --line: var(--hair); --card: transparent; --card2: var(--ink-xfaint);
+  --lv-ok: #C8A468; --lv-low: #A0694A; --lv-missing: #5B7F9F;
   --warn: var(--accent); --info: var(--ink);
   --cond: 'Barlow Condensed', 'Arial Narrow', sans-serif; --semi: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
   --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
@@ -296,7 +297,6 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .score-plate .facts > div:nth-last-child(-n+2) { border-bottom: 0; }
 .bar { height: 3px; background: var(--hair); position: relative; margin-top: 6px; }
 .bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); }
-.bar > i.low { background: var(--accent-dim); } .bar > i.missing { background: var(--bad); } .bar > i.high { background: var(--ink); }
 .mrow { padding: 6px 0; border-bottom: 1px solid var(--hair); }
 .mrow:last-of-type { border-bottom: 0; }
 .mrow .row { font: 600 15px/1.1 var(--cond); text-transform: uppercase; }
@@ -467,6 +467,19 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: 100%; pa
 .anat-part .an { font-weight: 600; }
 .anat-src { margin: 8px 0 0; }
 .anat-part .an .muted { font-weight: 400; font-style: italic; font-size: 13px; }
+.balance h2 { font: 700 30px/1.05 var(--cond); text-transform: uppercase; margin: 4px 0 6px; } .balance h2 + p { margin: 0 0 16px; }
+.bal-figs { display: flex; align-items: center; justify-content: space-around; } .bal-figs figure { margin: 0; flex: 0 1 132px; text-align: center; } .bal-figs figcaption { font-size: 15px; color: var(--ink-dim); margin-bottom: 6px; }
+.bal-fig { display: block; width: 100%; height: auto; } .bal-arrow { font-size: 26px; color: var(--accent); }
+.lv-dot { flex: none; display: inline-block; width: 11px; height: 11px; margin-right: 7px; background: var(--lv-ok); } .lv-dot.low { background: var(--lv-low); } .lv-dot.missing { background: var(--lv-missing); }
+.bal-key { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0 18px; font-size: 14px; color: var(--ink-dim); } .bal-key > div:first-child { display: flex; gap: 13px; } .bal-key span { white-space: nowrap; }
+.bal-sides { display: flex; } .bal-sides button { min-height: 40px; padding: 0 11px; font-size: 14px; } .bal-sides button + button { border-left: 0; } .bal-sides button.on { color: var(--accent); border-color: var(--accent); } .bal-sides button.on + button { border-left: 0; }
+.offer .meta { font-size: 14px; } .offer img { width: 60px; height: 45px; } .offer > button { min-height: 44px; } .offer > button:last-child { min-width: 44px; }
+.offers { margin: 0; } .offers .offer-days { margin-inline: -12px; padding-inline: 12px; }
+.offer-days { margin-top: 10px; margin-bottom: 0; } .offer-days button { min-height: 40px; }
+.bal-short { width: 100%; margin-top: 4px; } .bal-more { margin-top: 26px; } .bal-more > details > summary { position: relative; padding: 9px 28px 9px 0; } .bal-more > details > summary::after { position: absolute; right: 2px; top: 50%; translate: 0 -50%; font-size: 22px; } .bal-more > details > summary > .small { display: block; margin: 3px 0 0; }
+.mus { display: block; width: 100%; padding: 11px 0; border: 0; border-top: 1px solid var(--hair); text-align: left; text-transform: none; font: 400 15px/1.35 'Barlow', sans-serif; letter-spacing: 0; } .mus b { font-weight: 500; } .mus .row { display: flex; align-items: center; }
+.mus-bar { display: block; position: relative; height: 8px; margin: 7px 0 5px; background: var(--ink-xfaint); } .mus-bar i { position: absolute; inset: 0 auto 0 0; } .mus-bar .plan, .mus-key .plan { background: var(--accent-dim); } .mus-bar .done, .mus-key .done { background: var(--accent); }
+.mus-key { display: flex; gap: 14px; padding-bottom: 10px; } .mus-key i { display: inline-block; width: 16px; height: 8px; margin-right: 6px; background: var(--ink-xfaint); }
 .anat-part dl { margin: 6px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
 .anat-part dt { font: 600 9.5px/1.9 var(--semi); letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
 .anat-part dd { margin: 0; font-size: 14px; line-height: 1.4; }

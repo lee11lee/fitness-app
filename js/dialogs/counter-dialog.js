@@ -1,5 +1,5 @@
 // „Kurz gegensteuern“: kurzer Ausgleich für heute oder morgen (Reiter Balance) oder für einen Tag mit Sport (Plan)
-import { get, update, exById } from '../store.js';
+import { update, exById } from '../store.js';
 import * as weeks from '../weeks.js';
 import { addDays, dayName, keyOf, mondayOf, today } from '../dates.js';
 import { counterItem, suggestCounter, swapCounter, weekWith } from '../counter.js';
@@ -14,12 +14,12 @@ import { modal } from '../ui/modal.js';
 import { toast, undoToast } from '../ui/notify.js';
 import { shortDate } from '../ui/week-texts.js';
 import { thumb } from '../ui/exercise-media.js';
+import { switcher } from '../ui/parts.js';
+import { gearSwitch, setGear, withGear } from './offers.js';
 
 // Offener Vorschlag. isFixed: Tag kommt aus dem Plan, seen: beim Tauschen schon gezeigte Übungen
 let draft = { date: '', isFixed: false, onlyStretch: false, ids: [], seen: [] };
 
-// Mit Geräten? Gilt, bis man es ändert. Am Anfang ohne, denn das geht überall
-const withGear = () => !!get().settings.counterGear;
 // Eintrag für den Plan, passend zur Wahl der Geräte
 const itemOf = id => counterItem(id, withGear());
 
@@ -34,8 +34,6 @@ function openCounter({ date }) {
   propose({ date: date || today(), isFixed: !!date, onlyStretch: false });
   showDraft();
 }
-// Umschalter mit zwei Knöpfen: [[Text, Attribute, gewählt], …]
-const switcher = buttons => `<div class="media-switch">${buttons.map(([label, attributes, on]) => `<button class="${on ? 'on' : ''}" aria-pressed="${on}" ${attributes}>${label}</button>`).join('')}</div>`;
 
 // Zeichnet das Fenster
 function showDraft() {
@@ -57,7 +55,7 @@ function showDraft() {
     return [n ? 'Morgen' : 'Heute', `data-action="counter-date" data-date="${target}"`, target === date];
   }))}
     ${switcher([['Kraft + Dehnen', 'data-action="counter-kind" data-stretch=""', !onlyStretch], ['Nur Dehnen', 'data-action="counter-kind" data-stretch="1"', onlyStretch]])}
-    ${onlyStretch ? '' : switcher([['Ohne Geräte', 'data-action="counter-gear" data-on=""', !withGear()], ['Mit Geräten', 'data-action="counter-gear" data-on="1"', withGear()]])}
+    ${onlyStretch ? '' : gearSwitch('counter-gear')}
     <p class="muted small">${onlyStretch ? 'Dehnt, was am meisten arbeitet.' : intro}</p>
     ${items.map(row).join('') || '<p class="empty">Keine Übung ausgewählt.</p>'}
     <p class="note">Ca. ${minutes(items, {})} Minuten. ${scoreText(date, items)}</p>
@@ -118,7 +116,7 @@ actions.register({
     showDraft();
   },
   'counter-gear': data => {
-    update(s => { s.settings.counterGear = !!data.on; });
+    setGear(data.on);
     propose({});
     showDraft();
   },

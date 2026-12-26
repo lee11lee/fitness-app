@@ -29,6 +29,28 @@ export const MUSCLES = {
   lowerback: 'Unterer Rücken',
 };
 
+// Dieselben Muskeln in Alltagsworten, für Balance und Coach-Vorschläge
+export const MUSCLE_WORDS = {
+  chest: 'Brust',
+  lats: 'Breiter Rücken',
+  upperback: 'Oberer Rücken',
+  frontdelt: 'Schulter vorne',
+  sidedelt: 'Schulter seitlich',
+  reardelt: 'Schulter hinten',
+  biceps: 'Bizeps',
+  triceps: 'Trizeps',
+  forearms: 'Unterarme',
+  quads: 'Oberschenkel vorne',
+  hamstrings: 'Oberschenkel hinten',
+  glutes: 'Po',
+  adductors: 'Oberschenkel innen',
+  calves: 'Waden',
+  shin: 'Schienbein',
+  abs: 'Bauch vorne',
+  obliques: 'Bauch seitlich',
+  lowerback: 'Unterer Rücken',
+};
+
 export const PATTERNS = {
   squat: { name: 'Kniebeuge (beidbeinig)', why: 'Kraft in Quadrizeps und Gesäß, Basis für Alltag und Sport.' },
   hinge: { name: 'Hüftbeuge (Hinge)', why: 'Stärkt die hintere Kette (Beinbeuger, Gesäß, unterer Rücken) und schützt den Rücken beim Heben.' },

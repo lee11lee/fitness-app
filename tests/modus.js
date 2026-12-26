@@ -45,8 +45,8 @@ const T = {
   async seiten() {
     for (const expert of [false, true]) {
       const { page: p, errs, done } = await L.open({ state: S({ expert }), hash: '#balance', scale: true }), name = expert ? 'Experte' : 'Normal', want = expert ? 1 : 0;
-      await p.waitForSelector('.score-plate'); const text = await p.innerText('main');
-      ok(`${name}: Balance`, /Sätze pro Muskelgruppe/i.test(text) === expert && /Grundmuster/i.test(text) === expert && /Drücken/i.test(await p.innerText('.score-plate')) === expert && /fehlt/i.test(text)); await pic(p, `modus-balance-${name}`);
+      await L.aufklappen(p); const text = await p.innerText('main');
+      ok(`${name}: Balance`, /Sätze pro Muskelgruppe/i.test(text) === expert && /Grundmuster/i.test(text) === expert && await p.locator('.score-plate').count() === want && /Fehlt/i.test(text) && await p.locator('.mus').count() === 17); await pic(p, `modus-balance-${name}`);
       await p.click('nav [data-tab=plan]'); await p.click('.ex-row[data-uid=a] img'); await p.waitForSelector('.modal .m3d');
       ok(`${name}: Übungsseite`, /Nervensystem/.test(await p.innerText('.modal')) === expert && await p.locator('.modal .lever-bar').count() === want && await p.locator('[data-sec=video]').count() === want && await p.locator('.safety').count() === 1);
       await p.click('[data-sec=muskeln] > summary'); ok(`${name}: Muskeln`, await p.locator('.anat .bm').count() === 1 && await p.locator('.anat-list').count() === want);

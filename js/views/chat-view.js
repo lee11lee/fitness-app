@@ -1,15 +1,18 @@
 // Reiter „Coach“: Chat mit Gemini oder Claude, Spracheingabe und Planvorschläge
 import { get } from '../store.js';
 import * as weeks from '../weeks.js';
-import { planAsText } from '../analysis.js';
+import { keyOf } from '../dates.js';
+import { analyze, planAsText } from '../analysis.js';
+import { MUSCLE_WORDS } from '../exercises.js';
 import { conversation, isCoachBusy, usesGemini } from '../coach/conversation.js';
 import * as voice from '../voice.js';
-import { esc, clock } from '../format.js';
+import { esc, clock, weightTxt } from '../format.js';
 import { $scroll, $view, byId } from '../ui/dom.js';
 import { actions } from '../ui/actions.js';
 import { router, View } from '../ui/router.js';
 import { toast } from '../ui/notify.js';
 import { weekNameInText, weekRange, weekRef } from '../ui/week-texts.js';
+import { addAllButton, dayChoice, gearSwitch, offerDate, offerRow, withGear } from '../dialogs/offers.js';
 import { findMissingPhotos } from '../dialogs/exercise-dialog.js';
 
 const MIC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg>';
@@ -74,7 +77,8 @@ class ChatView extends View {
     <div class="chat-input">${this.#inputHtml(hasKey)}</div>`;
     this.#connectInput(byId('chat-in'));
   }
-  #bubbleHtml = ({ role, text, plan, info, exName }) => {
+  #bubbleHtml = ({ role, text, plan, offers, info, exName }) => {
+    if (offers) return this.#offersHtml(offers);
     if (plan !== undefined) return `<div class="msg a small muted">Planvorschlag erstellt${plan ? ': ' + esc(plan) : ''}</div>`;
     if (info !== undefined) {
       const link = exName ? `data-action="detail-name" data-name="${esc(exName)}" style="cursor:pointer"` : '';
@@ -82,6 +86,17 @@ class ChatView extends View {
     }
     return `<div class="msg ${role}">${role === 'u' ? esc(text) : richText(text)}</div>`;
   };
+  // Übungen, die der Coach vorschlägt, mit Wahl der Geräte und des Tages. In früheren Wochen lässt sich nichts eintragen
+  #offersHtml({ gear, bare }) {
+    if (weeks.week() < 0) weeks.setWeek(0);
+    const offers = withGear() ? gear : bare;
+    const day = weeks.shownDays()[keyOf(offerDate())];
+    const open = offers.filter(({ id }) => !day.items.some(it => it.exId === id));
+    const row = offer => offerRow(offer, `${esc(offer.why)}<br><span class="n">${offer.values.sets} × ${esc(offer.values.reps)}</span> · ${weightTxt(offer.values.weight)}`);
+    return `<div class="card offers"><span class="section-label">Vorschläge vom Coach</span>${gearSwitch()}
+      ${offers.map(row).join('') || '<p class="muted small">Hierfür hat der Coach nichts vorgeschlagen.</p>'}
+      ${offers.length ? dayChoice() : ''}${open.length > 1 ? addAllButton(open.map(({ id, values }) => ({ id, values })), 'primary') : ''}</div>`;
+  }
   // Knopf „Verlauf löschen“
   #clearButtonHtml() {
     return isCoachBusy() ? '' : '<button class="ghost small muted chat-clear" data-action="chat-clear">Verlauf löschen</button>';
@@ -265,19 +280,30 @@ class ChatView extends View {
   }
 
   // ------------------------------------------------------------ Aus anderen Reitern
-  // Die angesehene Woche gemeinsam planen. Ohne Schlüssel oder mitten in einer Antwort steht die Nachricht zum Abschicken bereit.
-  planWeek() {
-    const text = `Lass uns gemeinsam die Woche ${weekRange(weeks.weekStart())} planen (${weekNameInText(weeks.week())}).`;
+  // Öffnet den Chat und schickt die Nachricht. Ohne Schlüssel oder mitten in einer Antwort steht sie zum Abschicken bereit
+  #ask(text) {
     const { isReady } = this;
     if (!isReady) this.#draft = text;
     router.go('chat');
     if (isReady) this.send(text);
   }
-  // Den Plan besprechen. In einem schon begonnenen Gespräch fragt der Nutzer selbst
-  discussPlan() {
-    router.go('chat');
-    const chat = conversation();
-    if (chat.key && !chat.displayMessages().length) this.send('Macht mein Plan Sinn für einen guten Ganzkörperausgleich? Was fehlt oder ist zu viel?');
+  // Die angesehene Woche gemeinsam planen
+  planWeek() {
+    this.#ask(`Lass uns gemeinsam die Woche ${weekRange(weeks.weekStart())} planen (${weekNameInText(weeks.week())}).`);
+  }
+  // Aus der Balance: sagt dem Coach, was in der angesehenen Woche fehlt, und bittet gleich um passende Übungen
+  askForExercises() {
+    const { muscles } = analyze(weeks.shownDays());
+    const words = status => muscles.filter(muscle => muscle.status === status).map(({ key }) => MUSCLE_WORDS[key]).join(', ');
+    const lines = [
+      ['Es fehlt', words('missing')],
+      ['Etwas mehr könnte sein', words('low')],
+    ].filter(([, text]) => text).map(([label, text]) => `${label}: ${text}.`);
+    this.#ask([
+      `Welche Übungen machen meinen Plan für die Woche ${weekRange(weeks.weekStart())} (${weekNameInText(weeks.week())}) runder?`,
+      ...lines,
+      'Schlag mir gleich welche vor, einmal mit und einmal ohne Geräte.',
+    ].join('\n'));
   }
 
   // ------------------------------------------------------------ Spracheingabe
@@ -334,5 +360,5 @@ actions.register({
   'discard-proposal': () => chatView.discardProposal(),
   voice: () => chatView.toggleVoice(),
   'plan-coach': () => chatView.planWeek(),
-  'ask-coach': () => chatView.discussPlan(),
+  'ask-coach': () => chatView.askForExercises(),
 });

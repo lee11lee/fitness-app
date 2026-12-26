@@ -1,0 +1,63 @@
+// Ein Muskel aus der Balance: wie viel er in der Woche bekommt, was schon mitzählt und welche Übungen passen
+import { allExercises, exById } from '../store.js';
+import { shownDays } from '../weeks.js';
+import { DAYS } from '../dates.js';
+import { MUSCLE_WORDS } from '../exercises.js';
+import { analyze } from '../analysis.js';
+import { fitsOwnGear, needsNoGear } from '../alternatives.js';
+import { planned } from '../today.js';
+import { count, esc, fmtHalf } from '../format.js';
+import { actions } from '../ui/actions.js';
+import { modal } from '../ui/modal.js';
+import { LEVEL_NAMES, levelOf } from '../ui/balance-figure.js';
+import { thumb } from '../ui/exercise-media.js';
+import { gearSwitch, setGear, withGear } from './offers.js';
+
+const SUGGESTIONS = 4;
+const HEADLINES = { ok: 'Bekommt genug', low: 'Etwas mehr wäre gut', missing: 'Kommt kaum dran' };
+
+// Was im Plan den Muskel trifft: [{ name, day, sets, isMain }]
+function contributions(muscle) {
+  const days = shownDays();
+  return DAYS.flatMap(({ key, name: day }) => days[key].items.map(planned).flatMap(it => {
+    const ex = exById(it.exId);
+    if (!ex || ex.stretch) return [];
+    const isMain = ex.primary.includes(muscle);
+    if (!isMain && !ex.secondary?.includes(muscle)) return [];
+    return [{ name: ex.name, day, sets: Number(it.sets) * (isMain ? 1 : 0.5), isMain }];
+  }));
+}
+// Übungen mit diesem Muskel als Hauptmuskel, die noch nicht im Plan stehen, leichte zuerst
+function fitting(muscle) {
+  const inPlan = new Set(Object.values(shownDays()).flatMap(day => day.items.map(it => it.exId)));
+  const isPossible = ex => (withGear() ? !needsNoGear(ex) && fitsOwnGear(ex) : needsNoGear(ex));
+  const levels = ['Einsteiger', 'Mittel', 'Fortgeschritten'];
+  return allExercises()
+    .filter(ex => !ex.stretch && ex.primary.includes(muscle) && !inPlan.has(ex.id) && isPossible(ex))
+    .sort((a, b) => levels.indexOf(a.level) - levels.indexOf(b.level))
+    .slice(0, SUGGESTIONS);
+}
+
+// Öffnet das Fenster zu einem Muskel
+function openMuscle(muscle) {
+  const entry = analyze(shownDays()).muscles.find(({ key }) => key === muscle);
+  const level = levelOf(entry);
+  const contributionRow = ({ name, day, sets, isMain }) => `<div class="rev-ex"><b>${esc(name)}</b><span class="muted small">${day} · ${fmtHalf(sets)} ${sets === 1 ? 'Satz' : 'Sätze'}${isMain ? '' : ', hilft nur mit und zählt halb'}</span></div>`;
+  const sportRow = entry.sport ? `<div class="rev-ex"><b>Dein Sport</b><span class="muted small">etwa so viel wie ${count(Math.max(1, Math.round(entry.sport)), 'Satz', 'Sätze')}, grob geschätzt</span></div>` : '';
+  const exerciseRow = ex => `<div class="ex-row"><img src="${thumb(ex)}" alt="" data-action="detail" data-id="${ex.id}"><div class="grow" data-action="detail" data-id="${ex.id}"><div class="name">${esc(ex.name)}</div><div class="meta">${esc(ex.equipment)}</div></div><button data-action="add-from-detail" data-id="${ex.id}" aria-label="${esc(ex.name)} eintragen">+</button></div>`;
+  const inPlan = contributions(muscle).map(contributionRow).join('') + sportRow;
+  const options = fitting(muscle).map(exerciseRow).join('');
+  modal.open(MUSCLE_WORDS[muscle], `<div class="lead"><i class="lv-dot ${level}" title="${LEVEL_NAMES[level]}"></i>${HEADLINES[level]}</div>
+    <p class="muted">${fmtHalf(entry.sets)} Sätze stehen in dieser Woche im Plan, gut sind etwa ${entry.target}.</p>
+    <span class="section-label">Das zählt schon mit</span>${inPlan || '<p class="muted small">Noch nichts.</p>'}
+    <span class="section-label">Das passt dazu</span>${gearSwitch('muscle-gear').replaceAll('data-action=', `data-m="${muscle}" data-action=`)}
+    ${options || '<p class="muted small">Dafür kennt die App hier keine weitere Übung. Schau beim anderen Knopf.</p>'}`);
+}
+
+actions.register({
+  muscle: data => openMuscle(data.m),
+  'muscle-gear': data => {
+    setGear(data.on);
+    openMuscle(data.m);
+  },
+});
