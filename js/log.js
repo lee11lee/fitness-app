@@ -1,6 +1,6 @@
 // Der Verlauf: erledigte Sätze und erledigter Sport
-import { get, update } from './store.js';
-import { today, trainDay } from './dates.js';
+import { get, update, exById } from './store.js';
+import { addDays, today, trainDay } from './dates.js';
 
 // Sätze seit Beginn des Trainingstags (4 Uhr früh)
 export function setsToday() {
@@ -28,17 +28,56 @@ export function lastTime(exId) {
 // Der jüngste Satz dieser Übung
 export const lastLog = exId => get().log.findLast(entry => entry.exId === exId) || null;
 
-// ---------------------------------------------------------------- Sport
-// Gehört ein Eintrag im Verlauf zu diesem Sport von heute?
-const isSportEntry = (entry, sport) => entry.uid === sport.uid && entry.date === today();
-// Heute schon erledigt?
-export const sportDone = sport => get().sportLog.some(entry => isSportEntry(entry, sport));
+// ---------------------------------------------------------------- Nachtragen
+const byDate = (a, b) => a.date.localeCompare(b.date);
 
-// Heute erledigten Sport abhaken oder den Haken zurücknehmen
-export function toggleSportDone(sport) {
-  const done = sportDone(sport);
+// Was von den Übungen eines Tages noch keinen Haken hat: [{ it, done, left }], done und left in Sätzen.
+// Ein Training über Mitternacht steht unter dem nächsten Datum, die uid zeigt, dass es dazugehört.
+export function openItems(items, date) {
+  const uids = new Set(items.map(it => it.uid));
+  const near = get().log.filter(entry => entry.date === date || entry.date === addDays(date, 1));
+  const others = near.filter(entry => entry.date === date && !uids.has(entry.uid)); // ältere Einträge ohne passende uid
+  return items.filter(it => exById(it.exId)).map(it => {
+    const sets = Number(it.sets) || 0;
+    let done = near.filter(entry => entry.uid === it.uid).length;
+    while (done < sets) {
+      const i = others.findIndex(entry => entry.exId === it.exId);
+      if (i < 0) break;
+      others.splice(i, 1);
+      done++;
+    }
+    return { it, done, left: sets - done };
+  }).filter(({ left }) => left > 0);
+}
+// Schreibt Sätze nachträglich in den Verlauf, einsortiert nach Datum
+export const logSets = entries => update(s => { s.log = [...s.log, ...entries].sort(byDate); });
+// Nimmt genau diese Sätze wieder heraus
+export function unlogSets(entries) {
+  const ids = new Set(entries.map(entry => entry.id));
+  update(s => { s.log = s.log.filter(entry => !ids.has(entry.id)); });
+}
+
+// ---------------------------------------------------------------- Sport
+// Gehört ein Eintrag im Verlauf zu diesem Sport an diesem Tag?
+const isSportEntry = (entry, sport, date) => entry.uid === sport.uid && entry.date === date;
+// Eintrag im Verlauf zu einer uid, sonst undefined
+export const loggedSport = (uid, date) => get().sportLog.find(entry => isSportEntry(entry, { uid }, date));
+// An diesem Tag erledigt?
+export const sportDone = (sport, date) => !!loggedSport(sport.uid, date);
+
+// Hält Sport als erledigt fest oder ändert den Eintrag. Sortiert nach Datum, auch wenn man später nachträgt
+export function logSport(sport, date) {
   update(s => {
-    if (done) s.sportLog = s.sportLog.filter(entry => !isSportEntry(entry, sport));
-    else s.sportLog.push({ ...sport, date: today() });
+    const others = s.sportLog.filter(entry => !isSportEntry(entry, sport, date));
+    s.sportLog = [...others, { ...sport, date }].sort(byDate);
   });
+}
+// Nimmt erledigten Sport aus dem Verlauf
+export function unlogSport(sport, date) {
+  update(s => { s.sportLog = s.sportLog.filter(entry => !isSportEntry(entry, sport, date)); });
+}
+// Hakt Sport ab oder nimmt den Haken zurück
+export function toggleSportDone(sport, date) {
+  if (sportDone(sport, date)) unlogSport(sport, date);
+  else logSport(sport, date);
 }

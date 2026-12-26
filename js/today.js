@@ -4,6 +4,9 @@ import { get, update, save, newItem } from './store.js';
 import { setsToday } from './log.js';
 import { trainDay } from './dates.js';
 
+// Übungen eines Tages ohne den kurzen Ausgleich (extra, js/counter.js). Der gilt nur einmal und macht noch keinen Trainingstag
+export const mainItems = day => day.items.filter(it => !it.extra);
+
 // ---------------------------------------------------------------- Supersatz
 // Partner einer Übung im Supersatz (Position) oder -1. Nur direkte Nachbarn zählen, nach dem Umsortieren löst sich das Paar.
 export function partner(items, i) {

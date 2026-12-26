@@ -85,10 +85,10 @@ function openDayMenu(dayKey) {
   const n = day.items.length;
   const content = [count(n, 'Übung', 'Übungen'), day.sport.length && 'Sport', day.warmup.length && 'Aufwärmen'].filter(Boolean);
   const contentText = content.join(', ').replace(/, ([^,]*)$/, ' und $1');
-  modal.open(`${dayName(dayKey)}: ${day.title}`, `<div class="btn-list"><button data-action="copy-day" data-day="${dayKey}">Auf einen anderen Tag kopieren${MORE}</button>
+  modal.open(`${dayName(dayKey)}: ${dayTitle(day)}`, `<div class="btn-list"><button data-action="copy-day" data-day="${dayKey}">Auf einen anderen Tag kopieren${MORE}</button>
     <button data-action="move-day" data-day="${dayKey}" data-n="${weeks.week()}">Auf einen anderen Tag verschieben${MORE}</button>
     ${n > 1 ? `<button data-action="sort-day" data-day="${dayKey}">Reihenfolge ordnen<span class="x">Schweres zuerst, Rumpf zuletzt</span></button>` : ''}
-    ${weeks.dayDate(dayKey) === today() ? `<button data-action="short" data-day="${dayKey}">Heute wenig Zeit<span class="x">nur das Wichtigste</span></button>` : ''}
+    ${weeks.dayDate(dayKey) === today() ? `<button data-action="short" data-day="${dayKey}">Heute wenig Zeit<span class="x">nur das Wichtigste</span></button>${n ? `<button data-action="log-day" data-date="${today()}">Ohne Timer abhaken${MORE}</button>` : ''}` : ''}
     <button class="danger" data-action="clear-day" data-day="${dayKey}">Tag leeren<span class="x">${contentText}</span></button></div>
     <p class="note">Was du schon abgehakt hast, bleibt beim Leeren im Verlauf.</p>`);
 }
@@ -96,7 +96,7 @@ function openDayMenu(dayKey) {
 // Fragt, auf welchen Tag kopiert wird
 function openCopyDialog(dayKey) {
   const days = weeks.weekDays();
-  const button = d => `<button data-action="copy-to" data-from="${dayKey}" data-to="${d.key}"><span class="d">${d.short}</span> ${esc(days[d.key].title)}</button>`;
+  const button = d => `<button data-action="copy-to" data-from="${dayKey}" data-to="${d.key}"><span class="d">${d.short}</span> ${esc(dayTitle(days[d.key]))}</button>`;
   const targets = DAYS.filter(d => d.key !== dayKey);
   modal.open('Tag kopieren nach…', `<div class="btn-list">${targets.map(button).join('')}</div><p class="note">Der Zieltag wird ersetzt.</p>`);
 }

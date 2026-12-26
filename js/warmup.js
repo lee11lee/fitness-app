@@ -3,6 +3,7 @@
 // und kommt ganz ohne Geräte aus (SPORT_WARM). Beides zählt weder in der Balance noch im Verlauf.
 import { get, exById } from './store.js';
 import { sportById } from './sports.js';
+import { mainItems } from './today.js';
 import { repsUnit } from './format.js';
 
 // amt: kurz halten, langes Dehnen vor Kraft bringt nichts. for: wie gut es welchen Muskel vorbereitet. need: braucht Gerät
@@ -66,7 +67,7 @@ const OWN_SPORT = { go: 'Komm 2 bis 3 Minuten locker in Bewegung, zum Beispiel m
 const POOL_BY_ID = new Map(POOL.map(entry => [entry.id, entry]));
 
 // Tag ohne Krafttraining, nur mit Sport
-export const sportOnly = day => !day.items.length && day.sport.length > 0;
+export const sportOnly = day => !mainItems(day).length && day.sport.length > 0;
 // Verschiedene Sportarten des Tages mit ihrem Aufwärmen: [{ name, go, end, ids }]. Eigene Sportarten laufen über ihre Muskeln
 export function sportWarm(day) {
   const sports = [...new Set(day.sport.map(entry => entry.id))].map(sportById).filter(Boolean);
@@ -95,6 +96,12 @@ function dayMuscles(day) {
   }
   return load;
 }
+// Welche kleinen Geräte da sind, nach dem Profil: { band, bar, db, wall }
+export function ownGear() {
+  const own = get().profile.equipment || '';
+  const inGym = /studio|gym/i.test(own);
+  return { band: inGym || /band|bänder/i.test(own), bar: inGym || /klimmzug|stange/i.test(own), db: inGym || /kurzhantel/i.test(own), wall: true };
+}
 // Prüft, ob eine Übung aus POOL am Tag machbar ist
 function usableOn(day) {
   // Nur Sport am Tag: draußen, am Strand oder in der Halle ist kein Gerät da, egal was im Profil steht
@@ -103,8 +110,7 @@ function usableOn(day) {
   const needsNoGear = it => /^(Körpergewicht|Matte|Wand|Stufe|Box)/.test(exById(it.exId)?.equipment || 'Matte');
   const isBare = day.items.length && day.items.every(needsNoGear);
   const own = get().profile.equipment || '';
-  const inGym = !isBare && /studio|gym/i.test(own);
-  const have = { band: inGym || /band|bänder/i.test(own), bar: inGym || /klimmzug|stange/i.test(own), wall: true };
+  const have = isBare && /studio|gym/i.test(own) ? { band: /band|bänder/i.test(own), bar: /klimmzug|stange/i.test(own), wall: true } : ownGear();
   return entry => !entry.sport && (!entry.need || have[entry.need]);
 }
 // Beste Übungen für den Tag. have: schon gewählte, avoid: nicht (nochmal) vorschlagen

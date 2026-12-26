@@ -389,6 +389,7 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .cal .sp::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 14px; height: 3px; margin-left: -7px; background: var(--ink); } .cal .tr.sp::after { background: var(--on-accent); }
 .cal-key i { display: inline-block; width: 10px; height: 10px; margin: 0 5px 0 10px; } .cal-key i:first-child { margin-left: 0; } .cal-key .tr { background: var(--accent); } .cal-key .sp { height: 3px; width: 14px; vertical-align: 3px; background: var(--ink); }
 .rev-ex { padding: 7px 0; border-top: 1px solid var(--hair); cursor: pointer; } .rev-ex b { display: block; font: 600 16px/1.2 var(--cond); text-transform: uppercase; }
+.missed { padding: 7px 0; } .missed + .missed { border-top: 1px solid var(--hair); } .missed button { flex: none; }
 .sport-row { margin-top: 4px; padding: 0 8px 0 0; border-top: 0; } .sport-tap { display: flex; align-items: center; gap: 10px; } .day .sport-row { padding-right: 8px; } .day .ex-row .sport-tap { padding: 0; align-self: stretch; }
 .sport-row button { flex: none; padding: 7px 10px; } .sport-row button.on { color: var(--accent); border-color: var(--accent); }
 .sport-pic { display: block; width: 100%; max-width: 420px; aspect-ratio: 4/3; object-fit: cover; margin: 0 auto 10px; background: var(--ink-xfaint); }
@@ -397,6 +398,7 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .timer { font: 700 108px/0.9 var(--cond); text-align: center; font-variant-numeric: tabular-nums; margin: 12px 0 10px; color: var(--ink); }
 .progress { height: 3px; background: var(--hair); position: relative; margin-top: 10px; }
 .progress > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); transition: width .25s linear; }
+.inputs.three { grid-template-columns: repeat(3, 1fr); margin: 0 0 14px; } .inputs.three label.f:nth-child(n) { border-top: 0; border-right: 1px solid var(--hair); } .inputs.three label.f:last-child { border-right: 0; }
 .btn-row { display: flex; gap: 6px; margin-top: 8px; }
 .btn-row > * { flex: 1; }
 .done-n { font: 700 96px/0.9 var(--cond); color: var(--accent); }

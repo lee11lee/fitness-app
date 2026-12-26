@@ -3,8 +3,10 @@ import { get, exById } from '../store.js';
 import { DAYS, addDays, dateOf, isoDate, mondayOf, today } from '../dates.js';
 import { MUSCLES } from '../exercises.js';
 import { TARGET } from '../analysis.js';
-import { sportText } from '../sports.js';
-import { dateDe, esc, fmt, muscleName, setTxt } from '../format.js';
+import { LEVELS, dayTitle, sportName, sportText } from '../sports.js';
+import { openItems, sportDone } from '../log.js';
+import { plannedDay } from '../weeks.js';
+import { count, dateDe, esc, fmt, fmtHalf, muscleName, setTxt } from '../format.js';
 import { weekReview } from '../progress.js';
 import { fact, unit } from './parts.js';
 
@@ -21,7 +23,7 @@ export function shiftMonth(iso, n) {
 // Kompletter Rückblick zum gewählten Tag
 export function reviewHtml(selected) {
   const monday = mondayOf(selected);
-  return calendarHtml(selected) + dayHtml(selected) + weekHtml(monday);
+  return calendarHtml(selected) + dayHtml(selected) + missedHtml(monday) + weekHtml(monday);
 }
 
 // ---------------------------------------------------------------- Kalender
@@ -62,18 +64,37 @@ function cellHtml(day, selected, now) {
 }
 
 // ---------------------------------------------------------------- Gewählter Tag
-// Was am gewählten Tag gemacht wurde
+// Was am gewählten Tag gemacht wurde. Sport lässt sich hier ändern und nachtragen
 function dayHtml(day) {
   const log = get().log.filter(entry => entry.date === day);
   const sport = get().sportLog.filter(entry => entry.date === day);
-  if (!log.length && !sport.length) return '';
   const exerciseRow = exId => {
     const sets = log.filter(entry => entry.exId === exId).map(entry => esc(setTxt(entry)));
     return `<div class="rev-ex" data-action="history" data-id="${esc(exId)}"><b>${esc(exById(exId)?.name || 'Gelöschte Übung')}</b><span class="muted small">${sets.join(' · ')}</span></div>`;
   };
+  const sportRow = entry => `<div class="rev-ex" data-action="edit-log-sport" data-date="${day}" data-uid="${esc(entry.uid)}"><b>${esc(sportName(entry.id))}</b><span class="muted small">${entry.min} Min · ${LEVELS[entry.level]} · Ändern</span></div>`;
   const exIds = [...new Set(log.map(entry => entry.exId))];
-  return `<div class="card"><div class="lead">${dateDe(day)}</div>${sport.map(entry => `<div class="small">Sport: ${esc(sportText(entry))}</div>`).join('')}
-    ${exIds.map(exerciseRow).join('')}</div>`;
+  return `<div class="card"><div class="lead">${dateDe(day)}</div>${log.length || sport.length ? '' : '<p class="muted small">Nichts abgehakt.</p>'}
+    ${sport.map(sportRow).join('')}${exIds.map(exerciseRow).join('')}
+    <div class="btn-row"><button class="small" data-action="log-sport" data-date="${day}">+ Sport</button><button class="small" data-action="log-exercise" data-date="${day}">+ Übung</button></div></div>`;
+}
+// Was bis heute in der Woche geplant war und noch keinen Haken hat: Sport und Trainings ohne einen einzigen Satz
+function missedHtml(monday) {
+  const dates = DAYS.map((d, i) => addDays(monday, i)).filter(date => date <= today());
+  const row = (text, date, attributes) => `<div class="row missed"><span class="grow">${esc(text)}<br><span class="muted small">${dateDe(date)}</span></span>
+      <button class="small" data-date="${date}" ${attributes}>Abhaken</button></div>`;
+  const rows = dates.flatMap(date => {
+    const day = plannedDay(date);
+    if (!day) return [];
+    const sport = day.sport.filter(entry => !sportDone(entry, date));
+    const open = openItems(day.items, date);
+    const isMissed = open.length && !get().log.some(entry => entry.date === date);
+    return [
+      ...sport.map(entry => row(sportText(entry), date, `data-action="sport-done" data-uid="${esc(entry.uid)}"`)),
+      ...(isMissed ? [row(`${dayTitle(day)}, ${count(open.length, 'Übung', 'Übungen')}`, date, 'data-action="log-day"')] : []),
+    ];
+  });
+  return rows.length ? card('Geplant, ohne Haken', rows.join('')) : '';
 }
 
 // ---------------------------------------------------------------- Woche
@@ -90,7 +111,7 @@ function weekHtml(monday) {
       ${fact('Sport', review.sportMin + unit('Min'))}</div>
     ${isRunning ? '' : '<p class="note">Die kleine Zahl zeigt den Unterschied zur Woche davor.</p>'}
     ${review.bests.length ? card('Neue Bestwerte', review.bests.map(bestHtml).join('')) : ''}
-    ${musclesHtml(review.muscles, isRunning)}`;
+    ${musclesHtml(review, isRunning)}`;
 }
 // „+3“, „−2“ oder „±0“
 function changeText(change) {
@@ -100,14 +121,16 @@ function changeText(change) {
 // Zeile für einen neuen Bestwert
 const bestHtml = ({ ex, now, before, unit: name }) => `<div class="mrow" data-action="history" data-id="${esc(ex.id)}"><div class="row"><span class="grow">${esc(ex.name)}</span><span class="up">${fmt(now)} ${esc(name)}</span></div><div class="note">vorher ${fmt(before)} ${esc(name)}</div></div>`;
 
-// Balken je Muskel, der am besten trainierte zuerst
-function musclesHtml(sets, isRunning) {
+// Balken je Muskel, der am besten trainierte zuerst. sets: alle Sätze, sport: davon aus Sport geschätzt
+function musclesHtml({ muscles: sets, sport }, isRunning) {
+  const LEAST = 0.25; // weniger würde als 0 angezeigt
   const share = muscle => sets[muscle] / TARGET[muscle];
-  const trained = Object.keys(TARGET).filter(muscle => sets[muscle]).sort((a, b) => share(b) - share(a));
-  const missing = Object.keys(TARGET).filter(muscle => !sets[muscle]).map(muscle => esc(muscleName(muscle)));
-  if (!trained.length) return `<p class="empty">${isRunning ? 'Diese Woche hast du noch keine Sätze abgehakt.' : 'In dieser Woche hast du keine Sätze abgehakt.'}</p>`;
-  const row = muscle => `<div class="mrow"><div class="row"><span class="grow">${esc(MUSCLES[muscle])}</span><span class="muted">${fmt(sets[muscle])} / ~${TARGET[muscle]}</span></div>
+  const trained = Object.keys(TARGET).filter(muscle => sets[muscle] >= LEAST).sort((a, b) => share(b) - share(a));
+  const missing = Object.keys(TARGET).filter(muscle => sets[muscle] < LEAST).map(muscle => esc(muscleName(muscle)));
+  if (!trained.length) return `<p class="empty">${isRunning ? 'Diese Woche hast du noch nichts abgehakt.' : 'In dieser Woche hast du nichts abgehakt.'}</p>`;
+  const row = muscle => `<div class="mrow"><div class="row"><span class="grow">${esc(MUSCLES[muscle])}</span><span class="muted">${sport[muscle] >= LEAST ? `<span class="small">Sport ${fmtHalf(sport[muscle])} · </span>` : ''}${fmtHalf(sets[muscle])} / ~${TARGET[muscle]}</span></div>
       <div class="bar"><i style="width:${Math.min(100, share(muscle) * 100)}%"></i></div></div>`;
   const missingText = missing.length ? `<p class="note">${isRunning ? 'Noch nicht dran' : 'Nicht dran'}: ${missing.join(', ')}.</p>` : '';
-  return card('Trainierte Sätze pro Muskel', trained.map(row).join('') + missingText);
+  const sportNote = trained.some(muscle => sport[muscle] >= LEAST) ? '<p class="note">Sport ist nach Dauer und Anstrengung grob geschätzt und auf Sätze umgerechnet.</p>' : '';
+  return card('Belastung pro Muskel in Sätzen', trained.map(row).join('') + missingText + sportNote);
 }

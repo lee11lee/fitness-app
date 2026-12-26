@@ -4,6 +4,7 @@ import { lastTime } from './log.js';
 import { WEEK_MS, addDays, dateOf } from './dates.js';
 import { groupsOf } from './exercises.js';
 import { countMuscles } from './analysis.js';
+import { sportLoad } from './sports.js';
 import { repsUnit } from './format.js';
 
 // ---------------------------------------------------------------- Steigerung
@@ -65,18 +66,22 @@ function moreReps(reps, rangeText, low, top, unit) {
 }
 
 // ---------------------------------------------------------------- Rückblick
-// Eine Woche ab monday: { sets, days, sportMin, muscles: Muskel -> Sätze, bests: neue Bestwerte }
+// Eine Woche ab monday: { sets, days, sportMin, muscles: Muskel -> Sätze samt Sport, sport: Muskel -> davon geschätzt aus Sport, bests: neue Bestwerte }
 export function weekReview(monday) {
   const { log, sportLog } = get();
   const end = addDays(monday, 7);
   const inWeek = entry => entry.date >= monday && entry.date < end;
   const done = log.filter(inWeek);
   const exIds = [...new Set(done.map(entry => entry.exId))];
+  const sportEntries = sportLog.filter(inWeek);
+  const sport = sportLoad(sportEntries).sets;
+  const muscles = countMuscles(done.map(entry => [exById(entry.exId), 1]));
+  for (const muscle in muscles) muscles[muscle] += sport[muscle];
   return {
-    sets: done.length,
+    sets: done.filter(entry => !exById(entry.exId)?.stretch).length, // Dehnen zählt wie in der Balance nicht als Satz
     days: new Set(done.map(entry => entry.date)).size,
-    sportMin: sportLog.filter(inWeek).reduce((sum, entry) => sum + entry.min, 0),
-    muscles: countMuscles(done.map(entry => [exById(entry.exId), 1])),
+    sportMin: sportEntries.reduce((sum, entry) => sum + entry.min, 0),
+    muscles, sport,
     bests: exIds.map(exId => newBest(exId, done, log.filter(entry => entry.date < monday))).filter(Boolean),
   };
 }

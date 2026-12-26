@@ -1,6 +1,7 @@
 // Reiter „Balance“: Wie ausgewogen ist der Plan der angesehenen Woche? Dazu der Rückblick auf das, was trainiert wurde.
 import { exById, isExpert } from '../store.js';
 import { shownDays } from '../weeks.js';
+import { mainItems } from '../today.js';
 import { today } from '../dates.js';
 import { PATTERNS } from '../exercises.js';
 import { BASICS, MOVES } from '../traits.js';
@@ -39,7 +40,7 @@ class BalanceView extends View {
 
   // Kleine Zeile neben dem Titel
   meta() {
-    return `${Object.values(shownDays()).filter(day => day.items.length).length} Trainingstage`;
+    return `${Object.values(shownDays()).filter(day => mainItems(day).length).length} Trainingstage`;
   }
 
   // Zeichnet Balance oder Rückblick
@@ -66,6 +67,7 @@ class BalanceView extends View {
     const expert = isExpert();
     return `
     ${this.#scoreHtml(result)}
+    <button class="big" data-action="counter">Kurz gegensteuern</button>
     ${expert ? this.#basicsHtml(result) : ''}
     ${gaps.map(this.#gapHtml).join('')}
     ${warnings.map(text => warning(esc(text))).join('')}
