@@ -1,8 +1,8 @@
-// Übungen nachträglich abhaken: alles Offene eines Tages auf einmal oder eine einzelne, die nicht im Plan stand
+// Übungen ohne Timer abhaken: einzeln im Plan, alles Offene eines Tages auf einmal oder eine, die nicht im Plan stand
 import { allExercises, exById, newItem } from '../store.js';
 import { plannedDay, weekStart } from '../weeks.js';
 import { keyOf, mondayOf, today } from '../dates.js';
-import { logSets, openItems, unlogSets } from '../log.js';
+import { itemStates, logSets, openItems, unlogSets } from '../log.js';
 import { todayItems } from '../today.js';
 import { uid } from '../validate.js';
 import { dayTitle } from '../sports.js';
@@ -17,12 +17,35 @@ import { toast, undoToast } from '../ui/notify.js';
 const MAX_SETS = 30;
 let draft = { date: '', rows: [] }; // offenes Fenster, rows wie aus openItems()
 
+const isNow = date => date === today() && mondayOf(date) === weekStart(0);
+// Läuft an dem Tag gerade ein Training? Dann zählt das Training selbst, mit Hinweis
+function isRunning(date) {
+  const running = isNow(date) && workout.session?.day === keyOf(date);
+  if (running) toast('An dem Tag läuft gerade ein Training');
+  return running;
+}
+// Übungen an einem Datum, heute so gekürzt, wie sie dran sind
+const itemsOn = date => (isNow(date) ? todayItems(keyOf(date)) : plannedDay(date)?.items || []);
+
+// Einzelne Übung im Plan antippen: Offenes mit den Werten aus dem Plan abhaken, Erledigtes nach Rückfrage zurücknehmen
+function tickItem({ date, uid: itemUid }) {
+  if (isRunning(date)) return;
+  const state = itemStates(itemsOn(date), date).find(({ it }) => it.uid === itemUid);
+  if (!state) return;
+  const { it, entries, left } = state;
+  const { name } = exById(it.exId);
+  if (left) return store(entriesOf(state, date, { sets: left, reps: firstNumber(it.reps), weight: Number(it.weight) || 0 }), name);
+  if (!confirm(`${name}: Haken wirklich wegnehmen? ${count(entries.length, 'Satz verschwindet', 'Sätze verschwinden')} aus dem Verlauf.`)) return;
+  unlogSets(entries);
+  router.renderInPlace();
+  toast('Haken entfernt');
+}
+
 // Fenster mit allem, was an einem Tag noch offen ist
 function openDay(date) {
-  const isNow = date === today() && mondayOf(date) === weekStart(0);
-  if (isNow && workout.session?.day === keyOf(date)) return toast('An dem Tag läuft gerade ein Training');
+  if (isRunning(date)) return;
   const day = plannedDay(date);
-  const rows = day ? openItems(isNow ? todayItems(keyOf(date)) : day.items, date) : [];
+  const rows = openItems(itemsOn(date), date);
   if (!rows.length) return toast('Alles schon abgehakt');
   showForm(date, rows, `${dayTitle(day)} am ${dateDe(date)}`, 'Vorausgefüllt mit den Werten aus dem Plan. Schalte aus, was du nicht gemacht hast, und ändere, was anders war.');
 }
@@ -41,33 +64,37 @@ function showForm(date, rows, title, note) {
   modal.open(title, `<p class="muted small">${note}</p>${rows.map(row).join('')}
     <button class="primary big" data-action="log-save">Abhaken</button>`);
 }
-// Sätze einer Zeile für den Verlauf
-function entriesOf({ it, done }, i) {
-  if (!byId(`l-on-${i}`).checked) return [];
+// Werte einer Zeile aus dem Formular, 0 Sätze = ausgeschaltet
+const typed = i => ({
+  sets: byId(`l-on-${i}`).checked ? Math.min(MAX_SETS, Math.max(0, parseInt(valueOf(`l-sets-${i}`)) || 0)) : 0,
+  reps: valueOf(`l-reps-${i}`).trim().slice(0, 40),
+  weight: decimal(valueOf(`l-weight-${i}`)),
+});
+// Neue Sätze einer Übung für den Verlauf
+function entriesOf({ it, done }, date, { sets, reps, weight }) {
   const unit = repsUnit(it.reps);
-  const sets = Math.min(MAX_SETS, Math.max(0, parseInt(valueOf(`l-sets-${i}`)) || 0));
-  const base = {
-    date: draft.date, day: keyOf(draft.date), uid: it.uid, exId: it.exId,
-    reps: valueOf(`l-reps-${i}`).trim().slice(0, 40),
-    weight: decimal(valueOf(`l-weight-${i}`)),
-    ...(unit !== 'Wdh.' && { unit }),
-  };
+  const base = { date, day: keyOf(date), uid: it.uid, exId: it.exId, reps, weight, ...(unit !== 'Wdh.' && { unit }) };
   return Array.from({ length: sets }, (_, n) => ({ ...base, id: uid(), set: done + n + 1 }));
 }
-// Speichert alles Eingeschaltete, mit „Rückgängig“
+// Speichert alles Eingeschaltete aus dem Formular
 function save() {
-  const entries = draft.rows.flatMap(entriesOf);
+  const entries = draft.rows.flatMap((row, i) => entriesOf(row, draft.date, typed(i)));
   if (!entries.length) return toast('Nichts ausgewählt');
-  logSets(entries);
   modal.close();
+  store(entries);
+}
+// Schreibt Sätze in den Verlauf, mit „Rückgängig“
+function store(entries, name = '') {
+  logSets(entries);
   router.renderInPlace();
-  undoToast(`${count(entries.length, 'Satz', 'Sätze')} abgehakt`, () => {
+  undoToast(`${name ? `${name}: ` : ''}${count(entries.length, 'Satz', 'Sätze')} abgehakt`, () => {
     unlogSets(entries);
     router.renderInPlace();
   });
 }
 
 actions.register({
+  'tick-item': tickItem,
   'log-day': data => openDay(data.date),
   'log-exercise': data => openChoice(data.date),
   'log-chosen': data => {

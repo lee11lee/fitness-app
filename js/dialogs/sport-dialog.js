@@ -144,6 +144,7 @@ actions.register({
   'sport-done': data => {
     const entry = plannedDay(data.date)?.sport.find(x => x.uid === data.uid);
     if (!entry) return;
+    if (sportDone(entry, data.date) && !confirm(`${sportName(entry.id)}: Haken wirklich wegnehmen? Der Sport verschwindet aus dem Verlauf.`)) return;
     toggleSportDone(entry, data.date);
     router.renderInPlace();
   },

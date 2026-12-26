@@ -2,6 +2,7 @@
 // (tests/statisch.mjs prüft das) und unten den ältesten streichen, zehn reichen.
 // v: Version, d: Datum, t: kurzer Titel, x: was sich für Lee ändert.
 export const UPDATES = [
+  { v: '1.74.0', d: '26.12.', t: 'Kästchen zum Abhaken', x: 'Im Wochenplan hat jede Übung heute und an vergangenen Tagen ein Kästchen zum Abhaken. Tippst du einen Haken nochmal an, kannst du ihn nach einer Rückfrage wieder wegnehmen, auch beim Sport.' },
   { v: '1.73.0', d: '26.12.', t: 'Nachträglich abhaken und Ausgleich', x: 'Vergessene Übungen und Sport hakst du jetzt nachträglich ab, im Plan oder unter Balance im Rückblick. Dort zählen auch die Muskeln der Sportart mit, je nach Dauer und Anstrengung. Neu ist „Kurz gegensteuern“ in der Balance und „+ Ausgleich“ an Sporttagen: ein paar kurze Übungen und Dehnungen, die zu deiner Woche passen.' },
   { v: '1.72.0', d: '26.12.', t: 'Coach plant alle 8 Wochen', x: 'Der Coach kann jetzt mehrere oder alle acht Wochen auf einmal ändern. Du übernimmst sie mit einem Tipp und kannst alles zusammen zurückholen. Er kann auch Tage benennen, zum Beispiel „Rücken fit“ oder „Physio“.' },
   { v: '1.71.1', d: '26.12.', t: 'Sportart als Titel', x: 'Tage nur mit Sport heißen im Wochenplan jetzt wie die Sportart, zum Beispiel „Bouldern“ statt „Sport“.' },
@@ -11,5 +12,4 @@ export const UPDATES = [
   { v: '1.68.0', d: '24.12.', t: 'Vollbild und ruhigere Hebel', x: 'Das 3D-Modell geht jetzt ins Vollbild, dort kannst du zoomen. Last- und Kraftarm sind nur noch farbige Linien, die Legende steht darunter. Daneben blendest du alles aus oder ein.' },
   { v: '1.67.0', d: '24.12.', t: 'Fehler melden', x: 'Oben in diesem Fenster öffnet „Fehler melden“ das gemeinsame Trello-Board.' },
   { v: '1.66.0', d: '24.12.', t: 'Letzte Updates', x: 'Der i-Knopf neben „Aktualisieren“ zeigt, was sich zuletzt geändert hat.' },
-  { v: '1.65.0', d: '24.12.', t: 'Plan für 8 Wochen', x: 'Der Wochenplan geht acht Wochen weit. Läuft ein Programm, siehst du die kommenden Wochen als Vorschau.' },
 ];

@@ -3,8 +3,8 @@
 import { get, update, exById, isExpert } from '../store.js';
 import * as weeks from '../weeks.js';
 import { DAYS, DAY_MS, todayDay, today, isPast } from '../dates.js';
-import { dayProgress, partner } from '../today.js';
-import { openItems, sportDone } from '../log.js';
+import { dayProgress, partner, todayItems } from '../today.js';
+import { itemStates, openItems, sportDone } from '../log.js';
 import { backupDue, backupLater } from '../backup.js';
 import { canGoal, explosiveSwaps, weightHints } from '../goals.js';
 import { suggestion } from '../progress.js';
@@ -146,13 +146,15 @@ class PlanView extends View {
     const isToday = date === today();
     const filled = isFilled(day);
     const folded = filled && weeks.isFolded(key);
+    // Abhaken geht heute und an vergangenen Tagen, auch in früheren Wochen
+    const states = date <= today() ? itemStates(isToday && mode.live ? todayItems(key) : day.items, date) : [];
     const classes = [isToday && 'today', state === 'done' && 'done', !filled && 'rest', folded && 'folded'].filter(Boolean).join(' ');
     return `<div class="day ${classes}">
       ${this.#dayHeadHtml(weekday, day, { ...mode, date, isToday, filled, folded, state })}
       ${folded ? '' : `${progress ? dayBanner(key, progress) : ''}
       ${mode.readOnly ? '' : this.#goalHtml(key, day) + this.#warmupHtml(key, day)}
       ${day.sport.map(entry => this.#sportHtml(key, entry, date, mode.isOld)).join('')}
-      ${day.items.map((it, i) => this.#itemHtml(key, day, it, i, mode.readOnly)).join('')}
+      ${day.items.map((it, i) => this.#itemHtml(key, day, it, i, mode.readOnly, date, states.find(s => s.it.uid === it.uid))).join('')}
       ${this.#catchUpHtml(day, date)}
       ${mode.readOnly ? '' : this.#dayFootHtml(key, day, mode.live && state, date)}`}
     </div>`;
@@ -188,7 +190,7 @@ class PlanView extends View {
   // Vergangener Tag mit offenen Sätzen: Knopf zum nachträglichen Abhaken
   #catchUpHtml(day, date) {
     if (!isPast(date) || !openItems(day.items, date).length) return '';
-    return `<div class="day-foot"><button data-action="log-day" data-date="${date}">Nachträglich abhaken</button></div>`;
+    return `<div class="day-foot"><button data-action="log-day" data-date="${date}">Alles abhaken, mit Werten</button></div>`;
   }
   // state: 'none', 'partial', 'done' oder false, wenn man hier nicht trainieren kann
   #dayFootHtml(key, day, state, date) {
@@ -244,8 +246,14 @@ class PlanView extends View {
       <div><div class="name">${esc(sportName(entry.id))}</div><div class="meta"><span class="n">${entry.min} Min</span> · ${LEVELS[entry.level]}</div></div></div>
     ${canTick ? `<button class="small ${done ? 'on' : ''}" data-action="sport-done" data-date="${date}" ${target} aria-pressed="${done}">${done ? '✓ Gemacht' : 'Abhaken'}</button>` : ''}</div>`;
   }
-  // Zeile für eine Übung
-  #itemHtml(key, day, it, i, readOnly) {
+  // Kästchen zum Abhaken einer Übung, angefangen mit der Zahl der Sätze. state: aus itemStates()
+  #tickHtml({ it, done, left }, date) {
+    if (!done && !left) return ''; // heute gestrichen
+    const label = left ? (done ? `${done}/${done + left}` : '') : '✓';
+    return `<button class="tick ${left ? '' : 'on'}" data-action="tick-item" data-date="${date}" data-uid="${it.uid}" aria-pressed="${!left}" aria-label="${esc(exById(it.exId).name)} ${left ? 'abhaken' : 'erledigt, Haken wegnehmen'}">${label}</button>`;
+  }
+  // Zeile für eine Übung. state: Stand im Verlauf, fehlt an kommenden Tagen
+  #itemHtml(key, day, it, i, readOnly, date, state) {
     const ex = exById(it.exId);
     if (!ex) return '';
     const mate = partner(day.items, i);
@@ -259,13 +267,14 @@ class PlanView extends View {
       it.warm && warmTxt(it.warm),
       it.note && esc(it.note),
     ].filter(Boolean).join(' · ');
-    const canSort = day.items.length > 1 && !readOnly;
+    const canSort = day.items.length > 1 && !readOnly && date >= today();
     return `<div class="ex-row ${superset}" data-kind="${kindOf(ex)}" data-uid="${it.uid}" ${readOnly ? '' : 'data-swipe="items"'} data-day="${key}">
         <img src="${thumb(ex)}" alt="" loading="lazy" data-action="detail" data-id="${ex.id}">
         <div class="grow" ${tap}>
           <div class="name">${esc(ex.name)}</div>${it.swap ? `<div class="meta swap">Nur heute statt ${esc(exById(it.swap.exId)?.name || 'der geplanten Übung')}</div>` : ''}
           <div class="meta">${details}${raise ? ` <span class="up">↑ ${esc(raiseTxt(raise))}</span>` : ''}</div>
         </div>
+        ${state ? this.#tickHtml(state, date) : ''}
         ${canSort ? `<button class="ghost grip" data-day="${key}" data-i="${i}" aria-label="${esc(ex.name)} verschieben, Pfeiltasten oder ziehen">${GRIP_ICON}</button>` : ''}
       </div>`;
   }
