@@ -15,7 +15,7 @@ const TABLE = {
   goblet_squat: 'M21', back_squat: 'M33s', leg_press: 'M21s', front_squat: 'M33s',
   rdl: 'M22s', deadlift: 'M33s', hip_thrust: 'M22s', kb_swing: 'M23x', back_ext: 'E11',
   bulgarian: 'M22', reverse_lunge: 'M12', step_up: 'M11', surf_cossack: 'M12', surf_sl_rdl: 'M12', surf_stance: 'M11',
-  leg_curl: 'E11', leg_ext: 'E11', calf_raise: 'E11', nordic_curl: 'E22', copenhagen_plank: 'E12', tibialis_raise: 'E11',
+  leg_curl: 'E11', leg_ext: 'E11', calf_raise: 'E11', nordic_curl: 'E22', glute_bridge: 'E11', wall_sit: 'M11', copenhagen_plank: 'E12', tibialis_raise: 'E11',
   achilles_iso: 'E11', achilles_slow_straight: 'E11', achilles_slow_bent: 'E11', achilles_eccentric: 'E11',
   bench_press: 'M32s', db_bench: 'M22s', incline_db: 'M22s', pushup: 'M11', dips: 'M22s', cable_fly: 'E11',
   ohp: 'M32s', db_ohp: 'M22s', lateral_raise: 'E11',

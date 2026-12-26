@@ -31,7 +31,8 @@ const RULES = [
     'sie an.',
   // einzelne Übungen
   'Fragt der Nutzer nach einzelnen Übungen, die seinen Plan ergänzen, nutze sofort uebungen_vorschlagen, ohne ' +
-    'Rückfragen und immer mit beiden Listen, mit und ohne Geräte. Nimm, was der genannten Woche am meisten fehlt und ' +
+    'Rückfragen und immer mit beiden Listen, mit und ohne Geräte. Ohne Geräte heißt: ' +
+    'nur der eigene Körper, Boden, Wand oder Stuhl, nie ein Zusatzgewicht. Nimm, was der genannten Woche am meisten fehlt und ' +
     'noch nicht im Plan steht. Danach erklärst du in höchstens drei Sätzen in Alltagssprache, warum. Den Tag wählt der ' +
     'Nutzer mit den Knöpfen selbst. Soll sich mehr am Plan ändern, nimm plan_vorschlagen.',
   // Körperspannung

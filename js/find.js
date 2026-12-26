@@ -74,7 +74,7 @@ const norm = text => String(text || '').toLowerCase()
 const ALSO = {
   back_squat: 'back squat kniebeugen langhantelkniebeuge', front_squat: 'front squat', goblet_squat: 'kniebeuge kniebeugen', rdl: 'rdl romanian deadlift', deadlift: 'deadlift dl',
   hip_thrust: 'beckenheben hüftheben hüftstrecken', kb_swing: 'kugelhantel schwung', back_ext: 'hyperextensions back extension', bulgarian: 'split kniebeuge ausfallschritt',
-  reverse_lunge: 'lunges', step_up: 'aufsteiger', leg_curl: 'leg curls', leg_ext: 'leg extension', calf_raise: 'calf raises', nordic_curl: 'nordics', copenhagen_plank: 'adduktoren seitstütz',
+  reverse_lunge: 'lunges', step_up: 'aufsteiger', leg_curl: 'leg curls', leg_ext: 'leg extension', calf_raise: 'calf raises', nordic_curl: 'nordics', glute_bridge: 'brücke hüftheben bridge', wall_sit: 'wall sit wandsitzen kniebeuge an der wand', copenhagen_plank: 'adduktoren seitstütz',
   bench_press: 'bench', db_bench: 'dumbbell bench', pushup: 'push up pushups', dips: 'barrenstütz', cable_fly: 'fliegende butterfly crossover', ohp: 'ohp military press überkopfdrücken', db_ohp: 'überkopfdrücken',
   lateral_raise: 'side raises lateral raises', pullup: 'pull up pullups', chinup: 'chinups', lat_pulldown: 'latziehen lat pulldown', cable_row: 'ruderzug', inverted_row: 'umgekehrtes rudern', reverse_fly: 'butterfly reverse fliegende vorgebeugt',
   db_curl: 'bizeps curls', triceps_pushdown: 'pushdowns', plank: 'planke', side_plank: 'side plank seitliche planke', hanging_leg_raise: 'leg raises', ab_wheel: 'bauchroller bauchrad rollout',

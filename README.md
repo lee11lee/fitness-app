@@ -3,7 +3,7 @@
 Persönlicher Wochenplan als Web-App (PWA), läuft komplett im Browser und kostenlos auf GitHub Pages.
 
 ## Funktionen
-- **Übungsbibliothek** mit 90 Übungen: Bilder, Ausgangsposition, Schritt-für-Schritt-Ausführung, „Darauf achten", häufige Fehler, YouTube-Link (Suche oder eigener eingebetteter Link). Eigene Übungen anlegbar.
+- **Übungsbibliothek** mit 92 Übungen: Bilder, Ausgangsposition, Schritt-für-Schritt-Ausführung, „Darauf achten", häufige Fehler, YouTube-Link (Suche oder eigener eingebetteter Link). Eigene Übungen anlegbar.
 - **Wochenplan** Mo–So mit Sätzen, Wiederholungen, Gewicht, Pause und Notiz pro Übung.
 - **Wochen einzeln planen**: unten zwischen früheren, dieser und den nächsten sieben Wochen blättern. Der Coach ändert eine, mehrere oder alle acht Wochen auf einmal, eine leere Woche kannst du auch aus der Vorwoche kopieren. Am Montag rückt der vorbereitete Plan nach, frühere Wochen bleiben gespeichert.
 - **Balance**: zeigt an der 3D-Figur, welche Muskeln genug bekommen, was fehlt und wie es mit bis zu drei passenden Übungen aussähe (`js/complement.js`), mit oder ohne Geräte, eintragbar auf heute, morgen oder einen anderen Tag (`js/dialogs/offers.js`). „Mit Coach besprechen“ schickt dem Coach, was fehlt, er antwortet mit eintragbaren Übungen. Zugeklappt darunter: Sätze je Muskel (geschafft, geplant, frei), Hinweise wie Drücken gegen Ziehen, im Expertenmodus Zahlen und Bewegungsmuster. Die Figur ist vorgerendert (`img/balance/`, neu bauen mit `node tools/balancefigur/bauen.js`).
@@ -63,7 +63,7 @@ python3 -m http.server 8000
 ```
 cd tests && npm ci && npx playwright install chromium && npm test
 ```
-Laufen auf GitHub bei jedem Pull Request (`.github/workflows/tests.yml`). Einzeln: `node planung.js`, mit Bildern: `SHOTS=/tmp/bilder node planung.js`.
+Laufen auf GitHub bei jedem Pull Request (`.github/workflows/tests.yml`), verteilt auf vier Rechner (`TEIL=1/4 npm test`). Einzeln: `node planung.js`, mit Bildern: `SHOTS=/tmp/bilder node planung.js`.
 
 Bilder: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense / Public Domain).
 Körperkarte: [js-rich-body-highlighter](https://github.com/crmapache/js-rich-body-highlighter) (MIT), Bilder in `img/anatomy/`, Umrisse in `js/bodypaths.js`.

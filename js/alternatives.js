@@ -102,8 +102,15 @@ function ownedGear() {
   const inGym = own.some(name => /studio|gym/i.test(name));
   return name => own.includes(name) || (inGym && STUDIO.has(name));
 }
-// Geht die Übung ganz ohne Geräte?
-export const needsNoGear = ex => !!needOf(ex)?.some(gear => !gear.length);
+// Zeigt die Übung ein Gewicht oder eine Maschine, auch wenn es nur eine Möglichkeit ist?
+const WEIGHTS = /hantel|kettlebell|maschine|scheibe|rucksack|weste/i;
+// Geht die Übung nur mit dem eigenen Körper, höchstens mit Matte, Stuhl, Wand oder Stufe? „Kurzhanteln oder Körpergewicht“ zählt nicht:
+// Bild und Anleitung zeigen Hanteln. ifUnknown: Antwort bei eigenen Übungen mit unbekanntem Gerät
+export function needsNoGear(ex, ifUnknown = false) {
+  if (WEIGHTS.test(ex.equipment || '')) return false;
+  const options = needOf(ex);
+  return options ? options.some(gear => !gear.length) : ifUnknown;
+}
 // Geht die Übung mit der Ausstattung aus „Über dich“?
 export function fitsOwnGear(ex) {
   const have = ownedGear();

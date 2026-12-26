@@ -10,6 +10,11 @@ jobs:
   app:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Vier Rechner gleichzeitig, jeder nimmt ein Viertel der Tests (tests/alle.js). Fällt eins durch, laufen die anderen weiter.
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [1/4, 2/4, 3/4, 4/4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,7 +24,10 @@ jobs:
           cache-dependency-path: tests/package-lock.json
       - run: npm ci
         working-directory: tests
-      - run: npx playwright install --with-deps chromium
+      # Ohne --with-deps: Die Systempakete für Chrome sind schon da, das Nachladen dauerte manchmal zwei Minuten
+      - run: npx playwright install chromium
         working-directory: tests
       - run: npm test
         working-directory: tests
+        env:
+          TEIL: ${{ matrix.teil }}
