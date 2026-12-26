@@ -1,4 +1,5 @@
 // Satz per Siri abhaken: Anleitung, Test und das Mithören während des Trainings
+import { isTest } from '../test-mode.js';
 import { siri, isOn, triggerUrl } from '../siri.js';
 import { update } from '../store.js';
 import { confirmTone } from '../audio.js';
@@ -17,7 +18,8 @@ function statusText() {
   return siri.connected ? 'Siri bereit' : 'Siri nicht verbunden';
 }
 // Knopf im Training, gibt es nur auf dem iPhone
-export const siriButton = () => (IOS ? `<button class="ghost small" id="siri-state" data-action="siri">${statusText()}</button>` : '');
+// Im Testplan nicht einrichten: Der Kurzbefehl hinge sonst an einem Kanal, der beim Ausschalten verschwindet
+export const siriButton = () => (IOS && (!isTest || isOn()) ? `<button class="ghost small" id="siri-state" data-action="siri">${statusText()}</button>` : '');
 
 // Anleitung zum Einrichten des Kurzbefehls
 function openSiriDialog() {

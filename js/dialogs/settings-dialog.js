@@ -11,6 +11,7 @@ import { motionFor } from '../motions3d-coach.js';
 import { safetyFor } from '../safety.js';
 import { profileSummary } from '../profile.js';
 import { APP_VERSION } from '../version.js';
+import { isTest } from '../test-mode.js';
 import { esc, fmt } from '../format.js';
 import { workout } from '../training/workout.js';
 import { updater } from '../system/updater.js';
@@ -22,6 +23,7 @@ import { modal } from '../ui/modal.js';
 import { copyText, errorText, toast } from '../ui/notify.js';
 import { options } from '../ui/parts.js';
 import { findMissingPhotos } from './exercise-dialog.js';
+import { testPlanHtml } from './test-plan.js';
 
 // ---------------------------------------------------------------- Bausteine
 // Kleiner grauer Hinweistext
@@ -47,13 +49,14 @@ export function openSettings(sectionId) {
     ${hint('Änderungen gelten sofort.')}
     ${modeHtml()}
     ${soundHtml(settings)}
-    ${siriHtml(settings)}
+    ${isTest ? '' : siriHtml(settings)}
     ${modelHtml(settings)}
     ${coachHtml(settings)}
     <h3>Über dich</h3>
     ${hint(esc(profileSummary()))}
     ${wideButton('profile', 'Ziele, Training und Körper angeben')}
-    ${backupHtml(settings)}
+    ${testPlanHtml()}
+    ${isTest ? '' : backupHtml(settings)}
     <h3>App</h3>
     <div class="row"><span class="grow">Version <b>${APP_VERSION}</b> <span id="ver-remote" class="muted small"></span></span>
     <button data-action="force-reload">Neu laden</button></div>
@@ -68,7 +71,7 @@ export function openSettings(sectionId) {
     toast('Gespeichert');
   });
   for (const id of ['s-gvoice', 's-rate']) byId(id).addEventListener('change', testVoice);
-  byId('import').addEventListener('change', e => importBackup(e.target));
+  byId('import')?.addEventListener('change', e => importBackup(e.target));
 }
 // Zeigt, ob es auf GitHub eine neuere Version gibt
 async function showRemoteVersion() {
@@ -184,7 +187,7 @@ const advancedHtml = settings => `<details><summary>Erweitert</summary>
 
     <h3>Zurücksetzen</h3>
     ${wideButton('welcome', 'Begrüßung nochmal zeigen')}
-    <button class="danger" style="width:100%;margin-top:8px" data-action="reset">Alles löschen</button>
+    ${isTest ? '' : '<button class="danger" style="width:100%;margin-top:8px" data-action="reset">Alles löschen</button>'}
     </details>`;
 
 // ---------------------------------------------------------------- Stimme und Gemini testen

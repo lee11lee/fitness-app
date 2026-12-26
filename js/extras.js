@@ -10,6 +10,7 @@ import { chatView } from './views/chat-view.js';
 import './dialogs/custom-exercise.js';
 import './dialogs/day-dialogs.js';
 import './dialogs/sport-dialog.js';
+import './dialogs/test-plan.js';
 import './dialogs/today-dialogs.js';
 import './dialogs/warmup-dialog.js';
 

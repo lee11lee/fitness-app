@@ -17,6 +17,8 @@ Persönlicher Wochenplan als Web-App (PWA), läuft komplett im Browser und koste
 - **Muskelwissen**: Ursprung, Ansatz und Funktion (`js/anatomy.js`) sowie Bewegungstabelle und Regeln zum Ableiten von Übungen (`js/anatomy-coach.js`), abgeglichen mit DocCheck Flexikon und Kenhub. Beides bekommt der Coach mit jeder Anfrage.
 - **Normal- und Expertenmodus**: umschaltbar in den Einstellungen (`isExpert()` in `js/store.js`). „Normal“ blendet Fachwerte aus (Trainingsziele, Aufwärmsätze und Supersätze einstellen, Hebel, Muskeldetails, Tabellen in Balance). Der Modus ändert nur die Anzeige, nie Plan oder Ablauf.
 
+- **Testplan**: in den Einstellungen ein- und ausschaltbar (`js/test-mode.js`). Die App arbeitet dann in einer getrennten Ablage mit Beispieldaten (`js/test-data.js`), die echten Daten bleiben unberührt.
+
 ## iPhone und Audio im Hintergrund
 - In Safari öffnen → Teilen → „Zum Home-Bildschirm".
 - Sprachansagen kommen von Gemini (eigener Schlüssel) als Audiodatei und mischen sich mit laufender Musik. Sie brauchen die App im Vordergrund; deshalb hält die App den Bildschirm während des Trainings an.

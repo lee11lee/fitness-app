@@ -7,6 +7,7 @@ import { applyAudioSession, keepAwake, onSpeakingChange, stopSpeaking, unlock } 
 import { offline } from './system/offline.js';
 import { updater } from './system/updater.js';
 import { APP_VERSION } from './version.js';
+import { isTest } from './test-mode.js';
 import { workout } from './training/workout.js';
 import { actions } from './ui/actions.js';
 import { router } from './ui/router.js';
@@ -41,6 +42,15 @@ function installStopButton() {
   onSpeakingChange(isSpeaking => { button.hidden = !isSpeaking; });
   actions.register({ 'stop-speaking': stopSpeaking });
 }
+// Leiste in der Kopfzeile, solange der Testplan an ist. So verwechselt man ihn auf keinem Reiter mit den echten Daten
+function installTestBar() {
+  const button = document.createElement('button');
+  button.id = 'test-bar';
+  button.dataset.action = 'test-off';
+  button.innerHTML = '<span>Testplan aktiv</span><span>Ausschalten</span>';
+  document.querySelector('header.top').appendChild(button);
+}
+if (isTest) installTestBar();
 installHaptics();
 installTouch();
 installImageFallback();
