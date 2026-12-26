@@ -2,8 +2,10 @@
 // Alle Änderungen laufen über update(). Wochen stehen in weeks.js, der heutige Tag in today.js, der Verlauf in log.js.
 import { EXERCISES, MERGED } from './exercises.js';
 import { cleanState, emptyWeek, uid } from './validate.js';
+import { storageKey } from './test-mode.js';
 
-const KEY = 'fitnessapp.v1';
+export const STATE_KEY = 'fitnessapp.v1';
+const KEY = storageKey(STATE_KEY); // im Testplan eine eigene Ablage, siehe test-mode.js
 
 // Zustand einer neuen App
 const defaultState = () => ({

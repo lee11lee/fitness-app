@@ -1,6 +1,7 @@
 // Steuert das Training: Sätze abhaken, Pausen, Haltetimer, Ansagen. Der Stand steckt in session (WorkoutSession, null = kein
 // Training), die Anzeige übernimmt die angemeldete Ansicht (views/workout-view.js).
 import { get, update, exById, freeSpace } from '../store.js';
+import { storageKey } from '../test-mode.js';
 import { uid } from '../validate.js';
 import { today, todayKey } from '../dates.js';
 import { setsToday } from '../log.js';
@@ -13,7 +14,7 @@ import { holdFor, holdState, holdEnd, holdTones, holdLength, dueTone, startHoldT
 import * as say from './announcements.js';
 
 // localStorage, weil iOS sessionStorage beim Schließen der App löscht
-const STORAGE_KEY = 'wo';
+const STORAGE_KEY = storageKey('wo');
 const MAX_AGE = 3 * 3600e3; // älter: Einstieg über die gespeicherten Sätze
 const TICK_MS = 250;
 

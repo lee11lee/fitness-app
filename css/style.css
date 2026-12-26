@@ -45,6 +45,9 @@ b, strong { font-weight: 600; color: var(--ink); }
 
 /* Kopfzeile */
 header.top { position: fixed; top: 0; left: 0; right: 0; width: 100%; z-index: 30; background: var(--bg); padding: calc(10px + var(--safe-t)) var(--pad-x) 7px; display: flex; align-items: flex-end; gap: 12px; border-bottom: 1px solid var(--ink); box-shadow: none; }
+/* Testplan aktiv: eigene Zeile unter Titel und Knöpfen */
+header.top:has(#test-bar) { flex-wrap: wrap; row-gap: 8px; }
+#test-bar { flex: 0 0 100%; justify-content: space-between; padding: 7px 10px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font: 600 11px/1.2 var(--semi); letter-spacing: .14em; text-transform: uppercase; }
 header.top .ttl { flex: 1; min-width: 0; }
 header.top h1 { font: 700 26px/1 var(--cond); text-transform: uppercase; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 header.top .meta { display: block; margin-top: 5px; min-height: 11px; font: 600 10.5px/1 var(--semi); letter-spacing: .18em; text-transform: uppercase; color: var(--ink-dim); white-space: nowrap; }

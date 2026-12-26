@@ -3,6 +3,7 @@ import { get, update, replace } from './store.js';
 import { isObject } from './validate.js';
 import { hasPlan } from './weeks.js';
 import { DAY_MS } from './dates.js';
+import { isTest } from './test-mode.js';
 
 const FILE_TYPE = 'fitnessapp-backup';
 const API_KEYS = ['apiKey', 'geminiKey'];
@@ -52,6 +53,7 @@ export const backupLater = () => update(s => { s.settings.backupLater = Date.now
 
 // Fällig, wenn es etwas zu verlieren gibt und die letzte Sicherung über 14 Tage her ist (oder fehlt)
 export function backupDue() {
+  if (isTest) return false; // Testdaten braucht niemand zu sichern
   const { settings, log, custom, favs, favSports, days } = get();
   if (Date.now() < (settings.backupLater || 0)) return false;
   const worthSaving = log.length || custom.length || favs.length || favSports.length || hasPlan(days);
