@@ -3,6 +3,7 @@ import { update, exById } from '../store.js';
 import * as weeks from '../weeks.js';
 import { DAYS, dayName, today, isPast } from '../dates.js';
 import { uid } from '../validate.js';
+import { fullItems, planned } from '../today.js';
 import { GOALS, setGoal, goalOk, weightHints, explosiveSwaps, sortItems } from '../goals.js';
 import { startWeight } from '../plans.js';
 import { dayTitle } from '../sports.js';
@@ -104,11 +105,12 @@ function openCopyDialog(dayKey) {
 // Kopiert Übungen und Aufwärmen auf einen anderen Tag derselben Woche
 function copyDay(fromKey, toKey) {
   const days = weeks.weekDays();
-  const { title, warmup, goal, items } = days[fromKey];
+  const { title, warmup, goal } = days[fromKey];
+  const items = fullItems(days[fromKey]).map(planned); // der eigentliche Plan, ohne was nur für diesen Tag galt
   const replaced = days[toKey].items.length;
   if (replaced && !confirm(`${dayName(toKey)} hat schon ${replaced} Übungen. Ersetzen?`)) return;
   update(() => {
-    days[toKey] = { ...days[toKey], title, warmup: [...warmup], goal, vals: undefined, askW: undefined, full: undefined, fit: undefined, items: items.map(it => ({ ...it, uid: uid() })) };
+    days[toKey] = { ...days[toKey], title, warmup: [...warmup], goal, vals: undefined, askW: undefined, short: undefined, full: undefined, fit: undefined, items: items.map(it => ({ ...it, uid: uid() })) };
   });
   modal.close();
   router.render();
@@ -157,9 +159,11 @@ function clearDay(dayKey) {
     workout.end();
   }
   const start = weeks.weekStart();
+  weeks.keepPreview(start);
   const { title, items, sport, warmup, goal, vals, full, fit } = weeks.weekDays()[dayKey];
   const put = values => {
     update(() => Object.assign(weeks.weekDays(start)[dayKey], values));
+    weeks.settleWeek(start);
     router.renderInPlace();
   };
   modal.close();

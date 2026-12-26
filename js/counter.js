@@ -3,7 +3,7 @@
 import { exById, newItem } from './store.js';
 import { keyOf, mondayOf } from './dates.js';
 import { TARGET, analyze, countMuscles } from './analysis.js';
-import { shownDays } from './weeks.js';
+import { weekWithDone } from './weeks.js';
 import { mainItems } from './today.js';
 import { sportById, sportLoad } from './sports.js';
 import { ownGear } from './warmup.js';
@@ -38,9 +38,9 @@ export function counterItem(id, withGear) {
   return { ...it, sets: SETS, rest: Math.min(it.rest, MAX_REST), weight, extra: 1 };
 }
 
-// Woche mit zusätzlichen Übungen an einem Datum, ohne etwas zu speichern
+// Woche samt ungeplant Gemachtem und zusätzlichen Übungen an einem Datum, ohne etwas zu speichern
 export function weekWith(date, items) {
-  const days = shownDays(mondayOf(date));
+  const days = weekWithDone(mondayOf(date));
   const key = keyOf(date);
   return { ...days, [key]: { ...days[key], items: [...days[key].items, ...items] } };
 }
@@ -50,7 +50,7 @@ const effects = ex => [...ex.primary.map(muscle => [muscle, 1]), ...(ex.secondar
 
 // Was die Woche braucht und was am Tag schon müde ist
 function situation(date, have) {
-  const day = shownDays(mondayOf(date))[keyOf(date)];
+  const day = weekWithDone(mondayOf(date))[keyOf(date)];
   const result = analyze(weekWith(date, have.map(id => counterItem(id))));
   const sets = Object.fromEntries(result.muscles.map(muscle => [muscle.key, muscle.sets]));
   const tired = countMuscles(mainItems(day).map(it => [exById(it.exId), Number(it.sets)]));

@@ -1,6 +1,6 @@
 // Der Systemprompt: wer der Coach ist, wie er plant und was die App gerade über den Nutzer weiß
 import { get, allExercises, exById } from '../store.js';
-import { weekDays, weekStart, weekBefore, hasPlan, plannedDay, shownDays, programWeek, previewWeek } from '../weeks.js';
+import { weekDays, weekStart, weekBefore, hasPlan, shownDay, programWeek, previewWeek, weekWithDone } from '../weeks.js';
 import { addDays, dayWithDate, keyOf, mondayOf, today, todayKey, trainDay } from '../dates.js';
 import { itemStates, sportDone } from '../log.js';
 import { todayItems } from '../today.js';
@@ -113,8 +113,10 @@ const names = list => list.filter(Boolean).map(x => x.name);
 function weekTexts() {
   const range = start => `${start} bis ${addDays(start, 6)}`;
   const content = (start, days) => {
+    const preview = previewWeek(start);
+    if (preview) return `noch nicht angelegt, entsteht montags von selbst aus der letzten geplanten Woche (Programm)${hasPlan(days) ? `. Mit dem, was schon eingetragen ist:\n${planAsText(preview, start)}` : ''}`;
     if (hasPlan(days)) return planAsText(days, start);
-    return previewWeek(start) ? 'noch nicht angelegt, entsteht montags von selbst aus der letzten geplanten Woche (Programm)' : 'noch leer';
+    return get().freeWeeks.includes(start) ? 'bleibt auf Wunsch des Nutzers ohne Training' : 'noch leer';
   };
   const last = weekBefore(weekStart(0));
   const texts = last ? [`### Letzter Plan davor (${range(last.of)})\n${planAsText(last.days, last.of)}`] : [];
@@ -130,13 +132,14 @@ function dayPlanText(day, items) {
   const lines = [...day.sport.map(entry => `  - Sport: ${sportText(entry)}`), ...items.map(it => itemAsText(it))];
   return `${dayTitle(day)}${lines.length ? `\n${lines.join('\n')}` : ', keine Übungen'}`;
 }
+// Der Tag, der an einem Datum dran ist. Nachts am Montag gehört das Training noch zur alten Woche, das Datum schon zur neuen
+const dayOn = date => shownDay(date) || { title: 'Ruhetag', items: [], sport: [] };
 // Der Stand von heute, direkt bei der letzten Frage. Weiter oben im Verlauf kann „heute“ ein anderer Tag gewesen sein
 export function nowText() {
-  const day = weekDays(weekStart(0))[todayKey()];
+  const day = dayOn(today());
   // „Heute wenig Zeit“ lässt Übungen aus, die haben dann null Sätze
   const items = today() === trainDay() ? todayItems(todayKey()).filter(it => Number(it.sets) > 0) : day.items;
-  const date = addDays(today(), 1);
-  const next = (mondayOf(date) > weekStart(0) ? shownDays(mondayOf(date))[keyOf(date)] : plannedDay(date)) || { title: 'Ruhetag', items: [], sport: [] };
+  const next = dayOn(addDays(today(), 1));
   return `[Von der App, nicht vom Nutzer. Das ist der aktuelle Stand, er geht allem früher im Gespräch Gesagten vor.]
 ${todayText()}
 HEUTE geplant: ${dayPlanText(day, items)}
@@ -146,7 +149,7 @@ MORGEN geplant: ${dayPlanText(next, next.items)}`;
 // Heute und morgen so, wie plan_vorschlagen sie braucht, und was heute schon geschafft ist
 function todayText() {
   const target = date => `woche: ${mondayOf(date) > weekStart(0) ? 'naechste' : 'diese'}, Tag: ${keyOf(date)}`;
-  const day = weekDays(weekStart(0))[todayKey()];
+  const day = dayOn(today());
   const done = [
     ...itemStates(day.items, today()).filter(x => x.done).map(x => `${exById(x.it.exId).name} (${x.done} ${x.done === 1 ? 'Satz' : 'Sätze'})`),
     ...day.sport.filter(entry => sportDone(entry, today())).map(sportText),
@@ -180,7 +183,7 @@ const exerciseText = ex => `${ex.id}: ${ex.name} (${ex.equipment || ''}; Muster:
 // Die vollständige Anweisung an den Coach: Regeln, Wissen und aktueller Stand
 export function systemPrompt() {
   const s = get();
-  const balance = analyze(s.days);
+  const balance = analyze(weekWithDone(weekStart(0))); // samt ungeplant Gemachtem
   return `${ROLE}
 
 ${STYLE}

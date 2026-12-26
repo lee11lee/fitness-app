@@ -7,6 +7,7 @@ import { itemStates } from '../log.js';
 import { fullItems } from '../today.js';
 import { adaptDay, isBareDay } from '../adapt.js';
 import { minutes } from '../short.js';
+import { bareWarmup } from '../warmup.js';
 import { dayTitle } from '../sports.js';
 import { esc, weightTxt } from '../format.js';
 import { workout } from '../training/workout.js';
@@ -75,6 +76,7 @@ function apply(fit) {
   const { items } = adaptDay(days[key], wanted, doneSets(key));
   const isPlan = !wanted.min && wanted.bare === isBareDay(full);
   update(() => Object.assign(days[key], { items, short: undefined, full: isPlan ? undefined : full, fit: isPlan ? undefined : wanted }));
+  if (wanted.bare) update(() => { days[key].warmup = bareWarmup(days[key]); });
   modal.close();
   const refresh = () => {
     if (start === weeks.weekStart(0)) workout.planChanged(key);

@@ -1,0 +1,68 @@
+// Regeln der App ohne Browser: Balance, Wochenplaner, Vorschläge und was der Coach erfährt. Es ist immer Mittwoch, der 23.12.2026, 12 Uhr
+const RealDate = Date, SHIFT = new RealDate('2026-12-23T12:00').getTime() - RealDate.now(); let shift = SHIFT;
+globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [RealDate.now() + shift])); } static now() { return RealDate.now() + shift; } };
+const saved = new Map(); globalThis.localStorage = { getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k) };
+const { reset, get, update, newItem, exById } = await import('../js/store.js'), W = await import('../js/weeks.js'), { analyze } = await import('../js/analysis.js'), F = await import('../js/fit.js');
+const { planWeek, suggestDays } = await import('../js/planner.js'), { suggestComplement, tiredAround } = await import('../js/complement.js'), { suggestWarmup, bareWarmup } = await import('../js/warmup.js'), { adaptDay } = await import('../js/adapt.js');
+const { withOwnGear, fitsOwnGear } = await import('../js/alternatives.js'), { pickFor } = await import('../js/pick.js'), { newSport, SPORTS } = await import('../js/sports.js'), { nowText, systemPrompt } = await import('../js/coach/prompt.js'), { openProposals, proposalsText } = await import('../js/coach/proposals.js'), { emptyWeek } = await import('../js/validate.js');
+let bad = 0; const ok = (n, c, x = '') => { console.log(`${c ? 'ok' : 'FEHLER'} ${n}${c ? '' : ' ' + x}`); if (!c) bad++; };
+const NOW = '2026-12-21', NEXT = '2026-12-28', LATER = '2027-01-04', TODAY = '2026-12-23', item = (exId, sets = 3, more) => ({ ...newItem(exId), sets, ...more }), ids = day => day.items.map(it => it.exId).join();
+// Leerer Stand mit Angaben aus „Über dich“
+const fresh = (profile = {}) => { reset(); const s = get(); s.weekOf = NOW; Object.assign(s.profile, profile); return s; };
+const logSets = (date, it, n) => Array.from({ length: n }, (_, i) => ({ id: `${it.uid}${date}${i}`, uid: it.uid, exId: it.exId, date, set: i + 1, reps: '10', weight: 0, day: 'mo' }));
+
+// ---------- „Über dich“ verstehen
+{ const read = limits => { fresh({ limits }); return F.pains().join(); };
+  const want = { 'Rückenschmerzen': 'Unterer Rücken', 'Bandscheibe L5': 'Unterer Rücken', 'oberer Rücken zwickt': 'Oberer Rücken', 'HWS': 'Nacken', 'Knöchel umgeknickt': 'Sprunggelenk', 'Ellenbogen': 'Ellbogen', 'Fußball gespielt': '', 'Kniebeugen mag ich nicht': '', 'Knie links beim Treppensteigen': 'Knie' };
+  const wrong = Object.keys(want).filter(text => read(text) !== want[text]); ok('Beschwerden in eigenen Worten', !wrong.length, wrong.map(text => `${text}: ${read(text)}`).join(' / '));
+  const time = minutes => { fresh({ minutes }); return F.ownMinutes(); }, times = ['1 Stunde', '1,5 Stunden', '1h', '40 Minuten, samstags länger', 'Jedes Mal anders'].map(time).join(); ok('Zeit in Stunden', times === '60,90,60,40,0', times); }
+
+// ---------- Beschwerden gelten überall, wo die App etwas vorschlägt
+{ const wrong = new Set();
+  for (const part of Object.keys(F.AVOID)) {
+    const s = fresh({ pains: part }); s.days.mi.items = [item('lat_pulldown', 4), item('leg_press')]; for (const { id } of SPORTS) s.days.do.sport.push(newSport(id, 60, 2));
+    const r = analyze(s.days), all = [...[...r.suggestions, ...r.sportHelp].flatMap(x => x.options), ...r.gaps.flatMap(gap => gap.missing.flatMap(x => x.options)), ...suggestWarmup(s.days.mi, 10), ...suggestWarmup({ ...s.days.do, sport: s.days.do.sport.slice(0, 6) }, 10)];
+    for (const id of all) if (!F.isGentle(exById(id))) wrong.add(`${part}: ${id}`);
+  }
+  ok('Balance und Aufwärmen beachten Beschwerden', !wrong.size, [...wrong].join()); }
+
+// ---------- Geräte
+{ fresh({ equipment: 'Klimmzugstange', level: 'Noch nie trainiert' }); const only = withOwnGear([exById('leg_press'), exById('pushup')]).map(ex => ex.id).join(); ok('Nur eigene Geräte, auch wenn die Liste keins davon braucht', only === 'pushup', only);
+  fresh({ equipment: 'Kurzhanteln' }); const week = planWeek(NEXT, { mo: 'gear', mi: 'gear', fr: 'gear' }, 60), items = Object.values(week).flatMap(day => day.items); ok('Kurzhanteln reichen zum Rudern', items.some(it => it.exId === 'db_row') && items.every(it => fitsOwnGear(exById(it.exId))), items.map(it => it.exId).join());
+  ok('Muskel ohne Einzelübung bekommt eine andere', pickFor({ muscle: 'adductors' }, ['copenhagen_plank'], { bare: true })?.id === 'surf_cossack');
+  fresh(); const day = { items: [item('pushup'), item('yoga_child'), item('bird_dog', 2, { extra: 1 }), item('pushup', 2, { extra: 1 })], warmup: [], sport: [] }, geared = adaptDay(day, { bare: false, min: 0 }); ok('Mit Geräten: Dehnen und Ausgleich bleiben', /yoga_child,bird_dog,pushup$/.test(ids(geared)) && geared.items.filter(it => it.extra).length === 2 && !geared.dropped.length, JSON.stringify(geared));
+  fresh({ equipment: 'Widerstandsbänder; Klimmzugstange' }); const warm = bareWarmup({ items: [item('pushup')], sport: [], fit: { bare: true, min: 0 }, warmup: ['yoga_cat_cow', 'band_pull_apart', 'dead_hang'] }); ok('Umgestellt auf ohne Geräte: Aufwärmen auch', warm.length === 3 && warm[0] === 'yoga_cat_cow' && !warm.some(id => /band|hang/.test(id)), warm.join()); }
+
+// ---------- Balance zählt, was wirklich passiert ist
+{ const s = fresh(), it = item('goblet_squat', 2); s.days.mo.items = [it]; s.log = [...logSets(NOW, it, 3), ...logSets('2026-12-22', { uid: 'frei', exId: 'pushup' }, 4)]; s.sportLog = [{ ...newSport('boulder', 60, 2), date: '2026-12-22' }];
+  const r = analyze(W.weekWithDone(NOW)), sets = Object.fromEntries(r.muscles.map(m => [m.key, m.sets - m.sport])); ok('Ungeplantes zählt mit, nichts doppelt', sets.quads === 3 && sets.chest === 4 && r.sport.count === 1 && r.trainingDays === 1 && s.days.mo.items.length === 1 && !s.days.di.items.length, JSON.stringify(sets));
+  ok('Spontaner Sport ermüdet auch', tiredAround(W.weekWithDone(NOW), TODAY).before.size > 0);
+  const quiet = fresh(); quiet.days.mi.sport = [newSport('walk', 30, 1)]; ok('Spaziergang gibt keinen Warnhinweis', !analyze(quiet.days).warnings.length, analyze(quiet.days).warnings.join()); }
+
+// ---------- Wochenplaner
+{ const s = fresh({ days: '3 Tage' }), it = item('pushup'); s.days.mo = { ...s.days.mo, title: 'A', items: [it] }; ok('Verpasstes Training: Rest der Woche wird vorgeschlagen', suggestDays(NOW).length === 3, suggestDays(NOW).join());
+  s.log = logSets(NOW, it, 3); ok('Schon Trainiertes zählt zu den Tagen', suggestDays(NOW).join() === 'mi,fr', suggestDays(NOW).join());
+  const old = W.weekDays(NEXT); Object.assign(old.mo, { title: 'Alt', items: [item('lat_pulldown')], warmup: ['dead_hang', 'band_pull_apart'] }); const week = planWeek(NEXT, { mo: 'bare' }, 45); ok('Neuer Plan, neues Aufwärmen', week.mo.warmup.length === 4 && !week.mo.warmup.includes('dead_hang'), week.mo.warmup.join());
+  s.log.push(...logSets(TODAY, { uid: 'frei', exId: 'bench_press' }, 2)); const today = planWeek(NOW, { mi: 'bare' }, 45); ok('Nachgetragenes landet nicht im Plan', !ids(today.mi).includes('bench_press')); }
+
+// ---------- Programm: bewusst leere Wochen bleiben leer
+{ const s = fresh(); Object.assign(s.days.mo, { title: 'A', items: [item('pushup')] }); W.startProgram('P', false, NOW); ok('Programm füllt die nächste Woche', ids(W.shownDays(NEXT).mo) === 'pushup');
+  W.setPlan(emptyWeek(), 'Woche geleert', NEXT); ok('Geleerte Woche bleibt leer, die danach nicht', !W.hasPlan(W.shownDays(NEXT)) && ids(W.shownDays(LATER).mo) === 'pushup'); ok('Coach weiß davon', /bleibt auf Wunsch des Nutzers ohne Training/.test(systemPrompt()));
+  W.undoPlan(); ok('Rückgängig: Programm füllt wieder', ids(W.shownDays(NEXT).mo) === 'pushup');
+  W.swapDays({ start: NEXT, key: 'mo' }, { start: LATER, key: 'di' }); ok('Einziges Training verschoben: Woche bleibt leer', !W.hasPlan(W.shownDays(NEXT)) && ids(W.shownDays(LATER).di) === 'pushup'); W.startProgram('Neu', false, NOW); ok('Neues Programm fängt frisch an', !get().freeWeeks.length); }
+
+// ---------- Coach
+{ const s = fresh(); Object.assign(s.days.mo, { title: 'Alter Montag', items: [item('pushup')] }); W.startProgram('P', false, NOW); W.weekDays(NEXT).di.sport = [newSport('boulder', 60, 2)]; const text = systemPrompt().split(`(${NEXT} bis`)[1].split('###')[0]; ok('Programmwoche mit Sport: Coach sieht beides', /noch nicht angelegt/.test(text) && /Bouldern/.test(text) && /Liegestütz/.test(text), text);
+  s.program = null; Object.assign(W.weekDays(NEXT).mo, { title: 'Neuer Montag', items: [item('plank')] }); shift = SHIFT + 4.6 * 864e5; ok('Nachts am Montag gilt der neue Montag', /HEUTE geplant: Neuer Montag/.test(nowText()), nowText()); shift = SHIFT;
+  const proposal = days => ({ start: NOW, status: 'open', date: NOW, summary: 'x', days }); update(st => { st.proposals = [proposal({ mo: { title: 'A', items: [item('plank')] } })]; }); ok('Vorschlag nur für Vergangenes verfällt', !openProposals().length && /VERFALLEN/.test(proposalsText()));
+  update(st => { st.proposals = [proposal({ do: { title: 'A', items: [item('plank')] } })]; }); ok('Vorschlag für morgen bleibt offen', openProposals().length === 1); }
+
+// ---------- Sehr viele Wochen planen: Jede hält Zeit, Geräte und Beschwerden ein, und vorgeschlagen wird immer etwas Neues
+{ const wrong = new Set(), kinds = [{ mo: 'gear', mi: 'gear', fr: 'gear' }, { mo: 'gear', di: 'bare', do: 'gear', fr: 'gear', sa: 'gear' }, { mo: 'bare', do: 'bare' }], { minutes } = await import('../js/short.js'), { needsNoGear } = await import('../js/alternatives.js');
+  for (const level of ['Noch nie trainiert', 'Fortgeschritten (über 2 Jahre)']) for (const equipment of ['Fitnessstudio', 'Kurzhanteln', 'Klimmzugstange', '']) for (const pains of ['', 'Knie', 'Schulter, Handgelenk', 'Unterer Rücken']) for (const kind of kinds) for (const min of [20, 45, 75]) {
+    fresh({ level, equipment, pains }); const week = planWeek(NEXT, kind, min), days = { ...emptyWeek(), ...Object.fromEntries(Object.entries(week).map(([key, day]) => [key, { ...emptyWeek()[key], ...day }])) }, name = `${level}/${equipment}/${pains}/${min}`;
+    for (const [key, day] of Object.entries(week)) { const list = day.items.map(it => it.exId); if (list.length < 2 || new Set(list).size < list.length || minutes(day.items, {}) > min || day.items.some(it => !F.isGentle(exById(it.exId)) || (kind[key] === 'bare' && (it.weight || !needsNoGear(exById(it.exId)))) || (equipment && !fitsOwnGear(exById(it.exId))))) wrong.add(`${name} ${key} ${list}`); }
+    for (const withGear of [false, true]) if (suggestComplement(days, '2026-12-29', { withGear }).some(id => !F.isGentle(exById(id)) || Object.values(days).some(day => ids(day).split(',').includes(id)))) wrong.add(`${name} Balance`);
+  }
+  ok('288 geplante Wochen ohne Regelbruch', !wrong.size, [...wrong].slice(0, 5).join('\n')); }
+process.exit(bad ? 1 : 0);

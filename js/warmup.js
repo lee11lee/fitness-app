@@ -4,6 +4,7 @@
 import { get, exById } from './store.js';
 import { sportById } from './sports.js';
 import { mainItems } from './today.js';
+import { isGentle } from './fit.js';
 import { repsUnit } from './format.js';
 
 // amt: kurz halten, langes Dehnen vor Kraft bringt nichts. for: wie gut es welchen Muskel vorbereitet. need: braucht Gerät
@@ -102,10 +103,16 @@ export function ownGear() {
   const inGym = /studio|gym/i.test(own);
   return { band: inGym || /band|bänder/i.test(own), bar: inGym || /klimmzug|stange/i.test(own), db: inGym || /kurzhantel/i.test(own), wall: true };
 }
-// Prüft, ob eine Übung aus POOL am Tag machbar ist
+// Prüft, ob eine Übung aus POOL am Tag machbar ist und zu den Beschwerden aus „Über dich“ passt
 function usableOn(day) {
+  const hasGear = gearOn(day);
+  return entry => isGentle(exById(entry.id)) && hasGear(entry);
+}
+// Prüft nur die Geräte
+function gearOn(day) {
   // Nur Sport am Tag: draußen, am Strand oder in der Halle ist kein Gerät da, egal was im Profil steht
   if (sportOnly(day)) return entry => !entry.need;
+  if (day.fit?.bare) return entry => !entry.sport && isGearless(entry); // heute auf „Ohne Geräte“ umgestellt
   // Tag ganz ohne Geräte (zu Hause, Yoga): dann auch beim Aufwärmen keins verlangen
   const needsNoGear = it => /^(Körpergewicht|Matte|Wand|Stufe|Box)/.test(exById(it.exId)?.equipment || 'Matte');
   const isBare = day.items.length && day.items.every(needsNoGear);
@@ -113,6 +120,7 @@ function usableOn(day) {
   const have = isBare && /studio|gym/i.test(own) ? { band: /band|bänder/i.test(own), bar: /klimmzug|stange/i.test(own), wall: true } : ownGear();
   return entry => !entry.sport && (!entry.need || have[entry.need]);
 }
+const isGearless = ({ need }) => !need || need === 'wall';
 // Beste Übungen für den Tag. have: schon gewählte, avoid: nicht (nochmal) vorschlagen
 export function suggestWarmup(day, count = 4, have = [], avoid = []) {
   const need = dayMuscles(day);
@@ -133,7 +141,7 @@ export function suggestWarmup(day, count = 4, have = [], avoid = []) {
 
   POOL.filter(entry => have.includes(entry.id)).forEach(cover);
   if (isSportOnly) { // zuerst, was zur Sportart gehört; bei mehreren Sportarten reihum
-    const lists = sportWarm(day).map(sport => sport.ids);
+    const lists = sportWarm(day).map(sport => sport.ids.filter(id => isGentle(exById(id))));
     const longest = Math.max(0, ...lists.map(ids => ids.length));
     for (let i = 0; i < longest; i++) {
       for (const ids of lists) if (ids[i] && chosen.length < count && !taken.has(ids[i])) choose(POOL_BY_ID.get(ids[i]));
@@ -146,6 +154,13 @@ export function suggestWarmup(day, count = 4, have = [], avoid = []) {
   }
   if (have.length || isSportOnly) return chosen;
   return POOL.map(entry => entry.id).filter(id => chosen.includes(id)); // vom Rumpf nach außen, wie in POOL
+}
+// Neue Liste, wenn sich die Übungen des Tages geändert haben. Hatte er kein Aufwärmen, bekommt er auch keins
+export const renewWarmup = day => (day.warmup.length && (day.items.length || day.sport.length) ? suggestWarmup(day) : []);
+// Liste für einen Tag ohne Geräte: Was Band oder Stange braucht, wird ersetzt
+export function bareWarmup(day) {
+  const kept = day.warmup.filter(id => isGearless(POOL_BY_ID.get(id) || {}));
+  return [...kept, ...suggestWarmup(day, day.warmup.length - kept.length, kept)];
 }
 
 // ---------------------------------------------------------------- Aufwärmsätze

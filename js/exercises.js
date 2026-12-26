@@ -594,7 +594,7 @@ export const EXERCISES = [
     why: 'Gleiche Funktion wie Schulterdrücken stehend. Im Sitzen mit Lehne fällt die Rumpfarbeit weg, und jede Schulter muss die Hantel für sich stabilisieren.',
     equipment: 'Kurzhanteln, Bank mit Lehne', level: 'Einsteiger',
     defaults: { sets: 3, reps: '8-12', weight: 14, rest: 90 },
-    setup: 'Lehne fast senkrecht (75 bis 85 Grad). Setz dich mit Rücken an die Lehne, Füße fest am Boden. Hanteln auf Schulterhöhe, Handflächen nach vorne, Ellbogen leicht vor dem Körper.',
+    setup: 'Lehne fast senkrecht (75 bis 85 Grad), ein stabiler Stuhl geht auch. Setz dich mit Rücken an die Lehne, Füße fest am Boden. Hanteln auf Schulterhöhe, Handflächen nach vorne, Ellbogen leicht vor dem Körper.',
     steps: [
       'Hanteln nach oben drücken, bis die Arme fast gestreckt sind. Oben kommen sie leicht zusammen.',
       'Kontrolliert zurück auf Schulterhöhe senken.',
@@ -695,7 +695,7 @@ export const EXERCISES = [
     why: 'Wie Langhantel-Rudern, aber abgestützt und einarmig. Der Ellbogen kann weit nach hinten an der Hüfte vorbei, das nutzt die Funktion des Latissimus (Arm nach hinten-unten ziehen) voll aus.',
     equipment: 'Kurzhantel, Bank', level: 'Einsteiger',
     defaults: { sets: 3, reps: '10 pro Seite', weight: 20, rest: 75 },
-    setup: 'Linkes Knie und linke Hand auf die Bank, rechter Fuß fest am Boden. Rücken gerade und etwa parallel zum Boden. Kurzhantel in der rechten Hand, Arm hängt gestreckt.',
+    setup: 'Linkes Knie und linke Hand auf die Bank oder einen stabilen Stuhl, rechter Fuß fest am Boden. Rücken gerade und etwa parallel zum Boden. Kurzhantel in der rechten Hand, Arm hängt gestreckt.',
     steps: [
       'Hantel in einem Bogen Richtung Hüfte ziehen, Ellbogen eng am Körper.',
       'Oben Schulterblatt nach hinten-unten ziehen.',

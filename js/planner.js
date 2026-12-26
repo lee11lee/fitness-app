@@ -2,7 +2,7 @@
 // und sucht Übungen dazu. Es gelten dieselben Regeln wie bei den Startplänen (js/plans.js, js/goals.js).
 import { exById, get } from './store.js';
 import { DAYS, isPast } from './dates.js';
-import { dayDate, shownDays, weekBefore } from './weeks.js';
+import { dayDate, shownDays, weekBefore, weekWithDone } from './weeks.js';
 import { mainItems } from './today.js';
 import { itemStates } from './log.js';
 import { sportById, sportLoad } from './sports.js';
@@ -11,6 +11,7 @@ import { minutes, shorten } from './short.js';
 import { bestAddition, tiredAround } from './complement.js';
 import { candidates, freshItem, pickFor } from './pick.js';
 import { experience, ownDays, ownMinutes } from './fit.js';
+import { renewWarmup } from './warmup.js';
 
 const USUAL_DAYS = 3;
 const USUAL_MINUTES = 60;
@@ -57,15 +58,19 @@ export function suggestDays(start) {
   const open = DAYS.map(d => d.key).filter(key => !isPast(dayDate(key, start)));
   const trainingIn = week => Object.keys(week).filter(key => mainItems(week[key]).length);
   const now = trainingIn(days);
-  if (now.length) return now.filter(key => open.includes(key));
+  const ahead = now.filter(key => open.includes(key));
+  if (ahead.length) return ahead;
+  // Was diese Woche schon trainiert ist, zählt mit. Verpasstes darf nachgeholt werden
+  const trained = now.filter(key => startedItems(days[key], dayDate(key, start)).length);
   const before = weekBefore(start);
   const usual = before ? trainingIn(before.days).filter(key => open.includes(key)) : [];
-  if (usual.length && (!ownDays() || usual.length === ownDays())) return usual;
-  const count = Math.min(ownDays() || USUAL_DAYS, open.length);
+  if (!now.length && usual.length && (!ownDays() || usual.length === ownDays())) return usual;
+  const count = Math.min(Math.max(0, (ownDays() || USUAL_DAYS) - trained.length), open.length);
   const place = key => DAYS.findIndex(d => d.key === key);
   const next = count < 4 ? 2 : 0.25; // ab vier Tagen wechseln Ober- und Unterkörper, dann darf es am nächsten Tag weitergehen
+  const last = trained.length ? place(trained.at(-1)) : -9;
   const cost = keys => keys.reduce((sum, key, i) => {
-    const gap = i ? place(key) - place(keys[i - 1]) : 9;
+    const gap = place(key) - (i ? place(keys[i - 1]) : last);
     const isThird = gap === 1 && i > 1 && place(keys[i - 1]) - place(keys[i - 2]) === 1;
     return sum + (gap === 1 ? next : 0) + (gap === 2 ? 0.1 : 0) + (isThird ? 0.5 : 0) + (sportOn(days[key]).all >= HARD_SPORT ? 2 : 0) + (place(key) > 4 ? 0.3 : 0);
   }, 0);
@@ -100,9 +105,10 @@ function goalFor() {
 // Liefert nur geänderte Tage für fillWeek(): { mo: { title, items, goal } }. Vergangenes und Abgehaktes bleibt dort stehen
 export function planWeek(start, choices, limit, avoid = new Set()) {
   const shown = shownDays(start);
+  const done = weekWithDone(start); // spontaner Sport und Nachgetragenes ermüden auch
   const open = DAYS.map(d => d.key).filter(key => !isPast(dayDate(key, start)));
   const chosen = open.filter(key => choices[key]);
-  const week = Object.fromEntries(DAYS.map(({ key }) => [key, open.includes(key) ? { ...shown[key], items: startedItems(shown[key], dayDate(key, start)) } : shown[key]]));
+  const week = Object.fromEntries(DAYS.map(({ key }) => [key, open.includes(key) ? { ...done[key], items: startedItems(shown[key], dayDate(key, start)) } : done[key]]));
   const geared = chosen.filter(key => choices[key] === 'gear');
   const kinds = kindsFor(geared, shown);
   const context = {
@@ -128,10 +134,10 @@ export function planWeek(start, choices, limit, avoid = new Set()) {
     const date = dayDate(key, start);
     const items = withExtras(week, key, date, limit, { goal, bare, avoid });
     week[key] = { ...week[key], items };
-    result[key] = { ...day, items };
+    result[key] = { ...day, items, warmup: renewWarmup(week[key]) };
   }
   // Tage, die frei bleiben sollen, verlieren ihr bisheriges Training. Namen wie „Physio“ an Tagen ohne Übungen bleiben
-  for (const key of open) if (!choices[key] && shown[key].items.length) result[key] = { title: 'Ruhetag', items: [], goal: undefined };
+  for (const key of open) if (!choices[key] && shown[key].items.length) result[key] = { title: 'Ruhetag', items: [], warmup: renewWarmup({ ...shown[key], items: [] }), goal: undefined };
   return result;
 }
 // Übungen, die an diesem Tag schon angefangen sind. fillWeek() lässt sie stehen

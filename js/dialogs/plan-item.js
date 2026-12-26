@@ -1,6 +1,6 @@
 // Eine Übung im Plan: eintragen, bearbeiten, tauschen und wieder herausnehmen
 import { update, get, exById, newItem, isFav, isExpert } from '../store.js';
-import { weekDays, weekStart, fold, keepPreview } from '../weeks.js';
+import { weekDays, weekStart, fold, keepPreview, previewWeek, settleWeek, shownDays } from '../weeks.js';
 import { dayName } from '../dates.js';
 import { lastLog } from '../log.js';
 import { mainItems, partner } from '../today.js';
@@ -145,6 +145,7 @@ export function removeFromDay(dayKey, listName, itemUid) {
   const start = weekStart();
   const day = weekDays()[dayKey];
   const { title } = day;
+  const settle = previewWeek(start) ? () => {} : () => settleWeek(start); // eine Vorschau füllt das Programm weiter
   const index = day[listName].findIndex(x => x.uid === itemUid);
   if (index < 0) return router.render();
   const removed = day[listName][index];
@@ -152,6 +153,7 @@ export function removeFromDay(dayKey, listName, itemUid) {
     day[listName].splice(index, 1);
     if (listName === 'items' && !day.items.length) day.title = 'Ruhetag';
   });
+  settle();
   router.renderInPlace();
   const name = listName === 'sport' ? sportName(removed.id) : exById(removed.exId)?.name || 'Übung';
   undoToast(`${name} entfernt`, () => {
@@ -160,6 +162,7 @@ export function removeFromDay(dayKey, listName, itemUid) {
       if (!now[listName].some(x => x.uid === removed.uid)) now[listName].splice(index, 0, removed);
       if (now.title === 'Ruhetag') now.title = title;
     });
+    settle();
     router.renderInPlace();
   });
 }
@@ -239,6 +242,7 @@ function pickExercise({ day: dayKey, id: exId, swap }) {
     redraw();
     return toast(text);
   }
+  const { title, goal } = shownDays()[dayKey];
   const added = addToDay(dayKey, exId);
   modal.close();
   redraw();
@@ -246,7 +250,7 @@ function pickExercise({ day: dayKey, id: exId, swap }) {
     update(() => {
       const day = weekDays(start)[dayKey];
       day.items = day.items.filter(it => it.uid !== added);
-      if (!day.items.length) day.title = 'Ruhetag';
+      if (!day.items.length) Object.assign(day, { title, goal }); // ein eigener Name wie „Physio“ bleibt
     });
     redraw();
   });
