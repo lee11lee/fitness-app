@@ -130,10 +130,10 @@ M.kb_swing = {
 };
 
 // Rückenstrecker an der 45°-Bank: Füße hinten fixiert, Hüfte am Polster
-const beLeg = { L: { t: [110, 520, 140], foot: [45, 0, 6], pole: [0, -1, 0] } };
+const beLeg = { L: { t: [110, 520, 120], foot: [25, 0, 6], pole: [0, -1, 0] } };
 const beArm = { L: { f: 't', t: [-110, -190, 1270], pole: [0.4, -0.3, -1] } };
 M.back_ext = {
-  view: 90, el: 6, props: [{ k: 'slab', c: [0, -64, 492], size: [420, 260, 110], rx: -45 }, { k: 'slab', c: [0, 585, 175], size: [420, 120, 70], rx: -45 }],
+  view: 90, el: 6, props: [{ k: 'slab', c: [0, -31, 392], size: [420, 260, 110], rx: -45 }, { k: 'slab', c: [0, 604, 176], size: [420, 120, 70], rx: -45 }],
   keys: [
     { d: 0.5, label: 'Oben: Körper in einer Linie, nicht überstrecken', pose: { root: place([45, 0, 0], HIP, [0, 0, 640]), arm: beArm, leg: beLeg } },
     { d: 1.5, label: 'Aus der Hüfte langsam nach unten beugen', pose: { root: place([108, 0, 0], HIP, [0, 0, 640]), spine: [8, 0, 0], neck: [10, 0, 0], arm: beArm, leg: beLeg } },
@@ -156,19 +156,19 @@ M.bulgarian = {
 };
 
 const rlStand = { L: FOOT(110, -52, 8), R: FOOT(-110, -52, -8) };
-const rlBack = { L: FOOT(110, -190, 8, [0.15, -1, 0]), R: { ...onBall([-110, 520, -14], 55), pole: [0, -0.3, -1] } };
+const rlBack = { L: FOOT(110, -52, 8, [0.15, -1, 0]), R: { ...onBall([-110, 658, -14], 55), pole: [0, -0.3, -1], detour: [0, 0, 60] } };
 M.reverse_lunge = {
   view: 80, el: 8, props: [{ k: 'dumbbell' }],
   keys: [
     { d: 0.5, label: 'Aufrecht stehen', pose: { root: { p: [0, 0, -6] }, arm: dbHang, leg: rlStand } },
-    { d: 1.1, label: 'Großer Schritt zurück, hinteres Knie Richtung Boden', pose: { root: { p: [0, 150, -370], r: [8, 0, 0] }, arm: dbHang, leg: rlBack } },
-    { d: 0.3, label: 'Unten: beide Knie etwa 90°', pose: { root: { p: [0, 150, -370], r: [8, 0, 0] }, arm: dbHang, leg: rlBack } },
+    { d: 1.1, label: 'Großer Schritt zurück, hinteres Knie Richtung Boden', pose: { root: { p: [0, 288, -370], r: [8, 0, 0] }, arm: dbHang, leg: rlBack } },
+    { d: 0.3, label: 'Unten: beide Knie etwa 90°', pose: { root: { p: [0, 288, -370], r: [8, 0, 0] }, arm: dbHang, leg: rlBack } },
     { d: 1.0, label: 'Über die vordere Ferse zurück in den Stand', pose: { root: { p: [0, 0, -6] }, arm: dbHang, leg: rlStand } },
   ],
 };
 
 const suLow = { L: { t: [110, -420, 468], foot: [0, 0, 6], pole: [0.1, -1, 0] }, R: FOOT(-110, 30, -6) };
-const suHigh = { L: { t: [110, -420, 468], foot: [0, 0, 6], pole: [0.1, -1, 0] }, R: { t: [-110, -330, 560], foot: [20, 0, 0], pole: [0, -1, 0.3] } };
+const suHigh = { L: { t: [110, -420, 468], foot: [0, 0, 6], pole: [0.1, -1, 0] }, R: { t: [-110, -330, 560], foot: [20, 0, 0], pole: [0, -1, 0.3], detour: [0, 190, 175] } }; // der Fuß geht hinten um die Kante herum
 M.step_up = {
   view: 80, el: 8, props: [{ k: 'dumbbell' }, { k: 'box', box: [[-300, -640, -14], [300, -230, 400]] }],
   keys: [
@@ -181,9 +181,9 @@ M.step_up = {
 
 // Beinbeuger liegend: Bauchlage, Kopf nach −y, Knie über der Bankkante
 const lcBody = place([90, 0, 0], HIP, [0, 0, 562]);
-const lcArm = { L: { t: [210, -560, 455], pole: [0.4, 0.3, -1] } };
+const lcArm = { L: { t: [245, -560, 455], pole: [0.4, 0.3, -1] } };
 // Beinbeuger: Knie um deg Grad gebeugt
-const lcLeg = deg => { const a = deg * RAD; return { L: { t: [110, 405 + 362 * Math.cos(a), 525 + 362 * Math.sin(a)], footFollow: true, pole: [0, 0, -1] } }; };
+const lcLeg = deg => ({ L: { t: [110, 405, 525], swing: deg, footFollow: true, pole: [0, 0, -1] } });
 M.leg_curl = {
   view: 90, el: 10, props: [{ k: 'box', box: [[-200, -900, 300], [200, 330, 430]] }, { k: 'roller', side: 'back' }],
   keys: [
@@ -197,7 +197,7 @@ M.leg_curl = {
 // Beinstrecker: sitzend, Knie an der Sitzkante
 const leBody = place([-6, 0, 0], HIP, [0, -80, 560]);
 // Beinstrecker: Unterschenkel um deg Grad angehoben, 0 = hängend, 90 = Bein gestreckt
-const leLeg = (deg) => { const a = deg * RAD; return { L: { t: [95, -490 - 362 * Math.sin(a), 545 - 362 * Math.cos(a)], footFollow: true, pole: [0, -0.4, 1] } }; };
+const leLeg = deg => ({ L: { t: [95, -490, 545], swing: 270 - deg, footFollow: true, pole: [0, -0.4, 1] } });
 const leArm = { L: { t: [290, -60, 520], pole: [1, 0.3, 0] } };
 M.leg_ext = {
   view: 80, el: 10, props: [{ k: 'box', box: [[-230, -455, 280], [230, 60, 385]] }, { k: 'slab', c: [0, 120, 850], size: [460, 80, 600], rx: -8, wall: 1 }, { k: 'roller', side: 'front' }],
@@ -233,7 +233,7 @@ const flBall = x => [x, -185, -14];
 const flLegs = (th, x = 105) => ({ L: { ...onBall(flBall(x), th, 8), pole: [0.1, -1, 0] } });
 // Der Körper dazu. dz: Höhe zusätzlich, r: Vorneigung
 const flBody = (th, dz = 0, r = 2) => { const an = onBall(flBall(0), th).t; return { p: [0, an[1] - AN[1] + 6, an[2] - AN[2] - 3 + dz], r: [r, 0, 0] }; };
-const wallArm = { L: { t: [230, -560, 1250], pole: [0.8, 0.5, -1] } };
+const wallArm = { L: { t: [200, -620, 1290], pole: [0.8, 0.5, -1] } };
 M.achilles_iso = {
   view: 80, el: 6, props: [{ k: 'box', box: [[-500, -700, -14], [500, -620, 1900]] }],
   keys: [
@@ -266,7 +266,7 @@ M.achilles_slow_bent = {
   ],
 };
 // Exzentrisch: mit beiden Beinen hoch, auf dem linken Bein langsam unter Stufenhöhe absenken
-const ecLegs = (th, rUp) => ({ L: { ...onBall(cfBall(105), th, 8), pole: [0.1, -1, 0] }, R: rUp ? { t: [-105, 120, 280], foot: [30, 0, 0], pole: [0, -1, 0] } : { ...onBall(cfBall(-105), th, -8), pole: [-0.1, -1, 0] } });
+const ecLegs = (th, rUp) => ({ L: { ...onBall(cfBall(105), th, 8), pole: [0.1, -1, 0] }, R: rUp ? { t: [-105, 120, 315], foot: [30, 0, 0], pole: [0, -1, 0] } : { ...onBall(cfBall(-105), th, -8), pole: [-0.1, -1, 0] } });
 const railArm = { L: { t: [330, -300, 1000], pole: [0.8, 0.5, -1] }, R: { hang: [40, -10], pole: [-0.6, 1, 0] } };
 M.achilles_eccentric = {
   view: 80, el: 6, props: [{ k: 'box', box: [[-300, -330, -14], [300, -150, STEP]] }, { k: 'bar', a: [400, -500, 1000], b: [400, 300, 1000], r: 18 }],
@@ -325,10 +325,10 @@ const puArm = pole => ({ L: { t: [235, -450, 40], pole } });
 M.pushup = {
   view: 120, el: 12, props: [],
   keys: [
-    { d: 0.5, label: 'Oben: Körper gerade wie ein Brett', pose: { root: place([70, 0, 0], AN, puAn), arm: puArm([0.6, 0.6, 0.1]), leg: puFeet } },
-    { d: 1.2, label: 'Brust zum Boden, Ellbogen etwa 45° vom Körper', pose: { root: place([82, 0, 0], AN, puAn), neck: [-6, 0, 0], arm: puArm([0.6, 0.8, 0.4]), leg: puFeet } },
-    { d: 0.2, label: 'Unten: Brust knapp über dem Boden', pose: { root: place([82, 0, 0], AN, puAn), neck: [-6, 0, 0], arm: puArm([0.6, 0.8, 0.4]), leg: puFeet } },
-    { d: 0.9, label: 'Hochdrücken, Hüfte bleibt in der Linie', pose: { root: place([70, 0, 0], AN, puAn), arm: puArm([0.6, 0.6, 0.1]), leg: puFeet } },
+    { d: 0.5, label: 'Oben: Körper gerade wie ein Brett', pose: { root: place([74.3, 0, 0], AN, puAn), neck: [-8, 0, 0], arm: puArm([0.6, 0.6, 0.1]), leg: puFeet } },
+    { d: 1.2, label: 'Brust zum Boden, Ellbogen etwa 45° vom Körper', pose: { root: place([88, 0, 0], AN, puAn), neck: [-13, 0, 0], arm: puArm([0.6, 0.8, 0.4]), leg: puFeet } },
+    { d: 0.2, label: 'Unten: Brust knapp über dem Boden', pose: { root: place([88, 0, 0], AN, puAn), neck: [-13, 0, 0], arm: puArm([0.6, 0.8, 0.4]), leg: puFeet } },
+    { d: 0.9, label: 'Hochdrücken, Hüfte bleibt in der Linie', pose: { root: place([74.3, 0, 0], AN, puAn), neck: [-8, 0, 0], arm: puArm([0.6, 0.6, 0.1]), leg: puFeet } },
   ],
 };
 
@@ -359,7 +359,7 @@ M.ohp = {
 // Sitzen auf der Bank mit Lehne: Becken auf 540, Füße vorn
 const seat = (r = 0) => ({ root: place([r, 0, 0], HIP, [0, 20, 545]), leg: { L: { t: [190, -430, 54], foot: [0, 0, 12], pole: [0.25, -1, 0.3] } } });
 M.db_ohp = {
-  view: 125, el: 8, props: [{ k: 'dumbbell' }, { k: 'box', box: [[-200, -130, 160], [200, 140, 430]] }, { k: 'slab', c: [0, 190, 900], size: [300, 80, 760], wall: 1 }],
+  view: 125, el: 8, props: [{ k: 'dumbbell' }, { k: 'box', box: [[-200, -130, 160], [200, 165, 412]] }, { k: 'slab', c: [0, 210, 900], size: [300, 80, 760], wall: 1 }],
   keys: [
     { d: 0.5, label: 'Start: Hanteln auf Ohrhöhe, Ellbogen unter den Händen', pose: { ...seat(-4), arm: { L: { t: [300, -100, 1100], pole: [1, -0.2, -1], pron: 0 } } } },
     { d: 1.0, label: 'Nach oben drücken, Hanteln leicht zusammen', pose: { ...seat(-4), arm: { L: { t: [185, -70, 1600], pole: [1, 0, -0.5], shrug: 25, pron: 0 } } } },
@@ -394,7 +394,7 @@ M.pullup = {
 // Latzug: Sitz, r Grad zurückgelehnt (negativ)
 const latSeat = r => ({ root: place([r, 0, 0], HIP, [0, 20, 545]), leg: { L: { t: [150, -420, 54], foot: [0, 0, 10], pole: [0.2, -1, 0.3] } } });
 M.lat_pulldown = {
-  view: 25, el: 10, props: [{ k: 'cable', anchor: [0, -130, 2350], mode: 'bar', w: 1100 }, { k: 'box', box: [[-200, -130, 160], [200, 160, 440]] }, { k: 'slab', c: [0, -280, 680], size: [420, 110, 80] }],
+  view: 25, el: 10, props: [{ k: 'cable', anchor: [0, -130, 2350], mode: 'bar', w: 1100 }, { k: 'box', box: [[-200, -130, 160], [200, 160, 414]] }, { k: 'slab', c: [0, -280, 680], size: [420, 110, 80] }],
   keys: [
     { d: 0.6, label: 'Oben: Arme gestreckt, Schultern lang', pose: { ...latSeat(-8), arm: { L: { t: [400, -170, 1600], pole: [1, 0.3, 0], shrug: 40, pro: 5 } } } },
     { d: 1.0, label: 'Ellbogen nach unten zur Seite ziehen, Brust raus', pose: { ...latSeat(-16), spine: [-6, 0, 0], arm: { L: { t: [330, -215, 1085], pole: [1, 0.5, -1], shrug: -20, pro: -16 } } } },
@@ -416,8 +416,8 @@ M.bb_row = {
 };
 
 // Einarmiges Rudern: linkes Knie und linke Hand auf der Bank, rechts rudern
-const drBody = place([78, 0, 0], HIP, [-30, 0, 790]);
-const drLegs = { L: { t: [130, 103, 480], foot: [90, 0, 0], pole: [0, -1, -0.5] }, R: FOOT(-250, 40, -10, [-0.2, -1, 0]) };
+const drBody = place([82, 0, 0], HIP, [-30, 0, 790]);
+const drLegs = { L: { t: [130, 235, 409], foot: [150, 0, 0], pole: [0, -1, -0.5] }, R: FOOT(-250, 40, -10, [-0.2, -1, 0]) };
 const drArmL = { t: [150, -470, 350], flat: 1, pole: [0.3, 1, 0] }; // Hand flach auf der Bank
 M.db_row = {
   view: 200, el: 12, props: [{ k: 'dumbbell', side: 'R' }, { k: 'box', box: [[0, -650, 160], [280, 480, 350]] }],
@@ -432,7 +432,7 @@ M.db_row = {
 // Rudern am Kabel: Sitz, r Grad vorgeneigt
 const crSeat = r => ({ root: place([r, 0, 0], HIP, [0, 0, 420]), leg: { L: { t: [130, -720, 240], foot: [-72, 0, 6], pole: [0.2, 0, 1] } } });
 M.cable_row = {
-  view: 80, el: 12, props: [{ k: 'cable', anchor: [0, -1500, 830], mode: 'mid' }, { k: 'box', box: [[-200, -250, -14], [200, 250, 330]] }, { k: 'slab', c: [0, -800, 230], size: [520, 40, 360] }],
+  view: 80, el: 12, props: [{ k: 'cable', anchor: [0, -1500, 830], mode: 'mid' }, { k: 'box', box: [[-200, -250, -14], [200, 250, 330]] }, { k: 'slab', c: [0, -833, 230], size: [520, 40, 360], rx: 18 }],
   keys: [
     { d: 0.5, label: 'Arme lang, Schultern nach vorn gezogen', pose: { ...crSeat(12), spine: [8, 0, 0], arm: { L: { t: [55, -740, 760], pole: [0.8, 0.5, -0.5], pro: 15, pron: 90 } } } },
     { d: 0.9, label: 'Aufrichten und Griff zum Bauch ziehen', pose: { ...crSeat(-4), arm: { L: { t: [70, -290, 880], pole: [0.4, 1, -0.3], pro: -18, pron: 90 } } } },
@@ -506,7 +506,7 @@ M.triceps_pushdown = {
   ],
 };
 // Rücken zum Kabelzug, Schrittstellung: Seil kommt von unten hinten
-const ohBody = { root: { p: [0, -20, -30], r: [14, 0, 0] }, neck: [-6, 0, 0], leg: { L: FOOT(100, -260, 6, [0.1, -1, 0]), R: { t: [-100, 240, 72], foot: [16, 0, 6], pole: [-0.1, -1, 0] } } };
+const ohBody = { root: { p: [0, -20, -40], r: [14, 0, 0] }, neck: [-6, 0, 0], leg: { L: FOOT(100, -260, 6, [0.1, -1, 0]), R: { t: [-100, 190, 86], foot: [10, 0, 6], pole: [-0.1, -1, 0] } } };
 // Trizeps über Kopf: Arme nach oben gestreckt oder hinter dem Kopf
 const ohArm = up => ({ L: { f: 't', bow: 1, t: up ? [80, -420, 1900] : [80, 60, 1500], pole: up ? [0.5, -1, -0.2] : [0.25, -1, 0.7], shrug: 20 } });
 M.oh_triceps = {
@@ -520,24 +520,23 @@ M.oh_triceps = {
 };
 
 // ---------- Rumpf ----------
-const plAn = onBall([0, 740, -14], 72).t;
 const plArm = { L: { t: [125, -880, 45], pole: [0.3, 0, -1] } };
 M.plank = {
   view: 120, el: 12, props: [],
   keys: [
-    { d: 2.0, label: 'Unterarme unter den Schultern, Körper gerade', pose: { root: place([83, 0, 0], AN, plAn), neck: [-5, 0, 0], arm: plArm, leg: puFeet } },
-    { d: 2.0, label: 'Bauch und Gesäß fest, ruhig weiteratmen', pose: { root: place([82.5, 0, 0], AN, plAn), neck: [-5, 0, 0], arm: plArm, leg: puFeet } },
+    { d: 2.0, label: 'Unterarme unter den Schultern, Körper gerade', pose: { root: place([84, 0, 0], AN, puAn), neck: [-5, 0, 0], arm: plArm, leg: puFeet } },
+    { d: 2.0, label: 'Bauch und Gesäß fest, ruhig weiteratmen', pose: { root: place([83.5, 0, 0], AN, puAn), neck: [-5, 0, 0], arm: plArm, leg: puFeet } },
   ],
 };
 // Seitstütz auf dem linken Unterarm: Körper um y gedreht (Kopf nach +x)
-const spAn = [-700, -52, 40];
+const spAn = [-700, -52, 54];
 const spLeg = { L: { f: 'p', t: [93, -52.6, 53.7], foot: undefined, pole: [0, -1, 0] }, R: { f: 'p', t: [-93, -52.6, 53.7], pole: [0, -1, 0] } };
 const spArms = { L: { t: [565, -340, 45], pole: [0, 0.2, -1] }, R: { f: 't', t: [-760, -74, 1330], pole: [0, -1, 0] } };
 M.side_plank = {
   view: 175, el: 10, props: [],
   keys: [
-    { d: 2.0, label: 'Ellbogen unter der Schulter, Hüfte hoch', pose: { root: place([0, 73, 0], [93, -52.6, 53.7], spAn), arm: spArms, leg: spLeg } },
-    { d: 2.0, label: 'Kopf, Hüfte und Füße in einer Linie halten', pose: { root: place([0, 72, 0], [93, -52.6, 53.7], spAn), arm: spArms, leg: spLeg } },
+    { d: 2.0, label: 'Ellbogen unter der Schulter, Hüfte hoch', pose: { root: place([0, 75.6, 0], [93, -52.6, 53.7], spAn), arm: spArms, leg: spLeg } },
+    { d: 2.0, label: 'Kopf, Hüfte und Füße in einer Linie halten', pose: { root: place([0, 75, 0], [93, -52.6, 53.7], spAn), arm: spArms, leg: spLeg } },
   ],
 };
 

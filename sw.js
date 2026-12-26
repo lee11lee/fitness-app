@@ -1,5 +1,5 @@
 // Offline-Cache: immer zuerst frisch aus dem Netz (damit Updates sofort ankommen), offline aus dem Cache.
-const CACHE = 'training-v111';
+const CACHE = 'training-v112';
 const MEDIA = 'training-media'; // Bilder und 3D-Modell, bleibt bei Updates erhalten; js/system/offline.js füllt und erneuert ihn
 const CORE = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/ruecken-192.png', 'icons/ruecken-512.png', 'icons/ruecken-180.png',
