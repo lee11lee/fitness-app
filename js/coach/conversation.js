@@ -3,7 +3,7 @@
 // Beide Verläufe liegen getrennt im Zustand (chat und gchat).
 import { get, update, recentChat } from '../store.js';
 import { claudeTools, geminiTools, runTool, toolLabel } from './tools.js';
-import { systemPrompt } from './prompt.js';
+import { nowText, systemPrompt } from './prompt.js';
 import { textOf, FLASH, FLASH_LITE, QUICK_THINKING } from './gemini-api.js';
 import { fastestRequest } from './gemini-race.js';
 
@@ -13,6 +13,8 @@ const CONTEXT = 40; // so viele Nachrichten gehen als Verlauf mit, ältere koste
 // Gemeinsamer Ablauf für beide Anbieter: Verlauf, Werkzeug-Runden, unbeantwortete Nachrichten
 class Conversation {
   busy = false; // wartet auf eine Antwort
+
+  sentNow = ''; // was zuletzt über heute mitging, für den Fehlerbericht (report.js)
 
   steps = []; // Zeiten der letzten Antwort je Schritt: { model, first, total, thinking, output }, Zeiten in ms
 
@@ -67,6 +69,16 @@ class Conversation {
     }
   }
 
+  // Hängt den Stand von heute an die letzte Frage, nur für die Anfrage. Der gespeicherte Verlauf bleibt, wie er ist
+  withNow(messages) {
+    const i = messages.findLastIndex(message => message.role === 'user' && !this.hasToolResult(message));
+    if (i < 0) return messages;
+    this.sentNow = nowText();
+    const extra = this.userMessage(this.sentNow);
+    const field = 'parts' in extra ? 'parts' : 'content';
+    return messages.with(i, { ...messages[i], [field]: [...messages[i][field], ...extra[field]] });
+  }
+
   // Steht am Ende des Verlaufs etwas, worauf noch keine Antwort kam?
   // 'message' = Nachricht des Nutzers, 'tools' = Werkzeuge sind ausgeführt, nur die Antwort fehlt.
   unanswered() {
@@ -115,7 +127,7 @@ class GeminiConversation extends Conversation {
   async ask({ onText, onRestart, signal }) {
     const body = {
       systemInstruction: { parts: [{ text: systemPrompt() }] },
-      contents: this.#contents(),
+      contents: this.withNow(this.#contents()),
       tools: geminiTools,
       generationConfig: QUICK_THINKING,
     };
@@ -192,7 +204,7 @@ class ClaudeConversation extends Conversation {
       fallbacks: 'default',
       system: systemPrompt(),
       tools: claudeTools,
-      messages: recentChat(this.history, CONTEXT),
+      messages: this.withNow(recentChat(this.history, CONTEXT)),
     }, { signal });
     stream.on('text', text => onText(text));
     const { content, stop_reason: reason } = await stream.finalMessage();

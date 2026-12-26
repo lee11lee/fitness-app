@@ -34,6 +34,8 @@ const START_LABEL = { none: 'Starten', partial: 'Weitermachen', done: 'Nochmal t
 const isFilled = day => day.items.length > 0 || day.sport.length > 0;
 // Schlüssel aller Tage, an denen etwas steht
 const filledKeys = days => DAYS.map(d => d.key).filter(key => isFilled(days[key]));
+// Hinweis, dass der Tag für dieses Datum umgestellt ist
+const fitText = fit => (fit ? ` · umgestellt${fit.bare ? ', ohne Geräte' : ''}` : '');
 // Kasten mit Titel, Text und Knöpfen über dem Plan
 const introBox = (title, text, buttons) => `<div class="intro"><div class="lead">${title}</div>${text}
     <div class="btn-row">${buttons}</div></div>`;
@@ -132,7 +134,7 @@ class PlanView extends View {
       ? `${get().program ? '' : '<button data-action="prog-start">Als 8-Wochen-Programm</button>'}<button data-action="share-plan">Plan teilen</button><button class="danger" data-action="clear-plan">Woche leeren</button>`
       : '';
     return `<p class="note">${hint}</p>
-    <div class="plan-foot"><button data-action="plans">Startpläne</button>${buttons}</div>`;
+    <div class="plan-foot"><button data-action="week-plan">Woche planen</button><button data-action="plans">Startpläne</button>${buttons}</div>`;
   }
 
   // ------------------------------------------------------------ Ein Tag
@@ -151,7 +153,7 @@ class PlanView extends View {
     return `<div class="day ${classes}">
       ${this.#dayHeadHtml(weekday, day, { ...mode, date, isToday, filled, folded, state })}
       ${folded ? '' : `${progress ? dayBanner(key, progress) : ''}
-      ${mode.readOnly ? '' : this.#goalHtml(key, day) + this.#warmupHtml(key, day)}
+      ${mode.readOnly ? '' : this.#goalHtml(key, day, date) + this.#warmupHtml(key, day)}
       ${day.sport.map(entry => this.#sportHtml(key, entry, date, mode.isOld)).join('')}
       ${day.items.map((it, i) => this.#itemHtml(key, day, it, i, mode.readOnly, date, states.find(s => s.it.uid === it.uid))).join('')}
       ${this.#catchUpHtml(day, date)}
@@ -210,10 +212,11 @@ class PlanView extends View {
 
   // ------------------------------------------------------------ Inhalt eines Tages
   // Geschätzte Dauer, im Expertenmodus dazu Trainingsziel und Vorschläge nach einem Wechsel des Ziels
-  #goalHtml(key, day) {
+  #goalHtml(key, day, date) {
     if (!day.items.length || !canGoal(day)) return '';
-    const minutes = `ca. ${dayMinutes(day)} Min`;
-    if (!isExpert()) return `<div class="goal-box"><div class="goal-line">${minutes}</div></div>`;
+    const minutes = `ca. ${dayMinutes(day)} Min${fitText(day.fit)}`;
+    const adapt = isPast(date) ? '' : `<button data-action="adapt" data-day="${key}">Zeit und Geräte</button>`;
+    if (!isExpert()) return `<div class="goal-box"><div class="goal-line"><span class="grow">${minutes}</span>${adapt}</div></div>`;
     const hints = day.askW ? weightHints(day) : [];
     const swaps = day.goal === 'pow' ? explosiveSwaps(day) : [];
     const hintRow = ({ ex, from, to }) => `<div class="row small"><span class="grow">${esc(ex.name)}</span><span>${fmt(from)} → <b class="up">${fmt(to)} kg</b></span></div>`;
@@ -223,6 +226,7 @@ class PlanView extends View {
     };
     return `<div class="goal-box">${goalButtons('goal', day.goal, day, `data-day="${key}"`)}
     <div class="goal-line"><span class="grow">${minutes}${day.goal ? '' : ' · eigene Werte'}</span>
+      ${adapt}
       <button data-action="goal-info" data-day="${key}" aria-label="Was bedeuten die Ziele?">i</button></div>
     ${hints.length ? `<div class="goal-ask"><b>Gewichte zum Ziel</b>${hints.map(hintRow).join('')}
       <p class="note">Vorsichtig geschätzt aus deinem Verlauf oder dem Plangewicht. Fühlt es sich zu schwer an, nimm weniger.</p>

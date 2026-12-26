@@ -150,6 +150,19 @@ const T = {
     const c = await ask(leer, [tag(['bird_dog'])]); await c.page.click('[data-action=apply-proposal]'); await c.page.click('[data-tab=chat]'); await c.page.click('[data-action=undo-proposal]'); ok('Rückgängig an leerem Tag', !ids(await read(c.page))); await c.done();
     const d = await ask(state(), [plan([{ woche: 'diese' }], '', { tage: { mo: { titel: 'X', uebungen: [] } } })]); ok('Vergangener Tag abgelehnt', !(await d.page.locator('.proposal').count()) && /schon vorbei/.test(d.bodies[1])); await d.done();
   },
+  // Lee, 26.12.: Der Coach nannte für heute andere Übungen, als im Plan standen. Heute Getauschtes zeigte ihm noch die alte Übung
+  async jetzt() {
+    const st = program(), day = st.days[L.tk]; day.items[0] = { ...L.it('leg_press', 'a', 2, '10', 50), swap: { exId: 'goblet_squat', sets: 2, reps: '8-10', weight: 22.5, rest: 90, date: iso(new Date()) } };
+    st.gchat = [{ role: 'user', parts: [{ text: 'Was steht heute an?' }] }, { role: 'model', parts: [{ text: 'Heute ist Kreuzheben dran.' }] }];
+    const a = await ask(st, [plan([{ woche: 'naechste' }], 'back_squat')]), { page: p } = a, body = n => JSON.parse(a.bodies[n]);
+    const asked = n => body(n).contents.filter(m => m.role === 'user' && !m.parts.some(x => x.functionResponse)).at(-1).parts;
+    const now = asked(0).at(-1).text;
+    ok('Heutiger Tag steht an der letzten Frage', asked(0)[0].text === 'Bitte anpassen' && /HEUTE geplant: Ganzkörper\n  - Beinpresse[^\n]*nur heute statt Goblet Squat[^\n]*\n  - [^\n]*Plank/i.test(now) && /MORGEN geplant: Ruhetag/.test(now), now);
+    ok('Wochenplan nennt dieselbe Übung', /Beinpresse[^\n]*nur heute statt/i.test(body(0).systemInstruction.parts[0].text)); ok('Auch nach einem Werkzeug', /HEUTE geplant/.test(asked(1).at(-1).text));
+    ok('Verlauf bleibt sauber', !/HEUTE geplant/.test(JSON.stringify((await read(p)).gchat)));
+    await p.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.REPORT = t; } } }); }); await p.click('[data-action=chat-report]'); await L.bis(() => p.evaluate(() => !!window.REPORT)); const report = await p.evaluate(() => window.REPORT); await pic(p, 'coach-bericht');
+    ok('Fehlerbericht ohne Schlüssel', report.includes(now) && /NUTZER: Bitte anpassen/.test(report) && /COACH: Passt das so/.test(report) && !/AIza/.test(report), report.slice(0, 900)); noErrors(a.errs); await a.done();
+  },
   async unsinn() {
     const a = await ask(program(), [plan([{ woche: 'in_9_wochen' }], 'back_squat')]);
     ok('Unbekannte Woche ändert nichts', !(await a.page.locator('.proposal.open').count()) && /Unbekannte Woche/.test(a.bodies[1])); await a.done();

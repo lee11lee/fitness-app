@@ -2,6 +2,7 @@
 // (tests/statisch.mjs prüft das) und unten den ältesten streichen, zehn reichen.
 // v: Version, d: Datum, t: kurzer Titel, x: was sich für Lee ändert.
 export const UPDATES = [
+  { v: '1.84.0', d: '26.12.', t: 'App plant selbst', x: 'Unter Plan stellt dir „Woche planen“ sofort eine ganze Woche zusammen, ohne Coach. Du wählst je Tag „Mit Geräten“, „Ohne Geräte“ oder „Frei“. Jeden Tag kannst du später mit „Zeit und Geräte“ umstellen oder kürzen, und dein eigentlicher Plan bleibt gemerkt. Die drei Vorschläge in der Balance beachten jetzt Beschwerden, Ziele, Erfahrung, Zeit und den nächsten Tag und sagen, warum. Der Coach bekommt den heutigen Tag bei jeder Frage direkt mit. Liegt er trotzdem falsch, kopierst du unter seiner Antwort einen Fehlerbericht.' },
   { v: '1.83.0', d: '26.12.', t: '3D: niemand schwebt mehr', x: 'Beim Liegestütz schwebten oben die Hände über dem Boden. Alle 3D-Bewegungen sind neu nachgemessen, bei rund 40 Bewegungen liegen Hände, Füße, Gesäß und Geräte jetzt richtig auf. Knie und Füße gehen unterwegs nicht mehr durch Boden, Bank oder Kasten.' },
   { v: '1.82.0', d: '26.12.', t: 'Wirklich ohne Geräte', x: '„Ohne Geräte“ schlägt nur noch Übungen vor, für die du nichts außer dir selbst, Boden oder Wand brauchst. Zusatzgewichte kommen dort nicht mehr vor. Neu dabei sind Wandsitz und Beckenheben am Boden.' },
   { v: '1.81.0', d: '26.12.', t: 'Coach wartet nicht mehr', x: 'Meldet sich das Gemini-Modell nach 10 Sekunden nicht, fragt die App ein zweites und nimmt, wer zuerst antwortet. Unter der Antwort steht, wie lange sie gedauert hat. Antippen zeigt jeden Schritt.' },
@@ -11,5 +12,4 @@ export const UPDATES = [
   { v: '1.76.0', d: '26.12.', t: 'Coach antwortet schneller', x: 'Der Coach überlegt vor jeder Antwort kürzer und soll dadurch deutlich früher antworten.' },
   { v: '1.75.0', d: '26.12.', t: 'Gegensteuern ohne Geräte', x: 'Beim kurzen Ausgleich wählst du jetzt „Ohne Geräte“ oder „Mit Geräten“. Die App merkt sich deine Wahl.' },
   { v: '1.74.0', d: '26.12.', t: 'Kästchen zum Abhaken', x: 'Im Wochenplan hat jede Übung heute und an vergangenen Tagen ein Kästchen zum Abhaken. Tippst du einen Haken nochmal an, kannst du ihn nach einer Rückfrage wieder wegnehmen, auch beim Sport.' },
-  { v: '1.73.0', d: '26.12.', t: 'Nachträglich abhaken und Ausgleich', x: 'Vergessene Übungen und Sport hakst du jetzt nachträglich ab, im Plan oder unter Balance im Rückblick. Dort zählen auch die Muskeln der Sportart mit, je nach Dauer und Anstrengung. Neu ist „Kurz gegensteuern“ in der Balance und „+ Ausgleich“ an Sporttagen: ein paar kurze Übungen und Dehnungen, die zu deiner Woche passen.' },
 ];

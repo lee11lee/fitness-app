@@ -38,7 +38,7 @@ export function weekBar() {
     <button data-action="week" data-n="${n + 1}" ${n < weeks.WEEKS_AHEAD ? '' : 'disabled'} aria-label="Woche vor">›</button></div>`;
 }
 
-// Leere Woche: gemeinsam mit dem Coach planen, die Vorwoche kopieren oder einen Startplan nehmen
+// Leere Woche: von der App oder mit dem Coach planen, die Vorwoche kopieren oder einen Startplan nehmen
 export function emptyWeekHtml() {
   const n = weeks.week();
   if (n < 0) return '<p class="empty">In dieser Woche war nichts geplant.</p>';
@@ -47,11 +47,11 @@ export function emptyWeekHtml() {
   const isNewUser = !earlier && !n;
   const title = isNewUser ? 'Plan ist noch leer' : `${weekName(n)} ist noch leer`;
   const text = isNewUser
-    ? 'Nimm einen fertigen Startplan und pass ihn an, oder füge an einem Tag selbst Übungen mit „+ Übung“ hinzu.'
-    : 'Plan sie zusammen mit dem Coach, übernimm eine frühere Woche oder füge selbst Übungen hinzu.';
+    ? 'Lass dir von der App eine Woche zusammenstellen, nimm einen fertigen Startplan oder füge an einem Tag selbst Übungen mit „+ Übung“ hinzu.'
+    : 'Lass sie von der App planen, besprich sie mit dem Coach, übernimm eine frühere Woche oder füge selbst Übungen hinzu.';
   const other = earlier
     ? `<button data-action="copy-week">${isPreviousWeek ? 'Vorwoche kopieren' : `Woche ab ${shortDate(earlier.of)} kopieren`}</button>`
-    : '<button class="primary" data-action="plans">Startplan wählen</button>';
+    : '<button data-action="plans">Startplan wählen</button>';
   return `<div class="intro"><div class="lead">${title}</div>${text}
-    <div class="btn-row"><button class="${earlier ? 'primary' : ''}" data-action="plan-coach">Mit dem Coach planen</button>${other}</div></div>`;
+    <div class="btn-row"><button class="primary" data-action="week-plan">Woche planen</button><button data-action="plan-coach">Mit dem Coach</button>${other}</div></div>`;
 }

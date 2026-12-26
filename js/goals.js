@@ -216,6 +216,7 @@ export function setGoal(day, goal, easy = false) {
   const calculated = goal === 'own' ? [] : goalValues(day.items, goal, easy);
   day.items.forEach((it, i) => Object.assign(it, saved[it.uid] || calculated[i] || {}));
   day.goal = goal === 'own' ? undefined : goal;
+  if (day.full && day.goal) goalValues(day.full, goal, easy).forEach((values, i) => Object.assign(day.full[i], values)); // auch im eigentlichen Plan
   day.askW = day.goal && weightHints(day).length ? true : undefined;
 }
 // Ziele sind nur sinnvoll, wo es Kraftübungen gibt. Maximalkraft braucht etwas zum Beladen.

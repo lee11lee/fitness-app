@@ -17,5 +17,5 @@ exports.alle=async(T,namen,fehler)=>{const[teil,von]=(process.env.TEIL||'1/1').s
 // Wartet, bis eine Bedingung stimmt, höchstens 15 s. Statt fester Wartezeiten, denn die Rechner bei GitHub sind mal schnell, mal sehr langsam
 exports.bis=async f=>{for(const t=Date.now();;){try{if(await f())return true}catch{}if(Date.now()-t>15000)return false;await new Promise(r=>setTimeout(r,50))}};
 const it=(exId,uid,sets=3,reps='10',weight=0)=>({uid,exId,sets,reps,weight,rest:90,note:''});
-exports.it=it;const wd=['mo','di','mi','do','fr','sa','so'];exports.tk=wd[(new Date().getDay()+6)%7];
+exports.heute=(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)(new Date());exports.it=it;const wd=['mo','di','mi','do','fr','sa','so'];exports.tk=wd[(new Date().getDay()+6)%7];
 exports.st=(o={})=>{const days={};for(const k of wd)days[k]={title:'Ruhetag',items:[]};days[exports.tk]={title:'Ganzkörper',items:[it('goblet_squat','a',2,'8-10',22.5),it('plank','b',2,'30 Sek'),it('db_row','c',2,'10 pro Seite',18)]};return{days,custom:[],favs:['pullup','plank'],videos:{},log:[],...o}};

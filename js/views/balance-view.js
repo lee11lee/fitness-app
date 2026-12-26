@@ -7,8 +7,9 @@ import { MUSCLE_WORDS, PATTERNS } from '../exercises.js';
 import { BASICS, MOVES } from '../traits.js';
 import { motionFor } from '../motions3d-coach.js';
 import { analyze } from '../analysis.js';
-import { analyzeWith, suggestComplement } from '../complement.js';
+import { analyzeWith, minutesWith, reasonFor, suggestComplement } from '../complement.js';
 import { weekReview } from '../progress.js';
+import { ownMinutes, pains } from '../fit.js';
 import { reviewHtml, shiftMonth } from '../ui/review.js';
 import { count, esc, fmtHalf } from '../format.js';
 import { $view } from '../ui/dom.js';
@@ -128,13 +129,24 @@ class BalanceView extends View {
       const main = needy(ex.primary);
       const helped = needy(ex.secondary || []).slice(0, 2).map(key => MUSCLE_WORDS[key]);
       const swap = `<button class="ghost" data-action="bal-swap" data-id="${id}" aria-label="${esc(ex.name)} tauschen">⇄</button>`;
-      return offerRow({ id }, `${muscleList(main.length ? main : ex.primary)}${helped.length ? `, hilft auch: ${sentence(helped)}` : ''}`, swap);
+      return offerRow({ id }, `${muscleList(main.length ? main : ex.primary)}${helped.length ? `, hilft auch: ${sentence(helped)}` : ''}<br><span class="why">${esc(reasonFor(shownDays(), offerDate(), id))}</span>`, swap);
     };
     return `${gearSwitch()}
     ${offer.map(row).join('')}
+    ${this.#respectHtml(offer)}
     ${offer.length ? dayChoice() + (offer.length > 1 ? addAllButton(offer.map(id => ({ id })), 'primary') : '') : `<p class="muted small">${withGear() ? 'Mit' : 'Ohne'} Geräte${withGear() ? 'n' : ''} fällt der App nichts ein, das noch viel bringt.</p>`}
     <button class="big" data-action="ask-coach">Mit Coach besprechen</button>
     <button class="ghost bal-short" data-action="counter">Wenig Zeit? Kurz gegensteuern</button>`;
+  }
+
+  // Was bei den Vorschlägen berücksichtigt ist: Beschwerden und die Zeit pro Training
+  #respectHtml(offer) {
+    const limit = ownMinutes();
+    const texts = [
+      pains().length && `Rücksicht genommen auf: ${pains().join(', ')}. Bei Schmerzen lass das bitte abklären.`,
+      offer.length && limit && minutesWith(shownDays(), offerDate(), offer) > limit && `Mit den Übungen dauert der Tag länger als deine ${limit} Minuten. Ein anderer Tag passt besser.`,
+    ].filter(Boolean);
+    return texts.map(text => `<p class="note">${esc(text)}</p>`).join('');
   }
 
   // ------------------------------------------------------------ Genauer ansehen

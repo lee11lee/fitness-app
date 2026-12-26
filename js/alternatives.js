@@ -117,6 +117,21 @@ export function fitsOwnGear(ex) {
   return !!needOf(ex)?.some(gear => gear.every(have));
 }
 
+// Die Übungen aus einer Liste, die mit der eigenen Ausstattung gehen. Ist nichts angegeben, was echte Geräte abdeckt, alle:
+// Wer „Mit Geräten“ wählt, hat ja welche
+export function withOwnGear(list) {
+  const own = list.filter(fitsOwnGear);
+  return own.some(ex => needOf(ex).every(gear => gear.length)) ? own : list;
+}
+
+// Der beste Ersatz für eine Übung aus pool, sonst undefined
+export function alternativeFor(id, pool) {
+  const ex = exById(id);
+  if (!ex) return undefined;
+  const found = pool.filter(other => other.id !== id).map(other => ({ other, score: scoreFor(ex, other), isEqual: equal(ex, other) }));
+  return found.filter(({ score }) => score >= MIN_SCORE).sort((a, b) => b.isEqual - a.isEqual || b.score - a.score)[0]?.other;
+}
+
 // Beste Alternativen: { fits: mit deiner Ausstattung möglich, others: braucht etwas, das du nicht angegeben hast }
 // Was dasselbe Gerät braucht, fällt weg. skip: Übungen, die am Tag schon stehen
 export function alternatives(id, skip = [], count = 5) {

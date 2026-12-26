@@ -1,12 +1,13 @@
 // Der Systemprompt: wer der Coach ist, wie er plant und was die App gerade über den Nutzer weiß
 import { get, allExercises, exById } from '../store.js';
-import { weekDays, weekStart, weekBefore, hasPlan, programWeek, previewWeek } from '../weeks.js';
-import { addDays, dayWithDate, keyOf, mondayOf, today, todayKey } from '../dates.js';
+import { weekDays, weekStart, weekBefore, hasPlan, plannedDay, shownDays, programWeek, previewWeek } from '../weeks.js';
+import { addDays, dayWithDate, keyOf, mondayOf, today, todayKey, trainDay } from '../dates.js';
 import { itemStates, sportDone } from '../log.js';
-import { analyze, planAsText } from '../analysis.js';
+import { todayItems } from '../today.js';
+import { analyze, itemAsText, planAsText } from '../analysis.js';
 import { anatomyText } from '../anatomy-coach.js';
 import { profileText } from '../profile.js';
-import { allSports, sportById, sportText } from '../sports.js';
+import { allSports, dayTitle, sportById, sportText } from '../sports.js';
 import { fmt, FEEL } from '../format.js';
 import { WEEKS } from './tools.js';
 import { proposalsText } from './proposals.js';
@@ -59,7 +60,8 @@ const RULES = [
   // der richtige Tag
   'Setz Übungen genau auf den Tag, um den es geht. Sagt der Nutzer „heute“ oder „morgen“ oder geht es um etwas, das ' +
     'er heute gemacht hat, nimm Woche und Tag aus der Zeile „Heute ist“, nie einen anderen Tag. Willst du einen anderen ' +
-    'empfehlen, frag zuerst. Nenn in deiner Antwort den Tag mit Datum. Soll an einem Tag etwas dazukommen, nimm ' +
+    'empfehlen, frag zuerst. Geht es darum, was heute oder morgen dran ist, gilt nur, was am Ende der letzten Frage ' +
+    'unter „HEUTE geplant“ und „MORGEN geplant“ steht, nicht der Verlauf, kein Vorschlag und keine andere Woche. Nenn in deiner Antwort den Tag mit Datum. Soll an einem Tag etwas dazukommen, nimm ' +
     'ergaenzen: true. Was schon abgehakt ist, bleibt immer stehen.',
   // beim Thema bleiben
   'Bleib beim Thema des Gesprächs. Was du vorgeschlagen hast und was der Nutzer damit gemacht hat, steht unter ' +
@@ -121,6 +123,24 @@ function weekTexts() {
     texts.push(`### woche: ${name} (${range(start)})\n${content(start, weekDays(start))}`);
   }
   return texts.join('\n\n');
+}
+
+// Was an einem Tag dran ist, so wie es die App gerade zeigt
+function dayPlanText(day, items) {
+  const lines = [...day.sport.map(entry => `  - Sport: ${sportText(entry)}`), ...items.map(it => itemAsText(it))];
+  return `${dayTitle(day)}${lines.length ? `\n${lines.join('\n')}` : ', keine Übungen'}`;
+}
+// Der Stand von heute, direkt bei der letzten Frage. Weiter oben im Verlauf kann „heute“ ein anderer Tag gewesen sein
+export function nowText() {
+  const day = weekDays(weekStart(0))[todayKey()];
+  // „Heute wenig Zeit“ lässt Übungen aus, die haben dann null Sätze
+  const items = today() === trainDay() ? todayItems(todayKey()).filter(it => Number(it.sets) > 0) : day.items;
+  const date = addDays(today(), 1);
+  const next = (mondayOf(date) > weekStart(0) ? shownDays(mondayOf(date))[keyOf(date)] : plannedDay(date)) || { title: 'Ruhetag', items: [], sport: [] };
+  return `[Von der App, nicht vom Nutzer. Das ist der aktuelle Stand, er geht allem früher im Gespräch Gesagten vor.]
+${todayText()}
+HEUTE geplant: ${dayPlanText(day, items)}
+MORGEN geplant: ${dayPlanText(next, next.items)}`;
 }
 
 // Heute und morgen so, wie plan_vorschlagen sie braucht, und was heute schon geschafft ist
