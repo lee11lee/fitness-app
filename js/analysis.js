@@ -72,7 +72,7 @@ function countMoves(work) {
 }
 
 // Vergleicht die Sätze eines Muskels mit dem Richtwert
-function rateMuscle(key, sets, sportSets) {
+export function rateMuscle(key, sets, sportSets) {
   const target = TARGET[key];
   const ratio = sets / target;
   let status = 'ok';

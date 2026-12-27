@@ -250,13 +250,17 @@ html[data-design="2"] {
   & .balance .offer-head { font-size: 24px; letter-spacing: -.02em; }
   & .bal-cols .section-label { font-size: 15px; color: var(--ink); }
   & .rate-bar { height: 16px; border-radius: 8px; overflow: hidden; } & .rate-bar::after { background: linear-gradient(90deg, transparent calc(100% - 3px), var(--bg) 0) 0 0 / 25% 100%; }
-  & .bal-figs { padding: 10px 0; border-radius: 16px; background: var(--stage); } & .bal-fig { background: none; }
+  & .bal-figs { padding: 10px 0; border-radius: 16px; background: var(--stage); } & .bal-figs .bal-fig { background: none; }
   & .lv-dot { border-radius: 50%; }
   & .mus { min-height: 0; border-radius: 0; background: none; font-weight: 400; font-size: 15.5px; } & .mus-bar { height: 10px; border-radius: 5px; overflow: hidden; } & .mus-bar i { border-radius: 5px; }
   & .bal-more > details { margin: 0 calc(-1 * var(--bleed)); padding: 16px var(--bleed); border-radius: 0; }
   & .bal-more > details:nth-of-type(4n+1) { background: var(--blue); } & .bal-more > details:nth-of-type(4n+2) { background: var(--green); } & .bal-more > details:nth-of-type(4n+3) { background: var(--rose); } & .bal-more > details:nth-of-type(4n) { background: var(--violet); }
   & .bal-more summary { font-size: 19px; font-weight: 700; letter-spacing: -.015em; } & .bal-more .mus { padding: 12px 0; } & .mrow .row { font-size: 15.5px; }
   & .mark { border-radius: 5px; width: 18px; height: 18px; }
+  /* Entwicklung */
+  --dev-sport: #4E93DB;
+  & .dev-bars button { min-height: 0; padding: 0; border-radius: 0; background: none; } & .dev-bars button:is(:active, .pressed) { color: var(--ink); }
+  & .dev-stack i { border-radius: 3px; } & .dev-stack i:first-child { border-radius: 6px 6px 3px 3px; } & .curve svg { border-radius: 16px; }
   & .cal { gap: 5px; } & .cal span { font-size: 13px; } & .cal button { min-height: 0; height: 44px; padding: 0; background: var(--ink-xfaint); } & .cal .tr { background: var(--accent); }
   & .cal .sp::after { border-radius: 2px; } & .cal-key i { border-radius: 3px; }
   & .offer img { width: 76px; height: 57px; } & .offer > button { border-radius: 50%; width: 44px; padding: 0; font-size: 20px; }
