@@ -530,7 +530,8 @@ M.plank = {
 };
 // Seitstütz auf dem linken Unterarm: Körper um y gedreht (Kopf nach +x)
 const spAn = [-700, -52, 54];
-const spLeg = { L: { f: 'p', t: [93, -52.6, 53.7], foot: undefined, pole: [0, -1, 0] }, R: { f: 'p', t: [-93, -52.6, 53.7], pole: [0, -1, 0] } };
+// Seitstütz: Füße liegen auf der Kante übereinander, die Sohlen zeigen vom Körper weg und nicht zum Boden
+const spLeg = { L: { f: 'p', t: [93, -52.6, 53.7], foot: [0, 75, 0], pole: [0, -1, 0] }, R: { f: 'p', t: [-2, -52.6, 53.7], foot: [0, 75, 0], pole: [0, -1, 0] } };
 const spArms = { L: { t: [565, -340, 45], pole: [0, 0.2, -1] }, R: { f: 't', t: [-760, -74, 1330], pole: [0, -1, 0] } };
 M.side_plank = {
   view: 175, el: 10, props: [],
