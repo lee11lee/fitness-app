@@ -25,7 +25,7 @@ import { dayFigure, thumb, videoLink } from '../ui/exercise-media.js';
 import { workoutFigure, photoBox } from '../ui/figure.js';
 import { emptyWeekHtml } from '../ui/week-texts.js';
 import { siriButton } from '../dialogs/siri-dialog.js';
-import { feelButtons } from '../dialogs/history-dialog.js';
+import { effortSlider } from '../dialogs/history-dialog.js';
 import { FULL_ICON, fullHtml, nextInfo, showCurrent } from './workout-full.js';
 import { guided } from '../training/guided.js';
 import { guidedView, guideButton, guideSwitch } from './guided-view.js';
@@ -282,11 +282,11 @@ class WorkoutView extends View {
     ${button}</div>`;
   }
 
-  // Zuletzt abgehakter Satz, zum Korrigieren oder Zurücknehmen. ask: dazu „Wie schwer war's?“
+  // Zuletzt abgehakter Satz, zum Korrigieren oder Zurücknehmen. ask: dazu der RPE-Regler
   #lastSetHtml(ask) {
     const last = workout.lastSet();
     if (!last) return '';
-    return `${ask ? feelButtons(last) : ''}<div class="last-set"><span class="grow">Zuletzt: ${esc(exById(last.exId)?.name || '')}, Satz&nbsp;${esc(last.set)}<br><b>${esc(setTxt(last))}</b></span>
+    return `${ask ? effortSlider(last) : ''}<div class="last-set"><span class="grow">Zuletzt: ${esc(exById(last.exId)?.name || '')}, Satz&nbsp;${esc(last.set)}<br><b>${esc(setTxt(last))}</b></span>
     <button data-action="edit-set" data-id="${last.id}">Ändern</button><button data-action="undo-set" data-id="${last.id}">Rückgängig</button></div>`;
   }
 

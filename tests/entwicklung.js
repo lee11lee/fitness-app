@@ -5,7 +5,7 @@ const noErrors = errs => ok('Keine Fehler', !errs.filter(e => !/ERR_FAILED|Acces
 const day = ago => { const d = new Date(); d.setDate(d.getDate() - ago); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 let id = 0; const set = (ago, exId, reps, weight = 0, more) => ({ id: `s${id++}`, uid: 'x', day: 'mo', date: day(ago), exId, set: 1, reps: String(reps), weight, ...more });
 // Zehn Wochen: Kniebeuge wird schwerer, Liegestütze mehr, Rudern gleich, Bankdrücken leichter. Davor weniger Trainings
-const LOG = [...[69, 62, 48, 34].map(ago => set(ago, 'db_row', 10, 18)), ...[27, 20, 13, 6, 1].flatMap((ago, i) => [set(ago, 'goblet_squat', 10, 16 + 2 * i), set(ago, 'pushup', 8 + i), set(ago, 'db_row', 10, 18), set(ago, 'db_bench', 10, 24 - 2 * i), set(ago, 'yoga_child', 30, 0, { unit: 'Sek.' })])];
+const LOG = [...[69, 62, 48, 34].map(ago => set(ago, 'db_row', 10, 18)), ...[27, 20, 13, 6, 1].flatMap((ago, i) => [set(ago, 'goblet_squat', 10, 16 + 2 * i), set(ago, 'pushup', 8 + i), set(ago, 'db_row', 10, 18, { rpe: 9 - i }), set(ago, 'db_bench', 10, 24 - 2 * i), set(ago, 'yoga_child', 30, 0, { unit: 'Sek.' })])];
 const state = (expert, log = LOG) => L.st({ log, sportLog: log.length > 5 ? [{ uid: 'b', id: 'boulder', min: 90, level: 2, date: day(4) }] : [], settings: { expert } });
 const open = async o => { const a = await L.open({ hash: '#balance', scale: true, ...o }); await a.page.click('[data-action=bal-page][data-on="1"]'); await a.page.waitForSelector('.dev'); return a; };
 const painted = p => L.bis(() => p.evaluate(() => [...document.querySelectorAll('.bal-fig')].every(c => c.dataset.painted)));
@@ -13,7 +13,7 @@ const T = {
   async normal() {
     const { page: p, errs, done } = await open({ state: state(false) }); await painted(p); const text = await p.innerText('.dev');
     ok('Fazit: stärker, mehr Tage als davor', /Du wirst stärker/i.test(text) && /Bei 2 von 4 Übungen/.test(text) && /an 6 Tagen aktiv/.test(text), text);
-    const rows = await p.$$eval('.dev-ex', list => list.map(x => x.innerText.replace(/\s+/g, ' '))); ok('Übungen, größte Steigerung zuerst, ohne Dehnen', rows.length === 4 && /\+8 kg · Bestwert|\+4 Wdh\. · Bestwert/.test(rows[0]) && rows.some(r => /10 × 16 kg → 10 × 24 kg \+8 kg/.test(r)) && rows.some(r => /8 Wdh\. → 12 Wdh\. \+4 Wdh\./.test(r)) && /Gleich geblieben/.test(rows[2]) && /−8 kg/.test(rows[3]), rows.join(' | '));
+    const rows = await p.$$eval('.dev-ex', list => list.map(x => x.innerText.replace(/\s+/g, ' '))); ok('Übungen, größte Steigerung zuerst, ohne Dehnen', rows.length === 4 && /\+8 kg · Bestwert|\+4 Wdh\. · Bestwert/.test(rows[0]) && rows.some(r => /10 × 16 kg → 10 × 24 kg \+8 kg/.test(r)) && rows.some(r => /8 Wdh\. → 12 Wdh\. \+4 Wdh\./.test(r)) && /Gleich geblieben RPE 9 → 5/.test(rows[2]) && /−8 kg/.test(rows[3]), rows.join(' | '));
     ok('Überschrift', await p.textContent('#title') === 'Entwicklung', await p.textContent('#title'));
     ok('Vier Balken, letzter gewählt', await p.locator('.dev-bars >> nth=0 >> button').count() === 4 && /2 Trainings, 1 Tag nur Sport/.test(await p.innerText('.dev-bar-text')), await p.innerText('.dev-bar-text'));
     // Letzte sieben Tage: zweimal (Kniebeuge, Rudern 18, Bank) mal 10. je 58 kg, macht 1160 kg
