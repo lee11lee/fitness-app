@@ -1,0 +1,100 @@
+<!doctype html><html data-design="2"><script type=module>
+// Zeichnet ein Vorschaubild für Design 2: die Figur der App (js/muscle3d.js) freigestellt, trainierte Muskeln orange, angespannte blau.
+// Den dunklen Grund („Nachtbühne“) malt css/design2.css dahinter. Aufruf über bauen.js
+import * as T from '../../js/vendor/three.min.js';
+import { loadModel, buildScene, makeView, MOTIONS3D } from '../../js/muscle3d.js';
+import { EXERCISES } from '../../js/exercises.js';
+import { braceFor } from '../../js/safety.js';
+import { VIEWS, COACH_MUSCLES } from './ansichten.js';
+
+const W = 1600, H = 1200; // Rechenmaß für den Ausschnitt
+const OUT = [480, 360]; // Größe des fertigen Bildes
+const GEAR = 0.24; // so weit darf ein Gerät über den Körper hinausragen
+const PAD = 1.08; // Luft am Rand
+const RAD = Math.PI / 180;
+
+const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
+renderer.setSize(OUT[0] * 3, OUT[1] * 3);
+renderer.setClearColor(0, 0);
+window.errs = [];
+renderer.debug.onShaderError = (gl, program) => errs.push(gl.getProgramInfoLog(program));
+const model = await loadModel();
+
+// Leere Zeichenfläche
+function canvas(width, height, options) {
+  const c = Object.assign(document.createElement('canvas'), { width, height });
+  return [c, c.getContext('2d', options)];
+}
+const [, small] = canvas(400, 300, { willReadFrequently: true });
+const [out, picture] = canvas(...OUT);
+picture.imageSmoothingQuality = 'high';
+
+// Rechteck um alles Gezeichnete in Rechenmaßen: [links, oben, rechts, unten]
+function drawnBox() {
+  small.clearRect(0, 0, 400, 300);
+  small.drawImage(renderer.domElement, 0, 0, 400, 300);
+  const { data } = small.getImageData(0, 0, 400, 300);
+  let [left, top, right, bottom] = [400, 300, 0, 0];
+  for (let i = 0; i < 120000; i++) {
+    if (data[i * 4 + 3] <= 40) continue;
+    const x = i % 400, y = Math.floor(i / 400);
+    [left, top, right, bottom] = [Math.min(left, x), Math.min(top, y), Math.max(right, x + 1), Math.max(bottom, y + 1)];
+  }
+  return [left, top, right, bottom].map(n => n * 4);
+}
+// Ausschnitt um Körper und Geräte. part: siehe VIEWS
+function crop(body, all, part) {
+  const [x0, y0, x1, y1] = body, height = y1 - y0, size = Math.max(x1 - x0, height * 0.8);
+  let left = Math.max(all[0], x0 - GEAR * size), right = Math.min(all[2], x1 + GEAR * size);
+  let top = Math.max(all[1], y0 - 0.25 * size), bottom = Math.min(all[3], y1 + 0.06 * size);
+  if (part < 0) [top, left, right] = [y1 + height * part, Math.max(all[0], x0 - 0.1 * size), Math.min(all[2], x1 + 0.1 * size)];
+  else if (part < 1) bottom = y0 + height * part;
+  const scale = Math.max((right - left) * PAD / W, (bottom - top) * (Math.abs(part) < 1 ? (1 + PAD) / 2 : PAD) / H);
+  const h = scale * H;
+  let y = (top + bottom) / 2 - h / 2;
+  if (part < 0) y = top;
+  else if (part < 1) y = bottom - h;
+  return [(left + right) / 2 - scale * W / 2, y, scale * W, h];
+}
+// Muskeln einer Übung oder Coach-Bewegung (coach_…)
+function musclesOf(id) {
+  const ex = EXERCISES.find(e => e.id === id);
+  if (ex) return { ...ex, brace: braceFor(ex).groups };
+  const motion = id.replace('coach_', '');
+  const [primary, secondary] = COACH_MUSCLES[motion];
+  return { primary, secondary, brace: braceFor({ id, en: motion.replaceAll('_', ' ') }).groups };
+}
+// Zeichnet das Bild einer Übung, liefert es als Daten-Adresse
+window.shot = id => {
+  const [step, azimuth, elevation, part = 1] = VIEWS[id];
+  const motion = MOTIONS3D[id] || MOTIONS3D[id.replace('coach_', '')];
+  const built = buildScene(model, motion, musclesOf(id));
+  const view = makeView(built.bounds(), motion), cam = new T.PerspectiveCamera(22, W / H, 10, 40000);
+  const seconds = keys => keys.reduce((sum, key) => sum + key.d, 0);
+  view.place(cam, azimuth * RAD, elevation * RAD);
+  built.pose((seconds(motion.keys.slice(0, step + 1)) - 0.002) / seconds(motion.keys));
+  built.scene.updateMatrixWorld(true);
+  const shown = [];
+  built.scene.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    if (mesh.material.uniforms?.uE || mesh.material.depthTest === false) mesh.visible = false; // Boden und Hintergrund
+    else if (mesh.visible) shown.push(mesh);
+  });
+  // Erst weit fotografieren und messen, dann den Ausschnitt groß
+  const measure = isBodyOnly => {
+    shown.forEach(mesh => { mesh.visible = !isBodyOnly || !!mesh.geometry.attributes.sIdx; });
+    renderer.render(built.scene, cam);
+    return drawnBox().map((n, i) => n * 2 - (i % 2 ? H : W) / 2);
+  };
+  cam.setViewOffset(W, H, -W / 2, -H / 2, W * 2, H * 2);
+  const body = measure(true), all = measure(false);
+  cam.setViewOffset(W, H, ...crop(body, all, part));
+  renderer.render(built.scene, cam);
+  picture.clearRect(0, 0, ...OUT);
+  picture.drawImage(renderer.domElement, 0, 0, ...OUT);
+  built.dispose();
+  return out.toDataURL('image/webp', 0.86);
+};
+window.ids = Object.keys(VIEWS);
+window.done = 1;
+</script></html>

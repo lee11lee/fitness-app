@@ -24,7 +24,8 @@
   --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
   color-scheme: dark;
 }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; border-radius: 0 !important; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html:not([data-design="2"]) * { border-radius: 0 !important; } /* Design 2 (css/design2.css) rundet ab */
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 'Barlow', -apple-system, sans-serif; overscroll-behavior: none; }
 /* iOS 27 (WebKit-Bug 336512): Web-App ist manchmal 59pt zu kurz. Jede Seite mindestens bildschirmhoch, damit die Reiter überall gleich sitzen. */
 html { min-height: calc(100lvh + 1px); }

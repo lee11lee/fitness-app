@@ -21,7 +21,7 @@ import { router, View } from '../ui/router.js';
 import { modal } from '../ui/modal.js';
 import { toast } from '../ui/notify.js';
 import { bigReps, fact, unit } from '../ui/parts.js';
-import { thumb, videoLink } from '../ui/exercise-media.js';
+import { dayFigure, thumb, videoLink } from '../ui/exercise-media.js';
 import { workoutFigure, photoBox } from '../ui/figure.js';
 import { emptyWeekHtml } from '../ui/week-texts.js';
 import { siriButton } from '../dialogs/siri-dialog.js';
@@ -92,13 +92,13 @@ class WorkoutView extends View {
   #dayButtons(trainingDays) {
     const { days } = get();
     const buttons = trainingDays.map(d => `<button class="${d.key === todayKey() ? 'on' : ''}" data-action="start" data-day="${d.key}">
-          <span class="d">${d.short}</span> ${esc(dayTitle(days[d.key]))} <span class="x">${this.#dayStatus(d.key)}</span><span class="chev">›</span></button>`);
+          <span class="d">${d.short}</span><span class="t">${esc(dayTitle(days[d.key]))}</span><span class="x">${this.#dayStatus(d.key)}</span>${dayFigure(days[d.key])}<span class="chev">›</span></button>`);
     const started = trainingDays.filter(d => {
       const { sets, total } = dayProgress(d.key);
       return sets > 0 && sets < total;
     });
     const restarts = started.map(d => `<button class="ghost small" data-action="restart" data-day="${d.key}">${d.name} von vorne beginnen</button>`);
-    return `<div class="btn-list">${buttons.join('')}</div>${restarts.join('')}`;
+    return `<div class="btn-list train-days">${buttons.join('')}</div>${restarts.join('')}`;
   }
   // Stand des Tages, etwa „3/12 Sätze“
   #dayStatus(dayKey) {

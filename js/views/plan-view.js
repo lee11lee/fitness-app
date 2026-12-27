@@ -21,7 +21,7 @@ import { actions } from '../ui/actions.js';
 import { router, View } from '../ui/router.js';
 import { toast } from '../ui/notify.js';
 import { goalButtons } from '../ui/parts.js';
-import { kindOf, sportThumb, thumb } from '../ui/exercise-media.js';
+import { dayFigure, kindOf, sportThumb, thumb } from '../ui/exercise-media.js';
 import { kindDot } from '../ui/exercise-list.js';
 import { dayBanner, dayMinutes, dayState } from '../ui/day-status.js';
 import { emptyWeekHtml, shortDate, weekBar, weekRange } from '../ui/week-texts.js';
@@ -150,7 +150,7 @@ class PlanView extends View {
     // Abhaken geht heute und an vergangenen Tagen, auch in früheren Wochen
     const states = date <= today() ? itemStates(isToday && mode.live ? todayItems(key) : day.items, date) : [];
     const classes = [isToday && 'today', state === 'done' && 'done', !filled && 'rest', folded && 'folded'].filter(Boolean).join(' ');
-    return `<div class="day ${classes}">
+    return `<div class="day ${classes}" data-wd="${key}">
       ${this.#dayHeadHtml(weekday, day, { ...mode, date, isToday, filled, folded, state })}
       ${folded ? '' : `${progress ? dayBanner(key, progress) : ''}
       ${mode.readOnly ? '' : this.#goalHtml(key, day, date) + this.#warmupHtml(key, day)}
@@ -168,6 +168,7 @@ class PlanView extends View {
         <input class="grow" value="${esc(dayTitle(day))}" data-action="day-title" data-day="${key}" ${readOnly ? 'readonly' : ''} aria-label="Titel ${name}">
         ${folded ? this.#kindDots(day) : ''}
         ${folded && state === 'done' ? '<span class="cnt" aria-label="Erledigt">✓</span>' : ''}
+        ${dayFigure(day)}
         ${isToday ? '<span class="pill fill">Heute</span>' : this.#countHtml(day, date, folded)}
         ${day.items.length || readOnly ? '' : `<button class="add" data-action="add-ex" data-day="${key}" aria-label="Übung hinzufügen">+ Übung</button>`}
         ${filled ? `<button class="ghost fold" ${fold} aria-expanded="${!folded}" aria-label="${name} ${folded ? 'aufklappen' : 'zuklappen'}">${FOLD_ICON}</button>` : ''}

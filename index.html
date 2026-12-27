@@ -13,12 +13,14 @@
   <!-- black-translucent behalten: ohne den Tag ist der sichtbare Bereich in iOS-26-Web-Apps zu kurz (Lücke unten, WebKit-Bug 316008). -->
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Training">
+  <script src="js/ui/design-start.js"></script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/ruecken-180.png">
   <link rel="icon" href="icons/ruecken-192.png">
   <link rel="preload" href="fonts/BarlowCondensed-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/BarlowCondensed-600.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/design2.css">
   <!-- Alles, was der Plan zum Start braucht, lädt gleichzeitig statt nacheinander. Die Liste prüft tests/statisch.mjs. -->
   <link rel="modulepreload" href="js/alternatives.js">
   <link rel="modulepreload" href="js/analysis.js">
@@ -59,6 +61,7 @@
   <link rel="modulepreload" href="js/training/workout.js">
   <link rel="modulepreload" href="js/ui/actions.js">
   <link rel="modulepreload" href="js/ui/day-status.js">
+  <link rel="modulepreload" href="js/ui/design.js">
   <link rel="modulepreload" href="js/ui/dom.js">
   <link rel="modulepreload" href="js/ui/exercise-list.js">
   <link rel="modulepreload" href="js/ui/exercise-media.js">

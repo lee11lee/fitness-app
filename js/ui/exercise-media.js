@@ -2,9 +2,10 @@
 import { EXERCISES, groupsOf, imgUrls } from '../exercises.js';
 import { motionKey } from '../motions3d-coach.js';
 import { SPORTS } from '../sports.js';
-import { get } from '../store.js';
+import { exById, get } from '../store.js';
 import { ytId } from '../validate.js';
 import { esc } from '../format.js';
+import { design } from './design.js';
 
 const FALLBACK_IMAGE = 'icons/ruecken-192.png';
 
@@ -22,20 +23,30 @@ export function photoUrls(ex) {
 export const photoTags = ex => photoUrls(ex).map(url => `<img src="${esc(url)}" alt="">`).join('');
 
 // Kleines Vorschaubild in Listen, einheitlich aus dem 3D-Modell gerendert (img/thumb/<id>.jpg, eigene Übungen
-// coach_<Bewegung>.jpg). Selbst eingetragene Bilder gehen vor. Ohne 3D-Bewegung bleibt das Foto.
+// coach_<Bewegung>.jpg). Für Design 2 freigestellt mit angespannten Muskeln in Blau (img/nacht/<id>.webp, tools/vorschaubilder). Selbst eingetragene Bilder gehen vor. Ohne 3D-Bewegung bleibt das Foto.
 const isBuiltIn = id => EXERCISES.some(ex => ex.id === id);
+// Adresse eines gerenderten Vorschaubilds im gewählten Design
+const renderedUrl = name => (design() === 2 ? `img/nacht/${name}.webp` : `img/thumb/${name}.jpg`);
 // Adresse des kleinen Vorschaubilds
 function thumbUrl(ex) {
-  if (!ex.custom) return `img/thumb/${ex.id}.jpg`;
+  if (!ex.custom) return renderedUrl(ex.id);
   const motion = !ex.imageUrl && motionKey(ex);
-  if (motion) return `img/thumb/${isBuiltIn(motion) ? '' : 'coach_'}${motion}.jpg`;
+  if (motion) return renderedUrl(`${isBuiltIn(motion) ? '' : 'coach_'}${motion}`);
   return photoUrls(ex)[0] || FALLBACK_IMAGE;
 }
 // Dieselbe Adresse, fertig für HTML
 export const thumb = ex => esc(thumbUrl(ex));
 
 // Vorschaubild einer Sportart (tools/sportbilder), eigene Sportarten teilen sich eines
-export const sportThumb = id => `img/sport/${SPORTS.some(sport => sport.id === id) ? id : 'eigene'}.jpg`;
+export const sportThumb = id => `img/${design() === 2 ? 'nacht/' : ''}sport/${SPORTS.some(sport => sport.id === id) ? id : 'eigene'}.jpg`;
+
+// Nur in Design 2: Figur eines Tages, aus seiner ersten Übung oder dem Sport
+export function dayFigure({ items, sport }) {
+  if (design() !== 2) return '';
+  const ex = items.map(it => exById(it.exId)).find(Boolean);
+  const image = ex ? thumb(ex) : sport.length && sportThumb(sport[0].id);
+  return image ? `<img class="day-fig" src="${image}" alt="">` : '';
+}
 
 // Hauptgruppe einer Übung, bestimmt die Farbe der Karte und der Zeile im Plan (Farben: --kind in style.css)
 export const kindOf = ex => groupsOf(ex)[0];
