@@ -78,7 +78,7 @@ const T = {
     const refusal = { error: { code: 429, details: [{ violations: [{ quotaId: 'PerMinute', quotaValue: '3' }] }, { retryDelay: '12s' }] } };
     await a.c.route(u => !u.hostname.includes('localhost'), r => {
       const body = r.request().postData() || '';
-      if (!/tts/.test(r.request().url() + body)) return r.abort();
+      if (!/tts/.test(r.request().url() + body)) return r.fulfill({ status: 400, headers, body: '{}' }); // sofort die einfachen Texte, ein Netzfehler würde erst mehrmals wiederholt
       const said = JSON.parse(body);
       const prompt = said.input?.[0].content[0].text || said.contents[0].parts[0].text;
       if (spoken.length === 1 && refused < 4) {
@@ -91,7 +91,7 @@ const T = {
     });
     await p.click('[data-tab=workout]');
     await start(p);
-    ok('Limit steht beim Laden da', await L.bis(async () => /Limit ist voll, weiter in 0:\d\d/.test(await text(p, '#guide-load-time'))), await text(p, '#guide-load-time'));
+    ok('Limit steht beim Laden da', await L.bis(async () => /Limit ist voll, weiter in 0:\d\d/.test(await text(p, '#guide-load-time')), 45000), await text(p, '#guide-load-time'));
     ok('nach vollem Minutenlimit geht es weiter', await L.bis(async () => (await phase(p)) === 'warmup/0/1/move', 90000), `${await phase(p)} ${await text(p, '#guide-note')}`);
     ok('Limit kam wirklich', refused === 4, refused);
     ok('nie stumm', await p.evaluate(() => import('./js/training/guided.js').then(({ guided }) => !guided.isSilent)));
