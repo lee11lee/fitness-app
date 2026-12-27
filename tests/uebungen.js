@@ -6,7 +6,7 @@ const L = require('./lib');
   const N = 4, server = await L.serve(); let bad = 0;
   await Promise.all([...Array(N).keys()].map(async w => {
     const a = await L.open({ state: L.st({ favs: [] }), server }), p = a.page;
-    await p.click('[data-tab=library]');
+    await p.click('[data-tab=library]'); await p.waitForSelector('.lib-item'); // die Liste wird erst nachgeladen
     if (!w) { // Karten tragen die Farbe ihrer Hauptgruppe, je Gruppe genau eine
       const k = await p.evaluate(() => Object.entries([...document.querySelectorAll('.lib-item')].reduce((o, d) => ((o[d.dataset.kind] ||= new Set()).add(getComputedStyle(d).backgroundColor), o), {})).map(([g, c]) => [g, [...c]]));
       const cols = k.flatMap(([, c]) => c);

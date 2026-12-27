@@ -4,7 +4,7 @@ const L = require('./lib');
   let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, c ? '' : x); };
   const st = L.st({ profile: { weight: '80' } }); st.days[L.tk].items.push(L.it('back_squat', 'q', 3, '8', 100));
   const a = await L.open({ state: st }), p = a.page;
-  const open = async id => { await p.evaluate(() => document.querySelector('[data-action=close]')?.click()); await p.click('[data-tab=library]'); await p.evaluate(i => document.querySelector(`.lib-item[data-id="${i}"]`).click(), id); };
+  const open = async id => { await p.evaluate(() => document.querySelector('[data-action=close]')?.click()); await p.click('[data-tab=library]'); await p.waitForSelector('.lib-item'); await p.evaluate(i => document.querySelector(`.lib-item[data-id="${i}"]`).click(), id); };
   const ready = () => L.bis(() => p.evaluate(() => !!document.querySelector('.m3d-stage canvas')));
   await open('db_curl');
   ok('ohne Häkchen kein Knopf', await ready() && !await p.$('[data-m3d-lever]') && !await p.$('.lever'));
