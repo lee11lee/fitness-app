@@ -146,7 +146,8 @@ const T = {
     await shot(p, 'aufwaermen');
     await p.click('[data-action=prep-done]');
     await p.click('[data-action=set-done]');
-    ok('Angebot bei der ersten ruhigen Übung', await L.bis(async () => { await p.click('[data-action=rest-skip]', { timeout: 500 }).catch(() => {}); return /2 Übungen/.test(await text(p, '[data-action=guide-start]')); }));
+    await p.click('[data-action=rest-skip]'); // ohne kurze Frist: Neben der 3D-Figur braucht ein Klick auf langsamen Rechnern länger
+    ok('Angebot bei der ersten ruhigen Übung', await L.bis(async () => /2 Übungen/.test(await text(p, '[data-action=guide-start]'))));
     await p.click('[data-action=guide-start]');
     ok('erst knien, dann weiter unten', await L.bis(async () => (await phase(p)).startsWith('flow/0/1/talk')), await phase(p));
     ok('Text aus der Übung', (await text(p, '#guide-text')).length > 60, await text(p, '#guide-text'));
