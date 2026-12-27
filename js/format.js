@@ -13,6 +13,8 @@ export const fmtHalf = n => fmt(Math.round(n * 2) / 2);
 export const decimal = text => Math.min(1000, Math.max(0, parseFloat(String(text ?? '').replace(',', '.')) || 0));
 // „1 Übung“, „3 Übungen“
 export const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// Aufzählung in einem Satz: „Brust, Po und Waden“
+export const sentence = words => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} und ${words.at(-1)}`);
 // Sekunden als „1:05“
 export const clock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 

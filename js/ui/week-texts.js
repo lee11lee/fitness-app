@@ -29,12 +29,12 @@ export function weekPicker(current, action, data) {
   return `<div class="chips week-pick">${Array.from({ length: weeks.WEEKS_AHEAD + 1 }, (_, n) => button(n)).join('')}</div>`;
 }
 
-// Leiste unten im Plan zum Blättern
-export function weekBar() {
+// Leiste unten im Plan und in der Balance zum Blättern. Die Balance nennt für die laufende Woche einen eigenen Zeitraum
+export function weekBar(title = weekName(weeks.week()), first = weeks.weekStart()) {
   const n = weeks.week();
-  const range = weekRange(weeks.weekStart());
+  const range = weekRange(first);
   return `<div class="week-bar"><button data-action="week" data-n="${n - 1}" ${n > weeks.firstWeek() ? '' : 'disabled'} aria-label="Woche zurück">‹</button>
-    <button class="now" data-action="week" data-n="0" aria-live="polite" aria-label="${weekName(n)}, ${range}. Zu dieser Woche"><b>${weekName(n)}</b> <span>${range}</span></button>
+    <button class="now" data-action="week" data-n="0" aria-live="polite" aria-label="${title}, ${range}. Zu dieser Woche"><b>${title}</b> <span>${range}</span></button>
     <button data-action="week" data-n="${n + 1}" ${n < weeks.WEEKS_AHEAD ? '' : 'disabled'} aria-label="Woche vor">›</button></div>`;
 }
 

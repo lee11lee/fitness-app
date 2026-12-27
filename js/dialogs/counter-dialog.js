@@ -4,6 +4,7 @@ import * as weeks from '../weeks.js';
 import { addDays, dayName, keyOf, mondayOf, today } from '../dates.js';
 import { counterChoices, counterItem, hasCounter, moreCounter, suggestCounter, swapCounter, weekWith, withExercise } from '../counter.js';
 import { analyze } from '../analysis.js';
+import { rateWeek } from '../rating.js';
 import { minutes } from '../short.js';
 import { sportName } from '../sports.js';
 import { MUSCLE_WORDS } from '../exercises.js';
@@ -95,11 +96,13 @@ function choicesHtml() {
   const html = (draft.onlyStretch ? '' : part('Kraft', strength)) + part('Dehnen', stretch);
   return `<div class="counter-choices">${html || '<p class="empty">Du hast schon alles dabei.</p>'}</div>`;
 }
-// Was der Vorschlag an der Balance der Woche ändert
+// Was der Vorschlag an der Balance ändert
 function scoreText(date, items) {
-  const before = analyze(weekWith(date, [])).score;
-  const after = analyze(weekWith(date, items)).score;
-  return after > before ? `Balance der Woche: ${before} → ${after}.` : 'Dehnen und einzelne Sätze ändern die Punktzahl der Balance kaum.';
+  const before = rateWeek(analyze(weekWith(date, [])));
+  const after = rateWeek(analyze(weekWith(date, items)));
+  if (!after || after.points <= (before?.points || 0)) return 'Dehnen und einzelne Sätze ändern deine Balance kaum.';
+  const name = after.name.toLowerCase();
+  return after.level > (before?.level ?? 0) ? `Damit wird deine Balance ${name}.` : `Deine Balance wird etwas besser, bleibt aber ${name}.`;
 }
 
 // Tauscht eine Übung. Sind alle gezeigt, geht es von vorne los

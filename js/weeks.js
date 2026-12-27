@@ -187,32 +187,45 @@ export function keepPreview(start = weekStart()) {
   }
 }
 
-// Was in der gezeigten Woche wirklich zählt: an vergangenen Tagen nur, was gemacht wurde (Verpasstes fehlt also), ab heute der
-// Plan. Dazu überall, was ungeplant gemacht wurde: spontaner Sport, nachgetragene Übungen, mehr Sätze als geplant.
+// Was an sieben Tagen hintereinander wirklich zählt, als Tage mit ihrem Datum: { mo: { date, items, sport, … }, … }.
+// An vergangenen Tagen nur, was gemacht wurde (Verpasstes fehlt also), ab heute der Plan, mit onlyDone auch heute nur Gemachtes.
+// Dazu überall, was ungeplant gemacht wurde: spontaner Sport, nachgetragene Übungen, mehr Sätze als geplant.
 // Nur zum Rechnen in Balance und Vorschlägen, der Plan bleibt, wie er ist
-export function weekWithDone(start = weekStart()) {
+export function countedDays(first, onlyDone = false) {
   const { log, sportLog } = get();
-  const shown = shownDays(start);
+  const isOver = date => onlyDone || isPast(date);
   const counted = new Set(); // Sätze, die schon bei einer geplanten Übung stehen
-  const byDay = DAYS.map(({ key }) => {
-    const date = dayDate(key, start);
-    const items = itemStates(shown[key].items, date).flatMap(({ it, entries }) => {
+  const byDay = DAYS.map((_, i) => addDays(first, i)).map(date => {
+    const shown = shownDay(date) || emptyWeek()[keyOf(date)];
+    const items = itemStates(shown.items, date).flatMap(({ it, entries }) => {
       const mine = entries.slice(0, Number(it.sets) || 0);
       mine.forEach(entry => counted.add(entry));
-      if (!isPast(date)) return [it];
+      if (!isOver(date)) return [it];
       return mine.length ? [{ ...it, swap: undefined, exId: mine[0].exId, sets: mine.length }] : [];
     });
-    return { key, date, items };
+    return { date, shown, items };
   });
-  return Object.fromEntries(byDay.map(({ key, date, items }) => {
+  return Object.fromEntries(byDay.map(({ date, shown, items }) => {
     const sets = new Map(); // Übung -> ungeplante Sätze
     for (const entry of log) if (entry.date === date && !counted.has(entry)) sets.set(entry.exId, (sets.get(entry.exId) || 0) + 1);
     const more = [...sets].filter(([exId]) => exById(exId)).map(([exId, count]) => ({ uid: uid(), exId, sets: count, reps: '10', weight: 0, rest: 60, extra: 1 }));
-    const { sport } = shown[key];
     const done = sportLog.filter(entry => entry.date === date);
-    const open = isPast(date) ? [] : sport.filter(entry => !done.some(({ uid: id }) => id === entry.uid));
-    return [key, { ...shown[key], items: [...items, ...more], sport: [...done, ...open] }];
+    const open = isOver(date) ? [] : shown.sport.filter(entry => !done.some(({ uid: id }) => id === entry.uid));
+    return [keyOf(date), { ...shown, date, items: [...items, ...more], sport: [...done, ...open] }];
   }));
+}
+// Eine Kalenderwoche
+export const weekWithDone = (start = weekStart()) => countedDays(start);
+// Die letzten sieben Tage samt heute: nur, was gemacht wurde
+export const lastDays = () => countedDays(addDays(trainDay(), -6), true);
+// Die nächsten sieben Tage ab heute, wie geplant
+export const nextDays = () => countedDays(trainDay());
+// Zeitraum, für den Balance und Vorschläge gelten: in der laufenden Woche die nächsten sieben Tage, sonst die gezeigte Woche
+export const balanceDays = () => (viewed ? weekWithDone() : nextDays());
+// Der Zeitraum, in dem ein Datum bewertet wird
+export function daysAround(date) {
+  const isSoon = !isPast(date) && date < addDays(trainDay(), 7);
+  return isSoon ? nextDays() : weekWithDone(mondayOf(date));
 }
 
 // ---------------------------------------------------------------- Ganze Wochen ändern
@@ -342,10 +355,10 @@ export function isFolded(key) {
   if (isPast(date)) return mark !== '+' + today();
   return !!mark && (date !== today() || mark === today());
 }
-// Klappt Tage zu (closed) oder auf
-export function fold(keys, closed) {
+// Klappt Tage einer Woche zu (closed) oder auf
+export function fold(keys, closed, start = weekStart()) {
   update(s => {
-    for (const date of keys.map(key => dayDate(key))) {
+    for (const date of keys.map(key => dayDate(key, start))) {
       if (closed) s.folded[date] = today();
       else if (isPast(date)) s.folded[date] = '+' + today();
       else delete s.folded[date];
