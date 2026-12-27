@@ -599,7 +599,7 @@ body:has(.wo-full) #speak-stop { top: calc(118px + var(--safe-t)); bottom: auto;
 .dev-stack i { display: block; flex: 0 1 auto; background: var(--accent); } .dev-stack .sp, .dev-key .sp { background: var(--dev-sport); } .dev-key .tr { background: var(--accent); }
 .dev-bar-text { margin: 8px 0 0; } .dev-ex .meta { font-size: 14px; } .dev-ex .meta .n { white-space: nowrap; }
 .spark { flex: none; width: 72px; height: 32px; } .spark polyline, .curve polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .spark circle { fill: var(--accent); }
-.curve { margin: 16px 0; } .curve svg { display: block; width: 100%; height: auto; background: var(--surface); } .curve circle { fill: var(--accent); stroke: var(--bg); stroke-width: 2; } .curve circle.on { r: 6.5px; fill: var(--ink); } .curve rect { fill: transparent; cursor: pointer; } .curve-text { margin: 6px 0 0; font-weight: 600; }
+.curve { margin: 16px 0; } .curve svg { display: block; width: 100%; height: auto; background: var(--surface); } .curve circle { fill: var(--accent); stroke: var(--bg); stroke-width: 2; } .curve circle.on { r: 6.5px; fill: var(--ink); } .curve line { stroke: var(--hair); } .curve text { fill: var(--ink-dim); font: 500 12px 'Barlow', sans-serif; } .curve rect { fill: transparent; cursor: pointer; } .curve-text { margin: 6px 0 0; font-weight: 600; }
 
 /* Nach Muskel suchen (js/dialogs/muscle-finder.js): Figur zum Antippen, Muskeln nach Region, Kopf über den Übungen eines Muskels */
 .find-muscle { width: 100%; margin-bottom: 10px; }

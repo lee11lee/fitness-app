@@ -1,13 +1,15 @@
-// Seite „Entwicklung“ im Reiter „Balance“: oben das Fazit in Worten, dann wie oft trainiert, wo stärker und was der Körper bekommt.
+// Seite „Entwicklung“ im Reiter „Balance“: oben das Fazit in Worten, dann wie oft trainiert,
+// das Volumen, die Kraftentwicklung und was der Körper bekommt.
 // Genaue Werte gibt es nur im Expertenmodus. Dazu die Kurve im Verlauf einer Übung.
-import { get, isExpert } from '../store.js';
+import { isExpert } from '../store.js';
 import { MUSCLE_WORDS } from '../exercises.js';
-import { RANGES, development, streak } from '../development.js';
+import { RANGES, development, streak, weightChange } from '../development.js';
 import { muscleList } from '../rating.js';
+import { today } from '../dates.js';
 import { count, dateDe, esc, fmt, fmtHalf, setTxt } from '../format.js';
 import { actions } from './actions.js';
 import { router } from './router.js';
-import { fact, unit } from './parts.js';
+import { fact, options, switcher } from './parts.js';
 import { LEVEL_NAMES, figureHtml, levelOf } from './balance-figure.js';
 import { thumb } from './exercise-media.js';
 
@@ -24,15 +26,15 @@ const fold = (title, info, html) => `<details data-fold="${title}"><summary>${ti
 const trainings = n => count(n, 'Training', 'Trainings');
 
 // ---------------------------------------------------------------- Kurven
-// Punkte einer Kurve als [x, y] in einem Feld der Größe width × height. x folgt dem Datum, pad ist der Rand
-function place(points, width, height, pad) {
+// Punkte einer Kurve als [x, y] in einem Feld der Größe width × height. x folgt dem Datum, pad ist der Rand, left der links
+function place(points, width, height, pad, left = pad) {
   const times = points.map(({ date }) => Date.parse(date));
   const values = points.map(({ value }) => value);
-  const scale = (list, size) => {
+  const scale = (list, size, from = pad) => {
     const [min, max] = [Math.min(...list), Math.max(...list)];
-    return value => (max > min ? pad + ((value - min) / (max - min)) * (size - 2 * pad) : size / 2);
+    return value => (max > min ? from + ((value - min) / (max - min)) * (size - pad - from) : (size - pad + from) / 2);
   };
-  const [x, y] = [scale(times, width), scale(values, height)];
+  const [x, y] = [scale(times, width, left), scale(values, height)];
   return points.map((_, i) => [x(times[i]), height - y(values[i])].map(n => Math.round(n * 10) / 10));
 }
 // Kleine Kurve neben einer Übung, nur der letzte Punkt ist betont
@@ -41,24 +43,34 @@ function sparkHtml(points) {
   const [x, y] = spots.at(-1);
   return `<svg class="spark" viewBox="0 0 72 32" aria-hidden="true"><polyline points="${spots.join(' ')}"/><circle cx="${x}" cy="${y}" r="4"/></svg>`;
 }
-// Große Kurve im Verlauf einer Übung: ein Punkt je Training, Antippen nennt den Satz darunter. points: aus bestSets()
+// Große Kurve im Verlauf einer Übung: der beste Satz je Training. points: aus bestSets()
 export function curveHtml(points) {
   if (points.length < 2) return '';
+  const note = '<p class="note">Die Höhe folgt der geschätzten Maximalkraft: Gewicht × (1 + Wiederholungen ÷ 30). So zählen mehr Gewicht und mehr Wiederholungen. Es bleibt eine Schätzung.</p>';
+  return `<span class="section-label">Dein bester Satz je Training</span>${plotHtml(points)}${Number(points.at(-1).entry.weight) ? note : ''}`;
+}
+// Kurve mit einem Punkt je Training, Antippen nennt den Satz darunter. axis: Einheit für Beschriftungen am linken Rand
+function plotHtml(points, axis = '') {
   const shown = points.slice(-30); // mehr Punkte lassen sich nicht mehr einzeln antippen
   const [width, height] = [320, 130];
-  const spots = place(shown, width, height, 12);
+  const spots = place(shown, width, height, 12, axis ? 58 : 12);
   const dot = ([x, y], i) => `<circle class="${i === shown.length - 1 ? 'on' : ''}" cx="${x}" cy="${y}" r="4"/>`;
+  const values = shown.map(({ value }) => value);
+  const line = value => {
+    const y = spots[values.indexOf(value)][1];
+    return `<line x1="58" x2="${width}" y1="${y}" y2="${y}"/><text x="6" y="${y + 4}">${fmt(value)} ${esc(axis)}</text>`;
+  };
+  const lines = axis ? [...new Set([Math.max(...values), Math.min(...values)])].map(line).join('') : '';
   // Jeder Punkt reicht zum Antippen bis zur Mitte zwischen seinen Nachbarn
   const area = ([x], i) => {
     const from = i ? (spots[i - 1][0] + x) / 2 : 0;
     const to = i < spots.length - 1 ? (x + spots[i + 1][0]) / 2 : width;
     return `<rect data-action="curve-point" data-n="${i}" data-text="${esc(pointText(shown[i]))}" x="${from}" y="0" width="${to - from}" height="${height}"><title>${esc(pointText(shown[i]))}</title></rect>`;
   };
-  return `<div class="curve"><span class="section-label">Dein bester Satz je Training</span>
-    <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Kurve von ${esc(pointText(shown[0]))} bis ${esc(pointText(shown.at(-1)))}"><polyline points="${spots.join(' ')}"/>${spots.map(dot).join('')}${spots.map(area).join('')}</svg>
+  return `<div class="curve">
+    <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Kurve von ${esc(pointText(shown[0]))} bis ${esc(pointText(shown.at(-1)))}">${lines}<polyline points="${spots.join(' ')}"/>${spots.map(dot).join('')}${spots.map(area).join('')}</svg>
     <div class="row small muted"><span class="grow">${dateDe(shown[0].date)}</span><span>${dateDe(shown.at(-1).date)}</span></div>
-    <p class="curve-text" aria-live="polite">${esc(pointText(shown.at(-1)))}</p>
-    ${Number(shown.at(-1).entry.weight) ? '<p class="note">Die Höhe folgt der geschätzten Maximalkraft: Gewicht × (1 + Wiederholungen ÷ 30). So zählen mehr Gewicht und mehr Wiederholungen. Es bleibt eine Schätzung.</p>' : ''}</div>`;
+    <p class="curve-text" aria-live="polite">${esc(pointText(shown.at(-1)))}</p></div>`;
 }
 // „24.12.: 8 × 22,5 kg“
 const pointText = ({ date, entry }) => `${dateDe(date)}: ${setTxt(entry)}`;
@@ -70,10 +82,12 @@ function choosePoint({ n, text }, element) {
 }
 
 // ---------------------------------------------------------------- Seite
-// Merkt sich Zeitraum und gewählten Balken, solange die App offen ist
+// Merkt sich Zeitraum, gewählten Balken, Art des Volumens und Übung der Kurve, solange die App offen ist
 class DevelopmentPage {
   #range = RANGES[0];
-  #bar = -1; // gewählter Balken, -1 = der letzte
+  #bar = -1; // gewählter Balken, -1 = der letzte. Gilt für beide Diagramme
+  #inSets = null; // Volumen in Sätzen statt Gewicht, null = noch nicht gewählt
+  #exId = ''; // Übung der großen Kurve, leer = die mit der größten Steigerung
 
   // Wechselt den Zeitraum
   chooseRange(n) {
@@ -85,6 +99,15 @@ class DevelopmentPage {
     this.#bar = n;
   }
 
+  // Zeigt das Volumen in Sätzen oder in Gewicht
+  chooseVolume(inSets) {
+    this.#inSets = inSets;
+  }
+  // Wählt die Übung der großen Kurve
+  chooseExercise(exId) {
+    this.#exId = exId;
+  }
+
   // Die ganze Seite
   html() {
     const result = development(this.#range);
@@ -93,7 +116,7 @@ class DevelopmentPage {
     return `<div class="balance dev">
     <div class="chips">${chips.join('')}</div>
     ${this.#verdictHtml(result)}
-    ${isEmpty ? '' : `${this.#factsHtml(result)}${this.#barsHtml(result.bars)}${this.#exercisesHtml(result.exercises)}${this.#bodyHtml(result)}`}
+    ${isEmpty ? '' : `${this.#factsHtml(result)}${this.#barsHtml(result.bars)}${this.#volumeHtml(result.bars)}${this.#exercisesHtml(result.exercises)}${this.#bodyHtml(result)}`}
     ${isExpert() && !isEmpty ? this.#expertHtml(result) : ''}
     ${result.hasLog ? '<button class="ghost bal-review" data-action="rev-on">Rückblick auf einzelne Tage</button>' : ''}</div>`;
   }
@@ -136,16 +159,21 @@ class DevelopmentPage {
   // ------------------------------------------------------------ Wie oft
   // Ein Balken je Woche, bei einem Jahr je vier Wochen: unten Trainingstage, darüber Tage nur mit Sport
   #barsHtml(bars) {
-    const chosen = this.#bar < 0 ? bars.length - 1 : this.#bar;
     const days = ({ training, sportOnly }) => training + sportOnly;
     const most = Math.max(3, ...bars.map(days));
     const part = (name, n) => (n ? `<i class="${name}" style="height:${(n * 100) / most}%"></i>` : '');
-    const button = (bar, n) => `<button class="${n === chosen ? 'on' : ''}" aria-pressed="${n === chosen}" data-action="dev-bar" data-n="${n}" aria-label="${this.#barText(bar)}"><b>${days(bar) || ''}</b><span class="dev-stack">${part('sp', bar.sportOnly)}${part('tr', bar.training)}</span></button>`;
+    const stack = bar => part('sp', bar.sportOnly) + part('tr', bar.training);
     const hasSport = bars.some(({ sportOnly }) => sportOnly);
-    return section('Wie oft du trainierst', `<div class="dev-bars">${bars.map(button).join('')}</div>
-    <div class="row small muted"><span class="grow">${dateDe(bars[0].from)}</span><span>Heute</span></div>
-    <p class="dev-bar-text" aria-live="polite">${this.#barText(bars[chosen])}</p>
+    return section('Wie oft du trainierst', `${this.#chartHtml(bars, days, stack, this.#barText)}
     ${hasSport ? '<div class="bal-key dev-key"><span><i class="lv-dot tr"></i>Tage mit Training</span><span><i class="lv-dot sp"></i>Nur Sport</span></div>' : ''}`);
+  }
+  // Balken zum Antippen mit einer Zeile darunter. number(bar): Zahl darüber, stack(bar): Teile des Balkens, text(bar, n): Zeile
+  #chartHtml(bars, number, stack, text) {
+    const chosen = this.#bar < 0 ? bars.length - 1 : this.#bar;
+    const button = (bar, n) => `<button class="${n === chosen ? 'on' : ''}" aria-pressed="${n === chosen}" data-action="dev-bar" data-n="${n}" aria-label="${text(bar, n)}"><b>${number(bar) || ''}</b><span class="dev-stack">${stack(bar)}</span></button>`;
+    return `<div class="dev-bars">${bars.map(button).join('')}</div>
+    <div class="row small muted"><span class="grow">${dateDe(bars[0].from)}</span><span>${bars.at(-1).to === today() ? 'Heute' : dateDe(bars.at(-1).to)}</span></div>
+    <p class="dev-bar-text" aria-live="polite">${text(bars[chosen], chosen)}</p>`;
   }
   // „21.12. bis 27.12.: 3 Trainings, 1 Tag nur Sport“
   #barText({ from, to, training, sportOnly }) {
@@ -153,12 +181,48 @@ class DevelopmentPage {
     return `${dateDe(from)} bis ${dateDe(to)}: ${done || 'nichts abgehakt'}`;
   }
 
-  // ------------------------------------------------------------ Übungen
-  // Übungen mit der größten Steigerung zuerst, Antippen öffnet den Verlauf
+  // ------------------------------------------------------------ Volumen
+  // Trainingsvolumen je Balken, als bewegtes Gewicht oder als Sätze. Ohne ein einziges Gewicht zählen von selbst die Sätze
+  #volumeHtml(bars) {
+    const heaviest = Math.max(...bars.map(({ kg }) => kg));
+    const inSets = this.#inSets ?? !heaviest;
+    const amount = bar => (inSets ? bar.sets : bar.kg);
+    const inTons = heaviest >= 1000;
+    const most = Math.max(1, ...bars.map(amount));
+    const number = bar => (inSets ? bar.sets : inTons ? fmt(Math.round(bar.kg / 100) / 10) : Math.round(bar.kg));
+    const stack = bar => (amount(bar) ? `<i class="tr" style="height:${(amount(bar) * 100) / most}%"></i>` : '');
+    const text = (bar, n) => `${dateDe(bar.from)} bis ${dateDe(bar.to)}: ${this.#volumeText(bar, bars[n - 1], amount)}`;
+    const button = (label, on) => [label, `data-action="dev-volume" data-on="${on ? '1' : ''}"`, inSets === on];
+    const unitName = inTons ? 'Tonnen' : 'Kilo';
+    return section(`Trainingsvolumen pro ${this.#range.step === 1 ? 'Woche' : `${this.#range.step} Wochen`}`, `${switcher([button('Gewicht', false), button('Sätze', true)])}
+    ${this.#chartHtml(bars, number, stack, text)}
+    <p class="note">${inSets ? 'Alle Kraftsätze, auch ohne Gewicht. Dehnen zählt nicht.' : `In ${unitName}: Gewicht mal Wiederholungen, alle Sätze zusammen. Dein Körpergewicht zählt nicht mit.`}</p>`);
+  }
+  // „2,1 t in 38 Sätzen, 12 % mehr als davor“. before: Balken davor, amount(bar): was verglichen wird
+  #volumeText(bar, before, amount) {
+    if (!bar.sets) return 'keine Kraftsätze';
+    const weight = bar.kg >= 1000 ? `${fmt(Math.round(bar.kg / 100) / 10)} t` : `${Math.round(bar.kg)} kg`;
+    const text = bar.kg ? `${weight} in ${count(bar.sets, 'Satz', 'Sätzen')}` : count(bar.sets, 'Satz', 'Sätze');
+    if (!before || !amount(before) || !amount(bar)) return text;
+    const percent = Math.round((amount(bar) / amount(before) - 1) * 100);
+    return `${text}, ${percent ? `${Math.abs(percent)} % ${percent > 0 ? 'mehr' : 'weniger'} als` : 'genauso viel wie'} davor`;
+  }
+
+  // ------------------------------------------------------------ Kraftentwicklung
+  // Trainingsgewicht einer Übung als Kurve, darunter alle Übungen, die größte Steigerung zuerst. Antippen öffnet den Verlauf
   #exercisesHtml(exercises) {
-    if (!exercises.length) return '';
+    if (!exercises.length) return section('Kraftentwicklung', '<p class="muted">Sobald du eine Übung zweimal trainiert hast, siehst du hier, wie sich dein Trainingsgewicht entwickelt.</p>');
     const rest = exercises.slice(TOP);
-    return section('Wo du stärker wirst', `<p class="muted">Dein bester Satz im ersten und im letzten Training dieses Zeitraums.</p>
+    const change = weightChange(exercises);
+    const chosen = exercises.find(({ ex }) => ex.id === this.#exId) || exercises[0];
+    const { entry } = chosen.weights.at(-1);
+    const isWeight = chosen.weights.some(point => Number(point.entry.weight) > 0);
+    const byName = exercises.map(({ ex }) => [ex.id, ex.name]).sort((a, b) => a[1].localeCompare(b[1], 'de'));
+    const changeText = change === null ? '' : change ? `Dein Trainingsgewicht ist im Schnitt um ${Math.abs(change)} % ${change > 0 ? 'gestiegen' : 'gesunken'}.` : 'Dein Trainingsgewicht ist im Schnitt gleich geblieben.';
+    return section('Kraftentwicklung', `${changeText ? `<p>${changeText}</p>` : ''}
+    <label class="f"><span>${isWeight ? 'Trainingsgewicht' : 'Wiederholungen oder Zeit'} bei</span><select id="dev-exercise">${options(byName, chosen.ex.id)}</select></label>
+    ${plotHtml(chosen.weights, isWeight ? 'kg' : entry.unit || 'Wdh.')}
+    <p class="muted">Alle Übungen: dein bester Satz im ersten und im letzten Training dieses Zeitraums.</p>
     ${exercises.slice(0, TOP).map(this.#exerciseHtml).join('')}
     ${rest.length ? `<div class="more bal-more">${fold('Weitere Übungen', count(rest.length, 'Übung', 'Übungen'), rest.map(this.#exerciseHtml).join(''))}</div>` : ''}`);
   }
@@ -189,13 +253,11 @@ class DevelopmentPage {
   }
 
   // ------------------------------------------------------------ Nur im Expertenmodus
-  // Sätze je Muskel und die Summen des Zeitraums
-  #expertHtml({ from, total, body, bodyBefore }) {
-    const moved = get().log.filter(({ date, unit: name }) => date >= from && !name).reduce((sum, { weight, reps }) => sum + (Number(weight) || 0) * (parseFloat(reps) || 0), 0);
+  // Sätze je Muskel
+  #expertHtml({ body, bodyBefore }) {
     const row = ({ key, sets, target }, i) => `<button class="mus" data-action="muscle" data-m="${key}"><span class="row"><i class="lv-dot ${levelOf(body.muscles[i])}"></i><b class="grow">${MUSCLE_WORDS[key]}</b><span class="muted small">${bodyBefore ? `${fmtHalf(bodyBefore.muscles[i].sets)} → ` : ''}${fmtHalf(sets)} von etwa ${target}</span></span></button>`;
     return `<div class="more bal-more"><span class="section-label">Genaue Werte</span>
-    ${fold('Sätze pro Muskel', 'Im Schnitt pro Woche', `${body.muscles.map(row).join('')}<p class="note">${bodyBefore ? 'Links der Zeitraum davor, rechts jetzt. ' : ''}Der Hauptmuskel zählt einen Satz, ein Hilfsmuskel einen halben. Sport ist geschätzt und zählt mit.</p>`)}
-    ${fold('Umfang', count(total.sets, 'Satz', 'Sätze'), `<div class="facts">${fact('Kraftsätze', total.sets)}${fact('Bewegt', `${fmt(Math.round(moved / 100) / 10)}${unit('t')}`)}${fact('Sport', total.sportMin + unit('Min'))}</div><p class="note">Bewegt heißt Gewicht mal Wiederholungen, ohne dein Körpergewicht.</p>`)}</div>`;
+    ${fold('Sätze pro Muskel', 'Im Schnitt pro Woche', `${body.muscles.map(row).join('')}<p class="note">${bodyBefore ? 'Links der Zeitraum davor, rechts jetzt. ' : ''}Der Hauptmuskel zählt einen Satz, ein Hilfsmuskel einen halben. Sport ist geschätzt und zählt mit.</p>`)}</div>`;
   }
 }
 
@@ -210,5 +272,14 @@ actions.register({
     developmentPage.chooseBar(Number(data.n));
     router.renderInPlace();
   },
+  'dev-volume': data => {
+    developmentPage.chooseVolume(!!data.on);
+    router.renderInPlace();
+  },
   'curve-point': choosePoint,
+});
+document.addEventListener('change', ({ target }) => {
+  if (target.id !== 'dev-exercise') return;
+  developmentPage.chooseExercise(target.value);
+  router.renderInPlace();
 });
