@@ -1,44 +1,84 @@
-// Verlauf einer Übung, Sätze ändern oder zurücknehmen und die Frage „Wie schwer war's?“
-import { get, update, exById } from '../store.js';
+// Verlauf einer Übung, Sätze ändern oder zurücknehmen und der RPE-Regler (Anstrengung von 1 bis 10)
+import { get, update, exById, isExpert } from '../store.js';
 import { history } from '../log.js';
-import { esc, fmt, decimal, dateDe, setTxt, FEEL } from '../format.js';
+import { bestSets, maxStrength } from '../development.js';
+import { esc, fmt, decimal, dateDe, setTxt, effortOf, effortTxt, effortWord } from '../format.js';
 import { workout } from '../training/workout.js';
 import { valueOf } from '../ui/dom.js';
 import { actions } from '../ui/actions.js';
 import { router } from '../ui/router.js';
 import { modal } from '../ui/modal.js';
+import { followPointer } from '../ui/pointer.js';
 import { toast } from '../ui/notify.js';
 import { fact, unit } from '../ui/parts.js';
+import { curveHtml } from '../ui/development-page.js';
 
 // Gespeicherter Satz zu einer ID
 const entryById = id => get().log.find(entry => entry.id === id);
 // Name der Übung eines Satzes, fertig für HTML
 const exerciseName = entry => esc(exById(entry.exId)?.name || 'Übung');
-// Erster Buchstabe groß
-const capitalize = text => text[0].toUpperCase() + text.slice(1);
 
-// ---------------------------------------------------------------- Wie schwer war's?
-// Freiwillig: Ohne Antippen läuft alles von selbst weiter. Nochmal antippen nimmt die Antwort zurück.
-export function feelButtons(entry) {
+// ---------------------------------------------------------------- RPE-Regler
+const EFFORT_MAX = 10;
+// Klassen eines Felds im Regler: gefüllt bis zum Wert, value 0 = nichts gewählt
+const stepClass = (n, value) => (n === value ? 'on now' : n < value ? 'on' : '');
+// Was der gewählte Wert heißt
+const effortLabel = (value, entry) => (value ? `RPE ${value}: ${effortWord(value, !entry.unit)}` : 'Tippen oder ziehen');
+// Freiwillig: Ohne Angabe läuft alles von selbst weiter. Antippen oder ziehen wählt einen Wert von 1 bis 10
+export function effortSlider(entry) {
   if (exById(entry.exId)?.stretch) return '';
-  const button = ([value, label]) => {
-    const on = entry.feel === Number(value);
-    return `<button data-action="feel" data-id="${entry.id}" data-v="${value}" class="${on ? 'on' : ''}" aria-pressed="${on}">${capitalize(label)}</button>`;
-  };
-  return `<div class="feel" data-id="${entry.id}"><span class="small muted">Wie schwer war's?</span>${Object.entries(FEEL).map(button).join('')}</div>`;
+  const value = effortOf(entry);
+  const label = effortLabel(value, entry);
+  const steps = Array.from({ length: EFFORT_MAX }, (_, i) => `<i class="${stepClass(i + 1, value)}" style="--n:${i}">${i + 1}</i>`);
+  return `<div class="feel" data-id="${entry.id}"><div class="row"><span class="grow">RPE: Wie anstrengend war's?</span><button class="ghost small" data-action="effort-clear" data-id="${entry.id}" ${value ? '' : 'hidden'}>Löschen</button></div>
+    <div class="feel-bar" role="slider" tabindex="0" aria-label="RPE, Anstrengung von 1 bis 10" aria-valuemin="1" aria-valuemax="${EFFORT_MAX}" aria-valuenow="${value || 1}" aria-valuetext="${value ? label : 'nicht angegeben'}">${steps.join('')}</div>
+    <div class="row small muted feel-ends"><span class="grow">Kaum anstrengend</span><span>Maximale Anstrengung</span></div>
+    <p class="feel-text" aria-live="polite">${label}</p></div>`;
 }
-// Speichert „Wie schwer war's?“, nochmal getippt nimmt es zurück
-function setFeel({ id, v }) {
+// Zeigt einen anderen Wert im Regler. Die Felder bleiben dieselben Elemente, sonst verliert iOS den Finger beim Ziehen
+function showEffort(box, value) {
+  const label = effortLabel(value, entryById(box.dataset.id) || {});
+  const bar = box.querySelector('.feel-bar');
+  bar.querySelectorAll('i').forEach((step, i) => { step.className = stepClass(i + 1, value); });
+  bar.setAttribute('aria-valuenow', value || 1);
+  bar.setAttribute('aria-valuetext', value ? label : 'nicht angegeben');
+  box.querySelector('.feel-text').textContent = label;
+  box.querySelector('button').hidden = !value;
+}
+// Zeigt überall wieder, was gespeichert ist
+function showSavedEffort() {
+  for (const box of document.querySelectorAll('.feel')) showEffort(box, effortOf(entryById(box.dataset.id) || {}));
+}
+// Speichert den Wert, 0 = Angabe löschen. Er ersetzt auch eine alte Antwort aus drei Stufen
+function saveEffort(id, value) {
   const entry = entryById(id);
   if (!entry) return;
-  const value = Number(v);
-  update(() => { entry.feel = entry.feel === value ? undefined : value; });
-  document.querySelectorAll(`.feel[data-id="${id}"] button`).forEach(button => {
-    const on = Number(button.dataset.v) === entry.feel;
-    button.classList.toggle('on', on);
-    button.setAttribute('aria-pressed', on);
+  update(() => Object.assign(entry, { rpe: value || undefined, feel: undefined }));
+  showSavedEffort();
+}
+// Finger oder Maus auf dem Regler: beim Ziehen nur anzeigen, beim Loslassen speichern. Scrollt der Finger, bleibt alles beim Alten
+function dragEffort(start) {
+  const bar = start.target.closest?.('.feel-bar');
+  if (!bar || start.button || !start.isPrimary) return;
+  const box = bar.closest('.feel');
+  const { left, width } = bar.getBoundingClientRect();
+  const valueAt = e => Math.min(EFFORT_MAX, Math.max(1, Math.ceil(((e.clientX - left) / width) * EFFORT_MAX)));
+  showEffort(box, valueAt(start));
+  followPointer(start, {
+    onMove: e => showEffort(box, valueAt(e)),
+    onEnd: e => (e.type === 'pointerup' ? saveEffort(box.dataset.id, valueAt(e)) : showSavedEffort()),
   });
 }
+// Pfeiltasten auf dem Regler
+function stepEffort(event) {
+  const box = event.target.closest?.('.feel-bar')?.closest('.feel');
+  const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
+  if (!box || !step) return;
+  event.preventDefault();
+  saveEffort(box.dataset.id, Math.min(EFFORT_MAX, Math.max(1, effortOf(entryById(box.dataset.id)) + step)));
+}
+document.addEventListener('pointerdown', dragEffort);
+document.addEventListener('keydown', stepEffort);
 
 // ---------------------------------------------------------------- Verlauf
 const MAX_DAYS = 60; // so viele Trainings zeigt der Verlauf
@@ -58,7 +98,7 @@ function historyHtml(days) {
   const best = sets => Math.max(0, ...sets.map(value));
   const unitName = withWeight ? 'kg' : esc(all[0].unit || 'Wdh.');
 
-  const setButton = entry => `<button data-action="edit-set" data-id="${entry.id}" data-back="1">${esc(setTxt(entry))}${entry.feel ? ` <span class="muted">${FEEL[entry.feel]}</span>` : ''}</button>`;
+  const setButton = entry => `<button data-action="edit-set" data-id="${entry.id}" data-back="1">${esc(setTxt(entry))}${effortTxt(entry) ? ` <span class="muted">${effortTxt(entry)}</span>` : ''}</button>`;
   const dayRow = (day, i) => {
     const previous = days[i + 1];
     const diff = previous ? best(day.sets) - best(previous.sets) : 0;
@@ -69,8 +109,16 @@ function historyHtml(days) {
   return `
     <div class="facts">${fact('Bestwert', fmt(best(all)) + unit(unitName), { fill: true })}
       ${fact('Trainings', days.length)}${fact('Sätze', all.length)}</div>
+    ${isExpert() ? strengthHtml(all) : ''}
     <p class="note">Tippe auf einen Satz, um ihn zu ändern oder zu löschen.</p>
     ${days.slice(0, MAX_DAYS).map(dayRow).join('')}`;
+}
+
+// Nur im Expertenmodus: Kurve der besten Sätze und die geschätzte Maximalkraft
+function strengthHtml(entries) {
+  const max = maxStrength(entries);
+  const inOrder = [...entries].sort((a, b) => a.date.localeCompare(b.date));
+  return `${max ? `<div class="facts">${fact('Geschätzte Maximalkraft', `ca. ${fmt(Math.round(max))}${unit('kg')}`)}</div>` : ''}${curveHtml(bestSets(inOrder))}`;
 }
 
 // ---------------------------------------------------------------- Satz ändern
@@ -81,7 +129,7 @@ function openSetEditor({ id, back = '' }) {
   modal.open('Satz ändern', `<div class="lead">${exerciseName(entry)}</div><p class="muted small">${dateDe(entry.date)} · Satz ${esc(entry.set)}</p>
     <div class="inputs"><label class="f"><span>Geschafft (${esc(entry.unit || 'Wdh.')})</span><input id="e-reps" inputmode="numeric" autocomplete="off" value="${esc(entry.reps)}"></label>
       <label class="f"><span>Gewicht (kg)</span><input id="e-weight" inputmode="decimal" autocomplete="off" value="${fmt(Number(entry.weight))}"></label></div>
-    ${feelButtons(entry)}
+    ${effortSlider(entry)}
     <button class="primary big" data-action="save-set" data-id="${id}" data-back="${back}">Speichern</button>
     <div class="btn-row"><button class="danger" data-action="undo-set" data-id="${id}" data-back="${back}">Satz löschen</button></div>`);
 }
@@ -112,7 +160,7 @@ function returnFromEditor(exId, back) {
 }
 
 actions.register({
-  feel: setFeel,
+  'effort-clear': data => saveEffort(data.id, 0),
   history: data => openHistory(data.id),
   'edit-set': openSetEditor,
   'save-set': saveSet,
