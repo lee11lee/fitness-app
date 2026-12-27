@@ -197,6 +197,7 @@ html[data-design="2"] {
   & .media { margin: 0 calc(-1 * var(--bleed)); }
   & .media .media-switch { top: 12px; right: 12px; background: rgba(30, 35, 45, .75); } & .media .media-switch button:not(.on) { background: none; border: 0; color: var(--ink); }
   & .m3d-ctrl { left: 12px; right: 12px; bottom: 12px; } & .m3d-ctrl button { border: 0; background: rgba(238, 240, 243, .14); color: var(--ink); } & .m3d-ctrl button.on { background: var(--accent); color: var(--on-accent); }
+  & .m3d-layers { left: 12px; top: 12px; } & .m3d-layers button { border: 0; background: rgba(30, 35, 45, .9); color: var(--ink); } & .m3d-layers button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
   & .m3d-hint { left: 16px; top: 20px; font-size: 13px; font-weight: 500; color: var(--ink-dim); }
   & .m3d-info { bottom: 68px; left: 12px; right: 12px; border-radius: 14px; background: rgba(30, 35, 45, .9); color: var(--ink); }
   & .m3d-key i { border-radius: 50%; } & .m3d-key .k-hot { background: #F07F4D; } & .m3d-key .k-soft { background: #E6BD9E; } & .m3d-key .k-brace { background: #5BAAF2; }

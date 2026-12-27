@@ -7,6 +7,7 @@ import { unpack } from './modell.js';
 import { makeRig, sample, prepare } from './rig3d.js';
 import { MOTIONS3D } from './motions3d.js';
 import { motionFor } from './motions3d-coach.js';
+import { rolesFor } from './muscle-focus.js';
 import './hands3d.js'; // Handhaltung je Bewegung (lädt auch Yoga und Surf)
 
 export { MOTIONS3D };
@@ -17,9 +18,9 @@ let modelP = null;
 export function loadModel() {
   if (!modelP) modelP = (async () => {
     // Der Offline-Speicher prüft nur den Namen: Eine geänderte Figur bekommt einen neuen (tools/modell/bauen.mjs)
-    const r = await fetch(new URL('figur2.bin', BASE), { signal: AbortSignal.timeout(25000) }); // hängende Verbindung abbrechen
+    const r = await fetch(new URL('figur3.bin', BASE), { signal: AbortSignal.timeout(25000) }); // hängende Verbindung abbrechen
     if (!r.ok) throw new Error('Figur: ' + r.status);
-    const { bones, joints, groups, parts } = unpack(await r.arrayBuffer());
+    const { bones, joints, groups, chest, parts } = unpack(await r.arrayBuffer());
     for (const p of parts) {
       const g = p.geo = new T.BufferGeometry(), set = (n, a, k) => g.setAttribute(n, new T.BufferAttribute(a, k));
       g.setIndex(new T.BufferAttribute(p.idx, 1));
@@ -27,15 +28,19 @@ export function loadModel() {
       p.pos.forEach((a, k) => { set('position', a, 3); g.deleteAttribute('normal'); g.computeVertexNormals(); if (k) { set(['', 'pOpen', 'pFist'][k], a, 3); g.setAttribute(['', 'nOpen', 'nFist'][k], g.getAttribute('normal')); } else p.first = [g.getAttribute('position'), g.getAttribute('normal')]; });
       g.setAttribute('position', p.first[0]); g.setAttribute('normal', p.first[1]);
       set('sIdx', p.bone, 4); set('sW', p.weight, 4); set('cav', p.cav, 1);
+      if (p.fib) { set('fib', p.fib, 3); set('hold', p.hold, 3); set('ht', pairs(p.high, p.ten), 2); }
     }
     const shell = parts.pop(); // glatte Körperform; ihr Schattenfeld trägt die Nummer der Muskelgruppe, die dort außen liegt
     shell.group = Array.from(shell.cav, x => groups[Math.round(x * 63)]);
     shell.geo.setAttribute('bare', new T.BufferAttribute(spread(shell.idx, Float32Array.from(shell.group, g => (g === 'skin' ? 1 : 0)), 1), 1));
-    fibres(parts);
-    return { meta: { joints }, bones, parts, shell, all: together(parts), rig: makeRig(joints) };
+    const [frame, core] = ['bone', 'core'].map(g => parts.filter(p => p.g === g)), muscles = parts.filter(p => !frame.includes(p) && !core.includes(p));
+    return { meta: { joints }, bones, parts: muscles, frame, core, shell, chest, all: together(muscles, 11), skeleton: together(frame, 0), rig: makeRig(joints, chest) };
   })().catch(e => { modelP = null; throw e; });
   return modelP;
 }
+
+// Zwei Werte je Punkt abwechselnd in ein Feld
+const pairs = (a, b) => { const o = new Float32Array(a.length * 2); for (let i = 0; i < a.length; i++) { o[i * 2] = a[i]; o[i * 2 + 1] = b[i]; } return o; };
 
 // Werte an den Eckpunkten mit den Nachbarn mitteln, damit Farbzonen weich auslaufen (k Werte je Punkt)
 function spread(idx, a, k) {
@@ -47,8 +52,8 @@ function spread(idx, a, k) {
   return a;
 }
 
-// Halbweg-Knochen an Knöchel und Handgelenk: halb so weit gedreht, damit die Haut sich rund biegt statt zu knicken. [Name, Anfang, Ende, Gelenk]
-const HALF = [['foot2', 'tibia', 'foot', 'an'], ['hand2', 'fore2', 'hand', 'wr']];
+// Halbweg-Knochen an Knöchel, Handgelenk, Knie und Ellbogen: halb so weit gedreht, damit Haut und Muskeln sich rund biegen statt zu knicken. Am Knie trägt er die Kniescheibe. [Name, Anfang, Ende, Gelenk]
+const HALF = [['foot2', 'tibia', 'foot', 'an'], ['hand2', 'fore2', 'hand', 'wr'], ['knee', 'femur', 'tibia', 'kn'], ['elbow', 'hum', 'fore', 'el']];
 const qa = new T.Quaternion(), qb = new T.Quaternion(), hj = new T.Vector3(), hr = new T.Vector3(), va = new T.Vector3(), vb = new T.Vector3(), one = new T.Vector3(1, 1, 1);
 // Unterarm: vier Zwischenknochen tw1 bis tw4 verteilen die Drehung, die Mittellinie Ellbogen–Handgelenk bleibt gerade (Gewichte: tools/modell/bauen.mjs)
 const TWIST = 4;
@@ -70,52 +75,44 @@ export function halfBones(M, J) {
     M[`${b}_${sd}`] = new T.Matrix4().compose(hj, qa, one);
   }
 }
-// Alle Muskeln in einem Netz mit gröberen Dreiecken, für die durchscheinende Schicht: ein Zeichenaufruf statt rund 100 und viel weniger zu rechnen.
-// Punkte im selben 11-mm-Würfel, die in dieselbe Richtung zeigen, fallen auf einen zusammen. p.coarse = Dreiecke eines Muskels im gemeinsamen Netz
-function together(parts) {
-  const all = new T.BufferGeometry(), total = parts.reduce((a, p) => a + p.geo.getAttribute('position').count, 0);
-  for (const [n, k] of [['position', 3], ['normal', 3], ['fib', 3], ['sIdx', 4], ['sW', 4], ['cav', 1]]) {
-    const out = new (parts[0].geo.getAttribute(n).array.constructor)(total * k); let off = 0;
-    for (const p of parts) { const a = p.geo.getAttribute(n).array; out.set(a, off); off += a.length; }
-    all.setAttribute(n, new T.BufferAttribute(out, k));
-  }
-  let base = 0;
+// Felder der Muskeln und Knochen im Shader (siehe tools/modell/muskeln.py)
+const FIELDS = [['position', 3], ['normal', 3], ['fib', 3], ['hold', 3], ['ht', 2], ['sIdx', 4], ['sW', 4], ['cav', 1]];
+// Alle Teile in einem Netz mit gröberen Dreiecken, für die durchscheinende Schicht: ein Zeichenaufruf statt rund 150 und viel weniger zu rechnen.
+// Punkte im selben Würfel (size in mm, 0 = nichts zusammenfassen), die in dieselbe Richtung zeigen, fallen auf einen zusammen. p.coarse = Dreiecke eines Teils im gemeinsamen Netz
+function together(parts, size) {
+  const keep = []; let base = 0;
   for (const p of parts) {
-    const P = p.geo.getAttribute('position').array, N = p.geo.getAttribute('normal').array, n = P.length / 3, seen = new Map(), to = new Uint32Array(n), out = [];
+    const P = p.geo.getAttribute('position').array, N = p.geo.getAttribute('normal').array, n = P.length / 3, seen = new Map(), to = new Uint32Array(n), pick = [], out = [];
     for (let i = 0; i < n; i++) {
-      let key = 0; for (let x = 0; x < 3; x++) key = key * 1024 + Math.round(P[i * 3 + x] / 11) + 512;
-      key = key * 8 + (N[i * 3] > 0) + 2 * (N[i * 3 + 1] > 0) + 4 * (N[i * 3 + 2] > 0);
-      if (!seen.has(key)) seen.set(key, i); to[i] = base + seen.get(key);
+      let key = i; if (size) { key = 0; for (let x = 0; x < 3; x++) key = key * 1024 + Math.round(P[i * 3 + x] / size) + 512; key = key * 8 + (N[i * 3] > 0) + 2 * (N[i * 3 + 1] > 0) + 4 * (N[i * 3 + 2] > 0); }
+      if (!seen.has(key)) { seen.set(key, base + pick.length); pick.push(i); } to[i] = seen.get(key);
     }
     for (let t = 0; t < p.idx.length; t += 3) { const a = to[p.idx[t]], b = to[p.idx[t + 1]], c = to[p.idx[t + 2]]; if (a !== b && b !== c && c !== a) out.push(a, b, c); }
-    p.coarse = out; base += n;
+    p.coarse = out; keep.push(pick); base += pick.length;
+  }
+  const all = new T.BufferGeometry();
+  for (const [n, k] of FIELDS) {
+    const o = new Float32Array(base * k); let at = 0;
+    parts.forEach((p, q) => { const a = p.geo.getAttribute(n).array; for (const i of keep[q]) for (let x = 0; x < k; x++) o[at++] = a[i * k + x]; });
+    all.setAttribute(n, new T.BufferAttribute(o, k));
   }
   return all;
 }
-// Faserverlauf: Längsachse jedes Muskels (Hauptachse der Punktwolke). fib = Lage quer dazu, daraus zeichnet der Shader Stränge
-function fibres(parts) {
-  const ax = new T.Vector3(), u = new T.Vector3(), v = new T.Vector3(), p = new T.Vector3();
-  for (const { geo } of parts) {
-    const P = geo.getAttribute('position').array, n = P.length / 3, out = new Float32Array(n * 3);
-    const c = [0, 0, 0]; for (let i = 0; i < P.length; i++) c[i % 3] += P[i] / n;
-    const C = [0, 0, 0, 0, 0, 0]; // xx xy xz yy yz zz
-    for (let i = 0; i < n; i++) { const x = P[i * 3] - c[0], y = P[i * 3 + 1] - c[1], z = P[i * 3 + 2] - c[2]; C[0] += x * x; C[1] += x * y; C[2] += x * z; C[3] += y * y; C[4] += y * z; C[5] += z * z; }
-    ax.set(0.3, 0.2, 1); for (let k = 0; k < 24; k++) ax.set(C[0] * ax.x + C[1] * ax.y + C[2] * ax.z, C[1] * ax.x + C[3] * ax.y + C[4] * ax.z, C[2] * ax.x + C[4] * ax.y + C[5] * ax.z).normalize();
-    u.set(Math.abs(ax.x) < 0.8 ? 1 : 0, Math.abs(ax.x) < 0.8 ? 0 : 1, 0).cross(ax).normalize(); v.crossVectors(ax, u);
-    for (let i = 0; i < n; i++) { p.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); out[i * 3] = p.dot(u); out[i * 3 + 1] = p.dot(v); out[i * 3 + 2] = 1; }
-    geo.setAttribute('fib', new T.BufferAttribute(out, 3));
-  }
-}
 // Beanspruchte Muskeln matt und mit Fasern, der übrige Körper aus Milchglas, auf dunklem Grund wie die Vorschaubilder (von Lee gewählt)
 // uA: Deckkraft, 0 = nur Tiefe. Alle Schichten teilen sich so dasselbe Shader-Programm, das Übersetzen kostet beim ersten Bild am meisten
-const FS = `uniform vec3 uCol; uniform float uA; varying vec3 vN; varying vec3 vP; varying vec3 vF; varying float vC;
-float hs(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); }
-float nz(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1.,0.)),f.x),mix(hs(i+vec2(0.,1.)),hs(i+vec2(1.,1.)),f.x),f.y); }
-void main(){ if(uA<=0.){ gl_FragColor=vec4(0.); return; } vec3 n=normalize(vN), v=normalize(-vP), L=normalize(vec3(-.42,.70,.58));
- float fine=clamp(1.3-length(fwidth(vF.xy))*.22,0.,1.)*vF.z, h=0.;
- if(fine>0.) h=(nz(vF.xy*.16)*.65+nz(vF.xy*.38+7.)*.35-.5)*fine;
- float k=clamp((dot(n,L)+.35)/1.35,0.,1.), e=1.-max(dot(n,v),0.), ao=1.-.62*smoothstep(.10,.8,vC);
- vec3 c=uCol*(.40+.60*k+.10*(n.y*.5+.5))*(1.-.24*e*e*e)*ao*(1.+h*.30);
+// uFine: Feinheit der Fasern, 0 = keine (Geräte), 0.2 = angedeutet, 1 = Zielmuskel mit feinen Bündeln. vF = Lage quer zur Faser, vT = 1 an Sehnen
+const FS = `uniform vec3 uCol; uniform float uA; uniform float uFine; varying vec3 vN; varying vec3 vP; varying vec3 vF; varying float vC; varying float vT;
+float hs(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5); }
+float nz(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); vec2 o=vec2(0.,1.);
+ return mix(mix(mix(hs(i),hs(i+o.yxx),f.x),mix(hs(i+o.xyx),hs(i+o.yyx),f.x),f.y),mix(mix(hs(i+o.xxy),hs(i+o.yxy),f.x),mix(hs(i+o.xyy),hs(i+o.yyy),f.x),f.y),f.z); }
+void main(){ if(uA<=0.){ gl_FragColor=vec4(0.); return; } vec3 n=normalize(vN), v=normalize(-vP), L=normalize(vec3(-.42,.70,.58)); float back=uFine>.3 && !gl_FrontFacing ? 1. : 0.; if(back>0.) n=-n; // Rückseite dünner Muskeln wie die Vorderseite
+ float h=0., t=vT*step(.3,uFine);
+ if(uFine>0.){ float w=length(fwidth(vF)); h=(nz(vF*.20)-.5)*.55*clamp(1.4-w*.25,0.,1.);
+  if(uFine>.9) h+=(nz(vF*.55+7.)-.5)*.6*clamp(1.3-w*.5,0.,1.)+(nz(vF*1.4+3.)-.5)*.6*clamp(1.2-w*.9,0.,1.);
+  h*=uFine*(1.-.55*t);
+  vec3 dx=dFdx(vP), dy=dFdy(vP); vec3 r1=cross(dy,n), r2=cross(n,dx); float d=dot(dx,r1); vec3 g=(dFdx(h)*r1+dFdy(h)*r2)*sign(d); g*=.55/max(abs(d),1e-6); n=normalize(n-g*min(1.,.7/max(length(g),1e-4))); } // begrenzt, sonst entstehen schwarze Punkte an Dreieckskanten
+ float k=clamp((dot(n,L)+.35)/1.35,0.,1.), e=1.-max(dot(n,v),0.), ao=1.-.62*(1.-back)*smoothstep(.10,.8,vC);
+ vec3 c=mix(uCol,vec3(.93,.89,.82),t*.86)*(.40+.60*k+.10*(n.y*.5+.5))*(1.-.24*e*e*e)*ao*(1.+h*.34);
  gl_FragColor=vec4(c,uA);}`;
 // Milchglas: glatte Körperform, in der Mitte fast klar, am Rand dicht. vK = 1 über beanspruchten Muskeln (dort klarer), vB = 1 an Kopf, Händen und Füßen (dort dichter)
 const GLASS_FS = `uniform float uA; varying vec3 vN; varying vec3 vP; varying float vK; varying float vB;
@@ -133,7 +130,7 @@ const SH_FS = `uniform vec4 uA[${NSEG}]; uniform vec4 uE[${NSEG}]; varying vec2 
 void main(){ float l=1.; for(int i=0;i<${NSEG};i++){ vec4 a=uA[i], e=uE[i]; if(a.w>0.){ vec2 d=e.xy-a.xy; float t=clamp(dot(w-a.xy,d)/max(dot(d,d),1.),0.,1.);
  float h=max(mix(a.z,e.z,t),0.), s=30.+a.w*.35+h*.28, x=max(length(w-a.xy-d*t)-a.w*.75,0.)/s; l*=1.-.62*exp(-x*x)/(1.+h/330.); } }
  gl_FragColor=vec4(0.,0.,0.,(1.-l)*.7); }`;
-const PVS = `varying vec3 vN; varying vec3 vP; varying vec3 vF; varying float vC; void main(){vF=vec3(0.);vC=0.;vN=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;}`;
+const PVS = `varying vec3 vN; varying vec3 vP; varying vec3 vF; varying float vC; varying float vT; void main(){vF=vec3(0.);vC=0.;vT=0.;vN=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;}`;
 
 // Farben je Design (js/ui/design.js): beanspruchte, helfende und angespannte Muskeln, übriger Körper, bewegtes Gerät und Griffe,
 // Hintergrund in der Mitte und am Rand, Polster und Kästen, Farbe vor dem ersten Bild. Design 2 ist die „Nachtbühne“: kräftigeres Orange und Blau vor Nachtblau
@@ -144,16 +141,37 @@ const LOOKS = {
 // Farben des gewählten Designs
 export const look = () => LOOKS[document.documentElement.dataset.design] || LOOKS[1];
 
+// Werte von three.js, die im verkleinerten Paket keinen Namen haben: beide Seiten zeichnen (dünne Muskeln falten sich in der Bewegung), Schablone „ungleich“ und „ersetzen“
+const BOTH_SIDES = 2, NOT_EQUAL = 517, REPLACE = 7681;
+// Ab diesem Anteil gilt ein Zielmuskel als verdeckt. Dann verschwindet der Muskel darüber oder wird durchscheinend
+const COVERED = 0.2;
+// Welche Muskeln verdecken die Zielmuskeln? parts: linke Seite, role: Rolle je Teil → Menge der Nummern (Platz in der Modelldatei)
+function coversOf(parts, role) {
+  const left = parts.filter(p => p.side === 'L'), hot = new Set(left.filter(p => role(p).key === 'hot').map(p => p.id));
+  const open = left.filter(p => role(p).main && !Object.entries(p.over).some(([q, f]) => hot.has(+q) && f > 0.3)), sum = new Map(); let total = 0;
+  for (const p of open) { total += p.idx.length; for (const [q, f] of Object.entries(p.over)) if (!hot.has(+q)) sum.set(+q, (sum.get(+q) || 0) + f * p.idx.length); }
+  return new Set([...sum].filter(([, x]) => x / total >= COVERED).map(([q]) => q));
+}
+
 // Szene mit Körper und Geräten für eine Bewegung. Wird auch von Testseiten benutzt.
-export function buildScene(model, mo, { primary = [], secondary = [], brace = [] } = {}) {
-  const { meta, bones, parts, shell, all, rig } = model;
+// ex: Übung (oder nur primary, secondary, brace). layers({ solo, over }) schaltet „Nur Zielmuskel“ und die durchscheinende Schicht darüber
+export function buildScene(model, mo, ex = {}) {
+  const { meta, bones, parts, frame, core, shell, all, skeleton, chest, rig } = model;
   const colors = look();
   mo = prepare(rig, mo, bones);
   const NB = bones.length;
-  const uB = { value: Array.from({ length: NB }, () => new T.Matrix4()) };
+  const uB = { value: Array.from({ length: NB }, () => new T.Matrix4()) }, uChest = { value: chest.map(c => new T.Vector3(...c)) }, TH = bones.indexOf('thorax');
   const SK = `attribute vec4 sIdx; attribute vec4 sW; uniform mat4 uB[${NB}];
 mat4 skinM(){ return uB[int(sIdx.x)]*sW.x + uB[int(sIdx.y)]*sW.y + uB[int(sIdx.z)]*sW.z + uB[int(sIdx.w)]*sW.w; }`;
-  const VS = SK + `uniform float uIn; attribute vec3 fib; attribute float cav; varying vec3 vN; varying vec3 vP; varying vec3 vF; varying float vC; void main(){ vF=fib; vC=cav; mat4 m=skinM(); vec4 wp=m*vec4(position,1.); wp.xyz-=normalize(mat3(m)*normal)*uIn; vN=normalize(normalMatrix*mat3(m)*normal); vec4 p=viewMatrix*wp; vP=p.xyz; gl_Position=projectionMatrix*p; }`;
+  // Muskeln liegen auf einem Knochen (Plätze 0 und 1) und gehen mit ihm mit, das andere Ende (2 und 3) zieht am Haltepunkt der Faser. hold = 0: nur Gelenkgewichte.
+  // Danach zurück auf ihre Höhe über der Brustwand, falls sie eingesunken sind
+  const VS = SK + `uniform vec3 uChest[4]; attribute vec3 fib; attribute vec3 hold; attribute vec2 ht; attribute float cav; varying vec3 vN; varying vec3 vP; varying vec3 vF; varying float vC; varying float vT;
+void main(){ vF=fib; vC=cav; vT=ht.y; float t=sW.z+sW.w; mat4 m; mat3 nm; vec4 wp;
+ if(dot(hold,hold)<1.){ m=skinM(); nm=mat3(m); wp=m*vec4(position,1.); }
+ else { vec4 a=vec4(hold,1.); m=(uB[int(sIdx.x)]*sW.x+uB[int(sIdx.y)]*sW.y)/(1.-t); wp=m*vec4(position,1.); nm=mat3(m); if(t>0.){ mat4 e=(uB[int(sIdx.z)]*sW.z+uB[int(sIdx.w)]*sW.w)*2.; wp+=e*a-m*a*2.*t; nm=nm*(1.-2.*t)+mat3(e); } wp.w=1.; }
+ if(ht.x>-100.){ mat3 R=mat3(uB[${TH}]); vec3 o=uB[${TH}][3].xyz, q=(wp.xyz-o)*R; float z=clamp((q.z-1230.)/150.,-1.3,1.05); vec3 c=uChest[0]+z*(uChest[1]+z*(uChest[2]+z*uChest[3]));
+  vec2 d=vec2(q.x,q.y-c.x); float r=length(d), s=r/max(length(d/c.yz),1e-4), need=s+ht.x-r; if(need>0.) q.xy+=d/max(r,1.)*need; wp.xyz=R*q+o; }
+ vN=normalize(normalMatrix*nm*normal); vec4 p=viewMatrix*wp; vP=p.xyz; gl_Position=projectionMatrix*p; }`;
   // Hände der Körperform: zwischen locker, gestreckt und Faust überblenden, links und rechts getrennt. Sie liegt 4 mm nach außen versetzt, an den Händen kaum
   const uG = { L: { value: new T.Vector3() }, R: { value: new T.Vector3() } };
   const GLASS_VS = SK + `attribute vec3 pOpen; attribute vec3 nOpen; attribute vec3 pFist; attribute vec3 nFist; attribute float on; attribute float bare; uniform vec3 uGL; uniform vec3 uGR; varying vec3 vN; varying vec3 vP; varying float vK; varying float vB;
@@ -161,35 +179,55 @@ void main(){ vK=on; vB=bare; vec3 g=position.x>0.?uGL:uGR, n=normal+(nOpen-norma
  float hand=step(195.,abs(position.x))*step(position.z,894.); mat4 m=skinM(); vN=normalize(normalMatrix*mat3(m)*n);
  vec4 p=viewMatrix*m*vec4(q+normalize(n)*(4.-3.2*hand),1.); vP=p.xyz; gl_Position=projectionMatrix*p; }`;
   const S = new T.Scene();
-  const hot = new Set(primary), soft = new Set(secondary), tense = new Set(brace); // brace: zum Schutz anspannen
-  const mats = {};
-  // off: im Tiefenvergleich vor (minus) oder hinter Nachbarmuskeln. out: mm nach außen geschoben
-  const matFor = (key, off, out) => mats[`${key}${off}/${out}`] ||= new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uCol: { value: new T.Color(...colors[key]) }, uA: { value: 1 }, uB, uIn: { value: -out } }, polygonOffset: !!off, polygonOffsetFactor: off, polygonOffsetUnits: off * 2 });
-  const add = (geo, mat, order = 0) => { const m = new T.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = order; S.add(m); };
+  const role = rolesFor(ex), covers = coversOf(parts, role), mats = {}, FINE = { hot: 1, tense: 0.5, soft: 0.5, rest: 0.2, bone: 0 };
   // Durchscheinendes zeichnet erst nur die Tiefe, dann die Farbe: So ist nur die vorderste Schicht zu sehen
-  const layers = (o, a) => [0, a].map(uA => new T.ShaderMaterial({ ...o, uniforms: { ...o.uniforms, uA: { value: uA } }, colorWrite: !!uA, depthWrite: !uA, transparent: true }));
-  const rest = layers({ vertexShader: VS, fragmentShader: FS, uniforms: { uCol: { value: new T.Color(...colors.rest) }, uB, uIn: { value: 0 } } }, 0.3);
-  const glass = layers({ vertexShader: GLASS_VS, fragmentShader: GLASS_FS, uniforms: { uB, uGL: uG.L, uGR: uG.R } }, 1);
-  const quiet = new T.BufferGeometry(), qi = [];
+  // ref: eigene Nummer je Schicht im Schablonenpuffer. So färbt eine Schicht jeden Bildpunkt nur einmal, sonst gäbe es helle Flecken, wo zwei Flächen genau aufeinander liegen
+  const layered = (o, a, ref) => [0, a].map(uA => new T.ShaderMaterial({ ...o, uniforms: { ...o.uniforms, uA: { value: uA } }, colorWrite: !!uA, depthWrite: !uA, transparent: true, ...(uA ? { stencilWrite: true, stencilRef: ref, stencilFunc: NOT_EQUAL, stencilZPass: REPLACE } : {}) }));
+  // off: im Tiefenvergleich vor (minus) oder hinter Nachbarmuskeln
+  const muscle = (key, off = 0) => ({ vertexShader: VS, fragmentShader: FS, uniforms: { uCol: { value: new T.Color(...(colors[key] || colors.rest)) }, uA: { value: 1 }, uFine: { value: FINE[key] }, uB, uChest }, side: FINE[key] > 0.3 ? BOTH_SIDES : 0, polygonOffset: !!off, polygonOffsetFactor: off * 0.5, polygonOffsetUnits: off * 12 });
+  const matFor = (key, off) => mats[`${key}${off}`] ||= new T.ShaderMaterial(muscle(key, off));
+  const add = (geo, mat, order = 0) => { const m = new T.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = order; S.add(m); return m; };
+  // Die Körperform gilt bis etwa 25 mm vor der Oberfläche als vorn, sonst schauen gewölbte Muskeln fleckig heraus
+  const rest = layered(muscle('rest'), 0.3, 1), glass = layered({ vertexShader: GLASS_VS, fragmentShader: GLASS_FS, uniforms: { uB, uGL: uG.L, uGR: uG.R }, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -60 }, 1, 3), bony = layered(muscle('bone'), 0.55, 1);
+  // Netz aus ausgewählten Teilen eines gemeinsamen Netzes
+  const chosen = from => { const g = new T.BufferGeometry(); for (const n in from.attributes) g.setAttribute(n, from.getAttribute(n)); return g; };
+  const fillWith = (g, list) => g.setIndex(new T.BufferAttribute(Uint32Array.from(list.flatMap(p => p.coarse)), 1));
+  const quiet = chosen(all), bonesGeo = chosen(skeleton), ghosts = {}, shown = [];
+  const quietMesh = rest.map((m, i) => add(quiet, m, 2 + i)), boneMesh = bony.map((m, i) => add(bonesGeo, m, 2 + i));
   for (const p of parts) {
-    const key = hot.has(p.g) ? 'hot' : tense.has(p.g) ? 'tense' : soft.has(p.g) ? 'soft' : null;
-    if (!key) { for (const i of p.coarse) qi.push(i); continue; }
-    // Gerader Bauch liegt im Modell unter der Sehnenplatte der seitlichen Bauchmuskeln
-    add(p.geo, matFor(key, /trapezius|deltoid/.test(p.name) ? -1 : /latissimus/.test(p.name) ? 1 : 0, /rectus abdominis/.test(p.name) ? 9 : 0));
+    const { key } = role(p); if (!key) continue;
+    shown.push({ p, key, over: covers.has(p.id), mesh: add(p.geo, matFor(key, -p.layer)) });
   }
-  for (const n in all.attributes) quiet.setAttribute(n, all.getAttribute(n));
-  quiet.setIndex(new T.BufferAttribute(new Uint32Array(qi), 1));
-  rest.forEach((m, i) => add(quiet, m, 2 + i));
-  const body = shell.geo.clone();
-  body.setAttribute('on', new T.BufferAttribute(spread(shell.idx, Float32Array.from(shell.group, g => (hot.has(g) || tense.has(g) || soft.has(g) ? 1 : 0)), 1), 1));
-  glass.forEach((m, i) => add(body, m, 5 + i));
+  const knee = add(frame.find(p => /patella/.test(p.name) && p.side === 'L').geo, matFor('bone', 0)), knee2 = add(frame.find(p => /patella/.test(p.name) && p.side === 'R').geo, matFor('bone', 0));
+  // Rumpf unter den Muskeln als geschlossener Körper. Ohne ihn sähe man von vorn durch Brust und Bauch auf die Rückenmuskeln
+  const inner = new T.ShaderMaterial(muscle('bone')), cores = core.map(p => add(p.geo, inner)); inner.uniforms.uCol = { value: new T.Color(...colors.rest).multiplyScalar(0.78) };
+  const overMesh = [];
+  // solo: nur die Zielmuskeln, dazu blasse Knochen. over: was die Zielmuskeln verdeckt, durchscheinend darüber legen
+  function layers({ solo = false, over = false } = {}) {
+    const plain = parts.filter(p => !role(p).key);
+    for (const x of shown) x.mesh.visible = x.key === 'hot' || (!solo && !x.over);
+    fillWith(quiet, solo ? [] : plain.filter(p => !covers.has(p.id)));
+    for (const m of quietMesh) m.visible = !solo;
+    for (const m of cores) m.visible = !solo;
+    fillWith(bonesGeo, solo ? frame : []); for (const m of boneMesh) m.visible = solo;
+    knee.visible = knee2.visible = !solo && shown.some(x => x.p.g === 'quads');
+    for (const m of overMesh.splice(0)) S.remove(m);
+    if (over) for (const p of parts) if (covers.has(p.id)) {
+      const key = role(p).key || 'rest', pair = ghosts[key] ||= layered(muscle(key, -p.layer), key === 'rest' ? 0.3 : 0.38, 2);
+      pair.forEach((m, i) => overMesh.push(add(p.geo, m, 4 + i)));
+    }
+  }
+  layers();
+  const body = shell.geo.clone(), used = new Set(shown.map(x => x.p.g));
+  body.setAttribute('on', new T.BufferAttribute(spread(shell.idx, Float32Array.from(shell.group, g => (used.has(g) ? 1 : 0)), 1), 1));
+  glass.forEach((m, i) => add(body, m, 7 + i));
   const floor = new T.Mesh(new T.PlaneGeometry(4000, 4000), new T.ShaderMaterial({ vertexShader: SH_VS, fragmentShader: SH_FS, transparent: true, depthWrite: false,
     uniforms: { uA: { value: new Float32Array(NSEG * 4) }, uE: { value: new Float32Array(NSEG * 4) } } }));
   floor.position.z = rig.FLOOR - 1; S.add(floor);
   const bg = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ vertexShader: BG_VS, fragmentShader: BG_FS, uniforms: { uMid: { value: new T.Color(...colors.mid) }, uRim: { value: new T.Color(...colors.rim) } }, depthTest: false, depthWrite: false }));
   bg.renderOrder = -1; bg.frustumCulled = false; S.add(bg);
   const props = makeProps(S, mo.props || [], rig);
-  const disposables = [...Object.values(mats), ...rest, quiet, ...glass, body, floor.geometry, floor.material, bg.geometry, bg.material, ...props.disposables];
+  const disposables = [...Object.values(mats), ...rest, quiet, ...bony, bonesGeo, inner, ...glass, body, floor.geometry, floor.material, bg.geometry, bg.material, ...props.disposables];
   // Strecken für den Bodenschatten: [Knochen, Gelenk, Knochen, Gelenk, Dicke]
   const LIMBS = [['head', 'hpiv', 'head', 'hpiv', 85], ['thorax', 'npiv', 'lumbar', 'lpiv', 130], ['lumbar', 'lpiv', 'pelvis', 'pelvis', 135]];
   for (const s of ['_L', '_R']) LIMBS.push([`hum${s}`, `gh${s}`, `hum${s}`, `el${s}`, 45], [`fore${s}`, `el${s}`, `hand${s}`, `wr${s}`, 32], [`femur${s}`, `hip${s}`, `femur${s}`, `kn${s}`, 70], [`tibia${s}`, `kn${s}`, `tibia${s}`, `an${s}`, 42]);
@@ -243,7 +281,7 @@ void main(){ vK=on; vB=bare; vec3 g=position.x>0.?uGL:uGR, n=normal+(nOpen-norma
     }
     return { mn, mx, pts };
   }
-  return { scene: S, motion: mo, pose, solve, show, bounds, dispose: () => disposables.forEach(d => d.dispose()) };
+  return { scene: S, motion: mo, pose, solve, show, bounds, layers, covered: covers.size > 0, dispose: () => [...disposables, ...Object.values(ghosts).flat()].forEach(d => d.dispose()) };
 }
 
 // Scheibe mit abgerundetem Rand, vertiefter Fläche und Nabe, flat: Kopf einer Kurzhantel. Gleiche Maße wie der Zylinder (Radius 1, Höhe 1)
@@ -261,7 +299,7 @@ function disc(flat) {
 // Salbeigrün ist, was man greift oder bewegt (Griffe heller); Bänke, Kästen, Pfosten und Seile bleiben grau.
 // Geräte: Langhantel, Kurzhanteln, Kettlebell, Bauchroller, Bank/Kasten, Stange, Kabelzug, Band
 function makeProps(S, list, rig) {
-  const mat = c => new T.ShaderMaterial({ vertexShader: PVS, fragmentShader: FS, uniforms: { uCol: { value: new T.Color(...c) }, uA: { value: 1 } } });
+  const mat = c => new T.ShaderMaterial({ vertexShader: PVS, fragmentShader: FS, uniforms: { uCol: { value: new T.Color(...c) }, uA: { value: 1 }, uFine: { value: 0 } } });
   const steel = mat([0.635, 0.616, 0.584]), pad = mat(look().pad), gear = mat(look().gear), grip = mat(look().grip);
   const disposables = [steel, pad, gear, grip];
   const cylG = new T.CylinderGeometry(1, 1, 1, 48), boxG = new T.BoxGeometry(1, 1, 1), sphG = new T.SphereGeometry(1, 40, 28), discG = disc(), headG = disc(true); // Hantelscheibe, Kurzhantelkopf
@@ -274,7 +312,7 @@ function makeProps(S, list, rig) {
   // Wand oder Rückenlehne: wird durchsichtig, sobald sie beim Drehen vor dem Körper steht
   const seeThrough = (m, y, thick) => {
     const n = y < -92 ? 1 : -1, face = y + n * thick / 2; // Seite, die zum Körper zeigt
-    m.material = new T.ShaderMaterial({ vertexShader: PVS, fragmentShader: FS, transparent: true, uniforms: { uCol: pad.uniforms.uCol, uA: { value: 1 } } });
+    m.material = new T.ShaderMaterial({ vertexShader: PVS, fragmentShader: FS, transparent: true, uniforms: { uCol: pad.uniforms.uCol, uA: { value: 1 }, uFine: { value: 0 } } });
     disposables.push(m.material);
     m.onBeforeRender = (r, s, cam, g, mt) => {
       const k = Math.max(0, Math.min(1, n * (cam.position.y - face) / cam.position.distanceTo(m.position) / 0.12)), a = 0.3 + 0.7 * k * k * (3 - 2 * k);
@@ -455,6 +493,9 @@ export function makeView({ mn, mx, pts }, mo) {
   };
 }
 
+// Gewählte Muskelschichten, gelten bis zum Schließen der App für alle Übungen
+const layerView = { solo: false, over: false };
+
 // Einhängen: el enthält .m3d-stage und in der Übungsansicht .m3d-phase und die Knöpfe.
 // idle: Funktion, die sagt, ob die Figur gerade stillstehen soll (Training). Damit gibt es weder Knöpfe noch Drehen und höchstens 30 Bilder je Sekunde.
 // lever: { kg, body, on, save(on) }, wenn Last- und Kraftarm in den Einstellungen eingeschaltet sind
@@ -465,7 +506,7 @@ export async function mount3d(el, ex, onFail, alive = () => true, idle = null, l
   const model = await loadModel();
   if (!el.isConnected || !alive()) return null;
   stage.innerHTML = idle ? '' : '<div class="m3d-hint">Ziehen zum Drehen</div>';
-  const R = new T.WebGLRenderer({ antialias: true });
+  const R = new T.WebGLRenderer({ antialias: true, stencil: true });
   R.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   R.setClearColor(look().clear);
   stage.prepend(R.domElement);
@@ -559,6 +600,17 @@ export async function mount3d(el, ex, onFail, alive = () => true, idle = null, l
   };
   setFull(false); fb.onclick = () => setFull(!full);
   addEventListener('keydown', esc, true);
+  // Muskelschichten (Expertenmodus): nur die Zielmuskeln, und was sie verdeckt durchscheinend darüber
+  const yb = el.querySelector('[data-m3d-layers]'), ybox = el.querySelector('.m3d-layers');
+  if (yb && ybox) {
+    const only = ybox.querySelector('[data-m3d-solo]'), above = ybox.querySelector('[data-m3d-over]');
+    const paint = () => { sc.layers(layerView); only.setAttribute('aria-pressed', layerView.solo); above.setAttribute('aria-pressed', layerView.over && sc.covered); yb.classList.toggle('on', layerView.solo || (layerView.over && sc.covered)); };
+    above.disabled = !sc.covered; // bei dieser Übung liegt nichts über dem Zielmuskel
+    yb.onclick = () => { ybox.hidden = !ybox.hidden; yb.setAttribute('aria-expanded', !ybox.hidden); };
+    only.onclick = () => { layerView.solo = !layerView.solo; paint(); };
+    above.onclick = () => { layerView.over = !layerView.over; paint(); };
+    paint();
+  }
   // Last- und Kraftarm: Legende mit Knopf, Kurve und Werte unter dem Bild
   const lb = el.querySelector('[data-m3d-lever]');
   if (lb && lever) import('./hebel.js').then(({ mountLevers }) => {
