@@ -47,8 +47,8 @@ const T = {
     ok('vom Boden in den Stand geordnet', /Hund|Katze/.test(await text(p, '#guide-name')), await text(p, '#guide-name'));
     ok('Text von Gemini, ohne Klammern', await L.bis(async () => (await text(p, '#guide-text')) === 'Text 1 von Gemini, ganz sanft und mit ruhigem Atem.'), await text(p, '#guide-text'));
     ok('nach der Ansage läuft die Übung', await L.bis(async () => (await phase(p)) === 'warmup/0/1/move'), await phase(p));
-    const soft = spoken.filter(s => /TRANSCRIPT/.test(s.text));
-    ok('sanfte Regie mit gewählter Stimme', soft.length && soft.every(s => /gentle yoga teacher/.test(s.text) && /Leda/.test(s.voice)), JSON.stringify(spoken).slice(0, 400));
+    const soft = spoken.filter(s => /unhurried/.test(s.voice));
+    ok('sanfte Regie mit gewählter Stimme', soft.length && soft.every(s => /gentle yoga teacher/.test(s.voice) && !/teacher/.test(s.text) && /Leda/.test(s.voice)), JSON.stringify(spoken).slice(0, 400));
     ok('normales Tempo trotz 2×', (await p.evaluate(() => rates.at(-1))) === 1);
     await skipTime(p);
     ok('gleitet von selbst weiter', await L.bis(async () => (await phase(p)) === 'warmup/1/1/move', 45000), await phase(p));
@@ -56,7 +56,7 @@ const T = {
     ok('danach beginnt das Training', await L.bis(() => p.isVisible('[data-action=set-done]')));
     ok('Kraftübung ohne geführten Teil', !(await p.isVisible('#guide')) && !(await p.isVisible('[data-action=guide-start]')));
     ok('Aufwärmen steht nicht im Verlauf', !(await state(p)).log.length);
-    ok('Yoga-Teil ist auch schon vorbereitet', await L.bis(() => scripts === 2 && spoken.some(s => /Text 3 von Gemini/.test(s.text)), 45000), scripts);
+    ok('Yoga-Teil ist auch schon vorbereitet', await L.bis(() => scripts === 2 && spoken.some(s => /linken Fuß weit nach vorn/.test(s.text)), 45000), scripts);
     await p.evaluate(() => { localStorage.removeItem('wo'); });
     await p.reload();
     await p.waitForTimeout(500);
@@ -72,9 +72,10 @@ const T = {
   async kontingent() {
     const a = await L.open({ state: plan({ geminiKey: 'test', guided: true }), net: true }), p = a.page;
     const spoken = [];
+    const styles = new Map();
     let refused = 0;
     const headers = { 'access-control-allow-origin': '*' };
-    const refusal = { error: { code: 429, details: [{ violations: [{ quotaId: 'PerMinute', quotaValue: '3' }] }, { retryDelay: '3s' }] } };
+    const refusal = { error: { code: 429, details: [{ violations: [{ quotaId: 'PerMinute', quotaValue: '3' }] }, { retryDelay: '12s' }] } };
     await a.c.route(u => !u.hostname.includes('localhost'), r => {
       const body = r.request().postData() || '';
       if (!/tts/.test(r.request().url() + body)) return r.abort();
@@ -85,17 +86,19 @@ const T = {
         return r.fulfill({ status: 429, contentType: 'application/json', headers, body: JSON.stringify(refusal) });
       }
       spoken.push(prompt);
+      styles.set(prompt, JSON.stringify(said));
       return r.fulfill({ contentType: 'application/json', headers, body: JSON.stringify({ audio: { mimeType: 'audio/l16;rate=24000', data: Buffer.alloc(24000).toString('base64') } }) });
     });
     await p.click('[data-tab=workout]');
     await start(p);
-    ok('nach vollem Minutenlimit geht es weiter', await L.bis(async () => (await phase(p)) === 'warmup/0/1/move', 45000), await phase(p));
+    ok('Limit steht beim Laden da', await L.bis(async () => /Limit ist voll, weiter in 0:\d\d/.test(await text(p, '#guide-load-time'))), await text(p, '#guide-load-time'));
+    ok('nach vollem Minutenlimit geht es weiter', await L.bis(async () => (await phase(p)) === 'warmup/0/1/move', 90000), `${await phase(p)} ${await text(p, '#guide-note')}`);
     ok('Limit kam wirklich', refused === 4, refused);
     ok('nie stumm', await p.evaluate(() => import('./js/training/guided.js').then(({ guided }) => !guided.isSilent)));
     const has = pattern => spoken.some(prompt => pattern.test(prompt));
     ok('Schluss, Kraft und zweite Seite liegen schon bereit', await L.bis(() => has(/Jetzt: /) && has(/stell den rechten Fuß weit nach vorn/), 45000), JSON.stringify(spoken.map(s => s.slice(-80))));
     ok('Anleitung sagt links und rechts', has(/Stell den linken Fuß weit nach vorn/));
-    ok('Kraftansage in der warmen Stimme', spoken.filter(s => /Jetzt: /.test(s)).every(s => /warm, gentle/.test(s) && /natural speaking speed/.test(s)));
+    ok('Kraftansage in der warmen Stimme', spoken.filter(s => /Jetzt: /.test(s)).every(s => /warm, gentle/.test(styles.get(s)) && /natural speaking speed/.test(styles.get(s))));
     ok('nichts doppelt angefragt', new Set(spoken).size === spoken.length);
     ok('keine Fehler (Kontingent)', !problems(a).length, problems(a).join());
     await a.done();

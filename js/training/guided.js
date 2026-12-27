@@ -8,8 +8,8 @@ import { warmupSteps, flowSteps, isFlowItem } from './guided-plan.js';
 import { scriptFor, completeTexts, END_TEXTS } from './guided-script.js';
 import { switchText } from './guided-cues.js';
 
-const READY_FIRST = 3; // so viele Ansagen liegen bereit, bevor es losgeht
-const READY_MS = 75000; // länger wartet der Anfang nicht
+const READY_FIRST = 2; // so viele Ansagen liegen bereit, bevor es losgeht
+const READY_MS = 60000; // länger wartet der Anfang nicht
 const LOAD_KEY = 'guide-load-secs'; // wie lange das Laden zuletzt gedauert hat
 const USUAL_LOAD_SECS = 30; // Schätzung, bis es auf diesem Gerät gemessen ist
 const STAY_MS = 25000; // so lange bleibt man in der Haltung, wenn die nächste Ansage noch fehlt
@@ -94,14 +94,14 @@ class Guided {
     await Promise.race([this.#loadFirst(run), skipped, sleep(READY_MS)]);
     if (run !== this.#run) return;
     if (!this.texts.length) { // auf Wunsch sofort los, bevor Gemini die Texte geschrieben hat
-      this.texts = completeTexts(this.kind, this.steps);
+      this.texts = completeTexts(this.steps);
       this.#loadAll();
     }
     this.#begin(this.index);
   }
   // Lädt, was zum Anfangen nötig ist: die Texte und die ersten Ansagen. Der Rest lädt währenddessen und danach weiter
   async #loadFirst(run) {
-    const texts = await scriptFor(this.kind, this.steps);
+    const texts = await scriptFor(this.steps);
     if (run !== this.#run) return;
     this.texts = texts;
     this.#view.update();
@@ -114,7 +114,8 @@ class Guided {
     const secs = Math.round((Date.now() - this.#loadStart) / 1000);
     if (run === this.#run && secs > 2 && results.every(Boolean)) localStorage.setItem(LOAD_KEY, String(secs));
   }
-  // Stand des Ladens: { share: 0 bis 1, secsLeft: geschätzt, 0 = dauert länger als sonst, hasTexts, ready, count }
+  // Stand des Ladens: { share: 0 bis 1, secsLeft: geschätzt, 0 = dauert länger als sonst, hasTexts, ready, count,
+  // quotaWait: Sekunden, bis Gemini nach einem vollen Limit wieder darf }
   get loading() {
     const usual = Number(localStorage.getItem(LOAD_KEY)) || USUAL_LOAD_SECS;
     const secs = (Date.now() - this.#loadStart) / 1000;
@@ -123,7 +124,7 @@ class Guided {
     const parts = count + 1; // die Texte zählen wie eine Ansage
     const done = (hasTexts + this.#ready) / parts;
     const share = Math.max(done, Math.min(done + 0.9 / parts, secs / usual)); // wandert zwischen zwei fertigen Teilen weiter
-    return { share: Math.min(1, share), secsLeft: Math.max(0, Math.ceil(usual - secs)), hasTexts, ready: this.#ready, count };
+    return { share: Math.min(1, share), secsLeft: Math.max(0, Math.ceil(usual - secs)), hasTexts, ready: this.#ready, count, quotaWait: audio.quotaWait() };
   }
   // Fängt sofort an, auch wenn noch Ansagen fehlen
   skipLoading() {
@@ -140,14 +141,14 @@ class Guided {
     if (!session) return;
     const kind = session.prep ? 'warmup' : 'flow';
     const steps = session.prep ? warmupSteps(dayKey) : flowSteps(session);
-    if (steps.length) await audio.prefetchSpeech(allTexts(kind, steps, await scriptFor(kind, steps, true)), 'guide');
+    if (steps.length) await audio.prefetchSpeech(allTexts(kind, steps, await scriptFor(steps, true)), 'guide');
   }
   // Bereitet vor, was im laufenden Training noch kommt: Ansagen der Kraftübungen, dann Yoga und Dehnen
   async preloadRest(announcements) {
     if (!(await audio.prefetchSpeech(announcements))) return;
     if (!workout.session || this.kind === 'flow') return;
     const steps = flowSteps(workout.session).filter(step => this.covers(step));
-    if (steps.length) audio.prefetchSpeech(allTexts('flow', steps, await scriptFor('flow', steps, true)), 'guide');
+    if (steps.length) audio.prefetchSpeech(allTexts('flow', steps, await scriptFor(steps, true)), 'guide');
   }
   // Übernimmt der geführte Teil diese Übung? Dann braucht sie keine eigenen Ansagen
   covers(it) {

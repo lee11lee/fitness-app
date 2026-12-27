@@ -121,11 +121,11 @@ class GuidedView {
   }
   // Ladebalken, solange die ersten Ansagen entstehen
   #showLoading() {
-    const { share, secsLeft, hasTexts, ready, count } = guided.loading;
+    const { share, secsLeft, hasTexts, ready, count, quotaWait } = guided.loading;
     const label = hasTexts ? `Ansagen laden: ${ready} von ${count} fertig` : 'Deine Anleitung wird geschrieben';
     if (byId('guide-load-text').textContent !== label) byId('guide-load-text').textContent = label;
     byId('guide-load-bar').style.width = `${share * 100}%`;
-    byId('guide-load-time').textContent = secsLeft ? `Noch etwa ${secsLeft} Sekunden` : 'Dauert gerade etwas länger als sonst';
+    byId('guide-load-time').textContent = quotaWait ? `Googles Limit ist voll, weiter in ${clock(quotaWait)} Min` : secsLeft ? `Noch etwa ${secsLeft} Sekunden` : 'Dauert gerade etwas länger als sonst';
   }
   // Restzeit und Fortschritt
   tick() {

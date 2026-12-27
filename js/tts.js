@@ -64,7 +64,7 @@ async function loadAudio(key, text, style, isPatient) {
   if (saved) return saved.blob();
   let blob;
   try {
-    blob = await generateStyled(text, STYLES[style], isPatient);
+    blob = await generate(text, STYLES[style], isPatient);
   } catch (e) {
     const plain = !isPatient && await cache?.match(await cacheKey(text, '')); // Aufnahme von vor v1.91.0, ohne Sprechweise
     if (plain) return plain.blob();
@@ -99,13 +99,15 @@ export async function prefetch(texts, style) {
 
 // ---------------------------------------------------------------- Erzeugen
 // Adresse und Inhalt der Anfrage. Die beiden Schnittstellen von Google haben verschiedene Formate.
-function request({ api, model }, text, voice) {
+// Der Text wird wörtlich vorgelesen, die Sprechweise gehört deshalb ins eigene Feld style. Die älteren Modelle kennen es nicht.
+function request({ api, model }, text, voice, style) {
   if (api === 'interactions') {
+    const annotations = style && [{ type: 'speech_metadata', style }];
     return {
       url: `${API}/interactions`,
       body: {
         model,
-        input: [{ type: 'user_input', content: [{ type: 'text', text }] }],
+        input: [{ type: 'user_input', content: [{ type: 'text', text, ...(annotations && { annotations }) }] }],
         response_format: { type: 'audio' },
         generation_config: { speech_config: [{ voice }] },
       },
@@ -122,61 +124,57 @@ function request({ api, model }, text, voice) {
 
 // Sprechweisen: beide warm und freundlich, im Training zügiger und lauter als im geführten Teil.
 // suffix: getrennter Platz im Speicher, drive: wie stark die Lautstärke angehoben wird
+const WARM = 'warm, gentle yoga teacher guiding one person, soft, close and friendly, with a hint of a smile';
 const STYLES = {
-  training: { suffix: '-warm', drive: 1.7, notes: 'Pacing: relaxed but clear, natural speaking speed.' },
-  guide: { suffix: '-sanft', drive: 1.2, notes: 'Pacing: slow and calm, with a relaxed breath between sentences.' },
+  training: { suffix: '-warm', drive: 1.7, style: `${WARM}; relaxed but clear, natural speaking speed` },
+  guide: { suffix: '-sanft', drive: 1.2, style: `${WARM}; calm and unhurried, with a relaxed breath between sentences` },
 };
-// Der Text zum Sprechen ist klar abgesetzt, sonst liest Gemini die Regie mit vor
-const promptFor = (text, notes) => `Read only the transcript below aloud, in German. Never speak the notes.
-
-### DIRECTOR'S NOTES
-Style: a warm, gentle yoga teacher guiding one person in a quiet studio. Soft, close and friendly, with a hint of a smile and light humour.
-${notes}
-
-### TRANSCRIPT
-${text}`;
-// Länger als so viele Sekunden spricht niemand diesen Text: Dann wurde die Regie mit vorgelesen
-const longestSpeech = text => text.length / 10 + 9;
-// Sekunden einer erzeugten WAV-Datei (16 Bit, mono)
-async function secondsOf(blob) {
-  const rate = new DataView(await blob.slice(0, 44).arrayBuffer()).getUint32(24, true);
-  return (blob.size - 44) / 2 / rate;
-}
-// Lässt Gemini den Text in dieser Sprechweise sprechen, notfalls ohne Regie
-async function generateStyled(text, { notes, drive }, isPatient) {
-  const blob = await generate(promptFor(text, notes), drive, isPatient);
-  return (await secondsOf(blob)) > longestSpeech(text) ? generate(text, drive, isPatient) : blob;
-}
 
 // ---------------------------------------------------------------- Kontingent
 // Jedes Modell hat sein eigenes Limit je Minute und je Tag. Volle Modelle werden übersprungen, statt sie weiter zu fragen.
-const NO_QUOTA = 'Gemini-Kontingent für Sprache aufgebraucht';
 const SHORT_WAIT_MS = 70e3; // so lange lohnt sich das Warten, länger ist es ein Tageslimit
-const REQUEST_MS = 90e3; // hängende Anfragen abbrechen
+const REQUEST_MS = 60e3; // hängende Anfragen abbrechen
 const MAX_ROUNDS = 4;
+const LONG_PAUSE_MS = 30 * 60e3; // Google nennt das Limit nicht immer. Nach der zweiten Absage in Folge ist es wohl das für den Tag
 const fullUntil = new Map(); // Modell -> Zeitpunkt, ab dem es wieder gefragt werden darf
+const refusals = new Map(); // Modell -> unklare Absagen in Folge
 // Millisekunden, bis das Modell wieder darf
 const waitFor = ({ model }) => Math.max(0, (fullUntil.get(model) || 0) - Date.now());
 const shortestWait = () => Math.min(...METHODS.map(waitFor));
 // Ist für länger als eine Minute Schluss?
 export const isExhausted = () => shortestWait() > SHORT_WAIT_MS;
+// Sekunden, bis Gemini wieder sprechen darf, 0 = jetzt
+export const quotaWait = () => Math.ceil(shortestWait() / 1000);
+// Fehler mit der Uhrzeit, ab der es weitergeht
+function quotaError() {
+  const time = new Date(Date.now() + shortestWait()).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  return new Error(`Gemini-Kontingent für Sprache aufgebraucht${shortestWait() ? `, neuer Versuch ab ${time} Uhr` : ''}`);
+}
 // Merkt sich nach einer 429-Antwort, wie lange das Modell voll ist
 async function noteLimit(model, response) {
   const { readLimit } = await import('./coach/gemini-api.js');
   const { error = {} } = await response.json().catch(() => ({}));
-  const { until = Date.now() + 12 * 3600e3 } = readLimit(error);
-  fullUntil.set(model, until + 1000);
+  const { until = Date.now() + 12 * 3600e3, isGuess } = readLimit(error);
+  if (waitFor({ model })) return; // gleichzeitige Anfragen zählen als eine Absage
+  if (isGuess) refusals.set(model, (refusals.get(model) || 0) + 1);
+  fullUntil.set(model, isGuess && refusals.get(model) > 1 ? Date.now() + LONG_PAUSE_MS : until + 1000);
+}
+// Schickt eine Anfrage. Ohne style spricht Gemini neutral
+function ask(method, text, style) {
+  const { url, body } = request(method, text, chosenVoice(), style);
+  const headers = { 'Content-Type': 'application/json', 'x-goog-api-key': get().settings.geminiKey };
+  return fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(REQUEST_MS) });
 }
 
 // Lässt Gemini den Text sprechen. isPatient: ein volles Minutenlimit abwarten
-async function generate(text, drive, isPatient) {
+async function generate(text, style, isPatient) {
   let lastError = null;
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const wait = shortestWait();
-    if (wait && (!isPatient || isExhausted())) throw new Error(NO_QUOTA);
+    if (wait && (!isPatient || isExhausted())) throw quotaError();
     if (wait) await new Promise(resolve => setTimeout(resolve, wait));
     try {
-      return await generateOnce(text, drive);
+      return await generateOnce(text, style);
     } catch (e) {
       lastError = e;
       if (e.isFinal || !isPatient) throw e;
@@ -185,17 +183,18 @@ async function generate(text, drive, isPatient) {
   throw lastError;
 }
 // Fragt die Modelle der Reihe nach, das zuletzt erfolgreiche zuerst
-async function generateOnce(text, drive) {
+async function generateOnce(text, { style, drive }) {
   const saved = Number(localStorage.getItem(METHOD_KEY));
   const order = [...new Set([METHODS[saved] ? saved : 0, ...METHODS.keys()])];
-  let lastError = new Error(NO_QUOTA);
+  let lastError = quotaError();
   for (const number of order) {
     if (waitFor(METHODS[number])) continue;
-    const { url, body } = request(METHODS[number], text, chosenVoice());
-    const headers = { 'Content-Type': 'application/json', 'x-goog-api-key': get().settings.geminiKey };
     let response;
+    let audio;
     try {
-      response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(REQUEST_MS) });
+      response = await ask(METHODS[number], text, style);
+      if (response.status === 400) response = await ask(METHODS[number], text); // Sprechweise nicht erlaubt
+      if (response.ok) audio = findAudio(await response.json());
     } catch (e) {
       if (e.name === 'TimeoutError') {
         lastError = new Error('Gemini-Sprache antwortet nicht');
@@ -206,16 +205,16 @@ async function generateOnce(text, drive) {
     if ([401, 403].includes(response.status)) throw Object.assign(new Error('Gemini-Schlüssel ungültig oder ohne Zugriff'), { isFinal: true });
     if (response.status === 429) {
       await noteLimit(METHODS[number].model, response);
-      lastError = new Error(NO_QUOTA);
+      lastError = quotaError();
       continue;
     }
     if (!response.ok) {
       lastError = new Error(`Gemini-Sprache: Fehler ${response.status}`);
       continue;
     }
-    const audio = findAudio(await response.json());
     if (audio) {
       localStorage.setItem(METHOD_KEY, String(number));
+      refusals.delete(METHODS[number].model);
       return toWav(audio, drive);
     }
     lastError = new Error('Gemini hat kein Audio geliefert');

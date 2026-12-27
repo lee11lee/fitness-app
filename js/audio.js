@@ -11,7 +11,7 @@ let timerPlayer = null;
 // Spielt ab. iOS lehnt das manchmal ab, dann bleibt es eben still
 const play = player => player.play().catch(() => {});
 
-export { GEMINI_VOICES, prefetch as prefetchSpeech, prepare as prepareSpeech, cancelPrefetch } from './tts.js';
+export { GEMINI_VOICES, prefetch as prefetchSpeech, prepare as prepareSpeech, cancelPrefetch, quotaWait } from './tts.js';
 export const SPEECH_RATES = [1, 1.1, 1.25, 1.5, 1.75, 2];
 
 // ---------------------------------------------------------------- Freischalten und Musik
@@ -58,7 +58,7 @@ export function unlock() {
 
 // ---------------------------------------------------------------- Ansagen
 export let lastTtsError = '';
-const START_MS = 5000; // so lange darf das Abspielen brauchen, bis etwas zu hören ist
+const START_MS = 8000; // so lange darf das Abspielen brauchen, bis etwas zu hören ist
 let speakToken = 0; // zählt hoch, damit eine überholte Ansage nicht mehr startet
 const speakingListeners = new Set();
 // listener(true | false), wenn eine Ansage beginnt oder endet
@@ -107,6 +107,7 @@ function playVoice(url, rate) {
   return new Promise(resolve => {
     let isAudible = true;
     const giveUp = setTimeout(() => { // iOS beginnt manchmal nie und meldet auch keinen Fehler
+      if (voicePlayer.currentTime > 0) return; // läuft doch, nur die Meldung kam auf einem langsamen Gerät nicht rechtzeitig
       isAudible = false;
       lastTtsError = 'der Ton ließ sich nicht starten';
       finish();
