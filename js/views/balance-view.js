@@ -6,7 +6,7 @@ import { today } from '../dates.js';
 import { MUSCLE_WORDS, PATTERNS } from '../exercises.js';
 import { BASICS, MOVES } from '../traits.js';
 import { motionFor } from '../motions3d-coach.js';
-import { TARGET, analyze } from '../analysis.js';
+import { analyze } from '../analysis.js';
 import { analyzeWith, minutesWith, reasonFor, suggestComplement } from '../complement.js';
 import { weekReview } from '../progress.js';
 import { ownMinutes, pains } from '../fit.js';
@@ -56,7 +56,7 @@ class BalanceView extends View {
 
   // Kleine Zeile neben dem Titel
   meta() {
-    return count(Object.values(shownDays()).filter(day => mainItems(day).length).length, 'Trainingstag', 'Trainingstage');
+    return count(Object.values(weekWithDone()).filter(day => mainItems(day).length).length, 'Trainingstag', 'Trainingstage');
   }
 
   // Zeichnet Balance oder Rückblick
@@ -113,15 +113,16 @@ class BalanceView extends View {
     const then = muscleKeys(after, 'ok').length;
     const title = offered === 1 ? 'Eine Übung macht deinen Plan runder' : `${offered === 2 ? 'Zwei' : 'Drei'} Übungen machen deinen Plan runder`;
     if (!result.totalSets && !result.sport.count) {
+      const hasMissed = analyze(shownDays()).totalSets > 0;
+      if (hasMissed) return lead('Diese Woche fehlt noch alles', 'Verpasstes zählt nicht mit. Mit diesen Übungen holst du etwas davon auf.');
       return hasPlan(shownDays()) ? lead('Hier fehlt noch Kraft', 'Dehnen und Haltungen zählen nicht als Kraftsätze. Mit diesen Übungen machst du einen guten Anfang.')
         : lead('Hier ist noch nichts geplant', 'Mit diesen Übungen machst du einen guten Anfang.');
     }
     return lead(title, then > enough ? `Dann bekommen ${then} statt ${enough} von ${total} Muskeln genug.` : `${enough} von ${total} Muskeln bekommen schon genug, die anderen kommen damit näher heran.`);
   }
   // Frühere Woche: was wirklich genug bekommen hat und was der Plan vorsah
-  #pastHead(planned, total, lead) {
-    const { muscles } = weekReview(weekStart());
-    const done = Object.keys(TARGET).filter(key => muscles[key] >= TARGET[key] * 0.8).length;
+  #pastHead(done, total, lead) {
+    const planned = muscleKeys(analyze(shownDays()), 'ok').length;
     return lead(`${done} von ${total} Muskeln`, `So viele haben in dieser Woche genug bekommen. Mit allem, was geplant war, wären es ${planned}.`);
   }
   // Der Körper jetzt und mit den Vorschlägen
@@ -230,11 +231,11 @@ class BalanceView extends View {
       return `<button class="mus" data-action="muscle" data-m="${muscle.key}">
         <span class="row"><i class="lv-dot ${level}"></i><b class="grow">${MUSCLE_WORDS[muscle.key]}</b><span class="muted small">${LEVEL_NAMES[level]}</span></span>
         <span class="mus-bar" aria-hidden="true"><i class="plan" style="width:${share(sets)}%"></i><i class="done" style="width:${share(done[muscle.key])}%"></i></span>
-        <span class="muted small">${doneText}${fmtHalf(sets)} von etwa ${muscle.target} Sätzen ${isPast ? 'waren geplant' : 'geplant'}${muscle.sport >= 0.25 ? `, davon Sport ${fmtHalf(muscle.sport)}` : ''}</span></button>`;
+        <span class="muted small">${doneText}${fmtHalf(sets)} von etwa ${muscle.target} Sätzen${isPast ? '' : ' geplant'}${muscle.sport >= 0.25 ? `, davon Sport ${fmtHalf(muscle.sport)}` : ''}</span></button>`;
     };
     return `<div class="mus-key small muted"><span><i class="done"></i>Geschafft</span><span><i class="plan"></i>Noch geplant</span><span><i></i>Noch frei</span></div>
     ${sorted.map(row).join('')}
-    <p class="note">Tipp einen Muskel an, dann siehst du, was ihn trifft und welche Übungen passen.${isExpert() ? ' Sätze pro Muskelgruppe: Der Hauptmuskel zählt einen Satz, ein Hilfsmuskel einen halben. Die Richtwerte gelten für Einsteiger bis Mittel, Fortgeschrittene brauchen meist mehr.' : ''}${sport.count ? ' Sport ist grob geschätzt und auf Sätze umgerechnet.' : ''}</p>`;
+    <p class="note">Tipp einen Muskel an, dann siehst du, was ihn trifft und welche Übungen passen. Verpasstes zählt nicht mit.${isExpert() ? ' Sätze pro Muskelgruppe: Der Hauptmuskel zählt einen Satz, ein Hilfsmuskel einen halben. Die Richtwerte gelten für Einsteiger bis Mittel, Fortgeschrittene brauchen meist mehr.' : ''}${sport.count ? ' Sport ist grob geschätzt und auf Sätze umgerechnet.' : ''}</p>`;
   }
 
   // ------------------------------------------------------------ Bedienung

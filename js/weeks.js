@@ -187,22 +187,31 @@ export function keepPreview(start = weekStart()) {
   }
 }
 
-// Gezeigte Woche samt allem, was darin ungeplant gemacht wurde: spontaner Sport, nachgetragene Übungen, mehr Sätze als geplant.
+// Was in der gezeigten Woche wirklich zählt: an vergangenen Tagen nur, was gemacht wurde (Verpasstes fehlt also), ab heute der
+// Plan. Dazu überall, was ungeplant gemacht wurde: spontaner Sport, nachgetragene Übungen, mehr Sätze als geplant.
 // Nur zum Rechnen in Balance und Vorschlägen, der Plan bleibt, wie er ist
 export function weekWithDone(start = weekStart()) {
   const { log, sportLog } = get();
   const shown = shownDays(start);
-  const planned = new Set(); // Sätze, die schon als Plan zählen
-  const byDay = DAYS.map(({ key }) => ({ key, date: dayDate(key, start), day: shown[key] }));
-  for (const { date, day } of byDay) {
-    for (const { it, entries } of itemStates(day.items, date)) entries.slice(0, Number(it.sets) || 0).forEach(entry => planned.add(entry));
-  }
-  return Object.fromEntries(byDay.map(({ key, date, day }) => {
+  const counted = new Set(); // Sätze, die schon bei einer geplanten Übung stehen
+  const byDay = DAYS.map(({ key }) => {
+    const date = dayDate(key, start);
+    const items = itemStates(shown[key].items, date).flatMap(({ it, entries }) => {
+      const mine = entries.slice(0, Number(it.sets) || 0);
+      mine.forEach(entry => counted.add(entry));
+      if (!isPast(date)) return [it];
+      return mine.length ? [{ ...it, swap: undefined, exId: mine[0].exId, sets: mine.length }] : [];
+    });
+    return { key, date, items };
+  });
+  return Object.fromEntries(byDay.map(({ key, date, items }) => {
     const sets = new Map(); // Übung -> ungeplante Sätze
-    for (const entry of log) if (entry.date === date && !planned.has(entry)) sets.set(entry.exId, (sets.get(entry.exId) || 0) + 1);
-    const items = [...sets].filter(([exId]) => exById(exId)).map(([exId, count]) => ({ uid: uid(), exId, sets: count, reps: '10', weight: 0, rest: 60, extra: 1 }));
-    const sport = sportLog.filter(entry => entry.date === date && !day.sport.some(x => x.uid === entry.uid));
-    return [key, items.length || sport.length ? { ...day, items: [...day.items, ...items], sport: [...day.sport, ...sport] } : day];
+    for (const entry of log) if (entry.date === date && !counted.has(entry)) sets.set(entry.exId, (sets.get(entry.exId) || 0) + 1);
+    const more = [...sets].filter(([exId]) => exById(exId)).map(([exId, count]) => ({ uid: uid(), exId, sets: count, reps: '10', weight: 0, rest: 60, extra: 1 }));
+    const { sport } = shown[key];
+    const done = sportLog.filter(entry => entry.date === date);
+    const open = isPast(date) ? [] : sport.filter(entry => !done.some(({ uid: id }) => id === entry.uid));
+    return [key, { ...shown[key], items: [...items, ...more], sport: [...done, ...open] }];
   }));
 }
 

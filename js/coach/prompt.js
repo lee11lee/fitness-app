@@ -165,6 +165,7 @@ function balanceText(a, program) {
   const muscles = a.muscles.map(m => `${m.name}: ${fmt(m.sets)} Sätze/Woche (Richtwert ~${m.target}) -> ${m.status}`);
   return `Programm: ${program ? `${program.name}, Woche ${programWeek(weekStart(0))} von ${program.weeks}` : 'keins'}
 Grundmuster an einzelnen Tagen: ${orNone(gaps, 'vollständig', '; ')}
+Gezählt ist Geschafftes und was ab heute noch geplant ist, Verpasstes nicht.
 Trainingstage: ${a.trainingDays}, Sätze gesamt: ${a.totalSets}, Drücken ${a.push} / Ziehen ${a.pull}
 Fehlende Bewegungsmuster: ${orNone(a.missingPatterns, 'keine', ', ')}
 ${muscles.join('\n')}
