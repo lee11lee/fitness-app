@@ -41,51 +41,60 @@ async function deleteOldCaches() {
 if (hasCache) deleteOldCaches().catch(() => {});
 
 // Adresse im Speicher, hängt von Stimme, Sprechweise und Text ab
-async function cacheKey(text, isSoft) {
+async function cacheKey(text, suffix) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   const hash = [...new Uint8Array(digest)].slice(0, 12).map(byte => byte.toString(16).padStart(2, '0')).join('');
-  return new URL(`tts/${chosenVoice()}${isSoft ? '-sanft' : ''}/${hash}.wav`, location.href).href;
+  return new URL(`tts/${chosenVoice()}${suffix}/${hash}.wav`, location.href).href;
 }
 
 // Liefert eine abspielbare Blob-URL (aus dem Cache oder frisch erzeugt). Wirft bei Fehler.
 // Wird dieselbe Ansage gerade schon vorbereitet, wartet der Aufruf darauf, statt sie ein zweites Mal anzufragen.
 const pending = new Map();
-// text: was gesprochen wird, isSoft: sanft wie in einer Yogastunde
-export async function audioFor(text, isSoft = false) {
-  const key = await cacheKey(text, isSoft);
-  if (!pending.has(key)) pending.set(key, loadAudio(key, text, isSoft).finally(() => pending.delete(key)));
+// text: was gesprochen wird, style: 'training' oder 'guide', isPatient: ein volles Minutenlimit abwarten
+export async function audioFor(text, style = 'training', isPatient = false) {
+  const key = await cacheKey(text, STYLES[style].suffix);
+  if (!pending.has(key)) pending.set(key, loadAudio(key, text, style, isPatient).finally(() => pending.delete(key)));
   return URL.createObjectURL(await pending.get(key));
 }
 
-const NO_QUOTA = 'Gemini-Kontingent für Sprache aufgebraucht';
-let blockedUntil = 0; // nach 429 (Kontingent) eine Weile nicht mehr fragen
-
 // Holt die Ansage aus dem Speicher oder erzeugt sie
-async function loadAudio(key, text, isSoft) {
+async function loadAudio(key, text, style, isPatient) {
   const cache = hasCache ? await caches.open(CACHE) : null;
   const saved = await cache?.match(key);
   if (saved) return saved.blob();
-  if (Date.now() < blockedUntil) throw new Error(NO_QUOTA);
-  const blob = isSoft ? await generateSoft(text) : await generate(text);
+  let blob;
+  try {
+    blob = await generateStyled(text, STYLES[style], isPatient);
+  } catch (e) {
+    const plain = !isPatient && await cache?.match(await cacheKey(text, '')); // Aufnahme von vor v1.91.0, ohne Sprechweise
+    if (plain) return plain.blob();
+    throw e;
+  }
   await cache?.put(key, new Response(blob, { headers: { 'Content-Type': 'audio/wav' } }));
   return blob;
 }
 
+// Sorgt dafür, dass die Ansage bereitliegt. Liefert, ob es geklappt hat
+export async function prepare(text, style) {
+  if (!enabled()) return false;
+  try {
+    URL.revokeObjectURL(await audioFor(text, style, true));
+    return true;
+  } catch {
+    return false;
+  }
+}
 let prefetchRound = 0; // zählt hoch, wenn wartende Ansagen nicht mehr gebraucht werden
 // Bricht das Vorbereiten ab: Das knappe Kontingent geht zuerst an das, was jetzt gebraucht wird
 export const cancelPrefetch = () => { prefetchRound++; };
-// Ansagen im Voraus erzeugen (nacheinander, bricht beim ersten Fehler ab)
-export async function prefetch(texts, isSoft = false) {
-  if (!enabled()) return;
+// Ansagen im Voraus erzeugen, nacheinander. Hört auf, wenn das Kontingent für heute leer ist. Liefert, ob es bis zum Ende kam
+export async function prefetch(texts, style) {
   const round = prefetchRound;
   for (const text of new Set(texts.filter(Boolean))) {
-    if (round !== prefetchRound) return;
-    try {
-      URL.revokeObjectURL(await audioFor(text, isSoft));
-    } catch {
-      return;
-    }
+    if (!enabled() || round !== prefetchRound || navigator.onLine === false) return false;
+    if (!(await prepare(text, style)) && isExhausted()) return false;
   }
+  return round === prefetchRound;
 }
 
 // ---------------------------------------------------------------- Erzeugen
@@ -111,46 +120,97 @@ function request({ api, model }, text, voice) {
   };
 }
 
-// Regie für die sanfte Stimme. Der Text zum Sprechen ist klar abgesetzt, sonst liest Gemini die Regie mit vor
-const softPrompt = text => `Read only the transcript below aloud, in German. Never speak the notes.
+// Sprechweisen: beide warm und freundlich, im Training zügiger und lauter als im geführten Teil.
+// suffix: getrennter Platz im Speicher, drive: wie stark die Lautstärke angehoben wird
+const STYLES = {
+  training: { suffix: '-warm', drive: 1.7, notes: 'Pacing: relaxed but clear, natural speaking speed.' },
+  guide: { suffix: '-sanft', drive: 1.2, notes: 'Pacing: slow and calm, with a relaxed breath between sentences.' },
+};
+// Der Text zum Sprechen ist klar abgesetzt, sonst liest Gemini die Regie mit vor
+const promptFor = (text, notes) => `Read only the transcript below aloud, in German. Never speak the notes.
 
 ### DIRECTOR'S NOTES
 Style: a warm, gentle yoga teacher guiding one person in a quiet studio. Soft, close and friendly, with a hint of a smile and light humour.
-Pacing: slow and calm, with a relaxed breath between sentences.
+${notes}
 
 ### TRANSCRIPT
 ${text}`;
-const SOFT_DRIVE = 1.2; // kaum verdichten, sonst klingt die sanfte Stimme gepresst
 // Länger als so viele Sekunden spricht niemand diesen Text: Dann wurde die Regie mit vorgelesen
-const longestSpeech = text => text.length / 7 + 8;
+const longestSpeech = text => text.length / 10 + 9;
 // Sekunden einer erzeugten WAV-Datei (16 Bit, mono)
 async function secondsOf(blob) {
   const rate = new DataView(await blob.slice(0, 44).arrayBuffer()).getUint32(24, true);
   return (blob.size - 44) / 2 / rate;
 }
-// Lässt Gemini den Text sanft sprechen, notfalls ohne Regie
-async function generateSoft(text) {
-  const blob = await generate(softPrompt(text), SOFT_DRIVE);
-  return (await secondsOf(blob)) > longestSpeech(text) ? generate(text, SOFT_DRIVE) : blob;
+// Lässt Gemini den Text in dieser Sprechweise sprechen, notfalls ohne Regie
+async function generateStyled(text, { notes, drive }, isPatient) {
+  const blob = await generate(promptFor(text, notes), drive, isPatient);
+  return (await secondsOf(blob)) > longestSpeech(text) ? generate(text, drive, isPatient) : blob;
 }
 
-// Lässt Gemini die Ansage sprechen. drive: wie stark die Lautstärke angehoben wird
-async function generate(text, drive) {
+// ---------------------------------------------------------------- Kontingent
+// Jedes Modell hat sein eigenes Limit je Minute und je Tag. Volle Modelle werden übersprungen, statt sie weiter zu fragen.
+const NO_QUOTA = 'Gemini-Kontingent für Sprache aufgebraucht';
+const SHORT_WAIT_MS = 70e3; // so lange lohnt sich das Warten, länger ist es ein Tageslimit
+const REQUEST_MS = 90e3; // hängende Anfragen abbrechen
+const MAX_ROUNDS = 4;
+const fullUntil = new Map(); // Modell -> Zeitpunkt, ab dem es wieder gefragt werden darf
+// Millisekunden, bis das Modell wieder darf
+const waitFor = ({ model }) => Math.max(0, (fullUntil.get(model) || 0) - Date.now());
+const shortestWait = () => Math.min(...METHODS.map(waitFor));
+// Ist für länger als eine Minute Schluss?
+export const isExhausted = () => shortestWait() > SHORT_WAIT_MS;
+// Merkt sich nach einer 429-Antwort, wie lange das Modell voll ist
+async function noteLimit(model, response) {
+  const { readLimit } = await import('./coach/gemini-api.js');
+  const { error = {} } = await response.json().catch(() => ({}));
+  const { until = Date.now() + 12 * 3600e3 } = readLimit(error);
+  fullUntil.set(model, until + 1000);
+}
+
+// Lässt Gemini den Text sprechen. isPatient: ein volles Minutenlimit abwarten
+async function generate(text, drive, isPatient) {
+  let lastError = null;
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    const wait = shortestWait();
+    if (wait && (!isPatient || isExhausted())) throw new Error(NO_QUOTA);
+    if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+    try {
+      return await generateOnce(text, drive);
+    } catch (e) {
+      lastError = e;
+      if (e.isFinal || !isPatient) throw e;
+    }
+  }
+  throw lastError;
+}
+// Fragt die Modelle der Reihe nach, das zuletzt erfolgreiche zuerst
+async function generateOnce(text, drive) {
   const saved = Number(localStorage.getItem(METHOD_KEY));
   const order = [...new Set([METHODS[saved] ? saved : 0, ...METHODS.keys()])];
-  let lastError = null;
+  let lastError = new Error(NO_QUOTA);
   for (const number of order) {
+    if (waitFor(METHODS[number])) continue;
     const { url, body } = request(METHODS[number], text, chosenVoice());
     const headers = { 'Content-Type': 'application/json', 'x-goog-api-key': get().settings.geminiKey };
     let response;
     try {
-      response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
-    } catch {
-      throw new Error('keine Internetverbindung');
+      response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(REQUEST_MS) });
+    } catch (e) {
+      if (e.name === 'TimeoutError') {
+        lastError = new Error('Gemini-Sprache antwortet nicht');
+        continue;
+      }
+      throw Object.assign(new Error('keine Internetverbindung'), { isFinal: true });
     }
-    if ([401, 403].includes(response.status)) throw new Error('Gemini-Schlüssel ungültig oder ohne Zugriff');
+    if ([401, 403].includes(response.status)) throw Object.assign(new Error('Gemini-Schlüssel ungültig oder ohne Zugriff'), { isFinal: true });
+    if (response.status === 429) {
+      await noteLimit(METHODS[number].model, response);
+      lastError = new Error(NO_QUOTA);
+      continue;
+    }
     if (!response.ok) {
-      lastError = new Error(response.status === 429 ? NO_QUOTA : `Gemini-Sprache: Fehler ${response.status}`);
+      lastError = new Error(`Gemini-Sprache: Fehler ${response.status}`);
       continue;
     }
     const audio = findAudio(await response.json());
@@ -160,7 +220,6 @@ async function generate(text, drive) {
     }
     lastError = new Error('Gemini hat kein Audio geliefert');
   }
-  if (lastError.message === NO_QUOTA) blockedUntil = Date.now() + 10 * 60e3;
   throw lastError;
 }
 
@@ -201,7 +260,7 @@ function louderWav(bytes, drive) {
 }
 // Macht die Stimme lauter: auf Maximalpegel normalisieren und mit sanftem Limiter zusätzlich verdichten.
 // Ändert die 16-Bit-Tonwerte an Ort und Stelle.
-function makeLouder(pcm, strength = 2.2) {
+function makeLouder(pcm, strength) {
   const count = pcm.length >> 1;
   const view = new DataView(pcm.buffer, pcm.byteOffset, count * 2);
   let peak = 1;

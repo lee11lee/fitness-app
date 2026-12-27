@@ -273,7 +273,7 @@ async function probe(key, model) {
   return failed(response.status >= 500 ? 'Google ist gerade überlastet' : `Fehler ${response.status}`);
 }
 // Liest aus der 429-Antwort, ob das Tages- oder das Minutenlimit voll ist und wann es weitergeht
-function readLimit(error) {
+export function readLimit(error) {
   const details = error.details || [];
   const violations = details.flatMap(d => d.violations || []);
   if (violations.some(v => String(v.quotaValue) === '0')) return { state: 'none' };

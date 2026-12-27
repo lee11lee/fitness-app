@@ -1,5 +1,5 @@
 // Offline-Cache: immer zuerst frisch aus dem Netz (damit Updates sofort ankommen), offline aus dem Cache.
-const CACHE = 'training-v122';
+const CACHE = 'training-v123';
 const MEDIA = 'training-media'; // Bilder und 3D-Modell, bleibt bei Updates erhalten; js/system/offline.js füllt und erneuert ihn
 const CORE = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/ruecken-192.png', 'icons/ruecken-512.png', 'icons/ruecken-180.png',
@@ -16,7 +16,7 @@ const CORE = [
   'js/dialogs/settings-dialog.js', 'js/dialogs/siri-dialog.js', 'js/dialogs/sport-dialog.js', 'js/dialogs/test-plan.js', 'js/dialogs/today-dialogs.js',
   'js/dialogs/warmup-dialog.js', 'js/dialogs/welcome-dialog.js',
   'js/system/offline.js', 'js/system/updater.js',
-  'js/training/announcements.js', 'js/training/guided.js', 'js/training/guided-plan.js', 'js/training/guided-script.js', 'js/training/hold-timer.js', 'js/training/session.js', 'js/training/workout.js',
+  'js/training/announcements.js', 'js/training/guided.js', 'js/training/guided-cues.js', 'js/training/guided-plan.js', 'js/training/guided-script.js', 'js/training/hold-timer.js', 'js/training/session.js', 'js/training/workout.js',
   'js/ui/actions.js', 'js/ui/balance-figure.js', 'js/ui/body-map.js', 'js/ui/day-status.js', 'js/ui/dom.js', 'js/ui/exercise-list.js', 'js/ui/exercise-media.js',
   'js/ui/figure.js', 'js/ui/haptics.js', 'js/ui/modal.js', 'js/ui/notify.js', 'js/ui/parts.js', 'js/ui/platform.js', 'js/ui/pointer.js',
   'js/ui/review.js', 'js/ui/router.js', 'js/ui/sort.js', 'js/ui/swipe.js', 'js/ui/touch.js', 'js/ui/week-texts.js',

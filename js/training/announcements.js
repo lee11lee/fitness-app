@@ -72,13 +72,14 @@ export function upcomingText(session) {
   if (next < 0) return DONE_TEXT;
   return next === session.idx ? setText(session.set + 1, session.item) : openingText(session, next);
 }
-// Alle Ansagen eines Trainings, um sie vorab zu erzeugen. Nur die Fassungen, die heute auch drankommen: spart Kontingent
-export function allTexts(session) {
+// Alle Ansagen eines Trainings, um sie vorab zu erzeugen. Nur die Fassungen, die heute auch drankommen: spart Kontingent.
+// isWanted(it): braucht die Übung Ansagen?
+export function allTexts(session, isWanted = () => true) {
   const { items } = session;
   const texts = [];
   for (const [i, it] of items.entries()) {
     const ex = exById(it.exId);
-    if (!ex) continue;
+    if (!ex || !isWanted(it)) continue;
     texts.push(newExerciseText(it, session.weightOf(it)));
     if (partner(items, i) >= 0) {
       texts.push(`${ex.name}.`);

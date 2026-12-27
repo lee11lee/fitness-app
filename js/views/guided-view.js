@@ -104,8 +104,8 @@ class GuidedView {
     byId('guide-top').textContent = `${TITLES[kind]} · ${index + 1}/${steps.length}`;
     byId('guide-name').textContent = exById(step.exId).name;
     byId('guide-amount').textContent = step.amount + (step.sides > 1 ? ` · Seite ${side} von 2` : '');
-    byId('guide-text').textContent = isPreparing ? 'Komm schon mal auf deine Matte. Deine Stunde wird gerade vorbereitet …' : guided.text;
-    byId('guide-note').textContent = guided.isSilent ? `Ohne Stimme${lastTtsError ? `: ${lastTtsError}` : ''}. Du kannst mitlesen.` : '';
+    byId('guide-text').textContent = isPreparing ? 'Komm schon mal auf deine Matte. Deine Ansagen werden geladen, danach läuft alles ohne Pause durch …' : guided.text;
+    byId('guide-note').textContent = phase === 'stay' ? 'Bleib noch kurz in der Haltung, die nächste Ansage kommt gleich.' : guided.isSilent ? `Ohne Stimme${lastTtsError ? `: ${lastTtsError}` : ''}. Du kannst mitlesen.` : '';
     byId('guide-pause').textContent = isPaused ? 'Weiter' : 'Pause';
     byId('guide-then').textContent = next ? `Danach: ${exById(next.exId).name}` : kind === 'warmup' ? 'Danach beginnt dein Training' : 'Das ist die letzte Übung';
     for (const button of document.querySelectorAll('.guide-keys button')) button.disabled = isPreparing || phase === 'end';
