@@ -1,0 +1,132 @@
+// Geführter Teil: Schalter, Aufwärmen, Yoga und Dehnen als fließender Teil, sanfte Gemini-Stimme, Verhalten ohne Gemini.
+// SHOTS=ordner speichert Bilder.
+const L = require('./lib');
+let bad = 0;
+const ok = (name, isGood, extra = '') => { if (!isGood) bad++; console.log(isGood ? 'ok  ' : 'FAIL', name, isGood ? '' : extra); };
+const state = p => p.evaluate(() => JSON.parse(localStorage.getItem('fitnessapp.v1')));
+const text = (p, sel) => p.textContent(sel, { timeout: 2000 }).catch(() => ''); // kurz, sonst wartet L.bis nur auf ein fehlendes Element
+const shot = (p, name) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+// Tag mit Aufwärmen, einer Kraftübung und zwei ruhigen Übungen
+const plan = settings => {
+  const st = L.st({ settings: { bgTimer: false, welcomed: true, ...settings } });
+  Object.assign(st.days[L.tk], { warmup: ['yoga_downdog', 'yoga_cat_cow'], items: [L.it('goblet_squat', 'a', 1, '8', 20), L.it('yoga_child', 'b', 2, '30-45 s'), L.it('yoga_low_lunge', 'c', 1, '30-45 s pro Seite')] });
+  return st;
+};
+// Lässt die Uhr der App springen: Eine Übung dauert sonst bis zu einer Minute je Seite
+const skipTime = p => p.evaluate(() => import('./js/training/guided.js').then(({ guided }) => { guided.left = 0.1; }));
+const phase = p => p.evaluate(() => import('./js/training/guided.js').then(({ guided }) => `${guided.kind}/${guided.index}/${guided.side}/${guided.phase}`));
+const problems = a => a.errs.filter(e => /^PE|Content Security/.test(e) && !/Access is denied/.test(e));
+const start = p => p.click(`[data-action=start][data-day=${L.tk}]`);
+
+const T = {
+  // Mit Gemini: Texte werden geschrieben und sanft gesprochen, ein zweites Mal kommt alles aus dem Speicher
+  async stimme() {
+    const a = await L.open({ state: plan({ geminiKey: 'test', geminiVoice: 'Leda', guided: true, speechRate: 2 }), net: true }), p = a.page;
+    const spoken = [];
+    let scripts = 0;
+    const pcm = Buffer.alloc(24000);
+    for (let i = 0; i < 12000; i++) pcm.writeInt16LE(Math.round(8000 * Math.sin(i / 20)), i * 2); // halbe Sekunde Ton
+    const headers = { 'access-control-allow-origin': '*' };
+    await a.c.route(u => !u.hostname.includes('localhost'), r => {
+      const body = r.request().postData() || '';
+      if (/tts/.test(r.request().url() + body)) {
+        const said = JSON.parse(body);
+        spoken.push({ text: said.input?.[0].content[0].text || said.contents[0].parts[0].text, voice: JSON.stringify(said) });
+        return r.fulfill({ contentType: 'application/json', headers, body: JSON.stringify({ audio: { mimeType: 'audio/l16;rate=24000', data: pcm.toString('base64') } }) });
+      }
+      if (!/Yogalehrerin/.test(body)) return r.abort();
+      scripts++;
+      const count = Number(/jeder der (\d+)/.exec(body)[1]);
+      const texts = Array.from({ length: count }, (_, i) => `Text ${i + 1} von Gemini, ganz sanft [whispers] und mit ruhigem Atem.`);
+      return r.fulfill({ contentType: 'text/event-stream', headers, body: `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(texts) }] }, finishReason: 'STOP' }] })}\n\n` });
+    });
+    await p.evaluate(() => { window.rates = []; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.addEventListener('playing', () => rates.push(this.playbackRate), { once: true }); return play.call(this); }; });
+    await p.click('[data-tab=workout]');
+    await start(p);
+    ok('Geführt startet von selbst', await L.bis(() => p.isVisible('#guide')));
+    ok('vom Boden in den Stand geordnet', /Hund|Katze/.test(await text(p, '#guide-name')), await text(p, '#guide-name'));
+    ok('Text von Gemini, ohne Klammern', await L.bis(async () => (await text(p, '#guide-text')) === 'Text 1 von Gemini, ganz sanft und mit ruhigem Atem.'), await text(p, '#guide-text'));
+    ok('nach der Ansage läuft die Übung', await L.bis(async () => (await phase(p)) === 'warmup/0/1/move'), await phase(p));
+    const soft = spoken.filter(s => /TRANSCRIPT/.test(s.text));
+    ok('sanfte Regie mit gewählter Stimme', soft.length && soft.every(s => /gentle yoga teacher/.test(s.text) && /Leda/.test(s.voice)), JSON.stringify(spoken).slice(0, 400));
+    ok('normales Tempo trotz 2×', (await p.evaluate(() => rates.at(-1))) === 1);
+    await skipTime(p);
+    ok('gleitet von selbst weiter', await L.bis(async () => (await phase(p)) === 'warmup/1/1/move'), await phase(p));
+    await skipTime(p);
+    ok('danach beginnt das Training', await L.bis(() => p.isVisible('[data-action=set-done]')));
+    ok('Kraftübung ohne geführten Teil', !(await p.isVisible('#guide')) && !(await p.isVisible('[data-action=guide-start]')));
+    ok('Aufwärmen steht nicht im Verlauf', !(await state(p)).log.length);
+    await p.evaluate(() => { localStorage.removeItem('wo'); });
+    await p.reload();
+    await p.waitForTimeout(500);
+    const before = spoken.filter(s => /Text \d von Gemini/.test(s.text)).length;
+    await p.click('[data-tab=workout]');
+    await start(p);
+    await L.bis(async () => (await phase(p)) === 'warmup/0/1/move');
+    ok('gleicher Ablauf: kein neuer Text, keine neue Aufnahme', scripts === 1 && spoken.filter(s => /Text \d von Gemini/.test(s.text)).length === before, `${scripts} ${before}`);
+    ok('keine Fehler (Stimme)', !problems(a).length, problems(a).join());
+    await a.done();
+  },
+  // Ohne Gemini: Texte zum Mitlesen, Yoga und Dehnen in Runden, Seitenwechsel, Verlauf
+  async ohne() {
+    const a = await L.open({ state: plan({}) }), p = a.page;
+    await p.click('[data-tab=workout]');
+    ok('Schalter ist aus', /aus/.test(await text(p, '[data-action=guide-toggle]')));
+    await shot(p, 'start');
+    await start(p);
+    ok('ohne Schalter die gewohnte Liste mit Angebot', await p.isVisible('.prep') && await p.isVisible('[data-action=guide-start]'));
+    await shot(p, 'aufwaermen');
+    await p.click('[data-action=prep-done]');
+    await p.click('[data-action=set-done]');
+    ok('Angebot bei der ersten ruhigen Übung', await L.bis(async () => { await p.click('[data-action=rest-skip]', { timeout: 500 }).catch(() => {}); return /2 Übungen/.test(await text(p, '[data-action=guide-start]')); }));
+    await p.click('[data-action=guide-start]');
+    ok('erst knien, dann weiter unten', await L.bis(async () => (await phase(p)).startsWith('flow/0/1/talk')), await phase(p));
+    ok('Text aus der Übung', (await text(p, '#guide-text')).length > 60, await text(p, '#guide-text'));
+    ok('Hinweis ohne Stimme', await L.bis(async () => /kein Gemini-Schlüssel/.test(await text(p, '#guide-note'))), await text(p, '#guide-note'));
+    await p.waitForTimeout(6000);
+    await shot(p, 'gefuehrt');
+    const jump = async () => { await p.evaluate(() => import('./js/training/guided.js').then(({ guided }) => { guided.phase = 'move'; guided.left = 0.1; })); };
+    const steps = await p.evaluate(() => import('./js/training/guided.js').then(({ guided }) => guided.steps.map(s => `${s.exId} ${s.round} ${s.sides} ${s.secs}`)));
+    ok('Runden: alle einmal, dann der zweite Satz', steps.length === 3 && / 2 1 30$/.test(steps[2]) && steps.includes('yoga_low_lunge 1 2 30'), JSON.stringify(steps));
+    const lunge = steps.findIndex(s => /lunge/.test(s));
+    if (lunge) { await jump(); await L.bis(async () => (await phase(p)).startsWith('flow/1/1')); }
+    await p.click('[data-action=guide-pause]');
+    ok('Pause hält an', await p.evaluate(() => import('./js/training/guided.js').then(({ guided }) => guided.isPaused)));
+    await p.click('[data-action=guide-pause]');
+    await jump();
+    ok('zweite Seite', await L.bis(async () => (await phase(p)).startsWith(`flow/${lunge}/2`)), await phase(p));
+    ok('Seite steht da', /Seite 2 von 2/.test(await text(p, '#guide-amount')));
+    await p.click('[data-action=guide-next]');
+    await L.bis(async () => !(await phase(p)).startsWith(`flow/${lunge}/`));
+    while (/^flow\/\d\/\d\/(talk|move)/.test(await phase(p))) { await jump(); await p.waitForTimeout(400); }
+    ok('danach ist das Training fertig', await L.bis(async () => /Training geschafft/.test(await text(p, '#view'))), await text(p, '#view'));
+    const { log } = await state(p);
+    ok('alle Sätze im Verlauf', log.length === 4 && log.filter(l => l.exId === 'yoga_child').map(l => `${l.set}:${l.reps}`).join() === '1:30,2:30', JSON.stringify(log));
+    ok('keine Fehler (ohne)', !problems(a).length, problems(a).join());
+    await a.done();
+  },
+  // Führung verlassen, Schalter merken, Training beenden
+  async verlassen() {
+    const a = await L.open({ state: plan({}) }), p = a.page;
+    await p.click('[data-tab=workout]');
+    await p.click('[data-action=guide-toggle]');
+    ok('Schalter gespeichert', (await state(p)).settings.guided === true);
+    await start(p);
+    await L.bis(() => p.isVisible('#guide'));
+    await L.bis(async () => /talk|move/.test(await phase(p)));
+    await p.click('[data-tab=plan]');
+    await p.click('[data-tab=workout]');
+    ok('anderer Reiter und zurück', await p.isVisible('#guide') && !!(await text(p, '#guide-text')));
+    await p.click('[data-action=guide-stop]');
+    ok('ohne Führung zurück zur Liste', await p.isVisible('.prep'));
+    await p.click('[data-action=prep-done]');
+    await p.click('[data-action=wo-next]');
+    ok('Yoga danach wieder von selbst geführt', await L.bis(() => p.isVisible('#guide')));
+    await p.click('[data-action=wo-stop]');
+    ok('Beenden räumt auf', await L.bis(async () => (await phase(p)).startsWith('/') && !(await p.isVisible('#guide'))), await phase(p));
+    ok('keine Fehler (verlassen)', !problems(a).length, problems(a).join());
+    await a.done();
+  },
+};
+L.alle(T, process.argv[2] ? [process.argv[2]] : Object.keys(T), (name, e) => { bad++; console.log('FAIL', name, e.message.slice(0, 500)); })
+  .then(() => { console.log(bad ? `${bad} FEHLER` : 'ALLES OK'); process.exit(bad ? 1 : 0); });

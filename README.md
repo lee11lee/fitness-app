@@ -7,6 +7,7 @@ Persönlicher Wochenplan als Web-App (PWA), läuft komplett im Browser und koste
 - **Wochenplan** Mo–So mit Sätzen, Wiederholungen, Gewicht, Pause und Notiz pro Übung.
 - **Wochen einzeln planen**: unten zwischen früheren, dieser und den nächsten sieben Wochen blättern. Der Coach ändert eine, mehrere oder alle acht Wochen auf einmal, eine leere Woche kannst du auch aus der Vorwoche kopieren. Am Montag rückt der vorbereitete Plan nach, frühere Wochen bleiben gespeichert.
 - **Woche planen ohne Coach**: Die App stellt eine Woche selbst zusammen (`js/planner.js`), je Tag mit Geräten, ohne Geräte oder frei. Sie beachtet Beschwerden, Ziele, Erfahrung und Zeit aus „Über dich“ (`js/fit.js`) und den Sport der Woche. Jeder Tag lässt sich mit „Zeit und Geräte“ für ein Datum umstellen oder kürzen (`js/adapt.js`), der eigentliche Plan bleibt gemerkt.
+- **Geführt**: Eine sanfte Stimme leitet durch Aufwärmen, Yoga und Dehnen (`js/training/guided.js`). Der Ablauf entsteht aus den Übungen des Tages, Gemini schreibt und spricht die Texte, die 3D-Figur gleitet von Übung zu Übung (`js/flow3d.js`). Ohne Gemini gibt es einfache Texte zum Mitlesen.
 - **Balance**: stellt die letzten sieben Tage (nur Gemachtes) und die nächsten sieben (Plan) nebeneinander, je mit einer von vier Stufen (Einseitig, Lückenhaft, Solide, Rund), Balken und 3D-Figur in Grün, Gelb und Rot, und sagt in ein paar Sätzen, ob man etwas ändern muss (`js/rating.js`, `lastDays()` und `nextDays()` in `js/weeks.js`). Schlägt bis zu drei passende Übungen vor (`js/complement.js`), mit oder ohne Geräte, eintragbar auf heute, morgen oder einen anderen Tag (`js/dialogs/offers.js`). „Mit Coach besprechen“ schickt dem Coach, was fehlt, er antwortet mit eintragbaren Übungen. Zugeklappt darunter: Sätze je Muskel, Hinweise wie Drücken gegen Ziehen, im Expertenmodus Zahlen und Bewegungsmuster. Die Figur ist vorgerendert (`img/balance/`, neu bauen mit `node tools/balancefigur/bauen.js`).
 - **Sport im Wochenplan**: Bouldern, Schwimmen, Laufen und mehr oder eine eigene Sportart mit Dauer und Intensität eintragen. Die Belastung ist grob geschätzt (`js/sports.js`), zählt im Balance-Check mit, zeigt passende Ausgleichsübungen, und der Coach plant drumherum. Vergangener Sport lässt sich im Plan und im Rückblick nachträglich abhaken oder ergänzen, der Rückblick rechnet ihn nach Dauer und Anstrengung bei den Muskeln mit.
 - **Nachträglich abhaken**: vergessene Übungen und Sport an jedem vergangenen Tag, im Plan oder im Rückblick (`js/dialogs/log-dialog.js`).
@@ -42,7 +43,7 @@ Kein Build: Der Browser lädt `index.html`, `css/style.css` und die ES-Module in
 | `js/views/` | Die fünf Reiter, je eine Klasse |
 | `js/dialogs/` | Alle Fenster |
 | `js/ui/` | Bausteine der Oberfläche: Router, Aktionen, Fenster, Tippen, Wischen, Sortieren, Listen, Bilder |
-| `js/training/` | Laufendes Training: Stand (`session.js`), Ablauf (`workout.js`), Ansagen, Haltetimer |
+| `js/training/` | Laufendes Training: Stand (`session.js`), Ablauf (`workout.js`), Ansagen, Haltetimer, geführter Teil (`guided*.js`) |
 | `js/coach/` | Coach-Chat: Gespräch, Werkzeuge, Vorgaben, Verbindung zu Gemini |
 | `js/system/` | Versionen und Offline-Speicher |
 

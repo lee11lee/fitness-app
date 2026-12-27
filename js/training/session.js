@@ -26,6 +26,7 @@ export class WorkoutSession {
   repeat = false; // Tag war schon fertig oder wird von vorne begonnen: Dann zählt nur dieser Durchgang
   full = false; // Vollbild mit großer Figur ist an
   startedAt = Date.now(); // Beginn, für die Trainingszeit im Vollbild
+  unguided = []; // geführte Teile, die in diesem Training ohne Führung weitergehen sollen: 'warmup', 'flow'
   readyAt = Date.now(); // ab wann der nächste Satz per Siri zählt
 
   constructor(fields) {
