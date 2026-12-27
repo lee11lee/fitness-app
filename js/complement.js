@@ -2,14 +2,14 @@
 // Anders als der kurze Ausgleich (counter.js) sind es normale Übungen mit vollen Sätzen, die im Plan bleiben.
 // Welche das sind, hängt auch von „Über dich“ ab (js/fit.js) und davon, was am Tag davor und danach ansteht.
 import { exById, newItem } from './store.js';
-import { addDays, keyOf, mondayOf } from './dates.js';
+import { addDays, keyOf } from './dates.js';
 import { analyze, countMuscles } from './analysis.js';
 import { withOwnGear } from './alternatives.js';
 import { isGentle, isTooHard, ownMinutes, wishFor } from './fit.js';
 import { MUSCLE_WORDS } from './exercises.js';
 import { minutes } from './short.js';
 import { sportById, sportLoad } from './sports.js';
-import { shownDay } from './weeks.js';
+import { countedDays } from './weeks.js';
 
 // Bekannte, gut erlernbare Übungen. Schweres wie Kreuzheben mit der Langhantel schlägt die App nicht von selbst vor
 const WITH_GEAR = [
@@ -55,7 +55,7 @@ function dayLoad(day) {
 }
 // Was am Tag vor und nach einem Datum stark gefordert ist: { before, after }, je eine Menge von Muskeln
 export function tiredAround(days, date) {
-  const dayAt = iso => (mondayOf(iso) === mondayOf(date) ? days[keyOf(iso)] : shownDay(iso));
+  const dayAt = iso => (days[keyOf(iso)].date === iso ? days[keyOf(iso)] : countedDays(iso)[keyOf(iso)]);
   const tired = iso => new Set(Object.entries(dayLoad(dayAt(iso))).filter(([, sets]) => sets >= TIRED).map(([muscle]) => muscle));
   return { before: tired(addDays(date, -1)), after: tired(addDays(date, 1)) };
 }
@@ -117,12 +117,12 @@ export function reasonFor(days, date, id) {
   const help = sportsOf(days).find(({ help: ids }) => ids.includes(id));
   if (help) return `Guter Ausgleich zu ${help.name}.`;
   if (wish) return wish.why;
-  if (missingPatterns.includes(ex.pattern)) return `${PATTERN_WORDS[ex.pattern]} fehlt diese Woche noch ganz.`;
+  if (missingPatterns.includes(ex.pattern)) return `${PATTERN_WORDS[ex.pattern]} fehlt noch ganz.`;
   if (/pull$/.test(ex.pattern) && push + sport.push > pull + sport.pull) return 'Du drückst bisher mehr, als du ziehst.';
   if (/push$/.test(ex.pattern) && pull + sport.pull > push + sport.push) return 'Du ziehst bisher mehr, als du drückst.';
   const rested = [...before, ...after].filter(muscle => muscle in MUSCLE_WORDS);
   if (rested.length && !isTiring(ex, { before, after })) return `Schont, was am Tag ${after.size ? 'danach' : 'davor'} dran ist.`;
-  return 'Bringt deiner Woche gerade am meisten.';
+  return 'Bringt dir gerade am meisten.';
 }
 // Bewertung der Woche, wenn die Übungen eingetragen sind
 export const analyzeWith = (days, date, ids) => analyze(daysWith(days, keyOf(date), ids));

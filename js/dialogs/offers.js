@@ -17,22 +17,15 @@ import { addToDay } from './plan-item.js';
 let chosenDate = ''; // zuletzt gewählter Tag
 
 // ---------------------------------------------------------------- Tag und Geräte
-// Tage zur Auswahl: die nächsten sieben ab heute, in einer kommenden Woche deren Tage. In früheren Wochen keine
+// Tage zur Auswahl: die nächsten sieben ab heute, in einer kommenden Woche deren Tage
 function offerDates() {
-  const n = weeks.week();
-  if (n < 0) return [];
-  const daysFrom = first => DAYS.map((_, i) => addDays(first, i));
-  const soon = daysFrom(trainDay());
-  const shown = daysFrom(weeks.weekStart());
-  if (n === 0) return soon;
-  return n === 1 ? [...new Set([...soon, ...shown])] : shown;
+  const first = weeks.week() > 0 ? weeks.weekStart() : trainDay();
+  return DAYS.map((_, i) => addDays(first, i));
 }
-// Gewählter Tag. Er liegt immer in der gezeigten Woche, damit Vorschlag und Figur zusammenpassen
-export function offerDate() {
-  const start = weeks.weekStart();
-  const inWeek = offerDates().filter(date => mondayOf(date) === start);
-  return inWeek.includes(chosenDate) ? chosenDate : inWeek[0];
-}
+// Gewählter Tag, am Anfang der erste
+export const offerDate = () => (offerDates().includes(chosenDate) ? chosenDate : offerDates()[0]);
+// Steht die Übung am gewählten Tag schon im Plan?
+export const isOffered = id => !!weeks.shownDay(offerDate())?.items.some(it => it.exId === id);
 // „heute“, „morgen“ oder „am Freitag“
 export function dayText(date) {
   if (date === trainDay()) return 'heute';
@@ -64,8 +57,7 @@ const addAttributes = entries => `data-action="offer-add" data-entries="${esc(JS
 export function offerRow({ id, values }, info, extra = '') {
   const ex = exById(id);
   const open = `data-action="detail" data-id="${esc(id)}"`;
-  const day = weeks.shownDays()[keyOf(offerDate())];
-  const button = day.items.some(it => it.exId === id)
+  const button = isOffered(id)
     ? `<button disabled aria-label="${esc(ex.name)} steht schon ${dayText(offerDate())}">✓</button>`
     : `<button ${addAttributes([{ id, values }])} aria-label="${esc(ex.name)} ${dayText(offerDate())} eintragen">+</button>`;
   return `<div class="ex-row offer"><img src="${thumb(ex)}" alt="" ${open}><div class="grow" ${open}><div class="name">${esc(ex.name)}</div><div class="meta">${info}</div></div>${extra}${button}</div>`;
@@ -80,11 +72,11 @@ export function addAllButton(entries, style = '') {
 function addOffers(entries) {
   const known = entries.filter(({ id }) => exById(id));
   const date = offerDate();
-  if (!known.length || !date) return;
-  const start = weeks.weekStart();
+  if (!known.length) return;
+  const start = mondayOf(date);
   const key = keyOf(date);
-  const { title, goal } = weeks.shownDays()[key];
-  const uids = known.map(({ id, values }) => addToDay(key, id, values && cleanSets(values)));
+  const { title = 'Ruhetag', goal } = weeks.shownDay(date) || {};
+  const uids = known.map(({ id, values }) => addToDay(key, id, values && cleanSets(values), start));
   const refresh = () => {
     if (start === weeks.weekStart(0)) workout.planChanged(key);
     router.renderInPlace();
@@ -104,7 +96,6 @@ function addOffers(entries) {
 actions.register({
   'offer-day': ({ date }) => {
     chosenDate = date;
-    weeks.setWeek(mondayOf(date) === weeks.weekStart(0) ? 0 : Math.max(1, weeks.week()));
     router.renderInPlace();
   },
   'offer-gear': data => {

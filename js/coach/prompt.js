@@ -1,6 +1,6 @@
 // Der Systemprompt: wer der Coach ist, wie er plant und was die App gerade über den Nutzer weiß
 import { get, allExercises, exById } from '../store.js';
-import { weekDays, weekStart, weekBefore, hasPlan, shownDay, programWeek, previewWeek, weekWithDone } from '../weeks.js';
+import { weekDays, weekStart, weekBefore, hasPlan, shownDay, programWeek, previewWeek, lastDays, nextDays } from '../weeks.js';
 import { addDays, dayWithDate, keyOf, mondayOf, today, todayKey, trainDay } from '../dates.js';
 import { itemStates, sportDone } from '../log.js';
 import { todayItems } from '../today.js';
@@ -160,14 +160,14 @@ function todayText() {
 Heute schon abgehakt: ${orNone(done, 'nichts', ', ')}`;
 }
 
-// Balance-Check der laufenden Woche in Worten
-function balanceText(a, program) {
+// Balance-Check der nächsten sieben Tage in Worten. last: Ergebnis der letzten sieben
+function balanceText(a, last, program) {
   const gaps = a.gaps.map(g => `${g.name} fehlt ${names(g.missing).join(', ')}`);
   const muscles = a.muscles.map(m => `${m.name}: ${fmt(m.sets)} Sätze/Woche (Richtwert ~${m.target}) -> ${m.status}`);
   return `Programm: ${program ? `${program.name}, Woche ${programWeek(weekStart(0))} von ${program.weeks}` : 'keins'}
 Grundmuster an einzelnen Tagen: ${orNone(gaps, 'vollständig', '; ')}
-Bewertung in der App (Einseitig, Lückenhaft, Solide, Rund): ${rateWeek(a)?.name || 'noch keine'}
-Gezählt ist Geschafftes und was ab heute noch geplant ist, Verpasstes nicht.
+Bewertung in der App (Einseitig, Lückenhaft, Solide, Rund): nächste 7 Tage nach Plan ${rateWeek(a)?.name || 'noch keine'}, letzte 7 Tage nach dem, was gemacht wurde, ${rateWeek(last)?.name || 'noch keine'}
+Alles Folgende gilt für die nächsten 7 Tage ab heute.
 Trainingstage: ${a.trainingDays}, Sätze gesamt: ${a.totalSets}, Drücken ${a.push} / Ziehen ${a.pull}
 Fehlende Bewegungsmuster: ${orNone(a.missingPatterns, 'keine', ', ')}
 ${muscles.join('\n')}
@@ -186,7 +186,7 @@ const exerciseText = ex => `${ex.id}: ${ex.name} (${ex.equipment || ''}; Muster:
 // Die vollständige Anweisung an den Coach: Regeln, Wissen und aktueller Stand
 export function systemPrompt() {
   const s = get();
-  const balance = analyze(weekWithDone(weekStart(0))); // samt ungeplant Gemachtem
+  const balance = analyze(nextDays());
   return `${ROLE}
 
 ${STYLE}
@@ -209,11 +209,11 @@ ${weekTexts()}
 ## Deine letzten Planvorschläge
 ${proposalsText()}
 
-## Automatischer Balance-Check (diese Woche)
-${balanceText(balance, s.program)}
+## Automatischer Balance-Check (nächste 7 Tage)
+${balanceText(balance, analyze(lastDays()), s.program)}
 
 ## Sport neben dem Krafttraining
-Pro Woche: ${sportLoadText(balance.sport)}
+Nächste 7 Tage: ${sportLoadText(balance.sport)}
 Bekannte Sportarten: ${names(allSports()).join(', ')}
 Zuletzt gemacht:
 ${orNone(s.sportLog.slice(-15).map(l => `${l.date} ${sportText(l)}`), 'noch nichts abgehakt')}

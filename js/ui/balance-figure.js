@@ -5,7 +5,7 @@ import { TARGET } from '../analysis.js';
 import { esc } from '../format.js';
 
 // Farben der Muskeln als [Rot, Grün, Blau]. In der App dieselben Töne als --lv-ok, --lv-low, --lv-missing (css/style.css)
-export const LEVEL_COLORS = { ok: [204, 170, 114], low: [152, 110, 82], missing: [88, 112, 136] };
+export const LEVEL_COLORS = { ok: [111, 154, 107], low: [216, 194, 114], missing: [173, 79, 70] };
 export const LEVEL_NAMES = { ok: 'Genug', low: 'Etwas mehr', missing: 'Fehlt' };
 // Maße der Bilder. Die Masken sind kleiner und liegen in Reihen zu je MASK_COLUMNS nebeneinander, in der Reihenfolge von TARGET
 export const WIDTH = 330;

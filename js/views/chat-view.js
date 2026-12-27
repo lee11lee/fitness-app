@@ -1,6 +1,6 @@
 // Reiter „Coach“: Chat mit Gemini oder Claude, Spracheingabe und Planvorschläge
 import * as weeks from '../weeks.js';
-import { dayWithDate, isPast, keyOf } from '../dates.js';
+import { dayWithDate, isPast, trainDay } from '../dates.js';
 import { analyze, planAsText } from '../analysis.js';
 import { MUSCLE_WORDS } from '../exercises.js';
 import { workout } from '../training/workout.js';
@@ -14,7 +14,7 @@ import { actions } from '../ui/actions.js';
 import { router, View } from '../ui/router.js';
 import { copyText, toast } from '../ui/notify.js';
 import { weekNameInText, weekRange } from '../ui/week-texts.js';
-import { addAllButton, dayChoice, gearSwitch, offerDate, offerRow, withGear } from '../dialogs/offers.js';
+import { addAllButton, dayChoice, gearSwitch, isOffered, offerRow, withGear } from '../dialogs/offers.js';
 import { findMissingPhotos } from '../dialogs/exercise-dialog.js';
 
 const MIC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg>';
@@ -93,8 +93,7 @@ class ChatView extends View {
   #offersHtml({ gear, bare }) {
     if (weeks.week() < 0) weeks.setWeek(0);
     const offers = withGear() ? gear : bare;
-    const day = weeks.shownDays()[keyOf(offerDate())];
-    const open = offers.filter(({ id }) => !day.items.some(it => it.exId === id));
+    const open = offers.filter(({ id }) => !isOffered(id));
     const row = offer => offerRow(offer, `${esc(offer.why)}<br><span class="n">${offer.values.sets} × ${esc(offer.values.reps)}</span> · ${weightTxt(offer.values.weight)}`);
     return `<div class="card offers"><span class="section-label">Vorschläge vom Coach</span>${gearSwitch()}
       ${offers.map(row).join('') || '<p class="muted small">Hierfür hat der Coach nichts vorgeschlagen.</p>'}
@@ -340,16 +339,18 @@ class ChatView extends View {
   planWeek() {
     this.#ask(`Lass uns gemeinsam die Woche ${weekRange(weeks.weekStart())} planen (${weekNameInText(weeks.week())}).`);
   }
-  // Aus der Balance: sagt dem Coach, was in der angesehenen Woche fehlt, und bittet gleich um passende Übungen
+  // Aus der Balance: sagt dem Coach, was in den nächsten sieben Tagen oder in der angesehenen Woche fehlt, und bittet gleich um passende Übungen
   askForExercises() {
-    const { muscles } = analyze(weeks.weekWithDone());
+    const { muscles } = analyze(weeks.balanceDays());
     const words = status => muscles.filter(muscle => muscle.status === status).map(({ key }) => MUSCLE_WORDS[key]).join(', ');
     const lines = [
       ['Es fehlt', words('missing')],
       ['Etwas mehr könnte sein', words('low')],
     ].filter(([, text]) => text).map(([label, text]) => `${label}: ${text}.`);
+    const n = weeks.week();
+    const when = n ? `die Woche ${weekRange(weeks.weekStart())} (${weekNameInText(n)})` : `die nächsten 7 Tage (${weekRange(trainDay())})`;
     this.#ask([
-      `Welche Übungen machen meinen Plan für die Woche ${weekRange(weeks.weekStart())} (${weekNameInText(weeks.week())}) runder?`,
+      `Welche Übungen machen meinen Plan für ${when} runder?`,
       ...lines,
       'Schlag mir gleich welche vor, einmal mit und einmal ohne Geräte.',
     ].join('\n'));
