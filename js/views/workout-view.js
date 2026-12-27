@@ -25,6 +25,8 @@ import { workoutFigure, photoBox } from '../ui/figure.js';
 import { emptyWeekHtml } from '../ui/week-texts.js';
 import { siriButton } from '../dialogs/siri-dialog.js';
 import { feelButtons } from '../dialogs/history-dialog.js';
+import { guided } from '../training/guided.js';
+import { guidedView, guideButton, guideSwitch } from './guided-view.js';
 
 // Endet die Angabe mit einer Zahl, also ohne Einheit?
 const isPlainNumber = reps => /\d$/.test(reps);
@@ -49,6 +51,7 @@ class WorkoutView extends View {
     router.refreshMeta();
     const { session, finished } = workout;
     if (session?.prep && !get().days[session.day].warmup.some(exById)) session.prep = null; // inzwischen entfernt
+    if (guided.isActive) return guidedView.render(fromTop);
     if (session?.prep) $view.innerHTML = this.#prepHtml(session);
     else if (session) this.#renderExercise(session);
     else if (finished) $view.innerHTML = this.#finishedHtml(finished);
@@ -81,6 +84,7 @@ class WorkoutView extends View {
     return `
       <span class="section-label">Welcher Tag?</span>
       ${trainingDays.length ? this.#dayButtons(trainingDays) : hasPlan(days) ? '<div class="intro"><div class="lead">Noch kein Trainingstag</div>Leg im Plan zuerst Übungen an einem Tag an.</div>' : emptyWeekHtml()}
+      ${trainingDays.length ? guideSwitch() : ''}
       <details class="small" style="margin-top:22px"><summary>So funktioniert der Ton</summary><div class="muted" style="margin-top:8px">
         Mit Gemini-Schlüssel (Einstellungen) liest dir die App beim ersten Satz einer Übung am Tag vor, wie du dich hinstellst und worauf du achten musst. Der Bildschirm bleibt dafür während des Trainings an.<br><br>
         Der Pausen-Timer läuft als Audio und piept auch, wenn du das ${DEVICE} sperrst oder in eine andere App wechselst. Dafür kann deine Musik anhalten. Willst du Spotify nebenher hören, schalte in den Einstellungen „Musik weiterlaufen lassen“ ein.
@@ -120,6 +124,7 @@ class WorkoutView extends View {
     };
     return `<div class="wo-top"><span class="grow">${esc(dayTitle(day))} · Aufwärmen</span><button class="danger" data-action="wo-stop">Beenden</button></div>
     <p class="muted small">Zuerst 2 bis 3 Minuten locker in Bewegung kommen, zum Beispiel zügig gehen, Rad oder Rudergerät.</p>
+    ${guideButton()}
     ${ids.map(row).join('')}
     <button class="big ${allDone ? 'primary' : ''}" style="margin-top:14px" data-action="prep-done">${allDone ? 'Training starten' : 'Weiter zum Training'}</button>
     ${siriButton()}`;
@@ -146,6 +151,7 @@ class WorkoutView extends View {
       <h2>${esc(ex.name)}</h2>
       ${it.swap ? `<p class="small ss-note">Nur heute statt ${esc(exById(it.swap.exId)?.name || 'der geplanten Übung')} · <a href="#" data-action="swap-back" data-uid="${it.uid}">Zurück</a></p>` : ''}
       ${mate >= 0 ? `<p class="small ss-note">Supersatz mit ${esc(exById(items[mate].exId).name)}</p>` : ''}
+      ${guideButton()}
       <div class="setdots">${this.#setDots(session)}</div>
       ${this.#stepHtml(session, ex)}
     </div>`;

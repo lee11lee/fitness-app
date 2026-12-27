@@ -26,6 +26,7 @@ class Workout {
   session = null;
   finished = null; // eben beendetes Training, falls der letzte Satz ein Versehen war
   #view = null;
+  #guide = { isActive: false, startIfWanted: () => false }; // geführter Teil, meldet sich über useGuide() an
   #ticker = 0;
   #saveListeners = new Set();
   #beepedUntil = 0; // bis hierhin hat der Haltetimer gepiept (nur ohne Audiodatei nötig)
@@ -33,6 +34,11 @@ class Workout {
   // view: { show(), bringToFront(), render(), tick(), typed(): eingetragene Werte }
   attach(view) {
     this.#view = view;
+  }
+  // guide: { isActive, startIfWanted(), next(), tick(), check(), reset() }
+  useGuide(guide) {
+    this.#guide = guide;
+    this.onSave(() => guide.check());
   }
   // listener nach jeder Änderung am Training
   onSave(listener) {
@@ -51,10 +57,10 @@ class Workout {
     this.save();
     audio.keepAwake(true);
     this.#view.show();
-    if (!this.session) return;
+    if (!this.session || this.#guide.isActive || (this.session.prep && this.#guide.startIfWanted())) return;
     const texts = say.allTexts(this.session); // vor der Ansage, die die Anleitung schon als gehört vermerkt
     if (!this.session.restEnd && !this.session.prep) this.#announceExercise();
-    audio.prefetchSpeech(texts); // restliche Ansagen im Hintergrund vorbereiten, ohne das Ende der ersten abzuwarten
+    if (!this.#guide.isActive) audio.prefetchSpeech(texts); // restliche Ansagen im Hintergrund vorbereiten, ohne das Ende der ersten abzuwarten
   }
 
   // Speichert das laufende Training, damit es Schließen und Neuladen übersteht
@@ -178,6 +184,7 @@ class Workout {
   setDone(at = Date.now()) {
     if (!this.sync()) return this.#view.render();
     const { session } = this;
+    if (this.#guide.isActive) return this.#guide.next();
     if (session.prep) return this.#tickNextPrep();
     if (session.warm) return this.warmupSetDone(session.warm >= session.item.warm);
     const held = session.hold && this.#endHold(at);
@@ -192,21 +199,16 @@ class Workout {
     const { session } = this;
     const it = session.item;
     const typed = held ? {} : this.#view.typed();
-    const unit = repsUnit(it.reps);
     const weight = typed.weight === undefined ? Number(session.weightOf(it)) : decimal(typed.weight);
     session.weights[it.uid] = weight;
+    this.#addSet(it, { set: session.set, reps: held ? String(held) : (typed.reps ?? firstNumber(it.reps)), weight });
+  }
+  // Neuer Eintrag im Verlauf. values: { set, reps, weight }
+  #addSet(it, values) {
+    const { session } = this;
+    const unit = repsUnit(it.reps);
     session.counts[it.uid] = (session.counts[it.uid] || 0) + 1;
-    const entry = {
-      id: uid(),
-      date: today(),
-      day: session.day,
-      uid: it.uid,
-      exId: it.exId,
-      set: session.set,
-      reps: held ? String(held) : (typed.reps ?? firstNumber(it.reps)),
-      weight,
-      ...(unit !== 'Wdh.' && { unit }),
-    };
+    const entry = { id: uid(), date: today(), day: session.day, uid: it.uid, exId: it.exId, ...values, ...(unit !== 'Wdh.' && { unit }) };
     update(s => s.log.push(entry));
   }
 
@@ -325,11 +327,36 @@ class Workout {
   }
   // Aufwärmseite fertig, die erste Übung beginnt
   endPrep() {
+    const texts = say.allTexts(this.session);
     this.session.prep = null;
     this.session.readyAt = Date.now();
     this.save();
     this.#view.render(true);
     this.#announceExercise();
+    if (!this.#guide.isActive) audio.prefetchSpeech(texts); // hat der geführte Teil unterbrochen
+  }
+
+  // ------------------------------------------------------------ Geführter Teil
+  // Holt das laufende Training wieder auf den Bildschirm
+  show() {
+    this.#view.show();
+  }
+  // Schreibt einen Satz aus dem geführten Teil in den Verlauf. held: gehaltene Sekunden, null = Wiederholungen laut Plan
+  logGuidedSet(itemUid, held) {
+    const { session } = this;
+    const idx = session.items.findIndex(it => it.uid === itemUid);
+    if (idx < 0) return;
+    this.#addSet(session.items[idx], { set: session.doneSets(idx) + 1, reps: held ?? firstNumber(session.items[idx].reps), weight: 0 });
+    this.save();
+  }
+  // Nach dem geführten Teil dort weiter, wo noch Sätze offen sind
+  resumeAfterGuide() {
+    if (!this.sync()) return this.#view.render();
+    const { session } = this;
+    const next = session.items.findIndex((it, i) => session.canPlay(i) && session.doneSets(i) < Number(it.sets));
+    if (next < 0) return this.#finish();
+    this.#openAndAnnounce(next);
+    if (!this.#guide.isActive) audio.prefetchSpeech(say.allTexts(session));
   }
   // Ein Aufwärmsatz ist fertig. all: Danach kommen die Arbeitssätze
   warmupSetDone(all) {
@@ -394,6 +421,7 @@ class Workout {
   // Läuft vier Mal je Sekunde
   tick() {
     if (!this.session) return;
+    if (this.#guide.isActive) this.#guide.tick();
     if (this.session.hold) this.#tickHold();
     this.#view.tick();
     if (this.session?.restEnd && !this.session.isResting) this.#endRest();
@@ -419,6 +447,7 @@ class Workout {
   // ------------------------------------------------------------ Ansagen
   // Ansage zu einer neuen Übung
   #announceExercise() {
+    if (this.#guide.startIfWanted()) return;
     this.#announce(session => {
       const text = say.openingText(session);
       if (!say.isSupersetSwitch(session, session.idx)) say.markGuideHeard(exById(session.exId));

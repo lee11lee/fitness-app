@@ -11,7 +11,7 @@ let timerPlayer = null;
 // Spielt ab. iOS lehnt das manchmal ab, dann bleibt es eben still
 const play = player => player.play().catch(() => {});
 
-export { GEMINI_VOICES, prefetch as prefetchSpeech } from './tts.js';
+export { GEMINI_VOICES, prefetch as prefetchSpeech, cancelPrefetch } from './tts.js';
 export const SPEECH_RATES = [1, 1.1, 1.25, 1.5, 1.75, 2];
 
 // ---------------------------------------------------------------- Freischalten und Musik
@@ -61,7 +61,11 @@ export let lastTtsError = '';
 let speakToken = 0; // zählt hoch, damit eine überholte Ansage nicht mehr startet
 const speakingListeners = new Set();
 // listener(true | false), wenn eine Ansage beginnt oder endet
-export const onSpeakingChange = listener => speakingListeners.add(listener);
+// Liefert eine Funktion zum Abmelden.
+export function onSpeakingChange(listener) {
+  speakingListeners.add(listener);
+  return () => speakingListeners.delete(listener);
+}
 // Meldet Beginn und Ende einer Ansage
 const setSpeaking = on => speakingListeners.forEach(listener => listener(on));
 
@@ -75,37 +79,43 @@ function loadVoice(url, rate = 1) {
 }
 
 // Spricht den Text mit der Gemini-Stimme (Audiodatei, mischt sich mit Musik). Fertig, wenn die Ansage vorbei ist.
-export async function speak(text) {
-  if (!text) return;
+// isSoft: sanfte Sprechweise, immer in normalem Tempo. Liefert, ob etwas zu hören war
+export async function speak(text, isSoft = false) {
+  if (!text) return false;
   const token = ++speakToken;
   if (!tts.enabled() || !voicePlayer) {
     lastTtsError = get().settings.geminiKey ? '' : 'kein Gemini-Schlüssel eingetragen';
-    return;
+    return false;
   }
   try {
-    const url = await tts.audioFor(text);
+    const url = await tts.audioFor(text, isSoft);
     const beepLeft = beepUntil - Date.now();
     if (beepLeft > 0) await new Promise(resolve => setTimeout(resolve, beepLeft)); // Piepton ausklingen lassen
-    if (token !== speakToken) URL.revokeObjectURL(url);
-    else await playVoice(url);
+    if (token === speakToken) return await playVoice(url, isSoft ? 1 : get().settings.speechRate || 1);
+    URL.revokeObjectURL(url);
   } catch (e) {
     lastTtsError = e.message || String(e);
   }
+  return false;
 }
-// Spielt eine Ansage und wartet, bis sie zu Ende ist
-function playVoice(url) {
+// Spielt eine Ansage und wartet, bis sie zu Ende ist. Liefert, ob sie zu hören war
+function playVoice(url, rate) {
   lastTtsError = '';
   return new Promise(resolve => {
+    let isAudible = true;
     const finish = () => {
       voicePlayer.onpause = voicePlayer.onended = voicePlayer.onerror = null;
       URL.revokeObjectURL(url);
       setSpeaking(false);
-      resolve();
+      resolve(isAudible);
     };
     voicePlayer.onpause = voicePlayer.onended = voicePlayer.onerror = finish;
-    loadVoice(url, get().settings.speechRate || 1);
+    loadVoice(url, rate);
     setSpeaking(true);
-    voicePlayer.play().catch(finish);
+    voicePlayer.play().catch(() => {
+      isAudible = false;
+      finish();
+    });
   });
 }
 // Bricht die laufende Ansage ab

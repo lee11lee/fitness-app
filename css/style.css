@@ -346,6 +346,16 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .modal .goals { margin: 10px 0; }
 .prog-row { display: flex; width: 100%; align-items: center; gap: 8px; margin-bottom: 8px; padding: 10px 12px; justify-content: flex-start; text-transform: none; letter-spacing: 0; font: 500 14px/1.2 'Barlow', sans-serif; color: var(--ink-dim); }
 .prog-row b { font: 600 15px/1.1 var(--cond); color: var(--ink); } .prog-row .chev { margin-left: auto; }
+/* Geführter Teil */
+.guide-start { display: block; width: 100%; margin: 12px 0; padding: 12px 14px; text-align: left; text-transform: none; letter-spacing: 0; }
+.guide-start b { display: block; font: 600 17px/1.1 var(--cond); color: var(--ink); } .guide-start span { display: block; margin-top: 4px; font: 400 13.5px/1.35 'Barlow', sans-serif; color: var(--ink-dim); }
+.guide-start.on { border-color: var(--accent); } .guide-start.on b { color: var(--accent); }
+.guide-stage { position: relative; height: min(40vh, 400px); min-height: 200px; margin-top: 10px; overflow: hidden; background: var(--surface-2); }
+.guide-stage canvas, .guide-stage img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.guide h2 { margin: 12px 0 4px; font-size: 25px; }
+.guide-line { display: flex; justify-content: space-between; align-items: baseline; color: var(--ink-dim); } .guide-line b { font: 700 26px/1 var(--cond); font-variant-numeric: tabular-nums; color: var(--accent); }
+#guide-text { min-height: 5.6em; margin: 12px 0 8px; font-size: 16px; line-height: 1.4; } #guide-note:empty { display: none; }
+.guide-keys button:not(.primary) { flex: 0 0 64px; font-size: 22px; }
 /* Aufwärmen, Supersatz, Sortieren */
 .warm-row { display: flex; width: calc(100% - 38px); margin: 4px 0 4px 38px; justify-content: flex-start; padding: 8px 10px; border: 1px dashed var(--hair-strong); font: 500 13px/1.2 'Barlow', sans-serif; letter-spacing: 0; text-transform: none; color: var(--ink-dim); }
 .warm-row b { font: 600 15px/1.1 var(--cond); text-transform: uppercase; } .warm-row .chev { margin-left: auto; }

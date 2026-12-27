@@ -33,6 +33,16 @@ const T = {
     ok('Rückfrage vor dem Ausschalten', p.dialogs?.length === 1);
     noErrors(errs); await done();
   },
+  // Kurzer Tag für den geführten Teil: startet von selbst, echte Daten bleiben gleich
+  async gefuehrt() {
+    const { page: p, errs, done } = await L.open({ state: L.st() }); await p.waitForSelector('.day'); const before = await item(p, 'fitnessapp.v1');
+    await settings(p); await p.click('[data-action=test-guided]'); await p.waitForSelector('#test-bar'); await p.waitForSelector('.day'); await pic(p, 'testtag-plan');
+    const { days, settings: own } = JSON.parse(await item(p, 'fitnessapp.v1.test'));
+    ok('Geführter Testtag steht heute im Plan', days[L.tk].title === 'Geführt testen' && days[L.tk].items.length === 6 && own.guided === true);
+    await p.click('.day.today [data-action=start]'); ok('Startet geführt', await L.bis(() => p.isVisible('#guide')));
+    ok('Echte Daten beim Testtag unverändert', await item(p, 'fitnessapp.v1') === before);
+    noErrors(errs); await done();
+  },
   // Kein Platz mehr: bleibt aus, nichts geht verloren
   async voll() {
     const { page: p, done } = await L.open({ state: L.st() }); await p.waitForSelector('.day'); const before = await item(p, 'fitnessapp.v1');

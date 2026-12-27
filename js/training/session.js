@@ -24,6 +24,7 @@ export class WorkoutSession {
   weights = {}; // uid -> zuletzt benutztes Gewicht
   counts = {}; // uid -> Sätze in diesem Durchgang
   repeat = false; // Tag war schon fertig oder wird von vorne begonnen: Dann zählt nur dieser Durchgang
+  unguided = []; // geführte Teile, die in diesem Training ohne Führung weitergehen sollen: 'warmup', 'flow'
   readyAt = Date.now(); // ab wann der nächste Satz per Siri zählt
 
   constructor(fields) {

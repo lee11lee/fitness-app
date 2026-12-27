@@ -7,6 +7,17 @@ import { newSport } from './sports.js';
 import { suggestWarmup } from './warmup.js';
 import { repsUnit } from './format.js';
 
+// Kurzer Tag für den geführten Teil: Aufwärmen, eine Kraftübung, dann Yoga vom Stand bis ins Liegen
+const GUIDED_WARMUP = ['yoga_cat_cow', 'yoga_downdog', 'yoga_low_lunge'];
+const GUIDED_ITEMS = [['pushup', '8'], ['yoga_warrior2', '20 s pro Seite'], ['yoga_forward_fold', '20 s'], ['yoga_child', '20 s'], ['yoga_bridge', '20 s'], ['yoga_happy_baby', '20 s']];
+// Der Tag als Eintrag im Plan
+const guidedDay = day => ({
+  ...day,
+  title: 'Geführt testen',
+  warmup: [...GUIDED_WARMUP],
+  items: GUIDED_ITEMS.map(([exId, reps]) => ({ uid: uid(), exId, sets: 1, reps, weight: 0, rest: 15, note: '' })),
+});
+
 const PAST_WEEKS = 5;
 const START_PLAN = 'gk3';
 const FEELINGS = [2, 1, 2, 3, 2]; // „Wie schwer war's?“ im Wechsel
@@ -56,7 +67,8 @@ function loggedSets(it, day, date, n) {
 }
 
 // Der ganze Zustand für den Testplan. Einstellungen, Profil, eigene Übungen und Favoriten kommen als Kopie mit.
-export function testState() {
+// isGuided: Heute steht der kurze geführte Tag im Plan, „Geführt“ ist eingeschaltet
+export function testState(isGuided = false) {
   const now = trainDay();
   const monday = mondayOf(now);
   const days = makeWeek(now);
@@ -74,10 +86,15 @@ export function testState() {
     }
   });
 
+  if (isGuided) {
+    const { key } = DAYS.find(d => dateIn(monday, d.key) === now);
+    days[key] = guidedDay(days[key]);
+  }
+
   const { settings, profile, custom, sports, favs, favSports, videos, clips } = copy(get());
   return {
     days, weeks, log, sportLog, weekOf: monday,
     program: { name: 'Testplan', start: addDays(monday, -7 * PAST_WEEKS), weeks: 8, ease: false },
-    settings: { ...settings, welcomed: true }, profile, custom, sports, favs, favSports, videos, clips,
+    settings: { ...settings, welcomed: true, ...(isGuided && { guided: true }) }, profile, custom, sports, favs, favSports, videos, clips,
   };
 }
