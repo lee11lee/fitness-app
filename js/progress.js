@@ -5,7 +5,7 @@ import { WEEK_MS, addDays, dateOf } from './dates.js';
 import { groupsOf } from './exercises.js';
 import { countMuscles } from './analysis.js';
 import { sportLoad } from './sports.js';
-import { repsUnit } from './format.js';
+import { effortOf, repsUnit } from './format.js';
 
 // ---------------------------------------------------------------- Steigerung
 const MAX_AGE = 5 * WEEK_MS; // nach einer längeren Pause nicht gleich steigern
@@ -17,13 +17,15 @@ export function smallestStep(ex, weight) {
   return ['squat', 'hinge'].includes(ex.pattern) && weight >= 60 ? 5 : 2.5;
 }
 
-// Antworten auf „Wie schwer war's?“: 'easy', 'hard' oder '' (gemischt, gut oder nichts angetippt)
+const EASY = 6; // bis hierher war ein Satz leicht
+const HARD = 9; // ab hier war er hart
+// Antworten auf den RPE-Regler (1 bis 10): 'easy', 'hard' oder '' (gemischt, gut oder nichts angegeben)
 export function effort(sets) {
-  const rated = sets.filter(entry => entry.feel);
-  const hard = rated.filter(entry => entry.feel === 3).length;
+  const rated = sets.map(effortOf).filter(Boolean);
+  const hard = rated.filter(rpe => rpe >= HARD).length;
   if (hard && hard * 2 >= rated.length) return 'hard';
   const enoughRated = rated.length && rated.length * 2 >= sets.length;
-  return enoughRated && rated.every(entry => entry.feel === 1) ? 'easy' : '';
+  return enoughRated && rated.every(rpe => rpe <= EASY) ? 'easy' : '';
 }
 
 // Letztes Mal in allen Sätzen das obere Ziel geschafft? Dann { weight } oder { reps } fürs nächste Mal, sonst null.

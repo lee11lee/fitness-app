@@ -224,7 +224,8 @@ const cleanLogEntry = l => ({
   id: idOrNew(l.id),
   reps: text(l.reps, 40),
   weight: number(l.weight, 0, 0, 1000),
-  feel: [1, 2, 3].includes(l.feel) ? l.feel : undefined,
+  feel: [1, 2, 3].includes(l.feel) ? l.feel : undefined, // bis v1.96.0
+  rpe: Number.isInteger(l.rpe) && l.rpe >= 1 && l.rpe <= 10 ? l.rpe : undefined,
 });
 
 // Videoausschnitt: Start und Ende in Sekunden oder ein gemerkter Fehlversuch

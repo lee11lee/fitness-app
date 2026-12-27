@@ -26,6 +26,12 @@ const logSets = (date, it, n) => Array.from({ length: n }, (_, i) => ({ id: `${i
   }
   ok('Balance und Aufwärmen beachten Beschwerden', !wrong.size, [...wrong].join()); }
 
+// ---------- Anstrengung: neue Werte von 1 bis 10, alte Antworten bleiben gültig, Unsinn fällt beim Laden weg
+{ const { effort } = await import('../js/progress.js'), { cleanState } = await import('../js/validate.js'), { effortTxt } = await import('../js/format.js'), felt = (...values) => effort(values.map(rpe => ({ rpe })));
+  ok('Leicht bis 6, hart ab 9', felt(6, 5) === 'easy' && felt(7, 5) === '' && felt(9, 8) === 'hard' && felt() === '' && effort([{ feel: 1 }, { feel: 1 }]) === 'easy' && effort([{ feel: 3 }]) === 'hard');
+  const log = [{ rpe: 8 }, { feel: 3 }, { rpe: 11 }, { rpe: '7' }, {}].map((more, i) => ({ id: 'e' + i, exId: 'pushup', date: NOW, reps: '10', weight: 0, ...more })), kept = cleanState({ log }).log.map(effortTxt).join();
+  ok('Alte und neue Angaben überstehen Laden und Sicherung', kept === 'RPE 8,hart,,,', kept); }
+
 // ---------- Geräte
 { fresh({ equipment: 'Klimmzugstange', level: 'Noch nie trainiert' }); const only = withOwnGear([exById('leg_press'), exById('pushup')]).map(ex => ex.id).join(); ok('Nur eigene Geräte, auch wenn die Liste keins davon braucht', only === 'pushup', only);
   fresh({ equipment: 'Kurzhanteln' }); const week = planWeek(NEXT, { mo: 'gear', mi: 'gear', fr: 'gear' }, 60), items = Object.values(week).flatMap(day => day.items); ok('Kurzhanteln reichen zum Rudern', items.some(it => it.exId === 'db_row') && items.every(it => fitsOwnGear(exById(it.exId))), items.map(it => it.exId).join());
