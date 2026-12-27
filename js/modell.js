@@ -1,4 +1,4 @@
-// Figur auspacken (models/figur3.bin, gepackt von tools/modell/bauen.mjs).
+// Figur auspacken (models/figur4.bin, gepackt von tools/modell/bauen.mjs).
 // Dreiecke werden Kante an Kante durchlaufen: Jeder neue Eckpunkt lässt sich aus dem Nachbardreieck vorhersagen, gespeichert ist nur die Abweichung.
 // So schrumpft der Download auf weniger als die Hälfte. Anpacken und Auspacken müssen genau gleich laufen, darum steht der Durchlauf nur hier.
 export const NEW = 0, SKIP = 1, SEED = 2, FAR = 255, NEAR = 3;
