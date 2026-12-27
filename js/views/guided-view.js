@@ -41,6 +41,13 @@ class GuidedView {
       <div class="progress"><i id="guide-bar"></i></div>
       <div class="guide-stage" id="guide-stage"></div>
       <h2 id="guide-name"></h2>
+      <div class="guide-load">
+        <p id="guide-load-text" aria-live="polite"></p>
+        <div class="progress"><i id="guide-load-bar"></i></div>
+        <p class="muted small" id="guide-load-time"></p>
+        <div class="btn-row"><button data-action="guide-stop">Abbrechen</button><button class="primary" data-action="guide-skip-load">Jetzt starten</button></div>
+        <p class="muted small">Die übrigen Ansagen laden weiter, während du übst. Startest du früher, liest du am Anfang vielleicht mit.</p>
+      </div>
       <div class="guide-line"><span id="guide-amount"></span><b id="guide-time"></b></div>
       <div class="btn-row guide-keys"><button data-action="guide-back" aria-label="Zurück">‹</button><button class="primary" data-action="guide-pause" id="guide-pause"></button><button data-action="guide-next" aria-label="Weiter">›</button></div>
       <p id="guide-text" aria-live="polite"></p>
@@ -101,23 +108,35 @@ class GuidedView {
     const next = steps[index + 1];
     const isPreparing = phase === 'prepare';
     this.#syncFigure();
+    byId('guide').classList.toggle('loading', isPreparing);
     byId('guide-top').textContent = `${TITLES[kind]} · ${index + 1}/${steps.length}`;
     byId('guide-name').textContent = exById(step.exId).name;
     byId('guide-amount').textContent = step.amount + (step.sides > 1 ? ` · Seite ${side} von 2` : '');
-    byId('guide-text').textContent = isPreparing ? 'Komm schon mal auf deine Matte. Deine Ansagen werden geladen, danach läuft alles ohne Pause durch …' : guided.text;
+    byId('guide-text').textContent = guided.text;
     byId('guide-note').textContent = phase === 'stay' ? 'Bleib noch kurz in der Haltung, die nächste Ansage kommt gleich.' : guided.isSilent ? `Ohne Stimme${lastTtsError ? `: ${lastTtsError}` : ''}. Du kannst mitlesen.` : '';
     byId('guide-pause').textContent = isPaused ? 'Weiter' : 'Pause';
     byId('guide-then').textContent = next ? `Danach: ${exById(next.exId).name}` : kind === 'warmup' ? 'Danach beginnt dein Training' : 'Das ist die letzte Übung';
-    for (const button of document.querySelectorAll('.guide-keys button')) button.disabled = isPreparing || phase === 'end';
+    for (const button of document.querySelectorAll('.guide-keys button')) button.disabled = phase === 'end';
     this.tick();
+  }
+  // Ladebalken, solange die ersten Ansagen entstehen
+  #showLoading() {
+    const { share, secsLeft, hasTexts, ready, count } = guided.loading;
+    const label = hasTexts ? `Ansagen laden: ${ready} von ${count} fertig` : 'Deine Anleitung wird geschrieben';
+    if (byId('guide-load-text').textContent !== label) byId('guide-load-text').textContent = label;
+    byId('guide-load-bar').style.width = `${share * 100}%`;
+    byId('guide-load-time').textContent = secsLeft ? `Noch etwa ${secsLeft} Sekunden` : 'Dauert gerade etwas länger als sonst';
   }
   // Restzeit und Fortschritt
   tick() {
     if (!byId('guide') || !guided.isActive) return;
     const { step, steps, index, side, left, phase } = guided;
+    if (phase === 'prepare') return this.#showLoading();
     const total = step.secs * step.sides;
     const done = phase === 'end' ? total : (side - 1) * step.secs + step.secs - left;
-    byId('guide-time').textContent = clock(Math.ceil(left));
+    const readSecs = Math.ceil((guided.readUntil - Date.now()) / 1000);
+    const isTalking = (phase === 'talk' || phase === 'switch') && !guided.isPaused;
+    byId('guide-time').textContent = isTalking ? (readSecs > 0 ? `Los in ${clock(readSecs)}` : 'Hör zu') : clock(Math.ceil(left));
     byId('guide-bar').style.width = `${((index + done / total) / steps.length) * 100}%`;
   }
 }
@@ -145,6 +164,7 @@ actions.register({
   'guide-next': () => guided.next(),
   'guide-back': () => guided.back(),
   'guide-stop': () => guided.stop(),
+  'guide-skip-load': () => guided.skipLoading(),
   'guide-toggle': () => {
     update(s => { s.settings.guided = !s.settings.guided; });
     router.render();

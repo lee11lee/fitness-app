@@ -100,6 +100,38 @@ const T = {
     ok('keine Fehler (Kontingent)', !problems(a).length, problems(a).join());
     await a.done();
   },
+  // Ladebalken: zeigt den Stand, sofort starten und abbrechen gehen, und ein Ton, der nie beginnt, hält nichts auf
+  async laden() {
+    const a = await L.open({ state: plan({ geminiKey: 'test', guided: true }), net: true }), p = a.page;
+    const headers = { 'access-control-allow-origin': '*' };
+    let answered = 0;
+    await a.c.route(u => !u.hostname.includes('localhost'), async r => {
+      const body = r.request().postData() || '';
+      if (!/tts/.test(r.request().url() + body)) return r.abort();
+      if (answered) return; // nur die erste Ansage kommt an, die anderen hängen
+      answered++;
+      return r.fulfill({ contentType: 'application/json', headers, body: JSON.stringify({ audio: { mimeType: 'audio/l16;rate=24000', data: Buffer.alloc(24000).toString('base64') } }) });
+    });
+    await p.click('[data-tab=workout]');
+    await start(p);
+    ok('Ladebalken mit Stand', await L.bis(async () => /1 von 2 fertig/.test(await text(p, '#guide-load-text'))), await text(p, '#guide-load-text'));
+    ok('Restzeit und Balken', /Noch etwa \d+ Sekunden/.test(await text(p, '#guide-load-time')) && await p.evaluate(() => parseFloat(document.getElementById('guide-load-bar').style.width) >= 60));
+    ok('keine stehende Uhr beim Laden', !(await p.isVisible('#guide-time')));
+    await shot(p, 'laden');
+    await p.evaluate(() => { HTMLMediaElement.prototype.play = () => new Promise(() => {}); }); // iPhone, das den Ton nie beginnt
+    await p.click('[data-action=guide-skip-load]');
+    ok('sofort gestartet', await L.bis(async () => (await phase(p)) === 'warmup/0/1/talk' && await p.isVisible('#guide-time')), await phase(p));
+    ok('Ton kommt nicht: Zeit bis zum Start sichtbar', await L.bis(async () => /Los in 0:\d\d/.test(await text(p, '#guide-time'))), await text(p, '#guide-time'));
+    ok('Grund steht da', /Ton ließ sich nicht starten/.test(await text(p, '#guide-note')), await text(p, '#guide-note'));
+    await shot(p, 'stumm');
+    ok('danach läuft die Zeit', await L.bis(async () => (await phase(p)) === 'warmup/0/1/move', 45000), await phase(p));
+    await p.click('[data-action=guide-stop]');
+    await p.click('[data-action=guide-start]');
+    await p.click('.guide-load [data-action=guide-stop]');
+    ok('Abbrechen führt zur Liste', await L.bis(() => p.isVisible('.prep')));
+    ok('keine Fehler (Laden)', !problems(a).length, problems(a).join());
+    await a.done();
+  },
   // Ohne Gemini: Texte zum Mitlesen, Yoga und Dehnen in Runden, Seitenwechsel, Verlauf
   async ohne() {
     const a = await L.open({ state: plan({}) }), p = a.page;
