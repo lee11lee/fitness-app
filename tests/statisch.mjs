@@ -100,6 +100,11 @@ ok('Ausgleich: alle Übungen bekannt', C.COUNTER_IDS.every(exById), C.COUNTER_ID
   const bad = [...seen, ...ids].filter(id => !needsNoGear(exById(id)) || exById(id).defaults.weight);
   ok('Ohne Geräte: nie ein Zusatzgewicht', seen.size > 14 && !bad.length && seen.has('wall_sit') && !needsNoGear(exById('reverse_lunge')) && !needsNoGear(exById('surf_sl_rdl')), `${seen.size} ${bad}`); }
 const noFigure = ['front', 'back'].flatMap(v => ['ok', 'low', 'missing', 'masks'].map(n => `img/balance/${v}-${n}.webp`)).filter(f => !fs.existsSync(new URL(f, root))); ok('Figur für die Balance', !noFigure.length, noFigure.join());
+// Suche nach Muskel: Figur, Regionen und Isolationsübungen für jeden Muskel, Muskelanteile nur mit passenden Übungen
+{ const { EXERCISES } = await import('../js/exercises.js'), { isIsolation } = await import('../js/traits.js'), { SPLIT_MUSCLES, partsOf } = await import('../js/muscle-parts.js'), { latinNames } = await import('../js/anatomy.js'), all = Object.keys(MUSCLES);
+  const missing = ['front', 'back'].flatMap(v => ['plain', 'pick', 'masks'].map(n => `img/muskeln/${v}-${n}.webp`)).filter(f => !fs.existsSync(new URL(f, root))); ok('Figur für die Muskelsuche', !missing.length, missing.join());
+  const noIso = all.filter(m => !EXERCISES.some(ex => ex.primary.includes(m) && isIsolation(ex)) || !latinNames(m)); ok('Isolationsübung und Fachname für jeden Muskel', !noIso.length, noIso.join());
+  const wrong = SPLIT_MUSCLES.flatMap(m => partsOf(m).flatMap(({ name, ids }) => ids.filter(id => !EXERCISES.find(ex => ex.id === id)?.primary.includes(m)).map(id => `${m}/${name}/${id}`))); ok('Muskelanteile: Übungen trainieren den Muskel', SPLIT_MUSCLES.every(m => all.includes(m)) && !wrong.length, wrong.join()); }
 // Kurzer Ausgleich gilt nur einmal: Er wandert nicht in die nächste Programmwoche und hält sie nicht auf
 { const { get, update } = await import('../js/store.js'), W = await import('../js/weeks.js'), { addDays } = await import('../js/dates.js'), now = W.weekStart(0), next = addDays(now, 7);
   update(s => { s.weekOf = now; s.days = emptyWeek(); Object.assign(s.days.mo, { title: 'A', items: [item('pushup', 3), item('bird_dog', 2, { extra: 1 })] }); s.weeks = { [next]: emptyWeek() }; s.weeks[next].mo.items = [item('dead_bug', 2, { extra: 1 })]; s.program = { name: 'P', start: now, weeks: 8, ease: false }; });

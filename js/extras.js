@@ -13,6 +13,7 @@ import './dialogs/counter-dialog.js';
 import './dialogs/day-dialogs.js';
 import './dialogs/log-dialog.js';
 import './dialogs/muscle-dialog.js';
+import './dialogs/muscle-finder.js';
 import './dialogs/sport-dialog.js';
 import './dialogs/test-plan.js';
 import './dialogs/today-dialogs.js';

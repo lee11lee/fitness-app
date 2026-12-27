@@ -589,3 +589,11 @@ body:has(.wo-full) #speak-stop { top: calc(118px + var(--safe-t)); bottom: auto;
   .wo-full { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(280px, 42%); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
   .wf-fig { grid-area: 1 / 1 / 4 / 2; } .wf-top, .wf-list, .wf-panel { grid-column: 2; } .wf-panel { align-self: end; }
 }
+
+/* Nach Muskel suchen (js/dialogs/muscle-finder.js): Figur zum Antippen, Muskeln nach Region, Kopf über den Übungen eines Muskels */
+.find-muscle { width: 100%; margin-bottom: 10px; }
+.pick-figs { display: flex; justify-content: center; gap: 12px; margin: 10px 0; } .pick-figs figure { margin: 0; text-align: center; } .pick-figs figcaption { font-size: 14px; color: var(--ink-dim); }
+.pick-fig { display: block; width: auto; height: min(48vh, 400px); aspect-ratio: 330 / 720; cursor: pointer; touch-action: manipulation; }
+.pick-go { position: sticky; top: 0; z-index: 2; padding: 6px 0; background: var(--bg); } .pick-go .primary { width: 100%; margin: 0; } .pick-go .primary:disabled { color: var(--ink-dim); } .pick-go p { margin: 6px 0 0; text-align: center; font-style: italic; } .pick-go p:empty { display: none; }
+.pick-row { display: flex; flex-wrap: wrap; gap: 6px; } .pick-row button { padding: 9px 11px; font: 600 13.5px/1.1 var(--semi); letter-spacing: .02em; text-transform: none; } .pick-row button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.mus-head { margin: 6px 0 14px; } .mus-head h2 { margin: 0 0 4px; } .mus-head p { margin: 0 0 8px; } .mus-head .pick-row + p { margin: 10px 0 0; }

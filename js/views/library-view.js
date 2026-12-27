@@ -1,6 +1,8 @@
 // Reiter „Übungen“: alle Übungen und Sportarten zum Stöbern, Suchen und Merken
-import { get, allExercises, exById, isFav, isFavSport, toggleFav, toggleFavSport } from '../store.js';
+import { get, allExercises, exById, isExpert, isFav, isFavSport, toggleFav, toggleFavSport } from '../store.js';
 import { MUSCLES } from '../exercises.js';
+import { latinNames } from '../anatomy.js';
+import { partsOf } from '../muscle-parts.js';
 import { sportById } from '../sports.js';
 import { esc, muscleName } from '../format.js';
 import { $view, byId } from '../ui/dom.js';
@@ -10,7 +12,7 @@ import { modal } from '../ui/modal.js';
 import { toast } from '../ui/notify.js';
 import { starButton } from '../ui/parts.js';
 import { kindOf, sportThumb, thumb } from '../ui/exercise-media.js';
-import { findExercises, groupChips, kindDot, sportsFavFirst, subChips } from '../ui/exercise-list.js';
+import { findExercises, groupChips, kindDot, muscleChips, sportsFavFirst, subChips } from '../ui/exercise-list.js';
 import { redrawExercise } from '../dialogs/exercise-dialog.js';
 
 const FAV = 'fav'; // Wert von muscle, wenn der Filter „Favoriten“ an ist
@@ -25,7 +27,7 @@ const grid = cards => `<div class="lib-grid">${cards}</div>`;
 // Übungen und Sportarten zum Suchen und Stöbern
 class LibraryView extends View {
   title = 'Übungen';
-  #filter = { q: '', muscle: '', group: '', sub: '' };
+  #filter = { q: '', muscle: '', part: '', group: '', sub: '' }; // part: Fachname eines Muskelanteils, nur im Expertenmodus
 
   // Kleine Zeile neben dem Titel
   meta() {
@@ -36,12 +38,18 @@ class LibraryView extends View {
     return this.#filter.muscle === FAV;
   }
 
+  // Gewählter Muskel, leer bei „Alle Muskeln“ und bei Favoriten
+  get #muscle() {
+    return this.#onlyFavs ? '' : this.#filter.muscle;
+  }
+
   // Zeichnet Suche, Filter und Liste
   render() {
     const { q, group } = this.#filter;
     const isSport = group === SPORT;
     $view.innerHTML = `
     <label class="search"><span>Suche</span><input id="lib-q" type="search" placeholder="z. B. Brust Kurzhantel, ohne Geräte" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(q)}"></label>
+    <button class="find-muscle" data-action="muscle-finder" data-m="${this.#muscle}">Nach Muskel suchen</button>
     <div class="chips groups">${this.#groupChipsHtml()}</div>
     <div class="chips subs">${this.#subChipsHtml()}</div>
     <div id="lib-list"></div>
@@ -71,7 +79,7 @@ class LibraryView extends View {
     const favs = chip(FAV, this.#favLabel());
     if (group === SPORT) return favs;
     if (group) return favs + subChips('data-action="lib-s" data-s', group, this.#onlyFavs ? null : sub);
-    return chip('', 'Alle Muskeln') + favs + Object.keys(MUSCLES).map(key => chip(key, esc(muscleName(key)))).join('');
+    return chip('', 'Alle Muskeln') + favs + muscleChips('data-action="lib-m" data-m', muscle);
   }
   // Zahl am Favoriten-Knopf: unter „Alle“ Übungen und Sport zusammen, sonst nur, was die Auswahl zeigen kann
   #favLabel() {
@@ -83,16 +91,28 @@ class LibraryView extends View {
   // Wählt Kraft, Yoga, Surf …, leer = alle
   chooseGroup(group) {
     const keepFavs = this.#onlyFavs && group; // „Alle“ hebt auch den Filter „Favoriten“ auf
-    Object.assign(this.#filter, { group, sub: '', muscle: keepFavs ? FAV : '' });
+    Object.assign(this.#filter, { group, sub: '', part: '', muscle: keepFavs ? FAV : '' });
     this.render();
   }
   // Wählt eine Unterkategorie, leer = alle
   chooseSub(sub) {
-    this.#chooseInBar({ sub, muscle: '' });
+    this.#chooseInBar({ sub, muscle: '', part: '' });
   }
   // Nochmal auf „Favoriten“ getippt schaltet den Filter wieder aus
   chooseMuscle(muscle) {
-    this.#chooseInBar({ sub: '', muscle: muscle === FAV && this.#onlyFavs ? '' : muscle });
+    this.#chooseInBar({ sub: '', part: '', muscle: muscle === FAV && this.#onlyFavs ? '' : muscle });
+  }
+  // Wählt einen Anteil des Muskels, nochmal getippt wieder alle
+  choosePart(part) {
+    this.#filter.part = part === this.#filter.part ? '' : part;
+    this.#renderList();
+  }
+  // Zeigt alle Übungen eines Muskels, auch von anderen Reitern und Fenstern aus
+  openMuscle(muscle) {
+    this.#filter = { q: '', muscle, part: '', group: '', sub: '' };
+    modal.close();
+    router.go('library');
+    $view.querySelector('.chips.subs .on').scrollIntoView({ inline: 'center', block: 'nearest' });
   }
   // Ändert den Filter, die Leiste bleibt an ihrer Stelle
   #chooseInBar(change) {
@@ -110,18 +130,33 @@ class LibraryView extends View {
   // Gefundene Übungen, nach Unterkategorien geordnet
   #exerciseListHtml() {
     const { q, group, muscle } = this.#filter;
-    const { note, parts } = findExercises(this.#filter);
+    const { note, parts } = findExercises({ ...this.#filter, ids: this.#part?.ids });
     const searchesSport = q.trim().length >= MIN_SPORT_SEARCH && !group && (!muscle || this.#onlyFavs);
     const sports = searchesSport ? this.#sportGrid(this.#findSports()) : '';
     const partHtml = part => `${part.name ? `<h3 class="lib-h">${esc(part.name)}</h3>` : ''}${grid(part.list.map(this.#exerciseCard).join('') + (part.sport || []).map(this.#sportCard).join(''))}`;
     const isEmpty = !parts.some(part => part.list.length || part.sport?.length);
     const emptyText = this.#onlyFavs && !q.trim() ? 'Noch keine Favoriten. Tippe auf den Stern bei einer Übung oder Sportart.' : 'Keine Übung gefunden.';
     return [
+      this.#muscle && !q.trim() && this.#muscleHeadHtml(),
       sports && section('Sport', sports) + section('Übungen', ''),
       note && `<p class="muted small">${note}</p>`,
       ...parts.map(partHtml),
       isEmpty ? `<p class="empty">${emptyText}</p>` : '',
     ].join('');
+  }
+  // Gewählter Muskelanteil. Im Normalmodus gibt es keinen
+  get #part() {
+    return isExpert() ? partsOf(this.#muscle).find(({ latin }) => latin === this.#filter.part) : undefined;
+  }
+  // Name des Muskels über seinen Übungen, im Expertenmodus mit Fachnamen und Anteilen
+  #muscleHeadHtml() {
+    const name = `<h2>${esc(MUSCLES[this.#muscle])}</h2>`;
+    if (!isExpert()) return `<div class="mus-head">${name}</div>`;
+    const part = this.#part;
+    const chip = ({ name: label, latin }) => `<button class="${latin === part?.latin ? 'on' : ''}" aria-pressed="${latin === part?.latin}" data-action="lib-part" data-part="${esc(latin)}">${esc(label)}</button>`;
+    const chips = partsOf(this.#muscle).map(chip).join('');
+    return `<div class="mus-head">${name}<p class="muted small"><i>${esc(part?.latin || latinNames(this.#muscle))}</i></p>
+      ${chips && `<div class="pick-row" role="group" aria-label="Muskelanteile">${chips}</div>`}${part ? `<p class="small">${esc(part.why)}</p>` : ''}</div>`;
   }
   // Liste der Sportarten
   #sportListHtml() {
@@ -192,6 +227,8 @@ actions.register({
   'lib-g': data => libraryView.chooseGroup(data.g),
   'lib-m': data => libraryView.chooseMuscle(data.m),
   'lib-s': data => libraryView.chooseSub(data.s),
+  'lib-part': data => libraryView.choosePart(data.part),
+  'muscle-list': data => libraryView.openMuscle(data.m),
   fav: ({ id, detail }) => {
     toggleFav(id);
     if (detail && modal.isOpen) redrawExercise(id); // Stern auf der Übungsseite

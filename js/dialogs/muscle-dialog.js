@@ -50,7 +50,8 @@ function openMuscle(muscle) {
     <p class="muted">${fmtHalf(entry.sets)} Sätze zählen ${week() ? 'in dieser Woche' : 'in den nächsten 7 Tagen'}, geplant oder schon gemacht. Gut sind etwa ${entry.target}.</p>
     <span class="section-label">Das zählt schon mit</span>${inPlan || '<p class="muted small">Noch nichts.</p>'}
     <span class="section-label">Das passt dazu</span>${gearSwitch('muscle-gear').replaceAll('data-action=', `data-m="${muscle}" data-action=`)}
-    ${options || '<p class="muted small">Dafür kennt die App hier keine weitere Übung. Schau beim anderen Knopf.</p>'}`);
+    ${options || '<p class="muted small">Dafür kennt die App hier keine weitere Übung. Schau beim anderen Knopf.</p>'}
+    <button style="width:100%;margin-top:14px" data-action="muscle-list" data-m="${muscle}">Alle Übungen für diesen Muskel</button>`);
 }
 
 actions.register({

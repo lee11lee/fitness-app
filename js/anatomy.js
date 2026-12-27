@@ -209,6 +209,9 @@ export const ANATOMY = {
   },
 };
 
+// Fachnamen aller Muskeln einer Gruppe, mit Komma getrennt
+export const latinNames = muscle => ANATOMY[muscle].parts.map(part => part.latin).join(', ');
+
 // Welche Ansichten eine Übung braucht und welche Umrisse wie stark markiert werden:
 // { level: Umriss-ID -> 2 (Hauptmuskel) oder 1 (Hilfsmuskel), views: ['front'] oder ['back'] oder beide }
 export function bodyMapFor(ex) {

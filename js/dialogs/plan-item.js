@@ -13,7 +13,7 @@ import { warmSets } from '../warmup.js';
 import { sportName } from '../sports.js';
 import { MUSCLES } from '../exercises.js';
 import { esc, fmt, decimal, dateDe, raiseTxt, repsUnit, weightTxt } from '../format.js';
-import { findExercises, groupChips, subChips } from '../ui/exercise-list.js';
+import { findExercises, groupChips, muscleChips, subChips } from '../ui/exercise-list.js';
 import { byId, valueOf } from '../ui/dom.js';
 import { actions } from '../ui/actions.js';
 import { router } from '../ui/router.js';
@@ -168,10 +168,11 @@ export function removeFromDay(dayKey, listName, itemUid) {
 }
 
 // ---------------------------------------------------------------- Auswahlliste
-const pickerFilter = { group: '', sub: '' }; // bleibt für das nächste Mal erhalten
+const pickerFilter = { group: '', sub: '', muscle: '' }; // bleibt für das nächste Mal erhalten
 
 // swapUid: diese Übung ersetzen statt eine neue einzutragen
 function openPicker(dayKey, swapUid) {
+  if (swapUid) pickerFilter.muscle = ''; // sonst fehlten die Vorschläge zum Tauschen
   const swapped = swapUid && itemOf(dayKey, swapUid)?.exId;
   const inPlan = weekDays()[dayKey].items.map(it => it.exId);
   const picker = { dayKey, swapUid, swapped: swapped && exById(swapped), fits: swapped && alternatives(swapped, inPlan) };
@@ -184,23 +185,24 @@ function openPicker(dayKey, swapUid) {
     <div id="pick-list" style="margin-top:8px"></div>`);
   const showList = () => { byId('pick-list').innerHTML = pickerListHtml(picker); };
   const showChips = () => {
-    const { group, sub } = pickerFilter;
+    const { group, sub, muscle } = pickerFilter;
     byId('pick-groups').innerHTML = groupChips('data-pick-group', group);
-    byId('pick-subs').hidden = !group;
-    byId('pick-subs').innerHTML = group ? subChips('data-pick-sub', group, sub) : '';
+    const allMuscles = `<button class="${muscle ? '' : 'on'}" data-pick-muscle="">Alle Muskeln</button>`;
+    byId('pick-subs').innerHTML = group ? subChips('data-pick-sub', group, sub) : allMuscles + muscleChips('data-pick-muscle', muscle);
   };
   byId('pick-q').addEventListener('input', showList);
   byId('pick-groups').addEventListener('click', e => {
     const button = e.target.closest('button');
     if (!button) return;
-    Object.assign(pickerFilter, { group: button.dataset.pickGroup, sub: '' });
+    Object.assign(pickerFilter, { group: button.dataset.pickGroup, sub: '', muscle: '' });
     showChips();
     showList();
   });
   byId('pick-subs').addEventListener('click', e => {
     const button = e.target.closest('button');
     if (!button) return;
-    pickerFilter.sub = button.dataset.pickSub;
+    const { pickSub = '', pickMuscle = '' } = button.dataset; // die Leiste zeigt Unterkategorien oder Muskeln
+    Object.assign(pickerFilter, { sub: pickSub, muscle: pickMuscle });
     const bar = e.currentTarget;
     const x = bar.scrollLeft; // Leiste nicht zurückspringen lassen
     showChips();
@@ -208,13 +210,14 @@ function openPicker(dayKey, swapUid) {
     showList();
   });
   showChips();
+  byId('pick-subs').querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   showList();
 }
 // Trefferliste beim Hinzufügen oder Tauschen
 function pickerListHtml({ dayKey, swapUid, swapped, fits }) {
   const q = valueOf('pick-q');
-  const { note, parts } = findExercises({ q, muscle: '', ...pickerFilter });
-  if (fits && !q.trim() && !pickerFilter.group) { // beim Tauschen passende Übungen zuerst
+  const { note, parts } = findExercises({ q, ...pickerFilter });
+  if (fits && !q.trim() && !pickerFilter.group && !pickerFilter.muscle) { // beim Tauschen passende Übungen zuerst
     const matching = [
       { name: `Passt als Ersatz für ${swapped.name}`, list: fits.fits },
       { name: 'Passt auch, braucht andere Geräte', list: fits.others },
