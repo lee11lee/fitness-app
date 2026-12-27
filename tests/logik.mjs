@@ -40,7 +40,7 @@ const logSets = (date, it, n) => Array.from({ length: n }, (_, i) => ({ id: `${i
   { const t = fresh(), half = item('goblet_squat', 4), missed = item('leg_press', 3), next = item('pushup', 3); t.days.mo.items = [half, missed]; t.days.di.sport = [newSport('boulder', 60, 2)]; t.days.mi.items = [next]; t.days.do.sport = [newSport('swim', 60, 2)]; t.log = logSets(NOW, half, 2);
     const week = W.weekWithDone(NOW), x = analyze(week), quads = x.muscles.find(m => m.key === 'quads'); ok('Verpasstes zählt nicht, Geschafftes und Kommendes schon', x.totalSets === 5 && quads.sets - quads.sport === 2 && x.sport.count === 1 && x.trainingDays === 2 && t.days.mo.items.length === 2, `${x.totalSets} ${quads.sets} ${x.sport.count}`);
     ok('Verpasster Sport ermüdet nicht', !tiredAround(week, TODAY).before.size); t.days.mo.items[0].swap = { date: '2026-01-01', exId: 'pushup', sets: 3, reps: '10', weight: 0, rest: 60 }; ok('Getauschtes zählt als das, was gemacht wurde', ids(W.weekWithDone(NOW).mo) === 'goblet_squat'); }
-  const quiet = fresh(); quiet.days.mi.sport = [newSport('walk', 30, 1)]; ok('Spaziergang gibt keinen Warnhinweis', !analyze(quiet.days).warnings.length, analyze(quiet.days).warnings.join()); }
+  const quiet = fresh(); quiet.days.mi.sport = [newSport('walk', 30, 1)]; ok('Spaziergang gibt keinen Warnhinweis', !analyze(quiet.days).warnings.length, analyze(quiet.days).warnings.map(w => w.text).join()); }
 
 // ---------- Wochenplaner
 { const s = fresh({ days: '3 Tage' }), it = item('pushup'); s.days.mo = { ...s.days.mo, title: 'A', items: [it] }; ok('Verpasstes Training: Rest der Woche wird vorgeschlagen', suggestDays(NOW).length === 3, suggestDays(NOW).join());

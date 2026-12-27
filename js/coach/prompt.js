@@ -5,6 +5,7 @@ import { addDays, dayWithDate, keyOf, mondayOf, today, todayKey, trainDay } from
 import { itemStates, sportDone } from '../log.js';
 import { todayItems } from '../today.js';
 import { analyze, itemAsText, planAsText } from '../analysis.js';
+import { rateWeek } from '../rating.js';
 import { anatomyText } from '../anatomy-coach.js';
 import { profileText } from '../profile.js';
 import { allSports, dayTitle, sportById, sportText } from '../sports.js';
@@ -165,11 +166,12 @@ function balanceText(a, program) {
   const muscles = a.muscles.map(m => `${m.name}: ${fmt(m.sets)} Sätze/Woche (Richtwert ~${m.target}) -> ${m.status}`);
   return `Programm: ${program ? `${program.name}, Woche ${programWeek(weekStart(0))} von ${program.weeks}` : 'keins'}
 Grundmuster an einzelnen Tagen: ${orNone(gaps, 'vollständig', '; ')}
+Bewertung in der App (Einseitig, Lückenhaft, Solide, Rund): ${rateWeek(a)?.name || 'noch keine'}
 Gezählt ist Geschafftes und was ab heute noch geplant ist, Verpasstes nicht.
 Trainingstage: ${a.trainingDays}, Sätze gesamt: ${a.totalSets}, Drücken ${a.push} / Ziehen ${a.pull}
 Fehlende Bewegungsmuster: ${orNone(a.missingPatterns, 'keine', ', ')}
 ${muscles.join('\n')}
-Hinweise: ${orNone(a.warnings, 'keine', ' ')}`;
+Hinweise: ${orNone(a.warnings.map(({ text }) => text), 'keine', ' ')}`;
 }
 // Zusammenfassung des Sports einer Woche
 function sportLoadText({ count, min, sports }) {

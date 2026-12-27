@@ -34,7 +34,7 @@ export function countMuscles(list) {
   return sets;
 }
 
-// Bewertet die Tage einer Woche. Das Ergebnis zeigt views/balance-view.js. Übungen zum Aussuchen (gaps, suggestions, sportHelp)
+// Bewertet die Tage einer Woche. Wie gut das insgesamt ist, sagt rating.js. Übungen zum Aussuchen (gaps, suggestions, sportHelp)
 // entstehen erst beim Lesen, denn der Wochenplaner bewertet hunderte Wochen und braucht sie nicht
 export function analyze(days) {
   const planDays = DAYS.map(d => days[d.key]).filter(Boolean);
@@ -50,7 +50,6 @@ export function analyze(days) {
   const pull = patterns.hpull + patterns.vpull;
   return {
     patterns, basics, muscles, missingPatterns, push, pull, sport,
-    score: scoreOf(muscles, missingPatterns),
     trainingDays,
     totalSets: work.reduce((sum, [, n]) => sum + n, 0),
     warnings: findWarnings({ push, pull, sport, sets, basics, trainingDays }),
@@ -83,13 +82,6 @@ function rateMuscle(key, sets, sportSets) {
   return { key, name: MUSCLES[key], sets, sport: sportSets, target, ratio, status };
 }
 
-// 0 bis 100: 60 % machen die Muskeln mit genug Sätzen aus, 40 % die Bewegungsmuster
-function scoreOf(muscles, missingPatterns) {
-  const covered = muscles.filter(muscle => ['ok', 'high'].includes(muscle.status)).length / muscles.length;
-  const needed = Object.keys(PATTERNS).length - 1; // Tragen ist freiwillig
-  return Math.round(100 * covered * 0.6 + 100 * (1 - missingPatterns.length / needed) * 0.4);
-}
-
 // Übungen aus list zum Aussuchen: nie gegen Beschwerden, wenn möglich mit der eigenen Ausstattung
 function choices(list) {
   const gentle = list.filter(isGentle);
@@ -97,7 +89,7 @@ function choices(list) {
   return (own.length ? own : gentle).map(ex => ex.id);
 }
 
-// Hinweise auf ein Ungleichgewicht. Jede Zeile: Bedingung, dann der Text
+// Hinweise: [{ text, brief }]. brief ist die Kurzform bei einem Ungleichgewicht. Jeder Eintrag: Bedingung, Text, Kurzform
 function findWarnings({ push, pull, sport, sets, basics, trainingDays }) {
   const allPush = push + sport.push;
   const allPull = pull + sport.pull;
@@ -106,15 +98,15 @@ function findWarnings({ push, pull, sport, sets, basics, trainingDays }) {
   const enoughQuads = sets.quads >= 6; // eine Stunde Radfahren allein ist kein Grund für einen Hinweis
   const pullSports = sport.sports.filter(s => s.pull).map(s => s.name).join(' und ');
   return [
-    (push > 0 || sport.push >= 3) && allPull / allPush < 0.8 && `Du drückst mehr als du ziehst (${fmtHalf(allPush)} Sätze Drücken vs. ${fmtHalf(allPull)} Sätze Ziehen). Für gesunde Schultern und gute Haltung sollte Ziehen mindestens gleich viel sein.`,
-    sport.pull >= 3 && allPush < allPull * 0.5 && `Mit ${pullSports} ziehst du viel mehr als du drückst (etwa ${Math.round(allPull)} zu ${Math.round(allPush)} Sätze). Plane Drücken ein, zum Beispiel Liegestütze oder Schulterdrücken.`,
-    enoughQuads && sets.hamstrings / sets.quads < 0.6 && `Die Oberschenkel-Rückseite bekommt deutlich weniger als die Vorderseite (${fmtHalf(sets.hamstrings)} vs. ${fmtHalf(sets.quads)} Sätze). Das ist ein typischer Grund für Knie- und Zerrungsprobleme.`,
-    sets.reardelt < 3 && push > 6 && 'Die hintere Schulter wird kaum trainiert, obwohl du viel drückst. Face Pulls oder Band Pull-Aparts helfen gegen nach vorne gezogene Schultern.',
-    trainingDays === 1 && 'Mit nur einem Trainingstag pro Woche ist jeder Muskel nur einmal dran. Zwei bis vier Tage bringen deutlich mehr.',
-    enoughLegs && hip < knee * 0.5 && `Kniedominante Übungen überwiegen (${fmt(knee)} Sätze gegenüber ${fmt(hip)} hüftdominanten). Plane mehr Hüftbeuge ein, zum Beispiel Rumänisches Kreuzheben oder Hip Thrust.`,
-    enoughLegs && knee < hip * 0.5 && `Hüftdominante Übungen überwiegen (${fmt(hip)} Sätze gegenüber ${fmt(knee)} kniedominanten). Plane mehr Kniebeugen ein, zum Beispiel Goblet Squat oder Beinpresse.`,
-    allPull > allPush * 1.5 && push > 0 && sport.pull < 3 && `Du ziehst deutlich mehr als du drückst (${fmtHalf(allPull)} zu ${fmtHalf(allPush)} Sätzen). Etwa gleich viel ist ein guter Richtwert.`,
-  ].filter(Boolean);
+    [(push > 0 || sport.push >= 3) && allPull / allPush < 0.8, `Du drückst mehr als du ziehst (${fmtHalf(allPush)} Sätze Drücken vs. ${fmtHalf(allPull)} Sätze Ziehen). Für gesunde Schultern und gute Haltung sollte Ziehen mindestens gleich viel sein.`, 'Du drückst mehr, als du ziehst'],
+    [sport.pull >= 3 && allPush < allPull * 0.5, `Mit ${pullSports} ziehst du viel mehr als du drückst (etwa ${Math.round(allPull)} zu ${Math.round(allPush)} Sätze). Plane Drücken ein, zum Beispiel Liegestütze oder Schulterdrücken.`, 'Du ziehst viel mehr, als du drückst'],
+    [enoughQuads && sets.hamstrings / sets.quads < 0.6, `Die Oberschenkel-Rückseite bekommt deutlich weniger als die Vorderseite (${fmtHalf(sets.hamstrings)} vs. ${fmtHalf(sets.quads)} Sätze). Das ist ein typischer Grund für Knie- und Zerrungsprobleme.`, 'Die Beinrückseite bekommt viel weniger als die Vorderseite'],
+    [sets.reardelt < 3 && push > 6, 'Die hintere Schulter wird kaum trainiert, obwohl du viel drückst. Face Pulls oder Band Pull-Aparts helfen gegen nach vorne gezogene Schultern.', 'Die hintere Schulter kommt neben dem vielen Drücken zu kurz'],
+    [trainingDays === 1, 'Mit nur einem Trainingstag pro Woche ist jeder Muskel nur einmal dran. Zwei bis vier Tage bringen deutlich mehr.'],
+    [enoughLegs && hip < knee * 0.5, `Kniedominante Übungen überwiegen (${fmt(knee)} Sätze gegenüber ${fmt(hip)} hüftdominanten). Plane mehr Hüftbeuge ein, zum Beispiel Rumänisches Kreuzheben oder Hip Thrust.`, 'Kniebeugen überwiegen, die Hüfte kommt zu kurz'],
+    [enoughLegs && knee < hip * 0.5, `Hüftdominante Übungen überwiegen (${fmt(hip)} Sätze gegenüber ${fmt(knee)} kniedominanten). Plane mehr Kniebeugen ein, zum Beispiel Goblet Squat oder Beinpresse.`, 'Hüftübungen überwiegen, Kniebeugen kommen zu kurz'],
+    [allPull > allPush * 1.5 && push > 0 && sport.pull < 3, `Du ziehst deutlich mehr als du drückst (${fmtHalf(allPull)} zu ${fmtHalf(allPush)} Sätzen). Etwa gleich viel ist ein guter Richtwert.`, 'Du ziehst deutlich mehr, als du drückst'],
+  ].filter(([applies]) => applies).map(([, text, brief]) => ({ text, brief }));
 }
 
 // Ganzkörpertage brauchen alle sechs Grundmuster, Unterkörpertage beide Beinmuster

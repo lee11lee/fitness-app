@@ -77,8 +77,12 @@ const res = analyze(week), got = Object.fromEntries(res.muscles.map(m => [m.key,
 const want = { chest: 3, lats: 9, upperback: 9, frontdelt: 2.5, sidedelt: 2, reardelt: 3.5, biceps: 1.5, triceps: 4.5, forearms: 0, quads: 6, hamstrings: 0, glutes: 6, adductors: 2, calves: 0, abs: 3.5, obliques: 0, lowerback: 4 };
 const wrong = Object.keys(want).filter(k => Math.abs(want[k] - got[k]) > 1e-9);
 ok('Balance: Sätze je Muskel wie von Hand gerechnet', !wrong.length && Object.keys(want).length === Object.keys(TARGET).length, wrong.map(k => `${k} ${got[k]} statt ${want[k]}`).join());
-// Genug (ab 80 % vom Richtwert): lats, upperback, lowerback = 3 von 17. Muster: squat, hpush, hpull = 3 von 9
-ok('Balance: Punktzahl', res.score === Math.round(60 * 3 / 17 + 40 * 3 / 9) && res.totalSets === 10 && res.trainingDays === 2 && res.push === 3 && res.pull === 3 && res.sport.pull === 6 && res.sport.push === 2, `${res.score}`);
+// Versorgung je Muskel, von Hand: Sätze / (0,8 × Richtwert), höchstens 1, mal Richtwert. Summe 62 von 100. Brust und Beinrückseite sind unter 40 %, also einseitig, höchstens 39
+const { rateWeek, barPosition, ratingText } = await import('../js/rating.js'), rated = rateWeek(res);
+ok('Balance: Bewertung', rated.points === 39 && rated.name === 'Einseitig' && rated.empty.join() === 'Brust,Beinrückseite' && barPosition(rated) < 25 && /Brust und Beinrückseite/.test(ratingText(rated, res)) && res.totalSets === 10 && res.trainingDays === 2 && res.push === 3 && res.pull === 3 && res.sport.pull === 6 && res.sport.push === 2, JSON.stringify(rated));
+ok('Balance: leere Woche ohne Bewertung', rateWeek(analyze(emptyWeek())) === null);
+{ const { PLANS, planDays } = await import('../js/plans.js'), names = Object.fromEntries(PLANS.map(plan => [plan.id, rateWeek(analyze({ ...emptyWeek(), ...planDays(plan) })).name]));
+  ok('Balance: Startpläne sinnvoll bewertet', names.gk3 === 'Rund' && names.ul4 === 'Rund' && names.home === 'Solide' && names.yogasurf === 'Lückenhaft', JSON.stringify(names)); }
 week.mi.items[0] = item('band_row', 1, { swap: { date: '2026-01-01', exId: 'db_row', sets: 3, reps: '10', weight: 0, rest: 60 } }); ok('Balance: nur heute Getauschtes ändert nichts', analyze(week).pull === 3);
 const hours = (min, level = 2) => sportLoad([{ uid: 'x', id: 'hike', min, level }]).sets.quads; ok('Sport: Dauer und Anstrengung', hours(60) === 2 && hours(180) === 6 && hours(300) === 8 && hours(60, 1) === 1 && hours(60, 3) === 3);
 ok('Ausgleich: alle Übungen bekannt', C.COUNTER_IDS.every(exById), C.COUNTER_IDS.filter(id => !exById(id)).join());
@@ -86,7 +90,7 @@ ok('Ausgleich: alle Übungen bekannt', C.COUNTER_IDS.every(exById), C.COUNTER_ID
 { const { COMPLEMENT_IDS, suggestComplement, analyzeWith } = await import('../js/complement.js'), { needsNoGear } = await import('../js/alternatives.js'), few = emptyWeek(); few.mo.items = [item('db_bench', 3), item('goblet_squat', 3)];
   ok('Balance-Vorschläge: alle Übungen bekannt', COMPLEMENT_IDS.every(exById), COMPLEMENT_IDS.filter(id => !exById(id)).join());
   for (const withGear of [false, true]) { const ids = suggestComplement(few, '2026-12-24', { withGear }), after = analyzeWith(few, '2026-12-24', ids);
-    ok(`Balance-Vorschläge ${withGear ? 'mit' : 'ohne'} Geräte`, ids.length === 3 && new Set(ids).size === 3 && !ids.includes('db_bench') && (withGear || ids.every(id => needsNoGear(exById(id)))) && after.score > analyze(few).score && !few.do.items.length, `${ids} ${after.score}`); } }
+    ok(`Balance-Vorschläge ${withGear ? 'mit' : 'ohne'} Geräte`, ids.length === 3 && new Set(ids).size === 3 && !ids.includes('db_bench') && (withGear || ids.every(id => needsNoGear(exById(id)))) && rateWeek(after).points >= rateWeek(analyze(few)).points && after.muscles.filter(m => m.ratio >= 0.4).length > analyze(few).muscles.filter(m => m.ratio >= 0.4).length && !few.do.items.length, `${ids} ${rateWeek(after).points}`); } }
 // „Ohne Geräte“ heißt: kein Zusatzgewicht, auch nicht wahlweise. Weder in der Balance noch beim kurzen Ausgleich oder beim Tauschen
 { const { needsNoGear } = await import('../js/alternatives.js'), { suggestComplement } = await import('../js/complement.js'), day = '2026-12-24', seen = new Set();
   for (let ids; (ids = suggestComplement(emptyWeek(), day, { withGear: false, avoid: [...seen] })).length;) ids.forEach(id => seen.add(id));

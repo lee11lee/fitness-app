@@ -470,11 +470,15 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: 100%; pa
 .anat-src { margin: 8px 0 0; }
 .anat-part .an .muted { font-weight: 400; font-style: italic; font-size: 13px; }
 .balance h2 { font: 700 30px/1.05 var(--cond); text-transform: uppercase; margin: 4px 0 6px; } .balance h2 + p { margin: 0 0 16px; }
-.bal-figs { display: flex; align-items: center; justify-content: space-around; } .bal-figs figure { margin: 0; flex: 0 1 132px; text-align: center; } .bal-figs figcaption { font-size: 15px; color: var(--ink-dim); margin-bottom: 6px; }
-.bal-fig { display: block; width: 100%; height: auto; } .bal-arrow { font-size: 26px; color: var(--accent); }
+.rating .section-label { margin: 0 0 2px; } .rating p { margin: 10px 0 14px; } .rating { --rate: var(--lv-ok); } .rating.r0 { --rate: var(--lv-missing); } .rating.r1 { --rate: var(--lv-low); }
+.rate-bar { position: relative; height: 14px; background: var(--ink-xfaint); } .rate-bar i { position: absolute; inset: 0 auto 0 0; background: var(--rate); } .rate-bar .then { opacity: .4; }
+.rate-bar::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(100% - 2px), var(--bg) 0) 0 0 / 25% 100%; }
+.rate-names { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 5px; font-size: 13px; color: var(--ink-dim); text-align: center; } .rate-names .on { color: var(--ink); font-weight: 600; }
+.balance .offer-head { font: 700 21px/1.1 var(--cond); text-transform: uppercase; letter-spacing: 0; color: var(--ink); margin: 0 0 4px; padding: 0; border: 0; } .offer-head + p { margin: 0 0 12px; }
+.bal-figs { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 0; border: 0; font: inherit; letter-spacing: 0; text-transform: none; } .bal-figs figure, .bal-large figure { margin: 0; text-align: center; } .bal-figs figcaption, .bal-large figcaption { font-size: 14px; color: var(--ink-dim); margin-bottom: 4px; }
+.bal-fig { display: inline-block; width: 70px; height: auto; } .bal-large .bal-fig { width: 46%; } .bal-arrow { font-size: 22px; color: var(--accent); }
 .lv-dot { flex: none; display: inline-block; width: 11px; height: 11px; margin-right: 7px; background: var(--lv-ok); } .lv-dot.low { background: var(--lv-low); } .lv-dot.missing { background: var(--lv-missing); }
-.bal-key { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0 18px; font-size: 14px; color: var(--ink-dim); } .bal-key > div:first-child { display: flex; gap: 13px; } .bal-key span { white-space: nowrap; }
-.bal-sides { display: flex; } .bal-sides button { min-height: 40px; padding: 0 11px; font-size: 14px; } .bal-sides button + button { border-left: 0; } .bal-sides button.on { color: var(--accent); border-color: var(--accent); } .bal-sides button.on + button { border-left: 0; }
+.bal-key { display: flex; justify-content: center; gap: 14px; margin: 8px 0 20px; font-size: 14px; color: var(--ink-dim); } .bal-key span { white-space: nowrap; }
 .offer .meta { font-size: 14px; } .offer img { width: 60px; height: 45px; } .offer > button { min-height: 44px; } .offer > button:last-child { min-width: 44px; }
 .offers { margin: 0; } .offers .offer-days { margin-inline: -12px; padding-inline: 12px; }
 .offer-days { margin-top: 10px; margin-bottom: 0; } .offer-days button { min-height: 40px; }

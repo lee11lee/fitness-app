@@ -10,11 +10,13 @@ const pixels = p => p.$$eval('.bal-fig', list => list.map(c => { const d = c.get
 const T = {
   async eintragen() {
     const { page: p, errs, done } = await L.open({ state: L.st(), hash: '#balance', scale: true }); await painted(p);
-    const [now, then] = await pixels(p); ok('Figur jetzt und danach', now[0] > 30000 && then[0] > 30000 && now[1] !== then[1], JSON.stringify([now, then])); await pic(p, 'balance');
+    const [now, , then] = await pixels(p); ok('Figur jetzt und danach', now[0] > 30000 && then[0] > 30000 && now[1] !== then[1], JSON.stringify([now, then])); await pic(p, 'balance');
     const bare = await names(p); ok('Drei Übungen, am Anfang ohne Geräte', bare.length === 3 && await p.getAttribute('[data-action=offer-gear][data-on=""]', 'aria-pressed') === 'true', bare.join());
     await p.click('[data-action=offer-gear][data-on="1"]'); const gear = await names(p); ok('Mit Geräten andere Übungen, Wahl gemerkt', gear.length === 3 && gear.join() !== bare.join() && (await read(p)).settings.counterGear === true, gear.join());
     await p.click('[data-action=bal-swap] >> nth=0'); ok('Tauschen', (await names(p)).length === 3 && !(await names(p)).includes(gear[0]), (await names(p)).join());
-    await p.click('[data-action=bal-side][data-side=front]'); await painted(p); ok('Von vorne', await p.locator('.bal-fig[data-view=front]').count() === 2);
+    ok('Vorne und hinten zugleich, klein', await p.locator('.bal-figs .bal-fig[data-view=front]').count() === 2 && await p.locator('.bal-figs .bal-fig[data-view=back]').count() === 2 && (await p.locator('.bal-figs').boundingBox()).height < 190);
+    ok('Bewertung oben mit Balken', /Einseitig/i.test(await p.innerText('.rating h2')) && /solltest du wirklich etwas ändern/.test(await p.innerText('.rating')) && await p.locator('.rate-bar i').count() === 2 && await p.locator('.rate-names .on').count() === 1, await p.innerText('.rating'));
+    await p.click('[data-action=bal-large]'); await painted(p); ok('Antippen zeigt den Körper groß', (await p.locator('.bal-large .bal-fig').first().boundingBox()).width > 120); await pic(p, 'balance-gross'); await p.click('.modal [data-action=close]');
     // Eine Übung heute, dann alle morgen
     const [first] = await names(p); await p.click('.offer [data-action=offer-add] >> nth=0'); let s = await read(p);
     ok('Eine Übung heute, Balance bleibt offen', s.days[L.tk].items.length === 4 && !s.days[L.tk].items[3].extra && /heute eingetragen/i.test(await p.innerText('.toast.undo')) && await p.locator('.balance').count() === 1 && !(await names(p)).includes(first), JSON.stringify([s.days[L.tk].items.length, await p.innerText('.toast.undo'), first, await names(p)]));
@@ -39,7 +41,7 @@ const T = {
     const { page: p, errs, done } = await L.open({ state, hash: '#balance' }); await painted(p); ok('Leere Woche', /noch nichts geplant/i.test(await p.innerText('.balance h2')) && (await names(p)).length === 3); noErrors(errs); await done();
     const old = new Date(); old.setDate(old.getDate() - (old.getDay() + 6) % 7 - 7); const key = `${old.getFullYear()}-${String(old.getMonth() + 1).padStart(2, '0')}-${String(old.getDate()).padStart(2, '0')}`;
     const b = await L.open({ state: L.st({ weeks: { [key]: L.st().days } }), hash: '#balance' }); await painted(b.page); await b.page.click('[aria-label="Woche zurück"]'); await painted(b.page);
-    ok('Frühere Woche: nur ansehen', await b.page.locator('.bal-fig').count() === 1 && !(await b.page.locator('.offer, .offer-days, .balance [data-action=ask-coach]').count()), await b.page.innerText('.balance h2')); noErrors(b.errs); await b.done();
+    ok('Frühere Woche: nur ansehen', await b.page.locator('.bal-fig').count() === 2 && !(await b.page.locator('.offer, .offer-days, .balance [data-action=ask-coach]').count()), await b.page.innerText('.balance h2')); noErrors(b.errs); await b.done();
   },
   async coach() {
     const entry = (id, warum) => ({ id, saetze: 4, wdh: '8-10', gewicht: 20, pause: 60, warum });
