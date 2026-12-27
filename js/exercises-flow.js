@@ -49,7 +49,7 @@ export const FLOW_EXERCISES = [
     setup: 'Weiter Schritt nach vorn. Vorderer Fuß zeigt gerade, hinterer Fuß etwa 45 Grad ausgedreht, Ferse am Boden.',
     steps: ['Vorderes Knie beugen, bis es über dem Knöchel steht.', 'Becken nach vorn ausrichten und die Arme über den Kopf strecken.', 'Halten, dann Seite wechseln.'],
     cues: ['Hintere Ferse in den Boden drücken.', 'Rippen unten lassen, kein Hohlkreuz.'],
-    mistakes: ['Knie fällt nach innen.', 'Becken dreht zur Seite auf.'],
+    mistakes: ['Knie fällt nach innen.', 'Becken dreht zur Seite auf.', 'Hintere Ferse hebt ab oder der hintere Fuß ist kaum ausgedreht.'],
   }),
   yoga('warrior2', 'Krieger II', 'warrior 2 pose yoga', {
     groups: ['yoga', 'surf'], defaults: SIDE, primary: ['quads', 'adductors', 'glutes'], secondary: ['sidedelt'],
@@ -57,7 +57,7 @@ export const FLOW_EXERCISES = [
     setup: 'Sehr weiter Stand. Ein Fuß zeigt zur Seite, der andere gerade oder leicht nach innen. Fersen auf einer Linie.',
     steps: ['Knie des vorderen Beins über den Knöchel beugen.', 'Arme auf Schulterhöhe zur Seite strecken.', 'Blick über die vordere Hand, halten, dann Seite wechseln.'],
     cues: ['Oberkörper bleibt senkrecht über dem Becken.', 'Knie zeigt in Richtung der Zehen.'],
-    mistakes: ['Oberkörper lehnt sich über das vordere Bein.', 'Knie kippt nach innen.'],
+    mistakes: ['Oberkörper lehnt sich über das vordere Bein.', 'Knie kippt nach innen.', 'Stand zu kurz, dadurch knickt das hintere Bein ein.'],
   }),
   yoga('triangle', 'Dreieck', 'triangle pose yoga trikonasana', {
     defaults: SIDE, primary: ['obliques', 'hamstrings', 'adductors'], secondary: ['glutes'],
@@ -65,7 +65,7 @@ export const FLOW_EXERCISES = [
     setup: 'Weiter Stand, beide Beine gestreckt. Vorderer Fuß zeigt zur Seite, Arme auf Schulterhöhe.',
     steps: ['Oberkörper lang über das vordere Bein hinausschieben.', 'Untere Hand ans Schienbein oder auf einen Block, oberer Arm zur Decke.', 'Halten, aufrichten, dann Seite wechseln.'],
     cues: ['Beide Flanken gleich lang lassen.', 'Brust nach vorn öffnen.'],
-    mistakes: ['Hand unbedingt zum Boden bringen und den Rücken runden.', 'Vorderes Knie überstrecken.'],
+    mistakes: ['Hand unbedingt zum Boden bringen und den Rücken runden.', 'Vorderes Knie überstrecken.', 'Vorderes Knie dreht nach innen, statt zu den Zehen zu zeigen.'],
   }),
   yoga('tree', 'Baum', 'tree pose yoga', {
     groups: ['yoga', 'surf'], defaults: SIDE, primary: ['glutes', 'calves'], secondary: ['adductors', 'abs'],
@@ -89,7 +89,7 @@ export const FLOW_EXERCISES = [
     setup: 'Halbkniestand, vorderer Fuß weit vorn, hinteres Knie weich auf der Matte.',
     steps: ['Becken leicht aufrichten und die Hüfte nach vorn unten sinken lassen.', 'Arme nach oben strecken, Brust heben.', 'Halten, dann Seite wechseln.'],
     cues: ['Gesäß des hinteren Beins anspannen.', 'Vordere Ferse bleibt am Boden.'],
-    mistakes: ['Ins Hohlkreuz ausweichen.', 'Hinteres Knie liegt hart auf der Kniescheibe.'],
+    mistakes: ['Ins Hohlkreuz ausweichen.', 'Vorderes Knie schiebt weit über den Knöchel hinaus.', 'Hinteres Knie liegt hart auf der Kniescheibe.'],
   }),
   yoga('pigeon', 'Taube', 'pigeon pose yoga', {
     groups: ['yoga', 'surf'], defaults: SIDE, primary: ['glutes'], secondary: ['quads', 'lowerback'],
@@ -97,7 +97,7 @@ export const FLOW_EXERCISES = [
     setup: 'Aus dem Vierfüßler ein Knie nach vorn außen legen, das Schienbein möglichst quer. Das andere Bein lang nach hinten.',
     steps: ['Becken gerade nach unten sinken lassen, bei Bedarf ein Kissen unter das Gesäß.', 'Mit langem Rücken nach vorn auf die Unterarme oder Hände gehen.', 'Halten, dann Seite wechseln.'],
     cues: ['Fuß des vorderen Beins anziehen, das schützt das Knie.', 'Dehnung gehört ins Gesäß, nicht ins Knie.'],
-    mistakes: ['Trotz Knieschmerz weiter nach unten gehen.', 'Becken kippt ganz auf eine Seite.'],
+    mistakes: ['Trotz Knieschmerz weiter nach unten gehen.', 'Becken kippt ganz auf eine Seite.', 'Hinteres Bein dreht nach außen, statt dass der Fußrücken aufliegt.'],
   }),
   yoga('forward_fold', 'Stehende Vorbeuge', 'standing forward fold uttanasana', {
     primary: ['hamstrings', 'lowerback'], secondary: ['calves'],
@@ -143,9 +143,9 @@ export const FLOW_EXERCISES = [
     primary: ['adductors', 'glutes'], secondary: ['hamstrings', 'lowerback'],
     why: 'Die weit gebeugte und nach außen geöffnete Hüfte dehnt Innenschenkel und Gesäß, während der Rücken vom Boden getragen wird.',
     setup: 'Rückenlage, Knie Richtung Achseln ziehen, Fußsohlen zeigen zur Decke.',
-    steps: ['Außenkanten der Füße oder die Schienbeine greifen.', 'Knie sanft Richtung Boden ziehen.', 'Ruhig atmen, gern leicht hin und her schaukeln.'],
-    cues: ['Unterer Rücken bleibt am Boden.', 'Schultern und Kopf liegen locker ab.'],
-    mistakes: ['Schultern heben vom Boden ab.', 'Zu stark ziehen.'],
+    steps: ['Außenkanten der Füße oder die Schienbeine greifen.', 'Knöchel über die Knie bringen, Schienbeine senkrecht, dann die Knie sanft neben die Rippen Richtung Boden ziehen.', 'Ruhig atmen, gern leicht hin und her schaukeln.'],
+    cues: ['Unterer Rücken bleibt am Boden.', 'Fußsohlen zeigen gerade zur Decke, die Zehen in dieselbe Richtung wie die Knie.', 'Schultern und Kopf liegen locker ab.'],
+    mistakes: ['Füße kippen nach innen oder außen, statt dass die Sohlen zur Decke zeigen.', 'Unterschenkel fallen zum Gesäß oder nach außen.', 'Schultern oder Gesäß heben ab, weil du zu stark ziehst.'],
   }),
 
   // ---------- Surf-Vorbereitung ----------

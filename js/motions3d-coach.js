@@ -33,7 +33,7 @@ C.open_book = {
 
 // Muschel: Beine, oberes Knie zu oder offen
 const csLeg = open => ({
-  L: { t: [530, -40, 130], foot: [0, -90, 0], pole: open ? [0.35, -0.75, 1] : [0.6, -1, 0] },
+  L: { t: [530, -40, 130], foot: open ? [-90, -55, 90] : [-90, -89, 90], pole: open ? [0.35, -0.75, 1] : [0.6, -1, 0] },
   R: { t: [530, -40, 45], foot: [0, -90, 0], pole: [0.6, -1, 0] },
 });
 // Muschel: ganze Haltung
