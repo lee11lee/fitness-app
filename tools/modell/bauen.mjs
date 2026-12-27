@@ -1,5 +1,6 @@
-// Baut models/figur2.bin aus den Rohdaten in daten/: node tools/modell/bauen.mjs
-// Mit „roh <Ordner>“ schreibt es stattdessen die Einzelteile, aus denen huelle.py die glatte Körperform baut.
+// Baut models/figur3.bin aus den Rohdaten in daten/: node tools/modell/bauen.mjs
+// Muskeln und Knochen kommen aus muskeln.py (muskeln.bin), die glatte Körperform aus huelle.py (huelle.bin).
+// Mit „roh <Ordner>“ schreibt es stattdessen die Einzelteile, aus denen huelle.py die Körperform baut. Nur dafür sind muscles.bin, bones.bin und hand.bin da.
 // Nach jeder Änderung an den Rohdaten oder am Zusammenbau hier neu ausführen und der Datei einen neuen Namen geben (Offline-Speicher), dann js/muscle3d.js anpassen.
 // Prüft am Ende, dass js/modell.js wieder dasselbe auspackt.
 import fs from 'node:fs';
@@ -120,47 +121,64 @@ if (process.argv[2] === 'roh') {
   process.exit();
 }
 
+// ---------------------------------------------------------------- Muskeln und Knochen
+// Alles aus muskeln.py, nur die linke Seite. Felder: siehe dort
+const mm = json('muskeln.json'), mb = bin('muskeln.bin'); let mo = 0;
+const next = (Type, n) => { const a = new Type(mb, mo, n); mo += a.byteLength; mo += -mo & 3; return a; };
+bones.splice(0, bones.length, ...mm.bones); parts.length = 0;
+for (const p of mm.parts) {
+  const g = new T.BufferGeometry(), set = (n, a, k) => g.setAttribute(n, new T.BufferAttribute(Float32Array.from(a), k));
+  set('position', next(Int16Array, p.nv * 3).map(x => x), 3); g.getAttribute('position').array.forEach((x, i, a) => { a[i] = x / 10; });
+  set('fib', Array.from(next(Int16Array, p.nv * 3), x => x / 10), 3); set('hold', next(Int16Array, p.nv * 3), 3);
+  g.setIndex(new T.BufferAttribute(next(Uint16Array, p.ni), 1));
+  set('sIdx', next(Uint8Array, p.nv * 4), 4); set('sW', Array.from(next(Uint8Array, p.nv * 4), x => x / 255), 4);
+  set('high', next(Int8Array, p.nv), 1); set('ten', Array.from(next(Uint8Array, p.nv), x => x / 255), 1); g.computeVertexNormals();
+  parts.push({ name: p.name, g: p.g, band: p.band, layer: p.layer, over: p.over, twin: 1, geo: g });
+}
+
 // ---------------------------------------------------------------- Schatten
-// Vertiefungen zwischen den Muskeln: je Eckpunkt, wie viel ringsum von anderen Flächen verdeckt ist 
-function cavities(parts, body, S) {
+// Vertiefungen zwischen den Muskeln: je Eckpunkt, wie viel ringsum von anderen Flächen verdeckt ist.
+// Muskeln, die über einem liegen, zählen nicht mit: Sie sind ausgeblendet, wenn er trainiert wird
+function cavities(parts, S) {
   const key = (x, y, z) => ((x + 512) << 20) | ((y + 512) << 10) | (z + 512);
-  const vox = new Set(); for (const { geo } of body) { const P = geo.getAttribute('position').array; for (let i = 0; i < P.length; i += 3) vox.add(key(Math.round(P[i] / S), Math.round(P[i + 1] / S), Math.round(P[i + 2] / S))); }
+  const owners = new Map();
+  parts.forEach(({ geo }, o) => { const P = geo.getAttribute('position').array; for (let i = 0; i < P.length; i += 3) for (const m of [1, -1]) { const k = key(Math.round(m * P[i] / S), Math.round(P[i + 1] / S), Math.round(P[i + 2] / S)); if (!owners.has(k)) owners.set(k, new Set()); owners.get(k).add(o); } });
   const D = []; for (let i = 0; i < 20; i++) { const z = 1 - (2 * i + 1) / 20, a = i * 2.39996, q = Math.sqrt(1 - z * z); D.push([q * Math.cos(a), q * Math.sin(a), z]); }
-  for (const { geo } of parts) {
-    const P = geo.getAttribute('position').array, N = geo.getAttribute('normal').array, n = P.length / 3, ao = new Float32Array(n);
+  parts.forEach(({ geo, over }) => {
+    const skip = new Set(Object.keys(over || {}).map(Number)), hitAt = k => { const o = owners.get(k); if (!o) return false; for (const x of o) if (!skip.has(x)) return true; return false; };
+    const P = geo.getAttribute('position').array, N = geo.getAttribute('normal').array, n = P.length / 3; let ao = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       let hit = 0, all = 0; const j = i * 3;
       for (const d of D) {
         const w = d[0] * N[j] + d[1] * N[j + 1] + d[2] * N[j + 2]; if (w < 0.15) continue; all += w;
-        for (let k = 2; k < 7; k++) if (vox.has(key(Math.round((P[j] + N[j] * S * 0.7 + d[0] * k * S) / S), Math.round((P[j + 1] + N[j + 1] * S * 0.7 + d[1] * k * S) / S), Math.round((P[j + 2] + N[j + 2] * S * 0.7 + d[2] * k * S) / S)))) { hit += w * (1 - (k - 2) / 7); break; }
+        for (let k = 2; k < 7; k++) if (hitAt(key(Math.round((P[j] + N[j] * S * 0.7 + d[0] * k * S) / S), Math.round((P[j + 1] + N[j + 1] * S * 0.7 + d[1] * k * S) / S), Math.round((P[j + 2] + N[j + 2] * S * 0.7 + d[2] * k * S) / S)))) { hit += w * (1 - (k - 2) / 7); break; }
       }
       ao[i] = all ? hit / all : 0;
     }
     // glätten, sonst sieht man einzelne Dreiecke
-    const I = geo.index.array; for (let q = 0; q < 2; q++) { const s = ao.slice(), c = new Float32Array(n).fill(1); for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], e = I[i + 2], m = ao[a] + ao[b] + ao[e]; for (const v of [a, b, e]) { s[v] += m; c[v] += 3; } } for (let i = 0; i < n; i++) ao[i] = s[i] / c[i]; }
+    const I = geo.index.array; for (let q = 0; q < 4; q++) { const s = ao.slice(), c = new Float32Array(n).fill(1); for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], e = I[i + 2], m = ao[a] + ao[b] + ao[e]; for (const v of [a, b, e]) { s[v] += m; c[v] += 3; } } for (let i = 0; i < n; i++) ao[i] = s[i] / c[i]; }
     geo.setAttribute('cav', new T.BufferAttribute(ao, 1));
-  }
+  });
 }
-const flesh = parts.filter(p => p.g !== 'bone' && p.g !== 'skin' || p.name === 'head'), of = f => parts.filter(f);
-cavities(flesh, flesh, 7);
-// Hinterer Sägemuskel-Rand liegt in Ruhe unter dem Schulterblatt und wäre bei erhobenem Arm fast schwarz
-for (const { geo } of of(p => /serratus anterior/.test(p.name))) { const a = geo.getAttribute('cav').array; for (let i = 0; i < a.length; i++) a[i] = Math.min(a[i], 0.3); }
+cavities(parts.filter(p => !['bone', 'core'].includes(p.g)), 7);
+for (const p of parts) if (['bone', 'core'].includes(p.g)) p.geo.setAttribute('cav', new T.BufferAttribute(new Float32Array(p.geo.getAttribute('position').count), 1));
+// Brustwand und Schulterblatt liegen in Ruhe eng beieinander und wären bei erhobenem Arm fast schwarz
+for (const p of parts) if (/serratus anterior|rhomboid|subscap/.test(p.name)) { const a = p.geo.getAttribute('cav').array; for (let i = 0; i < a.length; i++) a[i] = Math.min(a[i], 0.3); }
 
 // ---------------------------------------------------------------- Glatte Körperform
-// Sie ersetzt Haut, Hände und Knochen. Im Feld für die Schatten steht bei ihr die Nummer der Muskelgruppe, die dort außen liegt.
+// Sie ersetzt Haut und Hände. Im Feld für die Schatten steht bei ihr die Nummer der Muskelgruppe, die dort außen liegt.
 const hj = json('huelle.json'), hl = bin('huelle.bin'), shell = new T.BufferGeometry();
 {
-  const n = hj.nv, u8 = (k, m) => Float32Array.from(new Uint8Array(hl, n * 18 + hj.ni * 2 + n * k, n * m));
+  const n = hj.nv;
   ['position', 'pOpen', 'pFist'].forEach((a, k) => shell.setAttribute(a, new T.BufferAttribute(Float32Array.from(new Int16Array(hl, k * n * 6, n * 3), x => x / 10), 3)));
   shell.setIndex(new T.BufferAttribute(new Uint16Array(hl, n * 18, hj.ni), 1));
-  shell.setAttribute('sIdx', new T.BufferAttribute(u8(0, 4), 4)); shell.setAttribute('sW', new T.BufferAttribute(u8(4, 4).map(x => x / 255), 4)); shell.setAttribute('cav', new T.BufferAttribute(u8(8, 1).map(x => x / 63), 1));
+  shell.setAttribute('sIdx', new T.BufferAttribute(Float32Array.from(next(Uint8Array, n * 4)), 4)); shell.setAttribute('sW', new T.BufferAttribute(Float32Array.from(next(Uint8Array, n * 4), x => x / 255), 4)); shell.setAttribute('cav', new T.BufferAttribute(Float32Array.from(next(Uint8Array, n), x => x / 63), 1));
 }
-parts.splice(0, parts.length, ...parts.filter(p => p.g !== 'bone' && p.g !== 'skin'), { name: 'huelle', g: 'huelle', geo: shell });
+parts.push({ name: 'huelle', g: 'huelle', geo: shell });
 
 // ---------------------------------------------------------------- Unterarm
 // Drehung auf sechs Knochen verteilen statt auf drei (fore, tw1 bis tw4, fore2), sonst schnürt sich das Handgelenk ein. Lage der tw-Knochen: js/muscle3d.js
 const TW = 4;
-for (const sd of ['L', 'R']) for (let k = 1; k <= TW; k++) bones.push(`tw${k}_${sd}`);
 for (const { geo } of parts) {
   const P = geo.getAttribute('position').array, I = geo.getAttribute('sIdx').array, W = geo.getAttribute('sW').array, z0 = meta.joints.el_L[2] - 15, z1 = meta.joints.wr_L[2] + 22;
   for (const sd of ['L', 'R']) {
@@ -183,6 +201,8 @@ function pack(p) {
   const g = p.geo, forms = [g.getAttribute('position'), g.getAttribute('pOpen'), g.getAttribute('pFist')].filter(Boolean).map(a => Int16Array.from(a.array, quant));
   const I = g.index.array, nt = I.length / 3, open = new Map(), used = new Uint8Array(nt), num = new Map(), old = [];
   for (let t = 0; t < nt; t++) for (let k = 0; k < 3; k++) { const e = I[t * 3 + k] * 65536 + I[t * 3 + (k + 1) % 3]; if (!open.has(e)) open.set(e, []); open.get(e).push(t); }
+  // Zusatzfelder der Muskeln: Faserlage und Haltepunkt in 2 mm, Höhe in mm, Sehne in 63 Stufen
+  const at = n => g.getAttribute(n).array, more = p.twin ? [...[0, 1, 2].map(x => i => Math.round(at('fib')[i * 3 + x] / 2)), ...[0, 1, 2].map(x => i => at('hold')[i * 3 + x]), i => at('high')[i], i => Math.round(at('ten')[i] * 63)] : [], mres = more.map(() => []);
   const ops = [], fars = [], tri = [], res = forms.map(() => [[], [], []]), dc = [], cq = []; let seed = 0, cur = null, left = nt;
   const code = v => { let c = NEW; if (num.has(v)) { const i = walk.near.indexOf(num.get(v)); c = i < 0 ? FAR : i + NEAR; if (i < 0) fars.push(num.get(v)); } else { num.set(v, old.length); old.push(v); } ops.push(c); return c; };
   let farAt = 0;
@@ -197,34 +217,38 @@ function pack(p) {
   }, () => fars[farAt++], (v, a, b, c) => {
     const O = old[v];
     forms.forEach((Q, k) => { for (let x = 0; x < 3; x++) { const P = q => Q[old[q] * 3 + x]; res[k][x].push(zag(Q[O * 3 + x] - (v ? P(a) + P(b) - P(c) : 0))); } });
+    more.forEach((q, k) => mres[k].push(zag(q(O) - (v ? q(old[a]) + q(old[b]) - q(old[c]) : 0))));
     cq[v] = Math.round(Math.min(1, g.getAttribute('cav').array[O]) * 63); dc.push(zag(cq[v] - (v ? (cq[a] + cq[b]) >> 1 : 0)));
   }, (...t) => tri.push(t));
   const nv = old.length, B = new Uint8Array(nv * 4), W = new Uint8Array(nv * 4), si = g.getAttribute('sIdx').array, sw = g.getAttribute('sW').array;
   old.forEach((o, v) => {
+    if (p.band) { // Plätze 0 und 1 gehören zum Knochen, auf dem er liegt, 2 und 3 zum anderen Ende: nicht sortieren
+      const q = [0, 1, 2, 3].map(k => Math.round(sw[o * 4 + k] * 255)); q[q.indexOf(Math.max(...q))] += 255 - q.reduce((a, b) => a + b);
+      q.forEach((w, k) => { B[k * nv + v] = si[o * 4 + k]; W[k * nv + v] = w; }); return;
+    }
     const by = new Map(); for (let k = 0; k < 4; k++) if (sw[o * 4 + k] > 0.002) by.set(si[o * 4 + k], (by.get(si[o * 4 + k]) || 0) + sw[o * 4 + k]);
     const L = [...by].sort((a, b) => a[0] - b[0]).map(([b, w]) => [b, Math.round(w * 255)]); L.reduce((m, x) => (x[1] > m[1] ? x : m))[1] += 255 - L.reduce((n, x) => n + x[1], 0);
     L.forEach(([b, w], k) => { B[k * nv + v] = b; W[k * nv + v] = w; });
   });
-  const R = res.flat(2); if (R.some(r => r > 65535)) throw new Error('Abweichung zu groß');
+  const R = res.flat(2), X = mres.flat(); if (R.some(r => r > 65535) || X.some(r => r > 65535)) throw new Error('Abweichung zu groß');
   const u8 = (n, f) => Uint8Array.from({ length: n }, (_, i) => f(i));
-  return { head: { name: p.name, g: p.g, sd: p.sd, twin: p.twin, nv, nt, ops: ops.length, fars: fars.length, forms: forms.length },
-    data: [u8(ops.length, i => ops[i]), u8(fars.length, i => fars[i] & 255), u8(fars.length, i => fars[i] >> 8), u8(R.length, i => R[i] & 255), u8(R.length, i => R[i] >> 8), Uint8Array.from(dc), B, W], old, tri };
+  return { head: { name: p.name, g: p.g, twin: p.twin, layer: p.layer, over: p.over, more: more.length, nv, nt, ops: ops.length, fars: fars.length, forms: forms.length },
+    data: [u8(ops.length, i => ops[i]), u8(fars.length, i => fars[i] & 255), u8(fars.length, i => fars[i] >> 8), u8(R.length, i => R[i] & 255), u8(R.length, i => R[i] >> 8), Uint8Array.from(dc), B, W, u8(X.length, i => X[i] & 255), u8(X.length, i => X[i] >> 8)], old, tri };
 }
-// Seitengleiche Teile nur einmal: die linke Seite packen, die rechte beim Auspacken spiegeln
-const TWIN = ['tendon'], todo = [];
-for (const p of parts) { if (TWIN.includes(p.name)) { if (todo.at(-1)?.name === p.name) continue; p.twin = 1; } todo.push(p); }
+// Muskeln und Knochen stehen nur für die linke Seite in der Datei, die rechte entsteht beim Auspacken
+const todo = parts;
 const done = todo.map(pack);
-let head = JSON.stringify({ bones, joints: meta.joints, groups: hj.groups, parts: done.map(d => d.head) }); head += ' '.repeat(-Buffer.byteLength(head) & 3);
+let head = JSON.stringify({ bones, joints: meta.joints, groups: mm.groups, chest: mm.chest, parts: done.map(d => d.head) }); head += ' '.repeat(-Buffer.byteLength(head) & 3);
 const size = Buffer.alloc(4); size.writeUInt32LE(Buffer.byteLength(head));
 const file = Buffer.concat([size, Buffer.from(head), ...done.flatMap(d => d.data.map(x => Buffer.from(x)))]);
-fs.writeFileSync(new URL('../../models/figur2.bin', import.meta.url), file);
-console.log('models/figur2.bin', (file.length / 1e3).toFixed(0), 'kB, übertragen etwa', (zlib.gzipSync(file, { level: 6 }).length / 1e3).toFixed(0), 'kB');
-const sum = k => zlib.gzipSync(Buffer.concat(done.map(d => Buffer.from(d.data[k])))).length / 1e3 | 0; console.log('Anteile', ['Ablauf', 'fern', 'fern', 'Lage', 'Lage', 'Schatten', 'Knochen', 'Gewichte'].map((n, k) => `${n} ${sum(k)}`).join(', '));
+fs.writeFileSync(new URL('../../models/figur3.bin', import.meta.url), file);
+console.log('models/figur3.bin', (file.length / 1e3).toFixed(0), 'kB, übertragen etwa', (zlib.gzipSync(file, { level: 6 }).length / 1e3).toFixed(0), 'kB');
+const sum = k => zlib.gzipSync(Buffer.concat(done.map(d => Buffer.from(d.data[k])))).length / 1e3 | 0; console.log('Anteile', ['Ablauf', 'fern', 'fern', 'Lage', 'Lage', 'Schatten', 'Knochen', 'Gewichte', 'Fasern', 'Fasern'].map((n, k) => `${n} ${sum(k)}`).join(', '));
 
 // ---------------------------------------------------------------- Prüfen
 const t0 = performance.now(), back = unpack(file.buffer.slice(file.byteOffset, file.byteOffset + file.length)); console.log('ausgepackt in', (performance.now() - t0).toFixed(0), 'ms,', back.parts.length, 'Teile');
-let worst = 0; if (back.parts.length !== parts.length) throw new Error('Teile fehlen');
-const single = back.parts.filter((p, i) => !(TWIN.includes(p.name) && back.parts[i - 1]?.name === p.name));
+let worst = 0; if (back.parts.length !== parts.length * 2 - 1) throw new Error('Teile fehlen');
+const single = back.parts.filter(p => p.side !== 'R');
 single.forEach((p, i) => {
   const src = todo[i], P = src.geo.getAttribute('position').array, d = done[i];
   if (p.idx.length !== src.geo.index.array.length) throw new Error('Dreiecke fehlen: ' + p.name);

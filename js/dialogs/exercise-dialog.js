@@ -216,10 +216,12 @@ class ExercisePage {
       <div class="m3d-view">
       <div class="m3d-stage"></div>
       <div class="m3d-info" hidden><div class="m3d-phase"></div>${this.#colorKeyHtml(ex)}<p class="lv-say" hidden></p></div>
+      <div class="m3d-layers" hidden><button data-m3d-solo aria-pressed="false">Nur Zielmuskel</button><button data-m3d-over aria-pressed="false">Schicht darüber</button></div>
       <div class="m3d-ctrl">
         <button data-m3d-play aria-label="Pause"></button>
         <button data-m3d-speed aria-label="Tempo ändern">½×</button>
         <span class="grow"></span>
+        ${isExpert() ? '<button data-m3d-layers aria-label="Muskelschichten wählen" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5zM4 12.5l8 4.5 8-4.5M4 16.5L12 21l8-4.5"/></svg></button>' : ''}
         <button data-m3d-full aria-label="Vollbild"></button>
         <button data-m3d-info aria-label="Farben und Bewegung erklären" aria-expanded="false">i</button>
       </div>

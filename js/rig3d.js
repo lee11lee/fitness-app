@@ -46,8 +46,9 @@ const mirX = v => [-v[0], v[1], v[2]], mirR = v => [v[0], -v[1], -v[2]];
 // Spiegelt eine ganze Angabe: Ziele und Richtungen, den Fuß als Drehung
 const mirSpec = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, !v ? v : /^(t|pole|grip|palm|fdir|detour)$/.test(k) ? mirX(v) : k === 'foot' ? mirR(v) : v]));
 
-// Baut das Skelett aus den Gelenkpunkten J. solve() macht daraus die Lagen aller Knochen für eine Haltung
-export function makeRig(J) {
+// Baut das Skelett aus den Gelenkpunkten J. solve() macht daraus die Lagen aller Knochen für eine Haltung.
+// chest: Form des Brustkorbs aus der Modelldatei, damit das Schulterblatt darauf gleitet
+export function makeRig(J, chest = null) {
   const P = k => V(J[k]);
   const pel = P('pelvis'), lp = P('lpiv'), tp = P('tpiv'), np_ = P('npiv'), hp = P('hpiv');
   const L = {
@@ -110,6 +111,30 @@ export function makeRig(J) {
   function flatHand(n, fd) {
     const f = fd.clone().addScaledVector(n, -fd.dot(n)).normalize();
     return new T.Quaternion().setFromRotationMatrix(basis(f, n).multiply(restB));
+  }
+
+  // Höhe eines Punkts (im Raum des Brustkorbs) über der Brustwand. Dieselbe Rechnung steht in tools/modell/muskeln.py und im Shader von muscle3d.js
+  function overChest(p) {
+    const z = Math.max(-1.3, Math.min(1.05, (p.z - 1230) / 150)), [cy, a, b] = [0, 1, 2].map(i => chest.reduce((s, c, k) => s + c[i] * z ** k, 0));
+    const x = p.x, y = p.y - cy, r = Math.hypot(x, y); return r - r / Math.max(Math.hypot(x / a, y / b), 1e-6);
+  }
+  // Schulterblatt: untere Spitze, Innenrand oben und Mitte der Fläche in Ruhe
+  const TIP = V([112, 2, 1208]), EDGE = V([68, 2, 1315]), PLATE = new T.Vector3().crossVectors(TIP.clone().sub(L.gh), EDGE.clone().sub(L.gh)).normalize();
+  const rest0 = chest && [overChest(TIP), overChest(EDGE)];
+  // Beim Armheben dreht sich das Schulterblatt um die Schulter nach außen und gleitet dabei um die Rippen, statt seitlich abzustehen.
+  // up: Drehung nach außen (Bogenmaß), S: Schultergelenk. Zwei Kippwinkel werden so gewählt, dass Spitze und Innenrand auf der Brustwand bleiben
+  function glide(Mt, qT, S, up, pro) {
+    const inv = Mt.clone().invert(), s = S.clone().applyMatrix4(inv), k = [0, -pro], v = new T.Vector3();
+    const turn = (a, b) => qAxis(Z, b).multiply(qAxis(X, a)).multiply(qAxis(PLATE, up * Math.sign(PLATE.y || 1) * -1));
+    const gap = (a, b) => { const q = turn(a, b); return [TIP, EDGE].map((p, i) => overChest(v.copy(p).sub(L.gh).applyQuaternion(q).add(s)) - rest0[i]); };
+    for (let n = 0; n < 5; n++) {
+      const e = 0.01, g = gap(...k), ga = gap(k[0] + e, k[1]), gb = gap(k[0], k[1] + e);
+      const a = (ga[0] - g[0]) / e, b = (gb[0] - g[0]) / e, c = (ga[1] - g[1]) / e, d = (gb[1] - g[1]) / e, soft = 400;
+      // Gauß-Newton mit Dämpfung, damit es in extremen Haltungen ruhig bleibt
+      const A = a * a + c * c + soft, B = a * b + c * d, C = b * b + d * d + soft, r0 = a * g[0] + c * g[1], r1 = b * g[0] + d * g[1], det = A * C - B * B;
+      k[0] = Math.max(-0.9, Math.min(0.9, k[0] - (C * r0 - B * r1) / det)); k[1] = Math.max(-1.1, Math.min(1.1, k[1] - (A * r1 - B * r0) / det));
+    }
+    return rigid(qT.clone().multiply(turn(...k)), L.gh, S);
   }
 
   // Arm einer Seite in "linkem Raum" lösen (für rechts wird alles gespiegelt übergeben)
@@ -191,6 +216,7 @@ export function makeRig(J) {
       }
       // Der Unterarm verdreht sich zum Handgelenk hin: am Ellbogen kaum, am Handgelenk ganz
       const twist = k => rigid(qAxis(l, pr * k).multiply(qL), L.el, E);
+      const Mb = chest ? glide(Mt, qT, S, Math.min(1, elev * 0.36), pro) : Ms;
       const Mh = rigid(qU, L.gh, S), Mf = twist(0.12), Md = twist(1);
       const qD = qAxis(l, pr).multiply(qL), wrW = L.wr.clone().applyMatrix4(Md);
       const flex = (spec.wrist || 0) * D, ext = GRIP_EXT * (spec.fist ?? 0);
@@ -199,11 +225,11 @@ export function makeRig(J) {
       const Mhd = rigid(qH, L.wr, wrW);
       const held = L.grip.clone().applyMatrix4(Md); // Mitte der Faust
       if (flex) held.sub(wrW).applyAxisAngle(X.clone().applyQuaternion(qD), -flex).add(wrW);
-      const ib = L.ins.clone().applyMatrix4(Mt), is = L.ins.clone().applyMatrix4(Ms), iw = L.ins.clone().applyMatrix4(Mh);
+      const ib = L.ins.clone().applyMatrix4(Mt), is = L.ins.clone().applyMatrix4(Mb), iw = L.ins.clone().applyMatrix4(Mh);
       o = {
-        clav: Mc, scap: Ms, hum: Mh, fore: Mf, fing: twist(0.56), fore2: Md, hand: Mhd,
+        clav: Mc, scap: Mb, hum: Mh, fore: Mf, fing: twist(0.56), fore2: Md, hand: Mhd,
         latpull: new T.Matrix4().makeTranslation(iw.x - ib.x, iw.y - ib.y, iw.z - ib.z).multiply(Mt),
-        scappull: new T.Matrix4().makeTranslation(iw.x - is.x, iw.y - is.y, iw.z - is.z).multiply(Ms),
+        scappull: new T.Matrix4().makeTranslation(iw.x - is.x, iw.y - is.y, iw.z - is.z).multiply(Mb),
         pr, rel: { dist: Wc.distanceTo(S), q: qT.clone().invert().multiply(frame3(Wc.clone().sub(S).normalize(), pp)) }, handW: fl ? held.lerp(P, fl) : held,
         fist: spec.fist ?? 0, open: Math.max(spec.open ?? 0, fl),
       };
