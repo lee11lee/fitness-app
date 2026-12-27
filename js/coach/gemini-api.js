@@ -278,9 +278,10 @@ export function readLimit(error) {
   const violations = details.flatMap(d => d.violations || []);
   if (violations.some(v => String(v.quotaValue) === '0')) return { state: 'none' };
   // Beim Tageslimit nennt Google oft nur wenige Sekunden. Neu gefüllt wird aber erst um Mitternacht in Kalifornien.
-  if (violations.some(v => /PerDay/i.test(v.quotaId || ''))) return { state: 'day', until: nextPacificMidnight() };
+  if (violations.some(v => /PerDay/i.test(v.quotaId || '')) || /per day|daily/i.test(error.message || '')) return { state: 'day', until: nextPacificMidnight() };
   const waitSeconds = parseFloat(details.find(d => d.retryDelay)?.retryDelay) || 60;
-  return { state: 'minute', until: Date.now() + waitSeconds * 1000 };
+  const isGuess = !violations.some(v => /PerMinute/i.test(v.quotaId || '')); // Google hat das Limit nicht genannt
+  return { state: 'minute', until: Date.now() + waitSeconds * 1000, isGuess };
 }
 // Mitternacht in Kalifornien, in Viertelstunden gesucht (Zeitzonen und Zeitumstellung rechnet der Browser)
 function nextPacificMidnight() {
