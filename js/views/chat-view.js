@@ -315,10 +315,9 @@ class ChatView extends View {
   }
   // Öffnet den Plan in der Woche des Vorschlags. Geänderte Tage klappen auf, sonst sähe man die neuen Übungen nicht
   showInPlan({ start, days }) {
-    const offset = Array.from({ length: weeks.WEEKS_AHEAD + 1 }, (_, n) => weeks.weekStart(n)).indexOf(start);
     const changed = Object.keys(days).filter(key => days[key].items.length && !isPast(weeks.dayDate(key, start)));
     router.go('plan'); // springt zur laufenden Woche
-    weeks.setWeek(offset);
+    weeks.setWeek(weeks.offsetOf(start));
     weeks.fold(changed, false);
     router.render();
     $view.querySelector(`[data-day="${changed[0]}"]`)?.closest('.day').scrollIntoView();
@@ -343,7 +342,7 @@ class ChatView extends View {
   }
   // Aus der Balance: sagt dem Coach, was in der angesehenen Woche fehlt, und bittet gleich um passende Übungen
   askForExercises() {
-    const { muscles } = analyze(weeks.shownDays());
+    const { muscles } = analyze(weeks.weekWithDone());
     const words = status => muscles.filter(muscle => muscle.status === status).map(({ key }) => MUSCLE_WORDS[key]).join(', ');
     const lines = [
       ['Es fehlt', words('missing')],

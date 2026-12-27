@@ -16,10 +16,10 @@ const NEED = {
   'Kettlebell': [['Kettlebell']],
   'Kurzhanteln': [['Kurzhanteln']],
   'Bank, Kurzhanteln': [['Kurzhanteln', 'Hantelbank']],
-  'Kurzhantel, Bank': [['Kurzhanteln', 'Hantelbank']],
+  'Kurzhantel, Bank': [['Kurzhanteln']],
   'Kurzhanteln, Flachbank': [['Kurzhanteln', 'Hantelbank']],
   'Kurzhanteln, Schrägbank': [['Kurzhanteln', 'Hantelbank']],
-  'Kurzhanteln, Bank mit Lehne': [['Kurzhanteln', 'Hantelbank']],
+  'Kurzhanteln, Bank mit Lehne': [['Kurzhanteln']], // wie beim Rudern geht statt der Bank auch ein stabiler Stuhl
   'Box oder Bank, Kurzhanteln': [['Box oder Stufe'], ['Hantelbank']],
   'Bank': [['Hantelbank'], ['Box oder Stufe']],
   'Kurzhanteln oder Körpergewicht': [[]],
@@ -117,12 +117,11 @@ export function fitsOwnGear(ex) {
   return !!needOf(ex)?.some(gear => gear.every(have));
 }
 
-// Die Übungen aus einer Liste, die mit der eigenen Ausstattung gehen. Ist nichts angegeben, was echte Geräte abdeckt, alle:
+// Nennt „Über dich“ ein Gerät, mit dem eine Übung der App geht? „Nur Körpergewicht“ und „Matte“ sind keins
+const ownsGear = () => allExercises().some(ex => fitsOwnGear(ex) && needOf(ex).every(gear => gear.length));
+// Die Übungen aus einer Liste, die mit der eigenen Ausstattung gehen. Ist kein Gerät angegeben, alle:
 // Wer „Mit Geräten“ wählt, hat ja welche
-export function withOwnGear(list) {
-  const own = list.filter(fitsOwnGear);
-  return own.some(ex => needOf(ex).every(gear => gear.length)) ? own : list;
-}
+export const withOwnGear = list => (ownsGear() ? list.filter(fitsOwnGear) : list);
 
 // Der beste Ersatz für eine Übung aus pool, sonst undefined
 export function alternativeFor(id, pool) {

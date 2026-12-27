@@ -1,6 +1,6 @@
 // Reiter „Balance“: Wie ausgewogen ist der Plan der angesehenen Woche? Dazu der Rückblick auf das, was trainiert wurde.
 import { exById, isExpert } from '../store.js';
-import { shownDays, weekStart } from '../weeks.js';
+import { hasPlan, shownDays, weekStart, weekWithDone } from '../weeks.js';
 import { mainItems } from '../today.js';
 import { today } from '../dates.js';
 import { MUSCLE_WORDS, PATTERNS } from '../exercises.js';
@@ -56,7 +56,7 @@ class BalanceView extends View {
 
   // Kleine Zeile neben dem Titel
   meta() {
-    return count(Object.values(shownDays()).filter(day => mainItems(day).length).length, 'Trainingstag', 'Trainingstage');
+    return count(Object.values(weekWithDone()).filter(day => mainItems(day).length).length, 'Trainingstag', 'Trainingstage');
   }
 
   // Zeichnet Balance oder Rückblick
@@ -64,7 +64,7 @@ class BalanceView extends View {
     const day = this.#reviewDay;
     const tabs = switcher([['Plan', 'data-action="rev-off"', !day], ['Rückblick', 'data-action="rev-on"', !!day]]);
     const open = new Set([...$view.querySelectorAll('.bal-more details[open]')].map(details => details.dataset.fold));
-    $view.innerHTML = tabs + (day ? reviewHtml(day) : this.#planHtml(analyze(shownDays())));
+    $view.innerHTML = tabs + (day ? reviewHtml(day) : this.#planHtml(analyze(weekWithDone())));
     for (const details of $view.querySelectorAll('.bal-more details')) details.open = open.has(details.dataset.fold); // was offen war, bleibt offen
     paintFigures($view);
   }
@@ -84,7 +84,7 @@ class BalanceView extends View {
   #planHtml(result) {
     const date = offerDate(); // fehlt in früheren Wochen, dort gibt es nichts mehr einzutragen
     const offer = date ? this.#offerFor(date) : [];
-    const after = offer.length ? analyzeWith(shownDays(), date, offer) : null;
+    const after = offer.length ? analyzeWith(weekWithDone(), date, offer) : null;
     return `<div class="balance">
     ${this.#headHtml(result, after, offer.length)}
     ${this.#figuresHtml(result, after, offer.length)}
@@ -93,7 +93,7 @@ class BalanceView extends View {
   }
   // Übungen, die der Woche am meisten bringen. Sind alle Vorschläge weggetauscht, geht es von vorne los
   #offerFor(date) {
-    const suggest = () => suggestComplement(shownDays(), date, { withGear: withGear(), avoid: [...this.#skipped] });
+    const suggest = () => suggestComplement(weekWithDone(), date, { withGear: withGear(), avoid: [...this.#skipped] });
     const offer = suggest();
     if (offer.length || !this.#skipped.size) return offer;
     this.#skipped.clear();
@@ -105,13 +105,25 @@ class BalanceView extends View {
     const total = result.muscles.length;
     const lead = (title, text) => `<h2>${title}</h2><p class="muted">${text}</p>`;
     if (!after) {
-      if (offerDate()) return lead('Dein Plan ist rund', `${enough} von ${total} Muskeln bekommen genug. Mehr brauchst du gerade nicht.`);
-      return lead(`${enough} von ${total} Muskeln`, 'So viele haben in dieser Woche genug bekommen.');
+      if (!offerDate()) return this.#pastHead(enough, total, lead);
+      const short = [...muscleKeys(result, 'missing'), ...muscleKeys(result, 'low')];
+      if (muscleKeys(result, 'missing').length) return lead(`${enough} von ${total} Muskeln bekommen genug`, `Noch zu kurz ${short.length === 1 ? 'kommt' : 'kommen'}: ${muscleList(short)}.`);
+      return lead('Dein Plan ist rund', `${enough} von ${total} Muskeln bekommen genug. Mehr brauchst du gerade nicht.`);
     }
     const then = muscleKeys(after, 'ok').length;
     const title = offered === 1 ? 'Eine Übung macht deinen Plan runder' : `${offered === 2 ? 'Zwei' : 'Drei'} Übungen machen deinen Plan runder`;
-    if (!result.totalSets && !result.sport.count) return lead('Hier ist noch nichts geplant', 'Mit diesen Übungen machst du einen guten Anfang.');
+    if (!result.totalSets && !result.sport.count) {
+      const hasMissed = analyze(shownDays()).totalSets > 0;
+      if (hasMissed) return lead('Diese Woche fehlt noch alles', 'Verpasstes zählt nicht mit. Mit diesen Übungen holst du etwas davon auf.');
+      return hasPlan(shownDays()) ? lead('Hier fehlt noch Kraft', 'Dehnen und Haltungen zählen nicht als Kraftsätze. Mit diesen Übungen machst du einen guten Anfang.')
+        : lead('Hier ist noch nichts geplant', 'Mit diesen Übungen machst du einen guten Anfang.');
+    }
     return lead(title, then > enough ? `Dann bekommen ${then} statt ${enough} von ${total} Muskeln genug.` : `${enough} von ${total} Muskeln bekommen schon genug, die anderen kommen damit näher heran.`);
+  }
+  // Frühere Woche: was wirklich genug bekommen hat und was der Plan vorsah
+  #pastHead(done, total, lead) {
+    const planned = muscleKeys(analyze(shownDays()), 'ok').length;
+    return lead(`${done} von ${total} Muskeln`, `So viele haben in dieser Woche genug bekommen. Mit allem, was geplant war, wären es ${planned}.`);
   }
   // Der Körper jetzt und mit den Vorschlägen
   #figuresHtml(result, after, offered) {
@@ -129,7 +141,7 @@ class BalanceView extends View {
       const main = needy(ex.primary);
       const helped = needy(ex.secondary || []).slice(0, 2).map(key => MUSCLE_WORDS[key]);
       const swap = `<button class="ghost" data-action="bal-swap" data-id="${id}" aria-label="${esc(ex.name)} tauschen">⇄</button>`;
-      return offerRow({ id }, `${muscleList(main.length ? main : ex.primary)}${helped.length ? `, hilft auch: ${sentence(helped)}` : ''}<br><span class="why">${esc(reasonFor(shownDays(), offerDate(), id))}</span>`, swap);
+      return offerRow({ id }, `${muscleList(main.length ? main : ex.primary)}${helped.length ? `, hilft auch: ${sentence(helped)}` : ''}<br><span class="why">${esc(reasonFor(weekWithDone(), offerDate(), id))}</span>`, swap);
     };
     return `${gearSwitch()}
     ${offer.map(row).join('')}
@@ -219,11 +231,11 @@ class BalanceView extends View {
       return `<button class="mus" data-action="muscle" data-m="${muscle.key}">
         <span class="row"><i class="lv-dot ${level}"></i><b class="grow">${MUSCLE_WORDS[muscle.key]}</b><span class="muted small">${LEVEL_NAMES[level]}</span></span>
         <span class="mus-bar" aria-hidden="true"><i class="plan" style="width:${share(sets)}%"></i><i class="done" style="width:${share(done[muscle.key])}%"></i></span>
-        <span class="muted small">${doneText}${fmtHalf(sets)} von etwa ${muscle.target} Sätzen ${isPast ? 'waren geplant' : 'geplant'}${muscle.sport >= 0.25 ? `, davon Sport ${fmtHalf(muscle.sport)}` : ''}</span></button>`;
+        <span class="muted small">${doneText}${fmtHalf(sets)} von etwa ${muscle.target} Sätzen${isPast ? '' : ' geplant'}${muscle.sport >= 0.25 ? `, davon Sport ${fmtHalf(muscle.sport)}` : ''}</span></button>`;
     };
     return `<div class="mus-key small muted"><span><i class="done"></i>Geschafft</span><span><i class="plan"></i>Noch geplant</span><span><i></i>Noch frei</span></div>
     ${sorted.map(row).join('')}
-    <p class="note">Tipp einen Muskel an, dann siehst du, was ihn trifft und welche Übungen passen.${isExpert() ? ' Sätze pro Muskelgruppe: Der Hauptmuskel zählt einen Satz, ein Hilfsmuskel einen halben. Die Richtwerte gelten für Einsteiger bis Mittel, Fortgeschrittene brauchen meist mehr.' : ''}${sport.count ? ' Sport ist grob geschätzt und auf Sätze umgerechnet.' : ''}</p>`;
+    <p class="note">Tipp einen Muskel an, dann siehst du, was ihn trifft und welche Übungen passen. Verpasstes zählt nicht mit.${isExpert() ? ' Sätze pro Muskelgruppe: Der Hauptmuskel zählt einen Satz, ein Hilfsmuskel einen halben. Die Richtwerte gelten für Einsteiger bis Mittel, Fortgeschrittene brauchen meist mehr.' : ''}${sport.count ? ' Sport ist grob geschätzt und auf Sätze umgerechnet.' : ''}</p>`;
   }
 
   // ------------------------------------------------------------ Bedienung

@@ -1,6 +1,8 @@
 // Balance-Check: Wochensätze pro Muskelgruppe, abgedeckte Bewegungsmuster und was dem Plan fehlt
 import { MUSCLES, PATTERNS, EXERCISES } from './exercises.js';
 import { exById } from './store.js';
+import { isGentle } from './fit.js';
+import { withOwnGear } from './alternatives.js';
 import { DAYS, addDays, dayWithDate, trainDay } from './dates.js';
 import { mainItems, planned, partner } from './today.js';
 import { dayTitle, weekLoad, sportText } from './sports.js';
@@ -32,7 +34,8 @@ export function countMuscles(list) {
   return sets;
 }
 
-// Bewertet die Tage einer Woche. Das Ergebnis zeigt views/balance-view.js
+// Bewertet die Tage einer Woche. Das Ergebnis zeigt views/balance-view.js. Übungen zum Aussuchen (gaps, suggestions, sportHelp)
+// entstehen erst beim Lesen, denn der Wochenplaner bewertet hunderte Wochen und braucht sie nicht
 export function analyze(days) {
   const planDays = DAYS.map(d => days[d.key]).filter(Boolean);
   const trainingDays = planDays.filter(day => mainItems(day).length).length;
@@ -51,9 +54,9 @@ export function analyze(days) {
     trainingDays,
     totalSets: work.reduce((sum, [, n]) => sum + n, 0),
     warnings: findWarnings({ push, pull, sport, sets, basics, trainingDays }),
-    gaps: findGaps(days),
-    suggestions: suggest(missingPatterns, muscles),
-    sportHelp: balanceForSport(days, sport.sports),
+    get gaps() { return findGaps(days); },
+    get suggestions() { return suggest(missingPatterns, muscles); },
+    get sportHelp() { return balanceForSport(days, sport.sports); },
   };
 }
 
@@ -87,17 +90,25 @@ function scoreOf(muscles, missingPatterns) {
   return Math.round(100 * covered * 0.6 + 100 * (1 - missingPatterns.length / needed) * 0.4);
 }
 
+// Übungen aus list zum Aussuchen: nie gegen Beschwerden, wenn möglich mit der eigenen Ausstattung
+function choices(list) {
+  const gentle = list.filter(isGentle);
+  const own = withOwnGear(gentle);
+  return (own.length ? own : gentle).map(ex => ex.id);
+}
+
 // Hinweise auf ein Ungleichgewicht. Jede Zeile: Bedingung, dann der Text
 function findWarnings({ push, pull, sport, sets, basics, trainingDays }) {
   const allPush = push + sport.push;
   const allPull = pull + sport.pull;
   const { knee, hip } = basics;
   const enoughLegs = knee + hip >= 6;
+  const enoughQuads = sets.quads >= 6; // eine Stunde Radfahren allein ist kein Grund für einen Hinweis
   const pullSports = sport.sports.filter(s => s.pull).map(s => s.name).join(' und ');
   return [
     (push > 0 || sport.push >= 3) && allPull / allPush < 0.8 && `Du drückst mehr als du ziehst (${fmtHalf(allPush)} Sätze Drücken vs. ${fmtHalf(allPull)} Sätze Ziehen). Für gesunde Schultern und gute Haltung sollte Ziehen mindestens gleich viel sein.`,
     sport.pull >= 3 && allPush < allPull * 0.5 && `Mit ${pullSports} ziehst du viel mehr als du drückst (etwa ${Math.round(allPull)} zu ${Math.round(allPush)} Sätze). Plane Drücken ein, zum Beispiel Liegestütze oder Schulterdrücken.`,
-    sets.quads > 0 && sets.hamstrings / sets.quads < 0.6 && `Die Oberschenkel-Rückseite bekommt deutlich weniger als die Vorderseite (${fmtHalf(sets.hamstrings)} vs. ${fmtHalf(sets.quads)} Sätze). Das ist ein typischer Grund für Knie- und Zerrungsprobleme.`,
+    enoughQuads && sets.hamstrings / sets.quads < 0.6 && `Die Oberschenkel-Rückseite bekommt deutlich weniger als die Vorderseite (${fmtHalf(sets.hamstrings)} vs. ${fmtHalf(sets.quads)} Sätze). Das ist ein typischer Grund für Knie- und Zerrungsprobleme.`,
     sets.reardelt < 3 && push > 6 && 'Die hintere Schulter wird kaum trainiert, obwohl du viel drückst. Face Pulls oder Band Pull-Aparts helfen gegen nach vorne gezogene Schultern.',
     trainingDays === 1 && 'Mit nur einem Trainingstag pro Woche ist jeder Muskel nur einmal dran. Zwei bis vier Tage bringen deutlich mehr.',
     enoughLegs && hip < knee * 0.5 && `Kniedominante Übungen überwiegen (${fmt(knee)} Sätze gegenüber ${fmt(hip)} hüftdominanten). Plane mehr Hüftbeuge ein, zum Beispiel Rumänisches Kreuzheben oder Hip Thrust.`,
@@ -112,10 +123,10 @@ function findGaps(days) {
     if (/ganzk/i.test(title) || fullBody(items)) return missingBasics(items);
     return /unterk|bein/i.test(title) ? missingBasics(items, ['knee', 'hip']) : [];
   };
-  const optionsFor = move => EXERCISES.filter(ex => {
+  const optionsFor = move => choices(EXERCISES.filter(ex => {
     const t = traits(ex);
     return t.move === move && t.multi && !t.explosive;
-  }).slice(0, 3).map(ex => ex.id);
+  })).slice(0, 3);
   return DAYS.filter(d => days[d.key] && mainItems(days[d.key]).length)
     .map(d => ({
       name: d.name,
@@ -127,12 +138,12 @@ function findGaps(days) {
 
 // Übungen für fehlende Bewegungsmuster und für Muskeln, die sie nicht schon mit abdecken
 function suggest(missingPatterns, muscles) {
-  const firstFour = test => EXERCISES.filter(test).slice(0, 4).map(ex => ex.id);
+  const firstFour = test => choices(EXERCISES.filter(test)).slice(0, 4);
   const suggestions = missingPatterns.map(key => ({
     title: PATTERNS[key].name,
     why: PATTERNS[key].why,
     options: firstFour(ex => ex.pattern === key),
-  }));
+  })).filter(({ options }) => options.length);
   for (const { key, name, sets, target } of muscles.filter(muscle => muscle.ratio < 0.6)) {
     const isCovered = suggestions.some(({ options }) => options.some(id => exById(id).primary.includes(key)));
     const options = isCovered ? [] : firstFour(ex => !ex.stretch && ex.primary.includes(key));
@@ -144,10 +155,10 @@ function suggest(missingPatterns, muscles) {
 // Ausgleich zum eigenen Sport: was davon noch nicht im Plan steht
 function balanceForSport(days, sports) {
   const inPlan = new Set(Object.values(days).flatMap(day => day.items.map(it => it.exId)));
-  return sports.filter(sport => sport.help.length).map(sport => ({
+  return sports.map(sport => ({ sport, help: choices(sport.help.map(exById).filter(Boolean)) })).filter(({ help }) => help.length).map(({ sport, help }) => ({
     title: sport.name,
     why: sport.why,
-    options: sport.help.filter(id => exById(id) && !inPlan.has(id)).slice(0, 4),
+    options: help.filter(id => !inPlan.has(id)).slice(0, 4),
   }));
 }
 

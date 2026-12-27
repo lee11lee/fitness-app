@@ -16,6 +16,7 @@ const defaultState = () => ({
   custom: [], // eigene Übungen
   sports: [], // eigene Sportarten { id, name, muscles }
   sportLog: [], // erledigter Sport { date, uid, id, min, level }
+  freeWeeks: [], // kommende Programmwochen, die leer bleiben sollen (Montage), siehe settleWeek() in weeks.js
   program: null, // laufendes Programm { name, start: Montag, weeks: 8, ease: sanfter Einstieg }, siehe weeks.js
   favs: [], // Favoriten (Übungs-IDs)
   favSports: [], // Lieblingssportarten (IDs aus js/sports.js oder sports)

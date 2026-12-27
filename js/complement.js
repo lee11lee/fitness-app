@@ -9,7 +9,7 @@ import { isGentle, isTooHard, ownMinutes, wishFor } from './fit.js';
 import { MUSCLE_WORDS } from './exercises.js';
 import { minutes } from './short.js';
 import { sportById, sportLoad } from './sports.js';
-import { plannedDay } from './weeks.js';
+import { shownDay } from './weeks.js';
 
 // Bekannte, gut erlernbare Übungen. Schweres wie Kreuzheben mit der Langhantel schlägt die App nicht von selbst vor
 const WITH_GEAR = [
@@ -55,7 +55,7 @@ function dayLoad(day) {
 }
 // Was am Tag vor und nach einem Datum stark gefordert ist: { before, after }, je eine Menge von Muskeln
 export function tiredAround(days, date) {
-  const dayAt = iso => (mondayOf(iso) === mondayOf(date) ? days[keyOf(iso)] : plannedDay(iso));
+  const dayAt = iso => (mondayOf(iso) === mondayOf(date) ? days[keyOf(iso)] : shownDay(iso));
   const tired = iso => new Set(Object.entries(dayLoad(dayAt(iso))).filter(([, sets]) => sets >= TIRED).map(([muscle]) => muscle));
   return { before: tired(addDays(date, -1)), after: tired(addDays(date, 1)) };
 }
@@ -91,11 +91,12 @@ export const minutesWith = (days, date, ids) => minutes(daysWith(days, keyOf(dat
 // Reicht die Zeit aus „Über dich“ nicht für alle, sind es weniger, aber mindestens eine
 export function suggestComplement(days, date, { withGear, have = [], avoid = [] }) {
   const planned = Object.values(days).flatMap(day => day.items.map(it => it.exId));
-  const open = pool(withGear).filter(id => !planned.includes(id) && !avoid.includes(id));
+  const open = geared => pool(geared).filter(id => !planned.includes(id) && !avoid.includes(id));
   const limit = ownMinutes();
   const chosen = [...have];
   while (chosen.length < COUNT) {
-    const best = bestAddition(days, date, open, chosen);
+    // Geben die eigenen Geräte nichts mehr her, hilft oft noch eine Übung ohne
+    const best = bestAddition(days, date, open(withGear), chosen) || (withGear && bestAddition(days, date, open(false), chosen));
     if (!best || (limit && chosen.length && minutesWith(days, date, [...chosen, best]) > limit)) break;
     chosen.push(best);
   }

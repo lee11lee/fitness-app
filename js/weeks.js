@@ -23,6 +23,8 @@ export function setWeek(offset) {
 }
 // Montag einer Woche, gezählt ab der laufenden
 export const weekStart = (offset = viewed) => addDays(get().weekOf || mondayOf(trainDay()), 7 * offset);
+// Abstand einer Woche zur laufenden, 0 = diese, begrenzt auf die planbaren
+export const offsetOf = start => Math.min(WEEKS_AHEAD, Math.max(0, weeksBetween(weekStart(0), start)));
 export const dayDate = (key, start = weekStart()) => addDays(start, DAYS.findIndex(d => d.key === key));
 
 // Der gespeicherte Plan einer Woche, zum Lesen und Ändern
@@ -36,6 +38,12 @@ export function plannedDay(date) {
   const start = mondayOf(date);
   const days = start === weekStart(0) ? get().days : get().weeks[start];
   return days?.[keyOf(date)];
+}
+
+// Was an einem Datum dran ist, kommende Programmtage eingeschlossen, oder undefined. Nur zum Lesen
+export function shownDay(date) {
+  const start = mondayOf(date);
+  return previewWeek(start)?.[keyOf(date)] || plannedDay(date);
 }
 
 // Steht irgendwo eine Übung?
@@ -93,7 +101,10 @@ const EASE_WEEKS = 2; // sanfter Einstieg: so viele Wochen mit weniger Sätzen
 
 // Programm über PROGRAM_WEEKS Wochen. ease: sanfter Einstieg
 const makeProgram = (name, start, ease) => ({ name, start, weeks: PROGRAM_WEEKS, ease: !!ease });
-export const startProgram = (name, ease = false, start = weekStart()) => update(s => { s.program = makeProgram(name, start, ease); });
+export const startProgram = (name, ease = false, start = weekStart()) => update(s => {
+  s.program = makeProgram(name, start, ease);
+  s.freeWeeks = [];
+});
 // Beendet das Programm, der Plan bleibt
 export const endProgram = () => update(s => { s.program = null; });
 
@@ -136,7 +147,7 @@ function nextProgramDay(source, grow) {
 function programDays(start) {
   const source = weeksWhere(hasTraining).filter(w => w.of < start).at(-1);
   const target = weekDays(start);
-  if (!source || hasTraining(target)) return null;
+  if (!source || hasTraining(target) || get().freeWeeks.includes(start)) return null;
   const grow = !easyWeek(start);
   const next = (day, key) => {
     if (mainItems(day).length) { // ein schon geplanter Ausgleich bleibt stehen
@@ -162,6 +173,12 @@ export function previewWeek(start = weekStart()) {
 }
 // Was die Anzeige zeigt: die Vorschau oder der gespeicherte Plan
 export const shownDays = (start = weekStart()) => previewWeek(start) || weekDays(start);
+// Bleibt eine kommende Programmwoche nach einer Änderung ohne Training, ist das gewollt (Urlaub): Das Programm füllt sie dann
+// nicht wieder auf. Kommt wieder Training dazu, gilt das nicht mehr. Nach jedem Leeren, Entfernen und Verschieben aufrufen
+export const settleWeek = start => update(s => {
+  s.freeWeeks = s.freeWeeks.filter(of => of !== start && of >= weekStart(0));
+  if (start > weekStart(0) && programWeek(start) && !hasTraining(weekDays(start))) s.freeWeeks.push(start);
+});
 // Vor der ersten Änderung an einer Vorschau die ganze Woche anlegen, sonst bliebe sie am Montag bis auf diese Änderung leer
 export function keepPreview(start = weekStart()) {
   if (previewWeek(start)) {
@@ -170,9 +187,38 @@ export function keepPreview(start = weekStart()) {
   }
 }
 
+// Was in der gezeigten Woche wirklich zählt: an vergangenen Tagen nur, was gemacht wurde (Verpasstes fehlt also), ab heute der
+// Plan. Dazu überall, was ungeplant gemacht wurde: spontaner Sport, nachgetragene Übungen, mehr Sätze als geplant.
+// Nur zum Rechnen in Balance und Vorschlägen, der Plan bleibt, wie er ist
+export function weekWithDone(start = weekStart()) {
+  const { log, sportLog } = get();
+  const shown = shownDays(start);
+  const counted = new Set(); // Sätze, die schon bei einer geplanten Übung stehen
+  const byDay = DAYS.map(({ key }) => {
+    const date = dayDate(key, start);
+    const items = itemStates(shown[key].items, date).flatMap(({ it, entries }) => {
+      const mine = entries.slice(0, Number(it.sets) || 0);
+      mine.forEach(entry => counted.add(entry));
+      if (!isPast(date)) return [it];
+      return mine.length ? [{ ...it, swap: undefined, exId: mine[0].exId, sets: mine.length }] : [];
+    });
+    return { key, date, items };
+  });
+  return Object.fromEntries(byDay.map(({ key, date, items }) => {
+    const sets = new Map(); // Übung -> ungeplante Sätze
+    for (const entry of log) if (entry.date === date && !counted.has(entry)) sets.set(entry.exId, (sets.get(entry.exId) || 0) + 1);
+    const more = [...sets].filter(([exId]) => exById(exId)).map(([exId, count]) => ({ uid: uid(), exId, sets: count, reps: '10', weight: 0, rest: 60, extra: 1 }));
+    const { sport } = shown[key];
+    const done = sportLog.filter(entry => entry.date === date);
+    const open = isPast(date) ? [] : sport.filter(entry => !done.some(({ uid: id }) => id === entry.uid));
+    return [key, { ...shown[key], items: [...items, ...more], sport: [...done, ...open] }];
+  }));
+}
+
 // ---------------------------------------------------------------- Ganze Wochen ändern
 // Übernimmt den letzten Plan in eine leere Woche
 export function copyWeek(start = weekStart()) {
+  update(s => { s.freeWeeks = s.freeWeeks.filter(of => of !== start); });
   if (programWeek(start) && continueProgram(start)) return save(); // im Programm: ohne Sport, mit den letzten Gewichten
   const source = weekBefore(start);
   const target = weekDays(start);
@@ -198,6 +244,8 @@ export function swapDays(a, b) {
   const weekB = weekDays(b.start);
   const withoutToday = d => ({ ...d, short: undefined, items: d.items.map(planned) }); // „nur heute“-Änderungen ziehen nicht mit
   update(() => { [weekA[a.key], weekB[b.key]] = [withoutToday(weekB[b.key]), withoutToday(weekA[a.key])]; });
+  settleWeek(a.start);
+  settleWeek(b.start);
 }
 
 // Ersetzt den Plan einer Woche (Startplan, Link, Coach, leeren), siehe setPlans
@@ -240,21 +288,26 @@ export function setPlans(plans, label, program, alwaysUndo = false) {
   // Beginnt ein neues Programm erst später, bleiben die Wochen des alten bis dahin stehen
   if (program) for (let n = 1; weekStart(n) < first; n++) keepPreview(weekStart(n));
   const starts = sorted.map(plan => plan.start);
+  const wasPreview = !!previewWeek(first); // auch eine geleerte Vorschau lässt sich zurückholen
   const kept = sorted.filter(plan => plan.once).map(plan => addDays(plan.start, 7)).filter(start => !starts.includes(start) && previewWeek(start));
   const [before, ...others] = [...starts, ...kept].map(start => ({ of: start, days: copy(weekDays(start)) }));
   kept.forEach(keepPreview);
   const emptied = { title: "Ruhetag", short: undefined, full: undefined, fit: undefined, goal: undefined, vals: undefined, askW: undefined };
   const changesProgram = program !== undefined;
   update(s => {
-    if (alwaysUndo || others.length || hasItems(before.days)) {
+    if (alwaysUndo || wasPreview || others.length || hasItems(before.days)) {
       s.undoPlan = { label, at: Date.now(), ...before, others, ...(changesProgram && { program: s.program }) };
     }
-    if (changesProgram) s.program = program && makeProgram(program.name, first, program.ease);
+    if (changesProgram) {
+      s.program = program && makeProgram(program.name, first, program.ease);
+      s.freeWeeks = s.freeWeeks.filter(of => of < first); // das neue Programm füllt wieder jede Woche
+    }
     for (const { start, days } of sorted) {
       const target = weekDays(start);
       for (const { key } of DAYS) Object.assign(target[key], { ...emptied, items: [] }, days[key]);
     }
   });
+  starts.forEach(settleWeek);
 }
 const UNDO_MS = 3 * DAY_MS; // so lange lässt sich ein ersetzter Plan zurückholen
 // Lässt sich die letzte Änderung noch zurückholen?
@@ -275,6 +328,9 @@ export function undoPlan() {
     for (const proposal of s.proposals) if (proposal.at === undo.at) proposal.status = 'undone';
     s.undoPlan = null;
   });
+  // Eine Woche, die vorher nur Vorschau war, wird wieder eine
+  const restored = [undo, ...(undo.others || [])].map(({ of }) => of || weekStart(0));
+  update(s => { s.freeWeeks = s.freeWeeks.filter(start => !restored.includes(start)); });
 }
 
 // ---------------------------------------------------------------- Auf- und zuklappen

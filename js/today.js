@@ -13,7 +13,11 @@ export function fullItems(day) {
   if (!day.full) return day.items;
   const now = new Map(day.items.map(it => [it.uid, it]));
   const own = day.items.filter(it => !it.was && !day.full.some(x => x.uid === it.uid));
-  const weightOf = it => (day.fit?.bare ? it.weight : now.get(it.uid)?.weight ?? it.weight); // ohne Geräte steht dort 0
+  // Ohne Geräte steht dort 0. Wurde die Übung getauscht, gilt das Gewicht der neuen
+  const weightOf = it => {
+    const current = now.get(it.uid);
+    return current && (!day.fit?.bare || current.exId !== it.exId) ? current.weight : it.weight;
+  };
   return [...day.full.map(it => ({ ...it, ...now.get(it.uid), sets: it.sets, weight: weightOf(it) })), ...own];
 }
 

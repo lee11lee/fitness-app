@@ -29,8 +29,35 @@ export const AVOID = {
 };
 // Stellen mit Beschwerden: angekreuzt oder im freien Text genannt
 export function pains() {
-  const text = profileText('pains', 'limits').toLowerCase();
-  return Object.keys(AVOID).filter(part => text.includes(part.toLowerCase()));
+  const { pains: ticked = '', limits = '' } = get().profile;
+  const key = ticked + SPLIT + limits;
+  if (known.key !== key) known = { key, parts: findPains(ticked.toLowerCase(), limits.toLowerCase()) };
+  return known.parts;
+}
+let known = { key: '', parts: [] }; // letzte Auswertung, wird beim Planen sehr oft gebraucht
+// Wie die Stellen im freien Text heißen können. „Fußball“ ist kein Fuß und „Kniebeuge“ kein Knie
+const WORDS = {
+  'Unterer Rücken': /rücken|lws|lenden|bandscheib|ischias|hexenschuss/,
+  'Oberer Rücken': /ober\S* rücken|bws|brustwirbel/,
+  'Nacken': /nacken|hws|halswirbel|\bhals\b/,
+  'Schulter': /schulter/,
+  'Ellbogen': /ell(en)?bogen|tennisarm/,
+  'Handgelenk': /handgelenk/,
+  'Finger': /finger/,
+  'Hüfte': /hüft/,
+  'Leiste': /leiste\b|leisten(schmerz|bruch|zerrung)/,
+  'Oberschenkel hinten': /oberschenkel ?-?(hinten|rück)|hintere\S* oberschenkel|beinbeuger/,
+  'Knie': /knie(?!beug)/,
+  'Schienbein': /schienbein/,
+  'Wade': /wade/,
+  'Achillessehne': /achilles/,
+  'Sprunggelenk': /sprunggelenk|fußgelenk|knöchel/,
+  'Fuß': /fuß(?!ball|gelenk)|füße|ferse/,
+};
+// ticked: angekreuzte Stellen, own: eigene Worte, beides klein geschrieben
+function findPains(ticked, own) {
+  const isMeant = part => WORDS[part].test(part === 'Unterer Rücken' ? own.replace(/ober\S* rücken/g, '') : own);
+  return Object.keys(AVOID).filter(part => ticked.includes(part.toLowerCase()) || isMeant(part));
 }
 // Verträgt sich die Übung mit den angegebenen Beschwerden?
 export const isGentle = ex => !pains().some(part => AVOID[part].includes(ex.id));
@@ -53,7 +80,12 @@ export function isTooHard(ex) {
 // ---------------------------------------------------------------- Zeit und Tage
 const firstNumber = text => parseInt(/\d+/.exec(text)?.[0]) || 0;
 // Minuten pro Training, 0 = keine feste Angabe
-export const ownMinutes = () => firstNumber(profileText('minutes'));
+export function ownMinutes() {
+  const text = profileText('minutes').replace(',', '.');
+  const number = parseFloat(/\d+(\.\d+)?/.exec(text)?.[0]) || 0;
+  const unit = /\d\s*(min|h\b|std|stunde)/i.exec(text)?.[1] || 'min'; // „1,5 Stunden“ sind 90 Minuten
+  return Math.round(/min/i.test(unit) ? number : number * 60);
+}
 // Gewünschte Trainingstage pro Woche, 0 = keine feste Angabe
 export const ownDays = () => Math.min(7, firstNumber(profileText('days')));
 

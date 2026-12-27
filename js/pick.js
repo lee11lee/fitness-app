@@ -53,7 +53,10 @@ export function pickFor(slot, taken, options) {
   const open = candidates(options.bare).filter(ex => !taken.includes(ex.id));
   const best = list => list.map(ex => ({ ex, score: appeal(ex, options) })).sort((a, b) => b.score - a.score)[0]?.ex;
   const trains = muscle => open.filter(ex => ex.primary?.includes(muscle));
-  if (slot.muscle) return best(trains(slot.muscle).filter(ex => traits(ex).move === 'iso'));
+  if (slot.muscle) { // am liebsten gezielt, sonst irgendeine, die ihn trifft
+    const all = trains(slot.muscle);
+    return best(all.filter(ex => traits(ex).move === 'iso')) || best(all);
+  }
   const same = open.filter(ex => traits(ex).move === slot.move);
   return best(same.filter(ex => traits(ex).multi || slot.move === 'core')) || best(same) || best(trains(MUSCLE_OF[slot.move]));
 }

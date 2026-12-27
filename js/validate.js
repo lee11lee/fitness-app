@@ -261,6 +261,7 @@ export function cleanState(value) {
   s.days = cleanDays(object(s.days));
   s.undoPlan = cleanUndoPlan(s.undoPlan);
   s.program = cleanProgram(s.program);
+  s.freeWeeks = list(s.freeWeeks).filter(isIsoDate);
   s.folded = mapEntries(s.folded, (date, mark) => isIsoDate(date) && isIsoDate(String(mark).replace('+', '')), mark => mark);
   s.custom = list(s.custom).filter(ex => isId(ex?.id)).map(cleanExercise);
   s.sports = list(s.sports).filter(x => isId(x?.id)).map(x => ({ id: x.id, name: text(x.name, 60) || 'Sport', muscles: cleanMuscles(x.muscles) }));

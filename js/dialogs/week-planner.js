@@ -83,7 +83,7 @@ function takeWeek() {
   weeks.setPlans([{ start, days: weeks.fillWeek(start, days) }], 'Woche von der App geplant', undefined, true);
   modal.close();
   router.go('plan');
-  weeks.setWeek(Math.max(0, Array.from({ length: weeks.WEEKS_AHEAD + 1 }, (_, n) => weeks.weekStart(n)).indexOf(start)));
+  weeks.setWeek(weeks.offsetOf(start));
   router.render();
   toast('Woche geplant');
 }

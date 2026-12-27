@@ -149,7 +149,7 @@ function addCounter() {
   weeks.keepPreview(start);
   update(() => weeks.weekDays(start)[key].items.push(...items));
   modal.close();
-  weeks.setWeek(start > weeks.weekStart(0) ? 1 : 0);
+  weeks.setWeek(weeks.offsetOf(start));
   weeks.fold([key], false);
   router.go('plan');
   refresh();

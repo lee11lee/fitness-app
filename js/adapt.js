@@ -44,16 +44,16 @@ function changeGear(day, base, bare, done) {
       return bare ? [] : [it];
     }
     taken.push(other.id);
-    return [{ ...freshItem(other, bare), was: it.exId }];
+    return [{ ...freshItem(other, bare), ...(it.extra && { extra: 1 }), was: it.exId }];
   });
   if (bare) fill(items, Math.min(LEAST_ITEMS, base.length), taken);
   return { items: withGoal(items, day.goal, bare), dropped };
 }
-// Muss die Übung weichen? Mit Geräten bleiben Rumpfübungen, wie sie sind
+// Muss die Übung weichen? Mit Geräten bleiben Rumpfübungen, Dehnungen und der kurze Ausgleich, wie sie sind
 function needsChange(it, bare) {
   const ex = exById(it.exId);
   if (!ex) return false;
-  return bare ? !isBareItem(it) : traits(ex).move !== 'core';
+  return bare ? !isBareItem(it) : traits(ex).move !== 'core' && !ex.stretch && !it.extra;
 }
 // Ergänzt Übungen ohne Geräte, bis genug zusammenkommt
 function fill(items, wanted, taken) {
