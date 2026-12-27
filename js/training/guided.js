@@ -3,18 +3,23 @@
 import { get, exById } from '../store.js';
 import * as audio from '../audio.js';
 import { workout } from './workout.js';
+import { WorkoutSession } from './session.js';
 import { warmupSteps, flowSteps, isFlowItem } from './guided-plan.js';
-import { scriptFor, SWITCH_TEXT, END_TEXTS } from './guided-script.js';
+import { scriptFor, END_TEXTS } from './guided-script.js';
+import { switchText } from './guided-cues.js';
 
-const FIRST_WAIT_MS = 20000; // so lange darf die erste Ansage auf sich warten lassen
-const WAIT_MS = 8000; // spätere sind meist schon vorbereitet
+const READY_FIRST = 2; // so viele Ansagen liegen bereit, bevor es losgeht
+const READY_MS = 45000; // länger wartet der Anfang nicht
+const STAY_MS = 25000; // so lange bleibt man in der Haltung, wenn die nächste Ansage noch fehlt
+const WAIT_MS = 8000; // danach geht es ohne die Stimme weiter
 const READ_CHARS = 14; // ohne Stimme: so viele Zeichen liest man je Sekunde
 const SWITCH_SECS = 4; // Zeit für den Seitenwechsel, wenn keine Stimme zu hören ist
-const GONG = [392, 0.45]; // sanfter Ton statt der Stimme: Höhe und Länge
+const GONG = [392, 0.45]; // Ton beim Wechsel, wenn ohne Gemini-Schlüssel nie eine Stimme kommt: Höhe und Länge
 const MIN_FLOW = 2; // ab so vielen Übungen lohnt sich ein fließender Teil
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-// Führt durch einen Ablauf. phase: 'prepare' Texte entstehen, 'talk' Ansage, 'move' Übung läuft, 'switch' Seitenwechsel, 'end' Schluss
+// Führt durch einen Ablauf. phase: 'prepare' Texte entstehen, 'talk' Ansage, 'move' Übung läuft,
+// 'switch' Seitenwechsel, 'stay' in der Haltung bleiben, bis die nächste Ansage da ist, 'end' Schluss
 class Guided {
   steps = [];
   texts = [];
@@ -73,7 +78,6 @@ class Guided {
     if (!offer) return;
     audio.unlock();
     audio.stopSpeaking();
-    audio.cancelPrefetch(); // die Ansagen fürs Krafttraining kommen danach wieder dran
     const run = ++this.#run;
     Object.assign(this, { ...offer, texts: [], index: 0, side: 1, phase: 'prepare', isPaused: false, isSilent: false, left: offer.steps[0].secs });
     this.#lastTick = Date.now();
@@ -81,7 +85,34 @@ class Guided {
     const texts = await scriptFor(offer.kind, offer.steps);
     if (run !== this.#run) return;
     this.texts = texts;
-    this.#begin(this.index, FIRST_WAIT_MS);
+    this.#loadAll();
+    const first = texts.slice(0, READY_FIRST).map(text => audio.prepareSpeech(text, 'guide'));
+    await Promise.race([Promise.all(first), sleep(READY_MS)]);
+    if (run === this.#run) this.#begin(this.index);
+  }
+  // Holt alle Ansagen des Ablaufs in der Reihenfolge, in der sie gebraucht werden, danach die fürs übrige Training
+  async #loadAll() {
+    audio.cancelPrefetch();
+    if (await audio.prefetchSpeech(allTexts(this.kind, this.steps, this.texts), 'guide') && workout.session) this.preloadRest(workout.announcements());
+  }
+  // Bereitet einen Tag vor, bevor er beginnt, damit es ohne Warten losgeht
+  async preloadDay(dayKey) {
+    const session = WorkoutSession.begin(dayKey, false);
+    if (!session) return;
+    const kind = session.prep ? 'warmup' : 'flow';
+    const steps = session.prep ? warmupSteps(dayKey) : flowSteps(session);
+    if (steps.length) await audio.prefetchSpeech(allTexts(kind, steps, await scriptFor(kind, steps, true)), 'guide');
+  }
+  // Bereitet vor, was im laufenden Training noch kommt: Ansagen der Kraftübungen, dann Yoga und Dehnen
+  async preloadRest(announcements) {
+    if (!(await audio.prefetchSpeech(announcements))) return;
+    if (!workout.session || this.kind === 'flow') return;
+    const steps = flowSteps(workout.session).filter(step => this.covers(step));
+    if (steps.length) audio.prefetchSpeech(allTexts('flow', steps, await scriptFor('flow', steps, true)), 'guide');
+  }
+  // Übernimmt der geführte Teil diese Übung? Dann braucht sie keine eigenen Ansagen
+  covers(it) {
+    return !!get().settings.guided && !workout.session?.unguided.includes('flow') && isFlowItem(it);
   }
   // Geht zum Schritt an dieser Stelle und spricht ihn an
   async #begin(index, wait = WAIT_MS) {
@@ -94,13 +125,12 @@ class Guided {
     this.phase = 'move';
     this.#view.update();
   }
-  // Spricht und bereitet dabei die nächste Ansage vor. Ist nichts zu hören, bleibt Zeit zum Lesen
+  // Spricht. Ist nichts zu hören, bleibt Zeit zum Lesen
   async #say(text, wait, run, silentSecs = text.length / READ_CHARS) {
     const started = Date.now();
-    const speaking = audio.speak(text, true);
+    const speaking = audio.speak(text, 'guide');
     let hasBegun = false;
     const stopListening = audio.onSpeakingChange(on => { hasBegun ||= on; });
-    this.#prepareNext(text);
     const giveUp = sleep(wait).then(() => (hasBegun ? speaking : false));
     const wasHeard = await Promise.race([speaking, giveUp]);
     stopListening();
@@ -108,19 +138,10 @@ class Guided {
     this.isSilent = !wasHeard;
     if (wasHeard) return;
     audio.stopSpeaking(); // sonst platzt eine verspätete Ansage in die Übung
-    audio.beep(...GONG);
+    if (!get().settings.geminiKey) audio.beep(...GONG);
     this.#view.update();
     await sleep(Math.max(0, silentSecs * 1000 - (Date.now() - started)));
   }
-  // Holt die nächste Ansage im Voraus, dazu Seitenwechsel und Schluss. Nur eine Übung weit, das schont das Kontingent
-  // current: was gerade gesprochen wird, das hat Vorrang
-  #prepareNext(current) {
-    const sides = this.steps.slice(this.index, this.index + 2).some(step => step.sides > 1);
-    const upcoming = [sides && SWITCH_TEXT, this.texts[this.index + 1] || END_TEXTS[this.kind]];
-    audio.cancelPrefetch();
-    audio.prefetchSpeech([current, ...upcoming], true);
-  }
-
   // Läuft vier Mal je Sekunde mit dem Takt des Trainings
   tick() {
     const now = Date.now();
@@ -145,7 +166,8 @@ class Guided {
     const run = ++this.#run;
     Object.assign(this, { side: 2, left: this.step.secs, phase: 'switch' });
     this.#view.update();
-    await this.#say(SWITCH_TEXT, WAIT_MS / 2, run, SWITCH_SECS);
+    const text = switchText(this.step.exId);
+    await this.#say(text, WAIT_MS, run, Math.max(SWITCH_SECS, text.length / READ_CHARS));
     if (run !== this.#run) return;
     this.phase = 'move';
     this.#view.update();
@@ -157,10 +179,19 @@ class Guided {
       if (!workout.session.prep.includes(exId)) workout.togglePrep(exId);
     } else workout.logGuidedSet(uid, isHold ? String(secs) : null);
   }
-  // Nächster Schritt oder Schluss
-  #goOn() {
-    if (this.index + 1 < this.steps.length) this.#begin(this.index + 1);
-    else this.#finish();
+  // Nächster Schritt oder Schluss. Ist die nächste Ansage noch nicht da, bleibt man so lange in der Haltung
+  async #goOn(isImpatient = false) {
+    const next = this.index + 1;
+    if (next >= this.steps.length) return this.#finish();
+    if (!isImpatient) {
+      const run = ++this.#run;
+      this.phase = 'stay';
+      const slow = setTimeout(() => { if (run === this.#run) this.#view.update(); }, 700); // liegt sie bereit, merkt man nichts
+      await Promise.race([audio.prepareSpeech(this.texts[next], 'guide'), sleep(STAY_MS)]);
+      clearTimeout(slow);
+      if (run !== this.#run) return;
+    }
+    this.#begin(next);
   }
   // Schlusswort, dann geht das Training normal weiter
   async #finish() {
@@ -187,11 +218,12 @@ class Guided {
   // ------------------------------------------------------------ Bedienung
   // Hält an oder macht weiter. Eine unterbrochene Ansage beginnt von vorn
   togglePause() {
-    if (!['talk', 'move', 'switch'].includes(this.phase)) return;
+    if (!['talk', 'move', 'switch', 'stay'].includes(this.phase)) return;
     if (this.isPaused) {
       this.isPaused = false;
       if (this.phase === 'talk') this.#begin(this.index);
       if (this.phase === 'switch') this.#switchSide();
+      if (this.phase === 'stay') this.#goOn();
     } else {
       this.#run++;
       this.isPaused = true;
@@ -202,9 +234,9 @@ class Guided {
   // Schritt fertig und weiter. Was noch nicht begonnen hat, wird übersprungen, ohne es abzuhaken
   next() {
     if (this.phase === 'prepare' || this.phase === 'end') return;
-    if (this.phase !== 'talk') this.#complete();
+    if (this.phase === 'move' || this.phase === 'switch') this.#complete();
     audio.stopSpeaking();
-    this.#goOn();
+    this.#goOn(true);
   }
   // Zurück an den Anfang der Übung, oder zur vorigen, wenn sie gerade erst beginnt
   back() {
@@ -229,6 +261,9 @@ class Guided {
     this.reset();
   }
 }
+
+// Alle Ansagen eines Ablaufs in der Reihenfolge, in der sie kommen
+const allTexts = (kind, steps, texts) => [...steps.flatMap((step, i) => [texts[i], step.sides > 1 && switchText(step.exId)]), END_TEXTS[kind]];
 
 export const guided = new Guided();
 workout.useGuide(guided);

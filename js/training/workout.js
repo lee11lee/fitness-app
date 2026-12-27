@@ -17,6 +17,7 @@ import * as say from './announcements.js';
 const STORAGE_KEY = storageKey('wo');
 const MAX_AGE = 3 * 3600e3; // älter: Einstieg über die gespeicherten Sätze
 const TICK_MS = 250;
+const LATEST_MS = 25e3; // eine spätere Ansage passt nicht mehr zu dem, was gerade dran ist
 
 // Erste Zahl einer Wiederholungsangabe („8-10“ -> „8“)
 export const firstNumber = reps => String(reps).match(/\d+/)?.[0] || '';
@@ -26,7 +27,7 @@ class Workout {
   session = null;
   finished = null; // eben beendetes Training, falls der letzte Satz ein Versehen war
   #view = null;
-  #guide = { isActive: false, startIfWanted: () => false }; // geführter Teil, meldet sich über useGuide() an
+  #guide = { isActive: false, startIfWanted: () => false, covers: () => false, preloadRest() {} }; // geführter Teil, meldet sich über useGuide() an
   #ticker = 0;
   #saveListeners = new Set();
   #beepedUntil = 0; // bis hierhin hat der Haltetimer gepiept (nur ohne Audiodatei nötig)
@@ -35,7 +36,7 @@ class Workout {
   attach(view) {
     this.#view = view;
   }
-  // guide: { isActive, startIfWanted(), next(), tick(), check(), reset() }
+  // guide: { isActive, startIfWanted(), covers(), preloadRest(texts), next(), tick(), check() }
   useGuide(guide) {
     this.#guide = guide;
     this.onSave(() => guide.check());
@@ -58,9 +59,9 @@ class Workout {
     audio.keepAwake(true);
     this.#view.show();
     if (!this.session || this.#guide.isActive || (this.session.prep && this.#guide.startIfWanted())) return;
-    const texts = say.allTexts(this.session); // vor der Ansage, die die Anleitung schon als gehört vermerkt
+    const texts = this.announcements(); // vor der Ansage, die die Anleitung schon als gehört vermerkt
     if (!this.session.restEnd && !this.session.prep) this.#announceExercise();
-    if (!this.#guide.isActive) audio.prefetchSpeech(texts); // restliche Ansagen im Hintergrund vorbereiten, ohne das Ende der ersten abzuwarten
+    if (!this.#guide.isActive) this.#guide.preloadRest(texts); // restliche Ansagen im Hintergrund vorbereiten, ohne das Ende der ersten abzuwarten
   }
 
   // Speichert das laufende Training, damit es Schließen und Neuladen übersteht
@@ -102,6 +103,7 @@ class Workout {
     this.save();
     audio.stopRestAudio();
     audio.stopSpeaking();
+    audio.cancelPrefetch();
     audio.keepAwake(false);
   }
 
@@ -351,13 +353,13 @@ class Workout {
   }
   // Aufwärmseite fertig, die erste Übung beginnt
   endPrep() {
-    const texts = say.allTexts(this.session);
     this.session.prep = null;
     this.session.readyAt = Date.now();
     this.save();
     this.#view.render(true);
+    const texts = this.announcements();
     this.#announceExercise();
-    if (!this.#guide.isActive) audio.prefetchSpeech(texts); // hat der geführte Teil unterbrochen
+    if (!this.#guide.isActive) this.#guide.preloadRest(texts);
   }
 
   // ------------------------------------------------------------ Geführter Teil
@@ -379,8 +381,9 @@ class Workout {
     const { session } = this;
     const next = session.items.findIndex((it, i) => session.canPlay(i) && session.doneSets(i) < Number(it.sets));
     if (next < 0) return this.#finish();
+    const texts = this.announcements();
     this.#openAndAnnounce(next);
-    if (!this.#guide.isActive) audio.prefetchSpeech(say.allTexts(session));
+    if (!this.#guide.isActive) this.#guide.preloadRest(texts);
   }
   // Ein Aufwärmsatz ist fertig. all: Danach kommen die Arbeitssätze
   warmupSetDone(all) {
@@ -488,11 +491,16 @@ class Workout {
     const { session } = this;
     const { reps, sets, exId } = session.item;
     audio.setNowPlaying(exById(exId).name, `Satz ${session.set}/${sets} · ${reps}${/\d$/.test(reps) ? ' Wdh.' : ''}`);
-    audio.speak(makeText(session));
+    audio.speak(makeText(session), 'training', LATEST_MS);
+  }
+  // Alle Ansagen dieses Trainings, um sie vorab zu erzeugen
+  announcements() {
+    return say.allTexts(this.session, it => !this.#guide.covers(it));
   }
   // Erste Ansage von heute schon beim Öffnen des Trainings-Reiters holen, bevor auf den Tag getippt wird
   prefetchFirst() {
     if (dayProgress(todayKey()).sets) return;
+    if (get().settings.guided) return this.#guide.preloadDay(todayKey());
     const text = say.firstText(todayKey());
     if (text) audio.prefetchSpeech([text]);
   }

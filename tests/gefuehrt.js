@@ -51,11 +51,12 @@ const T = {
     ok('sanfte Regie mit gewählter Stimme', soft.length && soft.every(s => /gentle yoga teacher/.test(s.text) && /Leda/.test(s.voice)), JSON.stringify(spoken).slice(0, 400));
     ok('normales Tempo trotz 2×', (await p.evaluate(() => rates.at(-1))) === 1);
     await skipTime(p);
-    ok('gleitet von selbst weiter', await L.bis(async () => (await phase(p)) === 'warmup/1/1/move'), await phase(p));
+    ok('gleitet von selbst weiter', await L.bis(async () => (await phase(p)) === 'warmup/1/1/move', 45000), await phase(p));
     await skipTime(p);
     ok('danach beginnt das Training', await L.bis(() => p.isVisible('[data-action=set-done]')));
     ok('Kraftübung ohne geführten Teil', !(await p.isVisible('#guide')) && !(await p.isVisible('[data-action=guide-start]')));
     ok('Aufwärmen steht nicht im Verlauf', !(await state(p)).log.length);
+    ok('Yoga-Teil ist auch schon vorbereitet', await L.bis(() => scripts === 2 && spoken.some(s => /Text 3 von Gemini/.test(s.text)), 45000), scripts);
     await p.evaluate(() => { localStorage.removeItem('wo'); });
     await p.reload();
     await p.waitForTimeout(500);
@@ -63,8 +64,40 @@ const T = {
     await p.click('[data-tab=workout]');
     await start(p);
     await L.bis(async () => (await phase(p)) === 'warmup/0/1/move');
-    ok('gleicher Ablauf: kein neuer Text, keine neue Aufnahme', scripts === 1 && spoken.filter(s => /Text \d von Gemini/.test(s.text)).length === before, `${scripts} ${before}`);
+    ok('gleicher Ablauf: kein neuer Text, keine neue Aufnahme', scripts === 2 && spoken.filter(s => /Text \d von Gemini/.test(s.text)).length === before, `${scripts} ${before}`);
     ok('keine Fehler (Stimme)', !problems(a).length, problems(a).join());
+    await a.done();
+  },
+  // Volles Minutenlimit: warten statt piepen. Alles liegt vorab bereit, genaue Anleitung mit Seiten, warme Stimme auch bei Kraftübungen
+  async kontingent() {
+    const a = await L.open({ state: plan({ geminiKey: 'test', guided: true }), net: true }), p = a.page;
+    const spoken = [];
+    let refused = 0;
+    const headers = { 'access-control-allow-origin': '*' };
+    const refusal = { error: { code: 429, details: [{ violations: [{ quotaId: 'PerMinute', quotaValue: '3' }] }, { retryDelay: '3s' }] } };
+    await a.c.route(u => !u.hostname.includes('localhost'), r => {
+      const body = r.request().postData() || '';
+      if (!/tts/.test(r.request().url() + body)) return r.abort();
+      const said = JSON.parse(body);
+      const prompt = said.input?.[0].content[0].text || said.contents[0].parts[0].text;
+      if (spoken.length === 1 && refused < 4) {
+        refused++;
+        return r.fulfill({ status: 429, contentType: 'application/json', headers, body: JSON.stringify(refusal) });
+      }
+      spoken.push(prompt);
+      return r.fulfill({ contentType: 'application/json', headers, body: JSON.stringify({ audio: { mimeType: 'audio/l16;rate=24000', data: Buffer.alloc(24000).toString('base64') } }) });
+    });
+    await p.click('[data-tab=workout]');
+    await start(p);
+    ok('nach vollem Minutenlimit geht es weiter', await L.bis(async () => (await phase(p)) === 'warmup/0/1/move', 45000), await phase(p));
+    ok('Limit kam wirklich', refused === 4, refused);
+    ok('nie stumm', await p.evaluate(() => import('./js/training/guided.js').then(({ guided }) => !guided.isSilent)));
+    const has = pattern => spoken.some(prompt => pattern.test(prompt));
+    ok('Schluss, Kraft und zweite Seite liegen schon bereit', await L.bis(() => has(/Jetzt: /) && has(/stell den rechten Fuß weit nach vorn/), 45000), JSON.stringify(spoken.map(s => s.slice(-80))));
+    ok('Anleitung sagt links und rechts', has(/Stell den linken Fuß weit nach vorn/));
+    ok('Kraftansage in der warmen Stimme', spoken.filter(s => /Jetzt: /.test(s)).every(s => /warm, gentle/.test(s) && /natural speaking speed/.test(s)));
+    ok('nichts doppelt angefragt', new Set(spoken).size === spoken.length);
+    ok('keine Fehler (Kontingent)', !problems(a).length, problems(a).join());
     await a.done();
   },
   // Ohne Gemini: Texte zum Mitlesen, Yoga und Dehnen in Runden, Seitenwechsel, Verlauf
@@ -98,7 +131,7 @@ const T = {
     ok('Seite steht da', /Seite 2 von 2/.test(await text(p, '#guide-amount')));
     await p.click('[data-action=guide-next]');
     await L.bis(async () => !(await phase(p)).startsWith(`flow/${lunge}/`));
-    while (/^flow\/\d\/\d\/(talk|move)/.test(await phase(p))) { await jump(); await p.waitForTimeout(400); }
+    while (/^flow\/\d\/\d\/(talk|move|stay|switch)/.test(await phase(p))) { await jump(); await p.waitForTimeout(400); }
     ok('danach ist das Training fertig', await L.bis(async () => /Training geschafft/.test(await text(p, '#view'))), await text(p, '#view'));
     const { log } = await state(p);
     ok('alle Sätze im Verlauf', log.length === 4 && log.filter(l => l.exId === 'yoga_child').map(l => `${l.set}:${l.reps}`).join() === '1:30,2:30', JSON.stringify(log));

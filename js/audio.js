@@ -11,7 +11,7 @@ let timerPlayer = null;
 // Spielt ab. iOS lehnt das manchmal ab, dann bleibt es eben still
 const play = player => player.play().catch(() => {});
 
-export { GEMINI_VOICES, prefetch as prefetchSpeech, cancelPrefetch } from './tts.js';
+export { GEMINI_VOICES, prefetch as prefetchSpeech, prepare as prepareSpeech, cancelPrefetch } from './tts.js';
 export const SPEECH_RATES = [1, 1.1, 1.25, 1.5, 1.75, 2];
 
 // ---------------------------------------------------------------- Freischalten und Musik
@@ -79,19 +79,21 @@ function loadVoice(url, rate = 1) {
 }
 
 // Spricht den Text mit der Gemini-Stimme (Audiodatei, mischt sich mit Musik). Fertig, wenn die Ansage vorbei ist.
-// isSoft: sanfte Sprechweise, immer in normalem Tempo. Liefert, ob etwas zu hören war
-export async function speak(text, isSoft = false) {
+// style: 'training' oder 'guide' (geführter Teil, ruhig und immer in normalem Tempo). maxWait: Kommt die Ansage erst nach so
+// vielen Millisekunden, bleibt sie stumm. Liefert, ob etwas zu hören war
+export async function speak(text, style = 'training', maxWait = Infinity) {
   if (!text) return false;
   const token = ++speakToken;
+  const started = Date.now();
   if (!tts.enabled() || !voicePlayer) {
     lastTtsError = get().settings.geminiKey ? '' : 'kein Gemini-Schlüssel eingetragen';
     return false;
   }
   try {
-    const url = await tts.audioFor(text, isSoft);
+    const url = await tts.audioFor(text, style);
     const beepLeft = beepUntil - Date.now();
     if (beepLeft > 0) await new Promise(resolve => setTimeout(resolve, beepLeft)); // Piepton ausklingen lassen
-    if (token === speakToken) return await playVoice(url, isSoft ? 1 : get().settings.speechRate || 1);
+    if (token === speakToken && Date.now() - started < maxWait) return await playVoice(url, style === 'guide' ? 1 : get().settings.speechRate || 1);
     URL.revokeObjectURL(url);
   } catch (e) {
     lastTtsError = e.message || String(e);

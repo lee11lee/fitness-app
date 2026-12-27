@@ -5,15 +5,15 @@ import { storageKey } from '../test-mode.js';
 import { safetyFor } from '../safety.js';
 import { geminiText, backgroundAllowed, QUICK_THINKING, FLASH, FLASH_LITE } from '../coach/gemini-api.js';
 import { POSTURE_NAMES } from './guided-plan.js';
+import { CUES } from './guided-cues.js';
 
 const SAVED_KEY = storageKey('guided-texts');
 const SAVED_MAX = 8; // so viele Abläufe merkt sich die App, ihre Aufnahmen liegen dann auch schon bereit
-const VERSION = 1; // hochzählen, wenn sich die Aufgabe für Gemini ändert
-const WAIT_MS = 15000; // länger wartet niemand gern auf den Anfang
+const VERSION = 2; // hochzählen, wenn sich die Aufgabe für Gemini ändert
+const WAIT_MS = 25000; // länger wartet niemand gern auf den Anfang
 const MIN_LENGTH = 30;
-const MAX_LENGTH = 420;
+const MAX_LENGTH = 800;
 
-export const SWITCH_TEXT = 'Und jetzt ganz in Ruhe die Seite wechseln.';
 export const END_TEXTS = {
   warmup: 'Wunderbar. Dein Körper ist wach, jetzt gehört die Bühne dem Training.',
   flow: 'Bleib noch einen Atemzug liegen oder sitzen. Schön, dass du dir diese Zeit genommen hast.',
@@ -24,10 +24,10 @@ export const END_TEXTS = {
 function describe(step, i) {
   const ex = exById(step.exId);
   const { tense, back } = safetyFor(ex);
+  const { enter } = CUES[step.exId] || {};
   return [
     `${i + 1}. ${ex.name}, ${POSTURE_NAMES[step.posture]}, Umfang: ${step.amount}${step.round > 1 ? `, ${step.round}. Runde` : ''}`,
-    `Start: ${ex.setup || ''}`,
-    `Ablauf: ${(ex.steps || []).join(' ')}`,
+    ...(enter ? [`Genaue Anleitung: ${enter}`] : [`Start: ${ex.setup || ''}`, `Ablauf: ${(ex.steps || []).join(' ')}`]),
     `Anspannen: ${tense}`,
     `Rücken: ${back}`,
   ].join('\n');
@@ -42,8 +42,10 @@ So soll es klingen:
 - nicht technisch: keine Sätze, keine Muskelnamen auf Latein, keine Aufzählung
 
 Regeln:
-- 2 bis 4 kurze Sätze, 150 bis 300 Zeichen. Ab der zweiten Runde einer Übung reichen 1 bis 2 Sätze.
-- Nenne den Namen der Übung und sage, was man tut. Baue ein, was man anspannt und wie der Rücken bleibt.
+- Die Person ist Anfänger, kennt die Haltung nicht und schaut dabei nicht auf den Bildschirm. Führe sie von der vorigen Haltung Schritt für Schritt hinein: welcher Fuß wohin, welches Knie beugt sich, was machen Arme und Blick.
+- Übernimm aus der genauen Anleitung jeden Schritt und jedes Links und Rechts unverändert, in derselben Reihenfolge. Vertausche nie die Seiten.
+- 4 bis 8 kurze Sätze, 300 bis 600 Zeichen. Ab der zweiten Runde einer Übung reichen 2 Sätze.
+- Nenne den Namen der Übung. Baue ein, was man anspannt und wie der Rücken bleibt.
 - Halte dich genau an die Angaben. Erfinde keine anderen Haltungen und versprich keine Heilung.
 - Zähle nicht mit und nenne keine Sekunden, die Zeit läuft in der App.
 - Erwähne bei Übungen pro Seite keinen Seitenwechsel, den sagt die App an.
@@ -102,26 +104,41 @@ function fallbackText(kind, step, i) {
   const ex = exById(step.exId);
   const lead = i ? BRIDGES[(i - 1) % BRIDGES.length] : GREETINGS[kind];
   if (step.round > 1) return `${lead} Noch einmal: ${ex.name}. Vielleicht geht es jetzt schon etwas leichter.`;
+  if (CUES[step.exId]) return `${lead} ${ex.name}. ${CUES[step.exId].enter}`;
   return [lead, `${ex.name}.`, firstSentence(ex.setup), firstSentence(ex.steps?.[0]), firstSentence(safetyFor(ex).tense), 'Atme ruhig weiter.'].filter(Boolean).join(' ');
 }
 
-// Ein Sprechtext je Schritt. Wirft nie und braucht höchstens WAIT_MS
-export async function scriptFor(kind, steps) {
+const writing = new Map(); // Abläufe, deren Texte gerade entstehen: Kennung -> Versprechen
+// Nennt der Text dieselbe Seite zuerst wie die genaue Anleitung? Sonst passt er nicht zur Figur
+const firstSide = text => /\b(link|recht)(?=e|s)/i.exec(text)?.[1].toLowerCase();
+function hasRightSide(text, { exId, round }) {
+  const wanted = firstSide(CUES[exId]?.enter || '');
+  const said = firstSide(text);
+  return !wanted || said === wanted || (round > 1 && !said);
+}
+// Ein Sprechtext je Schritt. Wirft nie. isPatient: auf Gemini warten, sonst gibt es nach WAIT_MS die einfachen Texte
+export async function scriptFor(kind, steps, isPatient = false) {
   const key = keyOf(kind, steps);
   const saved = savedTexts().find(entry => entry.key === key && entry.texts.length === steps.length);
-  const complete = texts => steps.map((step, i) => usable(texts[i]) || fallbackText(kind, step, i));
+  const complete = texts => steps.map((step, i) => {
+    const text = usable(texts[i]);
+    return text && hasRightSide(text, step) ? text : fallbackText(kind, step, i);
+  });
   if (saved) {
     save(key, saved.texts); // wieder nach vorn
     return complete(saved.texts);
   }
   if (!backgroundAllowed()) return complete([]);
-  const writing = write(kind, steps).then(texts => {
-    save(key, texts); // kommt die Antwort zu spät, ist sie beim nächsten Mal da
-    return texts;
-  }).catch(e => {
-    console.warn('Geführte Texte', e);
-    return [];
-  });
+  if (!writing.has(key)) {
+    writing.set(key, write(kind, steps).then(texts => {
+      save(key, texts); // kommt die Antwort zu spät, ist sie beim nächsten Mal da
+      return texts;
+    }).catch(e => {
+      console.warn('Geführte Texte', e);
+      return [];
+    }).finally(() => writing.delete(key)));
+  }
+  if (isPatient) return complete(await writing.get(key));
   const tooLate = new Promise(resolve => setTimeout(resolve, WAIT_MS, []));
-  return complete(await Promise.race([writing, tooLate]));
+  return complete(await Promise.race([writing.get(key), tooLate]));
 }

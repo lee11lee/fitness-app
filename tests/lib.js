@@ -14,8 +14,8 @@ const url=`http://localhost:${s.address().port}/fitness-app/`;await page.goto(ur
 exports.aufklappen=async p=>{await p.waitForSelector('.bal-more');await p.evaluate(()=>document.querySelectorAll('.bal-more details').forEach(d=>{d.open=true}))};
 // Startet die Testfälle einer Datei, höchstens drei gleichzeitig: Jeder öffnet einen eigenen Browser, alle auf einmal überlasten den Rechner. Mit TEIL=2/4 nur jeder vierte Fall, siehe alle.js
 exports.alle=async(T,namen,fehler)=>{const[teil,von]=(process.env.TEIL||'1/1').split('/').map(Number),q=[...namen].filter((_,i)=>i%von===teil-1);await Promise.all([1,2,3].map(async()=>{for(let k;(k=q.shift());)await T[k]().catch(e=>fehler(k,e))}))};
-// Wartet, bis eine Bedingung stimmt, höchstens 15 s. Statt fester Wartezeiten, denn die Rechner bei GitHub sind mal schnell, mal sehr langsam
-exports.bis=async f=>{for(const t=Date.now();;){try{if(await f())return true}catch{}if(Date.now()-t>15000)return false;await new Promise(r=>setTimeout(r,50))}};
+// Wartet, bis eine Bedingung stimmt, höchstens 15 s (oder max). Statt fester Wartezeiten, denn die Rechner bei GitHub sind mal schnell, mal sehr langsam
+exports.bis=async(f,max=15000)=>{for(const t=Date.now();;){try{if(await f())return true}catch{}if(Date.now()-t>max)return false;await new Promise(r=>setTimeout(r,50))}};
 const it=(exId,uid,sets=3,reps='10',weight=0)=>({uid,exId,sets,reps,weight,rest:90,note:''});
 exports.heute=(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)(new Date());exports.it=it;const wd=['mo','di','mi','do','fr','sa','so'];exports.tk=wd[(new Date().getDay()+6)%7];
 exports.st=(o={})=>{const days={};for(const k of wd)days[k]={title:'Ruhetag',items:[]};days[exports.tk]={title:'Ganzkörper',items:[it('goblet_squat','a',2,'8-10',22.5),it('plank','b',2,'30 Sek'),it('db_row','c',2,'10 pro Seite',18)]};return{days,custom:[],favs:['pullup','plank'],videos:{},log:[],...o}};
