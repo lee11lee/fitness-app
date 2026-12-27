@@ -121,7 +121,7 @@ const T = {
     await p.click('[data-tab=workout]');
     await start(p);
     ok('Ladebalken mit Stand', await L.bis(async () => /1 von 2 fertig/.test(await text(p, '#guide-load-text'))), await text(p, '#guide-load-text'));
-    ok('Restzeit und Balken', /Noch etwa \d+ Sekunden/.test(await text(p, '#guide-load-time')) && await p.evaluate(() => parseFloat(document.getElementById('guide-load-bar').style.width) >= 60));
+    ok('Restzeit und Balken', await L.bis(async () => /Noch etwa \d+ Sekunden/.test(await text(p, '#guide-load-time')) && await p.evaluate(() => parseFloat(document.getElementById('guide-load-bar').style.width) >= 60)), await text(p, '#guide-load-time'));
     ok('keine stehende Uhr beim Laden', !(await p.isVisible('#guide-time')));
     await shot(p, 'laden');
     await p.evaluate(() => { HTMLMediaElement.prototype.play = () => new Promise(() => {}); }); // iPhone, das den Ton nie beginnt
