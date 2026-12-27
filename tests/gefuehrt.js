@@ -125,9 +125,11 @@ const T = {
     ok('keine stehende Uhr beim Laden', !(await p.isVisible('#guide-time')));
     await shot(p, 'laden');
     await p.evaluate(() => { HTMLMediaElement.prototype.play = () => new Promise(() => {}); }); // iPhone, das den Ton nie beginnt
+    // „Los in 0:05“ steht nur ein paar Sekunden da. Auf langsamen Rechnern verpasst das eine Abfrage von außen, deshalb merkt die Seite es sich selbst
+    await p.evaluate(() => new MutationObserver(() => { const shown = document.getElementById('guide-time')?.textContent; if (/^Los in/.test(shown)) window.seenStart = shown; }).observe(document.body, { childList: true, subtree: true, characterData: true }));
     await p.click('[data-action=guide-skip-load]');
     ok('sofort gestartet', await L.bis(async () => (await phase(p)) === 'warmup/0/1/talk' && await p.isVisible('#guide-time')), await phase(p));
-    ok('Ton kommt nicht: Zeit bis zum Start sichtbar', await L.bis(async () => /Los in 0:\d\d/.test(await text(p, '#guide-time'))), await text(p, '#guide-time'));
+    ok('Ton kommt nicht: Zeit bis zum Start sichtbar', await L.bis(() => p.evaluate(() => /Los in 0:\d\d/.test(window.seenStart))), await text(p, '#guide-time'));
     ok('Grund steht da', /Ton ließ sich nicht starten/.test(await text(p, '#guide-note')), await text(p, '#guide-note'));
     await shot(p, 'stumm');
     ok('danach läuft die Zeit', await L.bis(async () => (await phase(p)) === 'warmup/0/1/move', 45000), await phase(p));
