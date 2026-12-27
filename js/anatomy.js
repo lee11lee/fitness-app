@@ -95,6 +95,11 @@ export const ANATOMY = {
       insertion: 'Mittel- und Endglieder der Finger bzw. Handwurzel.',
       function: 'Beugen Finger und Handgelenk. Das ist deine Griffkraft beim Tragen, Ziehen und Hängen.',
     }, {
+      name: 'Unterarmstrecker (Handstrecker)', latin: 'M. extensor carpi radialis, M. extensor digitorum u. a.',
+      origin: 'Äußerer Knochenvorsprung am Ellbogen (Epicondylus lateralis) und die Kante knapp darüber.',
+      insertion: 'Handrücken: Mittelhandknochen und Streckseite der Finger.',
+      function: 'Heben den Handrücken und strecken die Finger. Beim Greifen halten sie das Handgelenk stabil, damit die Fingerbeuger kräftig zupacken können.',
+    }, {
       name: 'Oberarmspeichenmuskel', latin: 'M. brachioradialis',
       origin: 'Untere Außenkante des Oberarmknochens.',
       insertion: 'Speiche, kurz vor dem Handgelenk.',
@@ -203,6 +208,9 @@ export const ANATOMY = {
     }],
   },
 };
+
+// Fachnamen aller Muskeln einer Gruppe, mit Komma getrennt
+export const latinNames = muscle => ANATOMY[muscle].parts.map(part => part.latin).join(', ');
 
 // Welche Ansichten eine Übung braucht und welche Umrisse wie stark markiert werden:
 // { level: Umriss-ID -> 2 (Hauptmuskel) oder 1 (Hilfsmuskel), views: ['front'] oder ['back'] oder beide }

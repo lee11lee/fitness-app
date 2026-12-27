@@ -169,6 +169,8 @@ html[data-design="2"] {
   & #lib-list > h3:nth-of-type(4n+2), & #lib-list > h3:nth-of-type(4n+2) + .lib-grid { background: var(--green); }
   & #lib-list > h3:nth-of-type(4n+3), & #lib-list > h3:nth-of-type(4n+3) + .lib-grid { background: var(--rose); }
   & #lib-list > h3:nth-of-type(4n), & #lib-list > h3:nth-of-type(4n) + .lib-grid { background: var(--violet); }
+  & .pick-figs { margin: 10px 0; padding: 14px 0 10px; border-radius: 16px; background: var(--stage); }
+  & .pick-row { gap: 8px; } & .pick-row button { min-height: 40px; padding: 8px 14px; border-radius: 99px; font-size: 14.5px; } & .pick-row button.on { background: var(--accent); color: var(--on-accent); }
   & .lib-grid { gap: 16px 10px; }
   & .lib-item { border: 0; background: none; border-radius: 14px; overflow: visible; }
   & .lib-item img { border-radius: 14px; }

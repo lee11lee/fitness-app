@@ -12,7 +12,7 @@ const C = COACH3D;
 const SIDE = [0, -90, 0];
 const sideBody = { root: place(SIDE, HIP, [0, 0, 146]) };
 const SIDE_UP = 13; // Rumpf leicht nach oben geneigt: die untere Schulter liegt auf, statt im Boden zu stecken
-const PILLOW = { k: 'box', box: [[-900, -190, -14], [-640, 130, 75]] };
+export const PILLOW = { k: 'box', box: [[-900, -190, -14], [-640, 130, 180]] };
 const obLegs = {
   L: { t: [362, -400, 150], foot: SIDE, pole: [0, -1, 0] },
   R: { t: [362, -400, 45], foot: SIDE, pole: [0, -1, 0] },
@@ -311,6 +311,24 @@ const NAMES = [
   [/^(?!.*(reverse|rear|one|single|einarm|hinter)).*((cable|kabel).*(\bfl(y|ies)|crossover|cross.?over|butterfly)|fl(y|ie)s? am kabel)/, 'cable_fly'],
   [/^(?!.*(one|einarm|negativ|vs)).*\bchin.?ups?\b|klimm.*untergriff|untergriff.*klimm/, 'chinup'],
   [/^(?!.*(dumbbell|kurzhantel|kettlebell|goblet)).*(front.?squat|front.?kniebeuge)/, 'front_squat'],
+  [/^(?!.*(cable|kabel|band|machine|maschine|reverse|rear|hinter|incline|schräg|one|einarm)).*(dumbbell|kurzhantel|chest|brust|\bdb\b).*(\bfl(y|ies)|fliegende)|^fliegende( mit kurzhanteln)?$/, 'db_fly'],
+  [/^(?!.*(cable|kabel|band|barbell|langhantel|trizeps|triceps)).*(pull-?over|überz(u|ü)g)/, 'db_pullover'],
+  [/^(?!.*(one|single|einarm|seil|rope)).*(straight.?arm.*(pull.?down|push.?down)|(latzug|lat-?drücken).*gestreckt)/, 'straight_arm_pulldown'],
+  [/^(?!.*(barbell|langhantel|cable|kabel|band|machine|maschine|kneeling|overhead)).*(\bshrugs?\b|schulterheben)/, 'shrug'],
+  [/^(?!.*(cable|kabel|band|barbell|langhantel|plate|scheibe|seated|sitz|one|einarm)).*(front.?raise|frontheben)/, 'front_raise'],
+  [/^(?!.*(behind|hinter|leaning|both|reverse|rear)).*((cable|kabel).*(lateral.?raise|seitheben)|seitheben.*(kabel|cable))/, 'cable_lateral_raise'],
+  [/^(?!.*(hammer|cable|kabel|barbell|langhantel|reverse)).*(incline|schrägbank).*curl/, 'incline_curl'],
+  [/^(?!.*(barbell|langhantel|sz|ez|cable|kabel|band|one|einarm)).*(skull.?crusher|(trizeps|triceps).*(im liegen|liegend|lying))/, 'skullcrusher'],
+  [/^(?!.*(barbell|langhantel|cable|kabel|band|behind|hinter|standing|stehend)).*(reverse.*wrist.?curl|unterarm-?curls? (umgekehrt|reverse))/, 'reverse_wrist_curl'],
+  [/^(?!.*(barbell|langhantel|cable|kabel|band|behind|hinter|standing|stehend|reverse|umgekehrt)).*(wrist.?curl|unterarm-?curl|handgelenk-?curl)/, 'wrist_curl'],
+  [/reverse.*nordic/, 'reverse_nordic'],
+  [/^(?!.*(single|one|einbein|ball)).*(slid(er|ing).*(hamstring|leg).*curl|(hamstring|leg).*(slider|towel)|beinbeuger.*(tuch|rutsch|slider))/, 'slide_leg_curl'],
+  [/^(?!.*(cable|kabel|standing|stehend|machine|maschine)).*(donkey.?kick|beinheben im vierfüßler)/, 'donkey_kick'],
+  [/^(?!.*(plank|stütz)).*(side.?lying.*(adduction|inner)|innenschenkel.*seitenlage)/, 'adductor_raise'],
+  [/^(?!.*(plank|stütz|clam|inner|adduc|rotation)).*(side.?lying.*(leg.?(raise|lift)|abduction)|beinheben.*(seitenlage|seitlich liegend))/, 'side_leg_raise'],
+  [/^(?!.*(bicycle|fahrrad|cable|kabel|ball|side|seit|oblique|cross|decline|vertical|machine|maschine)).*reverse.?crunch/, 'reverse_crunch'],
+  [/^(?!.*(bicycle|fahrrad|cable|kabel|ball|side|seit|oblique|cross|decline|vertical|machine|maschine|reverse|frog)).*\bcrunch(es)?\b/, 'crunch'],
+  [/^(?!.*(cable|kabel|band|barbell|langhantel|stretch|dehn|yoga|seated|sitz)).*(\bside.?bends?\b|seitbeuge)/, 'side_bend'],
   [/turkish|türkisch/, 'turkish_getup'],
   [/open.?books?\b|buch.?öffnen|side.?lying.*thoracic.*rotation/, 'open_book'],
   [/clam.?shell/, 'clamshell'],

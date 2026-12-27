@@ -1,6 +1,24 @@
 // Blick auf jede Übung im Vorschaubild: [Schritt der Bewegung, Drehung in Grad, Höhe in Grad, Ausschnitt].
 // Ausschnitt 0,62 = obere 62 % des Körpers, −0,55 = untere 55 %, ohne Angabe der ganze Körper. coach_… sind die Bewegungen eigener Übungen
 export const VIEWS = {
+  db_fly: [1, 30, 18],
+  db_pullover: [1, 70, 12],
+  straight_arm_pulldown: [1, 60, 8],
+  shrug: [1, 25, 8, 0.66],
+  front_raise: [1, 130, 8, 0.66],
+  cable_lateral_raise: [1, 165, 8, 0.66],
+  incline_curl: [1, 120, 10],
+  skullcrusher: [1, 65, 12],
+  wrist_curl: [1, 120, 14],
+  reverse_wrist_curl: [1, 120, 14],
+  reverse_nordic: [1, 95, 8],
+  slide_leg_curl: [1, 75, 12],
+  donkey_kick: [1, 65, 12],
+  side_leg_raise: [1, 20, 14],
+  adductor_raise: [1, 200, 18],
+  crunch: [1, 85, 10],
+  reverse_crunch: [1, 80, 10],
+  side_bend: [0, 170, 8, 0.72],
   goblet_squat: [1, 140, 8],
   back_squat: [1, 140, 8],
   leg_press: [1, 80, 10],
@@ -76,7 +94,7 @@ export const VIEWS = {
   surf_russian_twist: [1, 120, 14],
   surf_hollow: [1, 100, 12],
   surf_mountain_climber: [1, 100, 12],
-  coach_clamshell: [1, 200, 22],
+  clamshell: [1, 200, 22],
   coach_cat_cow: [2, 90, 10],
   coach_glute_bridge: [1, 90, 11],
   coach_hollow_hold: [1, 100, 12],
@@ -111,7 +129,6 @@ export const VIEWS = {
 // Muskeln der Coach-Bewegungen: [trainiert, hilft mit]
 export const COACH_MUSCLES = {
   open_book: [['obliques'], ['chest', 'upperback']],
-  clamshell: [['glutes'], []],
   cat_cow: [['lowerback', 'abs'], ['upperback']],
   bird_dog: [['lowerback', 'abs'], ['glutes', 'reardelt']],
   superman: [['lowerback'], ['glutes', 'upperback', 'reardelt']],

@@ -100,6 +100,11 @@ ok('Ausgleich: alle Übungen bekannt', C.COUNTER_IDS.every(exById), C.COUNTER_ID
   const bad = [...seen, ...ids].filter(id => !needsNoGear(exById(id)) || exById(id).defaults.weight);
   ok('Ohne Geräte: nie ein Zusatzgewicht', seen.size > 14 && !bad.length && seen.has('wall_sit') && !needsNoGear(exById('reverse_lunge')) && !needsNoGear(exById('surf_sl_rdl')), `${seen.size} ${bad}`); }
 const noFigure = ['front', 'back'].flatMap(v => ['ok', 'low', 'missing', 'masks'].map(n => `img/balance/${v}-${n}.webp`)).filter(f => !fs.existsSync(new URL(f, root))); ok('Figur für die Balance', !noFigure.length, noFigure.join());
+// Suche nach Muskel: Figur, Regionen und Isolationsübungen für jeden Muskel, Muskelanteile nur mit passenden Übungen
+{ const { EXERCISES } = await import('../js/exercises.js'), { isIsolation } = await import('../js/traits.js'), { SPLIT_MUSCLES, partsOf } = await import('../js/muscle-parts.js'), { latinNames } = await import('../js/anatomy.js'), all = Object.keys(MUSCLES);
+  const missing = ['front', 'back'].flatMap(v => ['plain', 'pick', 'masks'].map(n => `img/muskeln/${v}-${n}.webp`)).filter(f => !fs.existsSync(new URL(f, root))); ok('Figur für die Muskelsuche', !missing.length, missing.join());
+  const noIso = all.filter(m => !EXERCISES.some(ex => ex.primary.includes(m) && isIsolation(ex)) || !latinNames(m)); ok('Isolationsübung und Fachname für jeden Muskel', !noIso.length, noIso.join());
+  const wrong = SPLIT_MUSCLES.flatMap(m => partsOf(m).flatMap(({ name, ids }) => ids.filter(id => !EXERCISES.find(ex => ex.id === id)?.primary.includes(m)).map(id => `${m}/${name}/${id}`))); ok('Muskelanteile: Übungen trainieren den Muskel', SPLIT_MUSCLES.every(m => all.includes(m)) && !wrong.length, wrong.join()); }
 // Kurzer Ausgleich gilt nur einmal: Er wandert nicht in die nächste Programmwoche und hält sie nicht auf
 { const { get, update } = await import('../js/store.js'), W = await import('../js/weeks.js'), { addDays } = await import('../js/dates.js'), now = W.weekStart(0), next = addDays(now, 7);
   update(s => { s.weekOf = now; s.days = emptyWeek(); Object.assign(s.days.mo, { title: 'A', items: [item('pushup', 3), item('bird_dog', 2, { extra: 1 })] }); s.weeks = { [next]: emptyWeek() }; s.weeks[next].mo.items = [item('dead_bug', 2, { extra: 1 })]; s.program = { name: 'P', start: now, weeks: 8, ease: false }; });
@@ -147,7 +152,7 @@ for (const [id, m] of Object.entries(moves)) {
       const a = pose.arm?.[sd], g = pose.leg?.[sd], wrist = at(sol, `hand_${sd}`, `wr_${sd}`);
       // Flache Hand: Das Handgelenk liegt 37 mm über der Auflage und 55 mm hinter ihrer Mitte
       if (a?.flat === 1 && a.f === 'w' && wrist.distanceTo(new Vector3(...a.t).addScaledVector(new Vector3(...a.palm).normalize(), 37).addScaledVector(new Vector3(...a.fdir).normalize(), -55)) > 6) lost.add(`${id} Hand`);
-      if (end && a?.t && a.f === 'w' && !a.flat && !a.arc && a.hw == null && sol.hands[sd].distanceTo(new Vector3(...a.t)) > 12) lost.add(`${id} Griff`);
+      if (end && a?.t && a.f === 'w' && !a.flat && !a.arc && a.hw == null && !a.wrist && sol.hands[sd].distanceTo(new Vector3(...a.t)) > 12) lost.add(`${id} Griff`);
       if (end && g && (g.f || 'w') === 'w' && g.swing == null && sol.feet[sd].distanceTo(new Vector3(...g.t)) > 12) lost.add(`${id} Fuß`);
       for (const [bone, j, min] of [['tibia', 'kn', 30], ['hum', 'el', 20], ['hand', 'wr', 20], ['foot', 'an', 35]]) if (at(sol, `${bone}_${sd}`, `${j}_${sd}`).z - rig.FLOOR < min) lost.add(`${id} ${j} im Boden`);
       // Fußsohlen-Regel (Lee, 27.12.): Die Zehen zeigen dorthin, wohin das Knie zeigt, höchstens 30° daneben (unterwegs 40°), und die Sohle kippt nur so weit, wie ein Sprunggelenk das kann.

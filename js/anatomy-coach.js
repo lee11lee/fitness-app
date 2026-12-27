@@ -31,9 +31,9 @@ export const DEEP = {
 };
 
 const DEEP_FOR = {
-  serratus: 'ohp db_ohp lateral_raise pushup surf_scap_pushup turkish_getup',
+  serratus: 'ohp db_ohp lateral_raise front_raise pushup surf_scap_pushup turkish_getup',
   cuff: 'face_pull surf_band_er turkish_getup',
-  supraspinatus: 'lateral_raise',
+  supraspinatus: 'lateral_raise cable_lateral_raise',
   hipflexor: 'hanging_leg_raise yoga_boat yoga_low_lunge yoga_camel yoga_warrior1 yoga_pigeon surf_popup surf_mountain_climber surf_hollow',
 };
 // Tiefe Muskeln, die bei einer Übung mitarbeiten
@@ -55,6 +55,7 @@ const SOURCES = {
   'M. brachialis': ['Musculus_brachialis', 'arm-muscles'],
   'M. triceps brachii': ['Musculus_triceps_brachii', 'arm-muscles'],
   'Mm. flexor digitorum superficialis et profundus u. a.': ['', 'flexor-digitorum-superficialis-muscle'],
+  'M. extensor carpi radialis, M. extensor digitorum u. a.': ['Musculus_extensor_carpi_radialis_longus', 'extensor-digitorum-muscle'],
   'M. brachioradialis': ['Musculus_brachioradialis', ''],
   'M. quadriceps femoris': ['Musculus_quadriceps_femoris', 'the-quadriceps-femoris-muscle'],
   'M. biceps femoris, M. semitendinosus, M. semimembranosus': ['Ischiocrurale_Muskulatur', 'posterior-thigh-muscles'],
@@ -97,7 +98,7 @@ Ellbogen
 - Beugen: Brachialis immer, Bizeps (biceps) am stärksten mit Handfläche nach oben, Brachioradialis (forearms) am stärksten mit Daumen nach oben. Handfläche nach unten: Bizeps schwach
 - Strecken: Trizeps (triceps)
 - Handfläche nach oben drehen: Bizeps, am stärksten bei gebeugtem Ellbogen
-Finger und Handgelenk beugen, Greifen: Fingerbeuger (forearms)
+Finger und Handgelenk beugen, Greifen: Fingerbeuger (forearms). Handrücken heben: Handstrecker (forearms)
 Rumpf
 - Einrollen, Becken vorne anheben: gerader Bauchmuskel (abs), schräge Bauchmuskeln (obliques)
 - Strecken und aufrichten: Rückenstrecker (lowerback)

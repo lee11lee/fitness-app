@@ -1,6 +1,7 @@
 // 3D-Bewegungen für Yoga und Surf-Vorbereitung. Aufbau und Maße wie in motions3d.js.
 import { MOTIONS3D, AN, GH, HIP, place, onBall, FOOT, STAND } from './motions3d.js';
 import { COACH3D } from './motions3d-coach.js';
+import './motions3d-iso.js'; // meldet die Isolationsübungen an
 
 const M = MOTIONS3D;
 const X_ = [1, 0, 0], Y_ = [0, 1, 0], Z_ = [0, 0, 1];
