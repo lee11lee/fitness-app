@@ -41,8 +41,17 @@ export function setTxt(entry) {
 export const raiseTxt = raise => (raise.weight ? `${fmt(raise.weight)} kg` : raise.reps);
 // „2 Aufwärmsätze“
 export const warmTxt = n => `${n} Aufwärm${n > 1 ? 'sätze' : 'satz'}`;
-// Antworten auf „Wie schwer war's?“
-export const FEEL = { 1: 'leicht', 2: 'gut', 3: 'hart' };
+// Anstrengung eines Satzes (RPE): entry.rpe geht von 1 (kaum anstrengend) bis 10 (maximal). Bis v1.96.0 gab es nur drei Antworten in entry.feel, die bleiben so gespeichert
+const OLD_FEEL = { 1: { word: 'leicht', rpe: 5 }, 2: { word: 'gut', rpe: 7 }, 3: { word: 'hart', rpe: 9 } };
+// Anstrengung eines Satzes von 1 bis 10, alte Antworten umgerechnet, 0 = nicht angegeben
+export const effortOf = entry => entry.rpe || OLD_FEEL[entry.feel]?.rpe || 0;
+// „RPE 8“, bei alten Antworten das Wort von damals, leer = nicht angegeben
+export const effortTxt = entry => (entry.rpe ? `RPE ${entry.rpe}` : OLD_FEEL[entry.feel]?.word || '');
+// Was eine Zahl von 1 bis 10 heißt. isReps: Der Satz zählt in Wiederholungen
+export function effortWord(rpe, isReps) {
+  const word = rpe < 4 ? 'kaum anstrengend' : rpe < 7 ? 'leicht' : rpe < 9 ? 'fordernd' : rpe < 10 ? 'hart' : 'maximale Anstrengung';
+  return isReps && rpe >= 7 && rpe < 10 ? `${word}, ${10 - rpe} wäre${rpe < 9 ? 'n' : ''} noch gegangen` : word;
+}
 
 // Muskelname ohne den Zusatz in Klammern
 export const muscleName = key => MUSCLES[key]?.split(' (')[0];

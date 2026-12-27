@@ -235,7 +235,7 @@ html[data-design="2"] {
   & .modal .inputs { align-items: end; } & .modal .inputs input { font-size: 22px; }
   & :is(.last-time, .last-set) { padding: 14px; border: 0; border-radius: 16px; background: var(--surface); font-size: 15px; } & .last-time .pl { font-size: 13px; } & :is(.last-time, .last-set) button { font-size: 14px; }
   & .last-time.up-box { background: var(--green); }
-  & .feel button { min-height: 50px; } & .feel button.on { background: var(--accent); }
+  & .feel-bar { gap: 3px; } & .feel-bar i { border-radius: 8px; }
   & .timer { font-size: 120px; font-weight: 700; letter-spacing: -.06em; }
   & .done-n { font-size: 120px; font-weight: 700; letter-spacing: -.05em; }
   & .empty:has(.done-n) { margin: 0 calc(-1 * var(--bleed)) 16px; padding: 40px var(--bleed) 28px; background: var(--green); }

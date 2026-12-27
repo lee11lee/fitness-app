@@ -20,7 +20,7 @@ const guidedDay = day => ({
 
 const PAST_WEEKS = 5;
 const START_PLAN = 'gk3';
-const FEELINGS = [2, 1, 2, 3, 2]; // „Wie schwer war's?“ im Wechsel
+const EFFORTS = [7, 5, 8, 9, 7]; // RPE im Wechsel
 
 // Unabhängige Kopie
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -61,7 +61,7 @@ function loggedSets(it, day, date, n) {
     id: uid(), date, day, uid: it.uid, exId: it.exId, set: i + 1,
     reps: String(n % 3 ? Math.max(low, high - i) : high), // jedes dritte Mal alles geschafft, dann schlägt die App mehr Gewicht vor
     weight: it.weight,
-    feel: FEELINGS[(n + i) % FEELINGS.length],
+    rpe: EFFORTS[(n + i) % EFFORTS.length],
     ...(unit !== 'Wdh.' && { unit }),
   }));
 }

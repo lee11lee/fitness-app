@@ -6,7 +6,7 @@ import { MUSCLE_WORDS } from '../exercises.js';
 import { RANGES, development, streak, weightChange } from '../development.js';
 import { muscleList } from '../rating.js';
 import { today } from '../dates.js';
-import { count, dateDe, esc, fmt, fmtHalf, setTxt } from '../format.js';
+import { count, dateDe, esc, fmt, fmtHalf, effortTxt, setTxt } from '../format.js';
 import { actions } from './actions.js';
 import { router } from './router.js';
 import { fact, options, switcher } from './parts.js';
@@ -72,8 +72,10 @@ function plotHtml(points, axis = '') {
     <div class="row small muted"><span class="grow">${dateDe(shown[0].date)}</span><span>${dateDe(shown.at(-1).date)}</span></div>
     <p class="curve-text" aria-live="polite">${esc(pointText(shown.at(-1)))}</p></div>`;
 }
-// „24.12.: 8 × 22,5 kg“
-const pointText = ({ date, entry }) => `${dateDe(date)}: ${setTxt(entry)}`;
+// „24.12.: 8 × 22,5 kg, RPE 8“
+const pointText = ({ date, entry }) => `${dateDe(date)}: ${setTxt(entry)}${effortTxt(entry) ? `, ${effortTxt(entry)}` : ''}`;
+// Zeile „RPE 9 → 7“: Gleiches Gewicht, das leichter fällt, ist auch ein Fortschritt. Nur bei zwei Angaben von 1 bis 10
+const effortChange = (first, last) => (first.rpe && last.rpe ? `<div class="meta">RPE ${first.rpe} → ${last.rpe}</div>` : '');
 // Hebt den angetippten Punkt hervor und nennt seinen Satz
 function choosePoint({ n, text }, element) {
   const box = element.closest('.curve');
@@ -229,7 +231,7 @@ class DevelopmentPage {
   // Eine Übung: vorher, zuletzt und die Kurve dazwischen
   #exerciseHtml = ({ ex, points, first, last, trend, change, isBest }) => `<div class="ex-row dev-ex" role="button" tabindex="0" data-action="history" data-id="${esc(ex.id)}"><img src="${thumb(ex)}" alt=""><div class="grow"><div class="name">${esc(ex.name)}</div>
     <div class="meta">${esc(setTxt(first.entry))} → <span class="n">${esc(setTxt(last.entry))}</span></div>
-    <div class="meta"><span class="${trend > 0 ? 'up' : ''}">${trend ? change : 'Gleich geblieben'}</span>${isBest ? ' · Bestwert' : ''}</div></div>${sparkHtml(points)}</div>`;
+    <div class="meta"><span class="${trend > 0 ? 'up' : ''}">${trend ? change : 'Gleich geblieben'}</span>${isBest ? ' · Bestwert' : ''}</div>${effortChange(first.entry, last.entry)}</div>${sparkHtml(points)}</div>`;
 
   // ------------------------------------------------------------ Körper
   // Was der Körper pro Woche bekommt, wenn möglich neben dem Zeitraum davor
