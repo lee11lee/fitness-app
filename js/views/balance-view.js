@@ -164,7 +164,7 @@ class BalanceView extends View {
     const [before, better] = [result, after].map(rateWeek);
     const number = ['', 'Eine Übung', 'Zwei Übungen', 'Drei Übungen'][offered];
     const isGood = before?.level === RATINGS.length - 1;
-    const title = isGood ? `Wenn du magst: ${number.toLowerCase()} dazu` : `${number} ${offered === 1 ? 'macht' : 'machen'} deine Woche runder`;
+    const title = isGood ? `Wenn du magst: ${number[0].toLowerCase() + number.slice(1)} dazu` : `${number} ${offered === 1 ? 'macht' : 'machen'} deine Woche runder`;
     const rise = !before ? '' : better.level > before.level ? `Damit wird deine Balance ${better.name.toLowerCase()}. ` : better.points > before.points ? 'Wie weit du damit kommst, zeigt der blasse Teil im Balken. ' : '';
     const total = result.muscles.length;
     const muscles = then > enough ? `Dann bekommen ${then} statt ${enough} von ${total} Muskeln genug.` : `${enough} von ${total} Muskeln bekommen schon genug, die anderen kommen damit näher heran.`;
