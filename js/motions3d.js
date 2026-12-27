@@ -61,16 +61,17 @@ M.goblet_squat = {
 // Beinpresse 45°: Schlitten bewegt sich entlang d
 const LP_R = [-50, 0, 0], LP_HIP = [70, -40, 420];
 const lpBody = place(LP_R, HIP, [0, -40, 420]);
-const lpD = [0, -0.707, 0.707];
-// Beinpresse: Füße s mm von der Hüfte entfernt
-const lpLeg = s => ({ L: { t: add([118, -40, 420], lpD.map(x => x * s)), foot: [-135, 0, 8], pole: [0.35, 0.6, 0.7] } });
+const lpD = [0, -0.707, 0.707], LP_UP = 130;
+// Beinpresse: Platte s mm von der Hüfte entfernt. Die Füße stehen etwas oberhalb der Hüftlinie, damit die Fersen unten aufliegen können
+// und das Sprunggelenk nicht zu stark beugt. foot: Sohle flach auf der 45°-Platte, Zehen 12° nach außen
+const lpLeg = s => ({ L: { t: add([118, -40 + 0.707 * LP_UP, 420 + 0.707 * LP_UP], lpD.map(x => x * s)), foot: [-135.6, 8.5, -8.5], pole: [0.35, 0.6, 0.7] } });
 const lpArm = { L: { t: [300, 40, 430], pole: [1, 0.3, -0.3] } };
 M.leg_press = {
   view: 80, el: 10, props: [{ k: 'slab', c: [0, 256, 460], size: [520, 700, 80], rx: 40 }, { k: 'slab', c: [0, -90, 300], size: [520, 380, 90], rx: 10 }, { k: 'platform' }],
   keys: [
     { d: 0.5, label: 'Oben: Beine fast gestreckt, Knie nicht durchdrücken', pose: { root: lpBody, spine: [8, 0, 0], neck: [10, 0, 0], arm: lpArm, leg: lpLeg(680) } },
-    { d: 1.5, label: 'Platte langsam ablassen, bis die Knie nah an der Brust sind', pose: { root: lpBody, spine: [8, 0, 0], neck: [10, 0, 0], arm: lpArm, leg: lpLeg(400) } },
-    { d: 0.2, label: 'Unteren Rücken am Polster lassen', pose: { root: lpBody, spine: [8, 0, 0], neck: [10, 0, 0], arm: lpArm, leg: lpLeg(400) } },
+    { d: 1.5, label: 'Platte langsam ablassen, bis die Knie nah an der Brust sind', pose: { root: lpBody, spine: [8, 0, 0], neck: [10, 0, 0], arm: lpArm, leg: lpLeg(440) } },
+    { d: 0.2, label: 'Unteren Rücken am Polster lassen', pose: { root: lpBody, spine: [8, 0, 0], neck: [10, 0, 0], arm: lpArm, leg: lpLeg(440) } },
     { d: 1.0, label: 'Über die ganze Fußsohle wegdrücken', pose: { root: lpBody, spine: [8, 0, 0], neck: [10, 0, 0], arm: lpArm, leg: lpLeg(680) } },
   ],
 };

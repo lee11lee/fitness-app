@@ -376,7 +376,7 @@ function makeProps(S, list, rig) {
       ups.push(sol => {
         const a = sol.feet.L, b = sol.feet.R; if (!a || !b) return;
         const c = a.clone().add(b).multiplyScalar(0.5);
-        const q = new T.Quaternion().setFromRotationMatrix(sol.M.foot_L);
+        const q = new T.Quaternion().setFromRotationMatrix(sol.M.foot_L).slerp(new T.Quaternion().setFromRotationMatrix(sol.M.foot_R), 0.5); // Mitte aus beiden Füßen, die Zehen zeigen nach außen
         const sole = new T.Vector3(0, 0, -1).applyQuaternion(q);
         m.position.copy(c).addScaledVector(sole, 75).add(new T.Vector3(0, 0, 0)); m.quaternion.copy(q); m.scale.set(700, 380, 30);
       });
