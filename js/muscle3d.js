@@ -124,7 +124,7 @@ void main(){ if(uA<=0.){ gl_FragColor=vec4(0.); return; } vec3 n=normalize(vN), 
  vec3 c=mix(vec3(.80,.80,.79)*(.45+.65*k),vec3(.98,.97,.95)*(.6+.5*k),r);
  gl_FragColor=vec4(c,mix((.20+.18*vB)*(1.-.85*vK),.85,r)); }`;
 const BG_VS = 'varying vec2 u; void main(){ u=position.xy; gl_Position=vec4(position.xy*2.,1.,1.); }';
-const BG_FS = 'varying vec2 u; void main(){ float d=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5)-.5; vec3 c=mix(vec3(.265,.265,.285),vec3(.095,.095,.105),smoothstep(0.,.82,length((u-vec2(0.,.06))*vec2(1.,.9)))); gl_FragColor=vec4(c+d/200.,1.); }';
+const BG_FS = 'varying vec2 u; uniform vec3 uMid; uniform vec3 uRim; void main(){ float d=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5)-.5; vec3 c=mix(uMid,uRim,smoothstep(0.,.82,length((u-vec2(0.,.06))*vec2(1.,.9)))); gl_FragColor=vec4(c+d/200.,1.); }';
 // Bodenschatten: Körperteile und Geräte als Strecken (Anfang, Ende, Dicke). Je höher über dem Boden, desto weicher und schwächer.
 // Wird direkt im Boden gerechnet, ohne zusätzliche Zwischenbilder, damit es auch auf dem Handy flüssig bleibt.
 const NSEG = 26;
@@ -135,11 +135,19 @@ void main(){ float l=1.; for(int i=0;i<${NSEG};i++){ vec4 a=uA[i], e=uE[i]; if(a
  gl_FragColor=vec4(0.,0.,0.,(1.-l)*.7); }`;
 const PVS = `varying vec3 vN; varying vec3 vP; varying vec3 vF; varying float vC; void main(){vF=vec3(0.);vC=0.;vN=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;}`;
 
-const COL = { hot: [0.878, 0.412, 0.169], soft: [0.867, 0.69, 0.549], tense: [0.373, 0.525, 0.639], rest: [0.863, 0.831, 0.78] };
+// Farben je Design (js/ui/design.js): beanspruchte, helfende und angespannte Muskeln, übriger Körper, bewegtes Gerät und Griffe,
+// Hintergrund in der Mitte und am Rand, Polster und Kästen, Farbe vor dem ersten Bild. Design 2 ist die „Nachtbühne“: kräftigeres Orange und Blau vor Nachtblau
+const LOOKS = {
+  1: { hot: [0.878, 0.412, 0.169], soft: [0.867, 0.69, 0.549], tense: [0.373, 0.525, 0.639], rest: [0.863, 0.831, 0.78], gear: [0.553, 0.69, 0.541], grip: [0.788, 0.839, 0.761], mid: [0.265, 0.265, 0.285], rim: [0.095, 0.095, 0.105], pad: [0.412, 0.404, 0.416], clear: 0x2c2c30 },
+  2: { hot: [0.95, 0.5, 0.3], soft: [0.9, 0.74, 0.62], tense: [0.33, 0.66, 0.95], rest: [0.8, 0.84, 0.92], gear: [0.56, 0.72, 0.66], grip: [0.78, 0.87, 0.83], mid: [0.231, 0.267, 0.345], rim: [0.118, 0.137, 0.176], pad: [0.47, 0.52, 0.63], clear: 0x2c3342 },
+};
+// Farben des gewählten Designs
+export const look = () => LOOKS[document.documentElement.dataset.design] || LOOKS[1];
 
 // Szene mit Körper und Geräten für eine Bewegung. Wird auch von Testseiten benutzt.
 export function buildScene(model, mo, { primary = [], secondary = [], brace = [] } = {}) {
   const { meta, bones, parts, shell, all, rig } = model;
+  const colors = look();
   mo = prepare(rig, mo, bones);
   const NB = bones.length;
   const uB = { value: Array.from({ length: NB }, () => new T.Matrix4()) };
@@ -156,11 +164,11 @@ void main(){ vK=on; vB=bare; vec3 g=position.x>0.?uGL:uGR, n=normal+(nOpen-norma
   const hot = new Set(primary), soft = new Set(secondary), tense = new Set(brace); // brace: zum Schutz anspannen
   const mats = {};
   // off: im Tiefenvergleich vor (minus) oder hinter Nachbarmuskeln. out: mm nach außen geschoben
-  const matFor = (key, off, out) => mats[`${key}${off}/${out}`] ||= new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uCol: { value: new T.Color(...COL[key]) }, uA: { value: 1 }, uB, uIn: { value: -out } }, polygonOffset: !!off, polygonOffsetFactor: off, polygonOffsetUnits: off * 2 });
+  const matFor = (key, off, out) => mats[`${key}${off}/${out}`] ||= new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uCol: { value: new T.Color(...colors[key]) }, uA: { value: 1 }, uB, uIn: { value: -out } }, polygonOffset: !!off, polygonOffsetFactor: off, polygonOffsetUnits: off * 2 });
   const add = (geo, mat, order = 0) => { const m = new T.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = order; S.add(m); };
   // Durchscheinendes zeichnet erst nur die Tiefe, dann die Farbe: So ist nur die vorderste Schicht zu sehen
   const layers = (o, a) => [0, a].map(uA => new T.ShaderMaterial({ ...o, uniforms: { ...o.uniforms, uA: { value: uA } }, colorWrite: !!uA, depthWrite: !uA, transparent: true }));
-  const rest = layers({ vertexShader: VS, fragmentShader: FS, uniforms: { uCol: { value: new T.Color(...COL.rest) }, uB, uIn: { value: 0 } } }, 0.3);
+  const rest = layers({ vertexShader: VS, fragmentShader: FS, uniforms: { uCol: { value: new T.Color(...colors.rest) }, uB, uIn: { value: 0 } } }, 0.3);
   const glass = layers({ vertexShader: GLASS_VS, fragmentShader: GLASS_FS, uniforms: { uB, uGL: uG.L, uGR: uG.R } }, 1);
   const quiet = new T.BufferGeometry(), qi = [];
   for (const p of parts) {
@@ -178,7 +186,7 @@ void main(){ vK=on; vB=bare; vec3 g=position.x>0.?uGL:uGR, n=normal+(nOpen-norma
   const floor = new T.Mesh(new T.PlaneGeometry(4000, 4000), new T.ShaderMaterial({ vertexShader: SH_VS, fragmentShader: SH_FS, transparent: true, depthWrite: false,
     uniforms: { uA: { value: new Float32Array(NSEG * 4) }, uE: { value: new Float32Array(NSEG * 4) } } }));
   floor.position.z = rig.FLOOR - 1; S.add(floor);
-  const bg = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ vertexShader: BG_VS, fragmentShader: BG_FS, depthTest: false, depthWrite: false }));
+  const bg = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ vertexShader: BG_VS, fragmentShader: BG_FS, uniforms: { uMid: { value: new T.Color(...colors.mid) }, uRim: { value: new T.Color(...colors.rim) } }, depthTest: false, depthWrite: false }));
   bg.renderOrder = -1; bg.frustumCulled = false; S.add(bg);
   const props = makeProps(S, mo.props || [], rig);
   const disposables = [...Object.values(mats), ...rest, quiet, ...glass, body, floor.geometry, floor.material, bg.geometry, bg.material, ...props.disposables];
@@ -254,7 +262,7 @@ function disc(flat) {
 // Geräte: Langhantel, Kurzhanteln, Kettlebell, Bauchroller, Bank/Kasten, Stange, Kabelzug, Band
 function makeProps(S, list, rig) {
   const mat = c => new T.ShaderMaterial({ vertexShader: PVS, fragmentShader: FS, uniforms: { uCol: { value: new T.Color(...c) }, uA: { value: 1 } } });
-  const steel = mat([0.635, 0.616, 0.584]), pad = mat([0.412, 0.404, 0.416]), gear = mat([0.553, 0.69, 0.541]), grip = mat([0.788, 0.839, 0.761]);
+  const steel = mat([0.635, 0.616, 0.584]), pad = mat(look().pad), gear = mat(look().gear), grip = mat(look().grip);
   const disposables = [steel, pad, gear, grip];
   const cylG = new T.CylinderGeometry(1, 1, 1, 48), boxG = new T.BoxGeometry(1, 1, 1), sphG = new T.SphereGeometry(1, 40, 28), discG = disc(), headG = disc(true); // Hantelscheibe, Kurzhantelkopf
   disposables.push(cylG, boxG, sphG, discG, headG);
@@ -459,7 +467,7 @@ export async function mount3d(el, ex, onFail, alive = () => true, idle = null, l
   stage.innerHTML = idle ? '' : '<div class="m3d-hint">Ziehen zum Drehen</div>';
   const R = new T.WebGLRenderer({ antialias: true });
   R.setPixelRatio(Math.min(2, devicePixelRatio || 1));
-  R.setClearColor(0x2c2c30);
+  R.setClearColor(look().clear);
   stage.prepend(R.domElement);
   // Grafikfehler sichtbar machen, statt eine leere Fläche zu zeigen
   let shaderError = false, stopped = false;

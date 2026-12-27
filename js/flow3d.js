@@ -1,7 +1,7 @@
 // 3D-Figur für den geführten Teil im Training: gleitet ohne Schnitt von einer Übung in die nächste, bleibt bei gehaltenen
 // Übungen in der Zielhaltung und zeigt die zweite Körperseite gespiegelt. Körper, Geräte und Licht kommen aus muscle3d.js.
 import * as T from './vendor/three.min.js';
-import { loadModel, buildScene, makeView, halfBones } from './muscle3d.js';
+import { loadModel, buildScene, makeView, halfBones, look } from './muscle3d.js';
 import { motionFor } from './motions3d-coach.js';
 import { braceFor } from './safety.js';
 import { ease } from './rig3d.js';
@@ -170,7 +170,7 @@ export class FlowFigure {
   #start() {
     this.#renderer = new T.WebGLRenderer({ antialias: true });
     this.#renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
-    this.#renderer.setClearColor(0x2c2c30);
+    this.#renderer.setClearColor(look().clear);
     const canvas = this.#renderer.domElement;
     canvas.addEventListener('webglcontextlost', () => { if (!this.#stopped) this.#fail(new Error('Grafikkontext verloren')); });
     this.#stage.replaceChildren(canvas);

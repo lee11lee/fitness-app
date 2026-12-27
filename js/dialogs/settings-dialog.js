@@ -17,11 +17,12 @@ import { workout } from '../training/workout.js';
 import { updater } from '../system/updater.js';
 import { byId, isChecked, valueOf } from '../ui/dom.js';
 import { DEVICE, IOS } from '../ui/platform.js';
+import { design, setDesign } from '../ui/design.js';
 import { actions } from '../ui/actions.js';
 import { router } from '../ui/router.js';
 import { modal } from '../ui/modal.js';
 import { copyText, errorText, toast } from '../ui/notify.js';
-import { options } from '../ui/parts.js';
+import { options, switcher } from '../ui/parts.js';
 import { findMissingPhotos } from './exercise-dialog.js';
 import { testPlanHtml } from './test-plan.js';
 
@@ -48,6 +49,7 @@ export function openSettings(sectionId) {
   modal.open('Einstellungen', `
     ${hint('Änderungen gelten sofort.')}
     ${modeHtml()}
+    ${designHtml()}
     ${soundHtml(settings)}
     ${isTest ? '' : siriHtml(settings)}
     ${modelHtml(settings)}
@@ -122,6 +124,22 @@ function showMode() {
 function chooseMode(mode) {
   update(({ settings }) => { settings.expert = mode === 'expert'; });
   showMode();
+  router.renderInPlace();
+}
+// Umschalter „Design 1 | Design 2“
+function designHtml() {
+  const button = number => [`Design ${number}`, `data-action="design" data-n="${number}"`, design() === number];
+  return `<h3>Aussehen</h3>${switcher([1, 2].map(button))}
+    ${hint(DESIGN_HINT[design()])}`;
+}
+const DESIGN_HINT = {
+  1: 'Dunkelgrau und Messing, wie bisher.',
+  2: 'Neu: ruhige Farbflächen, runde Knöpfe und die Figur auf dunkler Bühne.',
+};
+// Wechselt das Design. Fenster und Seite dahinter zeichnen sich neu, weil auch Bilder wechseln
+function chooseDesign(number) {
+  setDesign(number);
+  modal.redraw(openSettings);
   router.renderInPlace();
 }
 // Abschnitt „Ansagen und Ton“
@@ -427,6 +445,7 @@ function resetApp() {
 actions.register({
   settings: data => openSettings(data.sec),
   mode: data => chooseMode(data.mode),
+  design: data => chooseDesign(Number(data.n)),
   'test-voice': testVoice,
   'test-gemini': testGemini,
   'check-quota': (data, button) => showQuota(button),

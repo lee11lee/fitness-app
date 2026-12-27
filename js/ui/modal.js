@@ -3,9 +3,20 @@
 import { $modal, $scroll } from './dom.js';
 import { esc } from '../format.js';
 import { actions } from './actions.js';
+import { design } from './design.js';
 
 // Schmaler Bildschirm?
 const isPhone = () => !matchMedia('(min-width: 800px)').matches;
+
+// Design 2: Jede Überschrift bildet mit allem, was bis zur nächsten folgt, eine Farbfläche
+function groupSections(box) {
+  for (const heading of box.querySelectorAll(':scope > h3')) {
+    const section = document.createElement('section');
+    heading.before(section);
+    section.append(heading);
+    while (section.nextSibling && !['H3', 'SECTION'].includes(section.nextSibling.nodeName) && !section.nextSibling.classList?.contains('more')) section.append(section.nextSibling);
+  }
+}
 
 // Öffnet, ersetzt und schließt das Fenster
 class ModalWindow {
@@ -17,6 +28,7 @@ class ModalWindow {
   open(title, html) {
     $modal.innerHTML = `<div class="modal-bg" data-action="modal-bg"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <div class="mh"><h2>${esc(title)}</h2><button data-action="close" aria-label="Schließen">✕</button></div>${html}</div></div>`;
+    if (design() === 2) groupSections(this.find('.modal'));
     // Acht Wochen passen nicht nebeneinander: die gewählte in die Mitte holen
     this.find('.week-pick .on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
     this.#watchBackButton();

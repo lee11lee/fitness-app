@@ -4,6 +4,7 @@ import { get, update, isExpert } from '../store.js';
 import { motionFor } from '../motions3d-coach.js';
 import '../motions3d-flow.js'; // meldet die Übergänge bei fließenden Bewegungen an
 import { workout } from '../training/workout.js';
+import { design } from './design.js';
 import { modal } from './modal.js';
 import { thumb, photoTags } from './exercise-media.js';
 
@@ -60,15 +61,15 @@ export const photoBox = ex => `<div class="ex-imgs anim" style="margin-top:12px"
 
 // Figur im Training. Sie überlebt das Neuzeichnen der Seite (nach jedem Satz) und den Wechsel ins Vollbild. Unter offenen
 // Fenstern steht sie still, in der Pause auch, außer im Vollbild.
-let current = null; // { id, element, failed }
+let current = null; // { id, element, failed, design }
 
 // Element der Figur, null = es gibt keine, dann Fotos zeigen
 export function workoutFigure(ex) {
-  const isSame = current?.id === ex.id;
+  const isSame = current?.id === ex.id && current.design === design();
   if (!motionFor(ex) || (isSame && current.failed)) return null;
   if (isSame && current.element.isConnected) return current.element;
   const element = document.createElement('div');
-  const mine = (current = { id: ex.id, element, failed: false });
+  const mine = (current = { id: ex.id, element, failed: false, design: design() });
   element.className = 'm3d wo-fig';
   Object.assign(element.dataset, { action: 'detail', id: ex.id });
   element.innerHTML = `<div class="m3d-stage">${poster(ex)}</div>`;

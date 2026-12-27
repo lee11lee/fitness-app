@@ -69,6 +69,8 @@ const plain = allExercises().filter(e => /^Bauch rundum leicht anspannen und wei
 ok('Anspannen und Rücken bei jeder Übung', !plain.length, plain.map(e => e.id).join());
 const noImg = allExercises().filter(e => !fs.existsSync(new URL(`img/thumb/${e.id}.jpg`, root)));
 ok('Vorschaubild bei jeder Übung', !noImg.length, noImg.map(e => e.id).join());
+const noNight = [...fs.readdirSync(new URL('img/thumb/', root)).map(f => f.replace('.jpg', '.webp')), ...fs.readdirSync(new URL('img/sport/', root)).map(f => 'sport/' + f)].filter(f => !fs.existsSync(new URL('img/nacht/' + f, root)));
+ok('Jedes Vorschaubild auch für Design 2 (tools/vorschaubilder, tools/sportbilder)', !noNight.length, noNight.join());
 // Balance von Hand nachgerechnet. Mo: 4 × Goblet Squat, 3 × Liegestütze, 2 × Kindhaltung (Dehnen zählt nicht). Mi: 3 × Kurzhantel-Rudern. Fr: 2 Std. Surfen
 const { analyze, TARGET } = await import('../js/analysis.js'), { emptyWeek } = await import('../js/validate.js'), { sportLoad } = await import('../js/sports.js'), C = await import('../js/counter.js');
 const item = (exId, sets, more) => ({ uid: exId, exId, sets, reps: '10', weight: 0, rest: 60, ...more }), week = emptyWeek();

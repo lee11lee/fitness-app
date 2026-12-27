@@ -33,7 +33,7 @@ Persönlicher Wochenplan als Web-App (PWA), läuft komplett im Browser und koste
 Alles liegt im `localStorage` des Browsers. Über Einstellungen → Sichern/Wiederherstellen als JSON exportieren.
 
 ## Aufbau
-Kein Build: Der Browser lädt `index.html`, `css/style.css` und die ES-Module in `js/` direkt.
+Kein Build: Der Browser lädt `index.html`, die Dateien in `css/` und die ES-Module in `js/` direkt.
 
 | Ort | Inhalt |
 |---|---|
@@ -46,6 +46,8 @@ Kein Build: Der Browser lädt `index.html`, `css/style.css` und die ES-Module in
 | `js/training/` | Laufendes Training: Stand (`session.js`), Ablauf (`workout.js`), Ansagen, Haltetimer, geführter Teil (`guided*.js`) |
 | `js/coach/` | Coach-Chat: Gespräch, Werkzeuge, Vorgaben, Verbindung zu Gemini |
 | `js/system/` | Versionen und Offline-Speicher |
+
+Zwei Designs, umschaltbar in den Einstellungen: `css/style.css` ist Design 1 und die Grundlage, `css/design2.css` enthält nur, was in Design 2 anders ist. `js/ui/design.js` kennt die Wahl, sie liegt je Gerät unter `fitnessapp.design`. Neue Oberflächen in beiden ansehen.
 
 Knöpfe tragen `data-action="name"`. Das zuständige Modul meldet dafür mit `actions.register({ name: … })` eine Funktion an.
 
@@ -70,5 +72,5 @@ Laufen auf GitHub bei jedem Pull Request (`.github/workflows/tests.yml`), vertei
 
 Bilder: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense / Public Domain).
 Körperkarte: [js-rich-body-highlighter](https://github.com/crmapache/js-rich-body-highlighter) (MIT), Bilder in `img/anatomy/`, Umrisse in `js/bodypaths.js`.
-Schrift: [Barlow](https://github.com/jpt/barlow) (SIL Open Font License), liegt in `fonts/`.
-Vorschaubilder in `img/thumb/`, `img/sport/` (gebaut mit `tools/sportbilder/bauen.js`) und `img/3d/`: aus dem 3D-Muskelmodell gerendert, BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan (vereinfacht), Bilder unter derselben Lizenz.
+Schriften: [Barlow](https://github.com/jpt/barlow) und [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (beide SIL Open Font License), liegen in `fonts/`.
+Vorschaubilder in `img/thumb/`, `img/sport/` (gebaut mit `tools/sportbilder/bauen.js`), für Design 2 in `img/nacht/` (`tools/vorschaubilder/bauen.js`) und `img/3d/`: aus dem 3D-Muskelmodell gerendert, BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 Japan (vereinfacht), Bilder unter derselben Lizenz.
