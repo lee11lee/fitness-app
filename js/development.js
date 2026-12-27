@@ -1,5 +1,6 @@
 // Entwicklung über mehrere Wochen: wie oft trainiert, bei welchen Übungen stärker, welche Muskeln mehr oder weniger bekommen.
-// Gerechnet wird nur aus dem Verlauf. Die Zeit ist in Blöcke zu sieben Tagen geteilt, der letzte endet heute, so sind alle gleich lang.
+// Gerechnet wird nur aus dem Verlauf. Die Zeit ist in Blöcke zu sieben Tagen geteilt, der letzte endet heute oder,
+// solange heute noch nichts abgehakt ist, gestern. So sind alle gleich lang, und ein offenes Training drückt die Werte nicht.
 import { get, exById } from './store.js';
 import { DAY_MS, addDays, dateOf, today } from './dates.js';
 import { TARGET, countMuscles, rateMuscle } from './analysis.js';
@@ -17,6 +18,12 @@ const between = (entries, from, to) => entries.filter(({ date }) => date >= from
 // Tage von einem Datum bis zu einem anderen, beide mitgezählt
 const daysFrom = (from, to) => Math.round((dateOf(to) - dateOf(from)) / DAY_MS) + 1;
 
+// Letzter Tag, der zählt: heute, sobald etwas abgehakt ist, sonst gestern
+function lastDay() {
+  const { log, sportLog } = get();
+  const now = today();
+  return [...log, ...sportLog].some(({ date }) => date === now) ? now : addDays(now, -1);
+}
 // Datum des ältesten Eintrags im Verlauf, leer = noch keiner
 function firstDate() {
   const { log, sportLog } = get();
@@ -24,7 +31,7 @@ function firstDate() {
 }
 
 // ---------------------------------------------------------------- Wie oft
-// Tage mit Training und Tage nur mit Sport, dazu Kraftsätze und Sportminuten
+// Tage mit Training und Tage nur mit Sport, dazu das Volumen: Kraftsätze und bewegtes Gewicht in kg
 export function activity(from, to) {
   const sets = between(get().log, from, to);
   const sport = between(get().sportLog, from, to);
@@ -34,7 +41,7 @@ export function activity(from, to) {
     training: training.size,
     sportOnly: new Set(sport.map(({ date }) => date).filter(date => !training.has(date))).size,
     sets: sets.filter(({ exId }) => !exById(exId)?.stretch).length, // Dehnen zählt wie in der Balance nicht als Satz
-    sportMin: sport.reduce((sum, { min }) => sum + min, 0),
+    kg: sets.filter(({ unit }) => !unit).reduce((sum, { weight, reps }) => sum + (Number(weight) || 0) * (parseFloat(reps) || 0), 0), // Sekunden und Meter lassen sich nicht mitrechnen
   };
 }
 // Ein Eintrag je Balken, der älteste zuerst
@@ -42,8 +49,8 @@ function timeline({ weeks, step }, end) {
   const length = step * 7;
   return Array.from({ length: weeks / step }, (_, i, to = addDays(end, -length * (weeks / step - 1 - i))) => activity(addDays(to, 1 - length), to));
 }
-// So viele Wochen in Folge, bis heute, gab es Training oder Sport
-export function streak(end = today()) {
+// So viele Wochen in Folge, bis zum letzten Tag, der zählt, gab es Training oder Sport
+export function streak(end = lastDay()) {
   const first = firstDate();
   let weeks = 0;
   for (let to = end; first && to >= first; to = addDays(to, -7)) {
@@ -75,6 +82,18 @@ export function bestSets(entries) {
   }
   return [...best.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
+// Trainingsgewicht je Training, das älteste zuerst, gleiche Form wie bestSets(): value ist das schwerste Gewicht, bei Übungen
+// ohne Gewicht die meisten Wiederholungen oder Sekunden
+function trainingWeights(points, entries) {
+  const withWeight = points.some(({ entry }) => Number(entry.weight) > 0);
+  if (!withWeight) return points;
+  return points.map(({ date }) => {
+    const sets = entries.filter(entry => entry.date === date);
+    const value = Math.max(...sets.map(({ weight }) => Number(weight) || 0));
+    const heaviest = sets.filter(({ weight }) => (Number(weight) || 0) === value);
+    return { date, value, entry: heaviest.reduce((best, entry) => (parseFloat(entry.reps) > parseFloat(best.reps) ? entry : best)) };
+  });
+}
 // Geschätzte Maximalkraft in kg aus dem besten Satz, 0 = nicht schätzbar. Bei vielen Wiederholungen wird es zu ungenau
 export function maxStrength(entries) {
   const usable = entries.filter(({ weight, reps, unit }) => Number(weight) > 0 && !unit && parseFloat(reps) <= 12);
@@ -99,7 +118,8 @@ function compare(exId, entries, from) {
   const ratio = last.value / (first.value || last.value / 2); // von 0 kg auf ein Gewicht: gilt als doppelt
   const trend = ratio >= UP ? 1 : ratio < DOWN ? -1 : 0;
   const earlier = Math.max(0, ...all.filter(({ date }) => date < from).map(({ value }) => value), first.value);
-  return { ex, points, first, last, ratio, trend, change: trend ? changeText(first.entry, last.entry, trend) : '', isBest: points.some(({ value }) => value > earlier) };
+  const weights = trainingWeights(points, entries);
+  return { ex, points, weights, first, last, ratio, trend, change: trend ? changeText(first.entry, last.entry, trend) : '', isBest: points.some(({ value }) => value > earlier) };
 }
 // Alle vergleichbaren Übungen: die größte Steigerung zuerst
 function compareAll(from, to) {
@@ -109,6 +129,12 @@ function compareAll(from, to) {
     byExercise.get(entry.exId).push(entry);
   }
   return [...byExercise].map(([exId, entries]) => compare(exId, entries, from)).filter(Boolean).sort((a, b) => b.ratio - a.ratio);
+}
+
+// So viel Prozent hat sich das Trainingsgewicht im Schnitt verändert. null: keine Übung mit Gewicht. exercises: aus compareAll()
+export function weightChange(exercises) {
+  const ratios = exercises.filter(({ weights }) => weights[0].value > 0 && Number(weights[0].entry.weight) > 0).map(({ weights }) => weights.at(-1).value / weights[0].value);
+  return ratios.length ? Math.round((ratios.reduce((sum, ratio) => sum + ratio, 0) / ratios.length - 1) * 100) : null;
 }
 
 // ---------------------------------------------------------------- Muskeln
@@ -123,7 +149,7 @@ function musclesPerWeek(from, to) {
 // ---------------------------------------------------------------- Alles zusammen
 // Entwicklung in einem Zeitraum aus RANGES. before: Tage mit Training oder Sport im gleich langen Zeitraum davor, null = so weit
 // reicht der Verlauf nicht zurück. bodyBefore: Muskeln davor, null = weniger als zwei Wochen bekannt, das wäre Zufall
-export function development(range, end = today()) {
+export function development(range, end = lastDay()) {
   const days = range.weeks * 7;
   const from = addDays(end, 1 - days);
   const [beforeFrom, beforeTo] = [addDays(from, -days), addDays(from, -1)];
