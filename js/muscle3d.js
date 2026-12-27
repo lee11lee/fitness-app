@@ -18,7 +18,7 @@ let modelP = null;
 export function loadModel() {
   if (!modelP) modelP = (async () => {
     // Der Offline-Speicher prüft nur den Namen: Eine geänderte Figur bekommt einen neuen (tools/modell/bauen.mjs)
-    const r = await fetch(new URL('figur3.bin', BASE), { signal: AbortSignal.timeout(25000) }); // hängende Verbindung abbrechen
+    const r = await fetch(new URL('figur4.bin', BASE), { signal: AbortSignal.timeout(25000) }); // hängende Verbindung abbrechen
     if (!r.ok) throw new Error('Figur: ' + r.status);
     const { bones, joints, groups, chest, parts } = unpack(await r.arrayBuffer());
     for (const p of parts) {
@@ -34,7 +34,7 @@ export function loadModel() {
     shell.group = Array.from(shell.cav, x => groups[Math.round(x * 63)]);
     shell.geo.setAttribute('bare', new T.BufferAttribute(spread(shell.idx, Float32Array.from(shell.group, g => (g === 'skin' ? 1 : 0)), 1), 1));
     const [frame, core] = ['bone', 'core'].map(g => parts.filter(p => p.g === g)), muscles = parts.filter(p => !frame.includes(p) && !core.includes(p));
-    return { meta: { joints }, bones, parts: muscles, frame, core, shell, chest, all: together(muscles, 11), skeleton: together(frame, 0), rig: makeRig(joints, chest) };
+    return { meta: { joints }, bones, parts: muscles, frame, core, shell, chest, all: together(muscles, 16), skeleton: together(frame, 0), rig: makeRig(joints, chest) };
   })().catch(e => { modelP = null; throw e; });
   return modelP;
 }
@@ -100,14 +100,14 @@ function together(parts, size) {
 }
 // Beanspruchte Muskeln matt und mit Fasern, der übrige Körper aus Milchglas, auf dunklem Grund wie die Vorschaubilder (von Lee gewählt)
 // uA: Deckkraft, 0 = nur Tiefe. Alle Schichten teilen sich so dasselbe Shader-Programm, das Übersetzen kostet beim ersten Bild am meisten
-// uFine: Feinheit der Fasern, 0 = keine (Geräte), 0.2 = angedeutet, 1 = Zielmuskel mit feinen Bündeln. vF = Lage quer zur Faser, vT = 1 an Sehnen
+// uFine: Feinheit der Fasern, 0 = keine (Geräte, Unbeteiligtes), 0.5 = angedeutet, 1 = Zielmuskel mit feinen Bündeln. vF = Lage quer zur Faser, vT = 1 an Sehnen
 const FS = `uniform vec3 uCol; uniform float uA; uniform float uFine; varying vec3 vN; varying vec3 vP; varying vec3 vF; varying float vC; varying float vT;
 float hs(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5); }
 float nz(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); vec2 o=vec2(0.,1.);
  return mix(mix(mix(hs(i),hs(i+o.yxx),f.x),mix(hs(i+o.xyx),hs(i+o.yyx),f.x),f.y),mix(mix(hs(i+o.xxy),hs(i+o.yxy),f.x),mix(hs(i+o.xyy),hs(i+o.yyy),f.x),f.y),f.z); }
 void main(){ if(uA<=0.){ gl_FragColor=vec4(0.); return; } vec3 n=normalize(vN), v=normalize(-vP), L=normalize(vec3(-.42,.70,.58)); float back=uFine>.3 && !gl_FrontFacing ? 1. : 0.; if(back>0.) n=-n; // Rückseite dünner Muskeln wie die Vorderseite
  float h=0., t=vT*step(.3,uFine);
- if(uFine>0.){ float w=length(fwidth(vF)); h=(nz(vF*.20)-.5)*.55*clamp(1.4-w*.25,0.,1.);
+ if(uFine>.3){ float w=length(fwidth(vF)); h=(nz(vF*.20)-.5)*.55*clamp(1.4-w*.25,0.,1.);
   if(uFine>.9) h+=(nz(vF*.55+7.)-.5)*.6*clamp(1.3-w*.5,0.,1.)+(nz(vF*1.4+3.)-.5)*.6*clamp(1.2-w*.9,0.,1.);
   h*=uFine*(1.-.55*t);
   vec3 dx=dFdx(vP), dy=dFdy(vP); vec3 r1=cross(dy,n), r2=cross(n,dx); float d=dot(dx,r1); vec3 g=(dFdx(h)*r1+dFdy(h)*r2)*sign(d); g*=.55/max(abs(d),1e-6); n=normalize(n-g*min(1.,.7/max(length(g),1e-4))); } // begrenzt, sonst entstehen schwarze Punkte an Dreieckskanten
@@ -179,7 +179,7 @@ void main(){ vK=on; vB=bare; vec3 g=position.x>0.?uGL:uGR, n=normal+(nOpen-norma
  float hand=step(195.,abs(position.x))*step(position.z,894.); mat4 m=skinM(); vN=normalize(normalMatrix*mat3(m)*n);
  vec4 p=viewMatrix*m*vec4(q+normalize(n)*(4.-3.2*hand),1.); vP=p.xyz; gl_Position=projectionMatrix*p; }`;
   const S = new T.Scene();
-  const role = rolesFor(ex), covers = coversOf(parts, role), mats = {}, FINE = { hot: 1, tense: 0.5, soft: 0.5, rest: 0.2, bone: 0 };
+  const role = rolesFor(ex), covers = coversOf(parts, role), mats = {}, FINE = { hot: 1, tense: 0.5, soft: 0.5, rest: 0, bone: 0 };
   // Durchscheinendes zeichnet erst nur die Tiefe, dann die Farbe: So ist nur die vorderste Schicht zu sehen
   // ref: eigene Nummer je Schicht im Schablonenpuffer. So färbt eine Schicht jeden Bildpunkt nur einmal, sonst gäbe es helle Flecken, wo zwei Flächen genau aufeinander liegen
   const layered = (o, a, ref) => [0, a].map(uA => new T.ShaderMaterial({ ...o, uniforms: { ...o.uniforms, uA: { value: uA } }, colorWrite: !!uA, depthWrite: !uA, transparent: true, ...(uA ? { stencilWrite: true, stencilRef: ref, stencilFunc: NOT_EQUAL, stencilZPass: REPLACE } : {}) }));
@@ -206,7 +206,9 @@ void main(){ vK=on; vB=bare; vec3 g=position.x>0.?uGL:uGR, n=normal+(nOpen-norma
   function layers({ solo = false, over = false } = {}) {
     const plain = parts.filter(p => !role(p).key);
     for (const x of shown) x.mesh.visible = x.key === 'hot' || (!solo && !x.over);
-    fillWith(quiet, solo ? [] : plain.filter(p => !covers.has(p.id)));
+    // Was fast ganz unter anderen Muskeln liegt, sieht man nicht: weglassen spart Rechenzeit. Es bleibt, wenn der Muskel darüber gerade fehlt
+    const hidden = p => Object.entries(p.over).reduce((sum, [q, f]) => sum + (covers.has(+q) ? 0 : f), 0) > 0.75;
+    fillWith(quiet, solo ? [] : plain.filter(p => !covers.has(p.id) && !hidden(p)));
     for (const m of quietMesh) m.visible = !solo;
     for (const m of cores) m.visible = !solo;
     fillWith(bonesGeo, solo ? frame : []); for (const m of boneMesh) m.visible = solo;

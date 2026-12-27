@@ -1,4 +1,4 @@
-// Baut models/figur3.bin aus den Rohdaten in daten/: node tools/modell/bauen.mjs
+// Baut models/figur4.bin aus den Rohdaten in daten/: node tools/modell/bauen.mjs
 // Muskeln und Knochen kommen aus muskeln.py (muskeln.bin), die glatte Körperform aus huelle.py (huelle.bin).
 // Mit „roh <Ordner>“ schreibt es stattdessen die Einzelteile, aus denen huelle.py die Körperform baut. Nur dafür sind muscles.bin, bones.bin und hand.bin da.
 // Nach jeder Änderung an den Rohdaten oder am Zusammenbau hier neu ausführen und der Datei einen neuen Namen geben (Offline-Speicher), dann js/muscle3d.js anpassen.
@@ -241,8 +241,8 @@ const done = todo.map(pack);
 let head = JSON.stringify({ bones, joints: meta.joints, groups: mm.groups, chest: mm.chest, parts: done.map(d => d.head) }); head += ' '.repeat(-Buffer.byteLength(head) & 3);
 const size = Buffer.alloc(4); size.writeUInt32LE(Buffer.byteLength(head));
 const file = Buffer.concat([size, Buffer.from(head), ...done.flatMap(d => d.data.map(x => Buffer.from(x)))]);
-fs.writeFileSync(new URL('../../models/figur3.bin', import.meta.url), file);
-console.log('models/figur3.bin', (file.length / 1e3).toFixed(0), 'kB, übertragen etwa', (zlib.gzipSync(file, { level: 6 }).length / 1e3).toFixed(0), 'kB');
+fs.writeFileSync(new URL('../../models/figur4.bin', import.meta.url), file);
+console.log('models/figur4.bin', (file.length / 1e3).toFixed(0), 'kB, übertragen etwa', (zlib.gzipSync(file, { level: 6 }).length / 1e3).toFixed(0), 'kB');
 const sum = k => zlib.gzipSync(Buffer.concat(done.map(d => Buffer.from(d.data[k])))).length / 1e3 | 0; console.log('Anteile', ['Ablauf', 'fern', 'fern', 'Lage', 'Lage', 'Schatten', 'Knochen', 'Gewichte', 'Fasern', 'Fasern'].map((n, k) => `${n} ${sum(k)}`).join(', '));
 
 // ---------------------------------------------------------------- Prüfen

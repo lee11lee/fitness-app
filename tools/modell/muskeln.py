@@ -218,8 +218,8 @@ def build(item):
     if g in ('shin', 'calves', 'deepcalf') and 'calcaneal' not in name: f = f[v[f].mean(1)[:, 2] > J['an_L'][2] + 25]
     u, i = np.unique(f, return_inverse=True); v = v[u]; f = i.reshape(-1, 3); v[:, 0] = np.maximum(v[:, 0], .3)
     if 'external' in name: k = (v[:, 0] < 5) & (v[:, 1] < -100); v[k, 0] = 0
-    small = g in ('forearms', 'neck', 'shin', 'deepcalf', 'breath'); goal = int(np.clip(len(f) * .1, 1000, 1700 if small else 6000))
-    if re.search('latissimus|trapezius', name): goal = int(goal * 1.25)
+    small = g in ('forearms', 'neck', 'shin', 'deepcalf', 'breath'); goal = int(np.clip(len(f) * .06, 700, 800 if small else 2800))
+    if re.search('latissimus|trapezius|external oblique|internal oblique|serratus anterior|transversus', name): goal = int(min(6000, len(f) * .12)) # dünn und breit: gröber gäbe es Löcher
     for agg in (5, 7, 9): # behutsam beginnen; dünne, zerklüftete Platten brauchen mehr Nachdruck
         if len(f) > goal * 1.1: v, f = fs.simplify(v.astype(np.float32), f.astype(np.int32), target_count=goal, agg=agg)
     v = v.astype(float); f = f.astype(int)
