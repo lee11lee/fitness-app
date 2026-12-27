@@ -37,6 +37,7 @@ const defaultState = () => ({
     geminiModel: 'gemini-flash-latest',
     geminiVoice: 'Kore',
     speechRate: 1,
+    guided: false, // Aufwärmen, Yoga und Dehnen mit sanfter Stimme führen
     audioIntro: true,
     bgTimer: true,
     wakeLock: true,

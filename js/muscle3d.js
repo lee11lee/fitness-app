@@ -53,7 +53,7 @@ const qa = new T.Quaternion(), qb = new T.Quaternion(), hj = new T.Vector3(), hr
 // Unterarm: vier Zwischenknochen tw1 bis tw4 verteilen die Drehung, die Mittellinie Ellbogen–Handgelenk bleibt gerade (Gewichte: tools/modell/bauen.mjs)
 const TWIST = 4;
 // Stellt die Zwischenknochen aus den Lagen M der echten Knochen. J: Gelenkpunkte in Ruhe
-function halfBones(M, J) {
+export function halfBones(M, J) {
   for (const sd of ['L', 'R']) {
     const A = M[`fore_${sd}`], B = M[`fore2_${sd}`]; if (!B) continue;
     for (let k = 1; k <= TWIST; k++) {
@@ -197,13 +197,22 @@ void main(){ vK=on; vB=bare; vec3 g=position.x>0.?uGL:uGR, n=normal+(nOpen-norma
     props.segments(put);
     while (n < NSEG) uA.value[4 * n++ + 3] = 0;
   }
-  function pose(t) {
+  // Knochenlagen zum Zeitpunkt t, ohne sie zu zeigen
+  function solve(t) {
     const st = sample(mo, t);
     const sol = rig.solve(st.pose, bones); halfBones(sol.M, meta.joints);
+    return { ...st, sol };
+  }
+  // Zeigt diese Knochenlagen. withProps = false blendet Hanteln, Bänder und Kästen aus
+  function show(sol, withProps = true) {
     for (const sd of ['L', 'R']) if (sol.grasp[sd]) uG[sd].value.set(sol.grasp[sd].open * (1 - sol.grasp[sd].fist), sol.grasp[sd].fist, 0);
     bones.forEach((b, i) => uB.value[i].copy(sol.M[b]));
-    props.update(sol); shadow(sol);
-    return { ...st, sol };
+    props.update(sol); props.visible(withProps); shadow(sol);
+  }
+  function pose(t) {
+    const st = solve(t);
+    show(st.sol);
+    return st;
   }
   // Bereich, den Körper und Geräte über die ganze Bewegung einnehmen (für die Kamera)
   function bounds() {
@@ -226,7 +235,7 @@ void main(){ vK=on; vB=bare; vec3 g=position.x>0.?uGL:uGR, n=normal+(nOpen-norma
     }
     return { mn, mx, pts };
   }
-  return { scene: S, pose, bounds, dispose: () => disposables.forEach(d => d.dispose()) };
+  return { scene: S, motion: mo, pose, solve, show, bounds, dispose: () => disposables.forEach(d => d.dispose()) };
 }
 
 // Scheibe mit abgerundetem Rand, vertiefter Fläche und Nabe, flat: Kopf einer Kurzhantel. Gleiche Maße wie der Zylinder (Radius 1, Höhe 1)
@@ -253,7 +262,7 @@ function makeProps(S, list, rig) {
   const seg = (m, a, b, r) => { const d = b.clone().sub(a), l = d.length(); m.position.copy(a).add(b).multiplyScalar(0.5); m.scale.set(r, Math.max(l, 0.01), r); if (l > 1e-6) m.quaternion.setFromUnitVectors(Yax, d.multiplyScalar(1 / l)); m.visible = true; };
   const add = (g, m) => { const x = new T.Mesh(g, m); x.frustumCulled = false; S.add(x); all.push(x); return x; };
   const V = a => new T.Vector3(a[0], a[1], a[2]);
-  const ups = [], ext = [], all = [];
+  const ups = [], ext = [], all = [], hidden = new Set();
   // Wand oder Rückenlehne: wird durchsichtig, sobald sie beim Drehen vor dem Körper steht
   const seeThrough = (m, y, thick) => {
     const n = y < -92 ? 1 : -1, face = y + n * thick / 2; // Seite, die zum Körper zeigt
@@ -400,6 +409,11 @@ function makeProps(S, list, rig) {
       }
     },
     update: sol => ups.forEach(u => u(sol)),
+    // Aus- und wieder einblenden. Bewegte Geräte stellt update() selbst wieder her, feste merken sich hier ihren Stand
+    visible(on) {
+      if (!on) for (const m of all) { if (m.visible) hidden.add(m); m.visible = false; }
+      else { for (const m of hidden) m.visible = true; hidden.clear(); }
+    },
     extent: () => ext.flatMap(f => f()),
   };
 }
@@ -411,6 +425,8 @@ export function makeView({ mn, mx, pts }, mo) {
   const f = new T.Vector3(), r = new T.Vector3(), u = new T.Vector3(), Z = new T.Vector3(0, 0, 1), c = new T.Vector3();
   let cur = 0;
   return {
+    // Bildmitte und Abstand der letzten Einstellung, damit die geführte Figur zwischen zwei Übungen schwenken kann
+    get framing() { return { center: c.clone(), distance: cur }; },
     az: (mo.view ?? 90) * Math.PI / 180, el: (mo.el ?? 10) * Math.PI / 180,
     place(cam, az, el, smooth = false) {
       f.set(Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el)); // Richtung zur Kamera
