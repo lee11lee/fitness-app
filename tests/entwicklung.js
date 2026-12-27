@@ -15,20 +15,24 @@ const T = {
     ok('Fazit: stärker, mehr Tage als davor', /Du wirst stärker/i.test(text) && /Bei 2 von 4 Übungen/.test(text) && /an 6 Tagen aktiv/.test(text), text);
     const rows = await p.$$eval('.dev-ex', list => list.map(x => x.innerText.replace(/\s+/g, ' '))); ok('Übungen, größte Steigerung zuerst, ohne Dehnen', rows.length === 4 && /\+8 kg · Bestwert|\+4 Wdh\. · Bestwert/.test(rows[0]) && rows.some(r => /10 × 16 kg → 10 × 24 kg \+8 kg/.test(r)) && rows.some(r => /8 Wdh\. → 12 Wdh\. \+4 Wdh\./.test(r)) && /Gleich geblieben/.test(rows[2]) && /−8 kg/.test(rows[3]), rows.join(' | '));
     ok('Überschrift', await p.textContent('#title') === 'Entwicklung', await p.textContent('#title'));
-    ok('Vier Balken, letzter gewählt', await p.locator('.dev-bars button').count() === 4 && /2 Trainings, 1 Tag nur Sport/.test(await p.innerText('.dev-bar-text')), await p.innerText('.dev-bar-text'));
+    ok('Vier Balken, letzter gewählt', await p.locator('.dev-bars >> nth=0 >> button').count() === 4 && /2 Trainings, 1 Tag nur Sport/.test(await p.innerText('.dev-bar-text')), await p.innerText('.dev-bar-text'));
+    // Letzte sieben Tage: zweimal (Kniebeuge, Rudern 18, Bank) mal 10. je 58 kg, macht 1160 kg
+    const volume = () => p.innerText('.dev-bar-text >> nth=1'); ok('Volumen in Gewicht', /: 1,2 t in 8 Sätzen, 100 % mehr als davor/.test(await volume()), await volume());
+    await p.click('[data-action=dev-volume][data-on="1"]'); ok('Volumen in Sätzen', /in 8 Sätzen, 100 % mehr als davor/.test(await volume()), await volume());
+    ok('Trainingsgewicht im Schnitt', /im Schnitt um \d+ % gestiegen/.test(text), text); await p.selectOption('#dev-exercise', 'db_bench'); ok('Kurve für gewählte Übung', await L.bis(async () => /10 × 16 kg/.test(await p.innerText('.curve-text')) && /24 kg[^]*16 kg/.test(await p.textContent('.curve svg'))), await p.textContent('.curve svg'));
     await p.click('.dev-bars button >> nth=0'); ok('Balken antippen', /1 Training$/.test(await p.innerText('.dev-bar-text')), await p.innerText('.dev-bar-text'));
     ok('Körper davor und jetzt', await p.locator('.dev .bal-fig').count() === 4 && /Mehr als davor/.test(text)); ok('Keine Fachwerte im Normalmodus', !/Genaue Werte/i.test(text)); await pic(p, 'entwicklung-normal');
-    await p.click('[data-action=dev-range][data-n="2"]'); ok('Ein Jahr: 13 Balken', await p.locator('.dev-bars button').count() === 13);
-    await p.click('.dev-ex >> nth=0'); await p.waitForSelector('.modal .hist'); ok('Verlauf ohne Kurve', !(await p.locator('.curve').count())); await p.click('.modal [data-action=close]');
+    await p.click('[data-action=dev-range][data-n="2"]'); ok('Ein Jahr: 13 Balken', await p.locator('.dev-bars >> nth=0 >> button').count() === 13);
+    await p.click('.dev-ex >> nth=0'); await p.waitForSelector('.modal .hist'); ok('Verlauf ohne Kurve', !(await p.locator('.modal .curve').count())); await p.click('.modal [data-action=close]');
     await p.click('.dev [data-action=rev-on]'); await p.click('[data-action=rev-off]'); ok('Aus dem Rückblick zurück zur Entwicklung', await p.locator('.dev').count() === 1);
     await p.click('[data-action=bal-page][data-on=""]'); ok('Zurück zur Balance', await p.textContent('#title') === 'Balance' && await p.locator('.bal-verdict').count() === 1 && !(await p.locator('.dev').count()));
     noErrors(errs); await done();
   },
   async experte() {
     const { page: p, errs, done } = await open({ state: state(true) }); await L.aufklappen(p); const text = await p.innerText('.dev');
-    ok('Sätze pro Muskel und Umfang', await p.locator('.dev .mus').count() === 17 && /von etwa 8/.test(text) && /Bewegt/i.test(text), text); await pic(p, 'entwicklung-experte');
-    await p.click('.dev-ex[data-id=goblet_squat]'); await p.waitForSelector('.curve'); ok('Maximalkraft geschätzt', /ca\. 32 kg/i.test((await p.innerText('.modal')).replace(/\s+/g, ' ')));
-    await p.click('.curve rect >> nth=0'); ok('Punkt antippen', /: 10 × 16 kg/.test(await p.innerText('.curve-text')) && await p.locator('.curve circle.on').count() === 1); await pic(p, 'entwicklung-kurve');
+    ok('Sätze pro Muskel', await p.locator('.dev .mus').count() === 17 && /von etwa 8/.test(text), text); await pic(p, 'entwicklung-experte');
+    await p.click('.dev-ex[data-id=goblet_squat]'); await p.waitForSelector('.modal .curve'); ok('Maximalkraft geschätzt', /ca\. 32 kg/i.test((await p.innerText('.modal')).replace(/\s+/g, ' ')));
+    await p.click('.modal .curve rect >> nth=0'); ok('Punkt antippen', /: 10 × 16 kg/.test(await p.innerText('.modal .curve-text')) && await p.locator('.modal .curve circle.on').count() === 1); await pic(p, 'entwicklung-kurve');
     noErrors(errs); await done();
   },
   // Am Anfang gibt es kaum Daten: nichts, ein Training, nur sehr alte Einträge
@@ -41,7 +45,7 @@ const T = {
     const { page: p, errs, done } = await L.open({ state: state(true), ctx: { viewport: { width: 320, height: 640 } }, hash: '#balance' });
     for (const n of ['1', '2']) {
       await p.evaluate(d => localStorage.setItem('fitnessapp.design', d), n); await p.reload(); await p.waitForSelector('[data-action=bal-page]'); await p.click('[data-action=bal-page][data-on="1"]'); await p.click('[data-action=dev-range][data-n="1"]'); await L.aufklappen(p);
-      const over = () => p.evaluate(() => { const s = document.querySelector('#scroll'); return s.scrollWidth - s.clientWidth; }); ok(`Design ${n} passt in die Breite`, await over() <= 0); await p.click('.dev-ex >> nth=0'); await p.waitForSelector('.curve'); ok(`Design ${n}: Verlauf passt`, await over() <= 0);
+      const over = () => p.evaluate(() => { const s = document.querySelector('#scroll'); return s.scrollWidth - s.clientWidth; }); ok(`Design ${n} passt in die Breite`, await over() <= 0); await p.click('.dev-ex >> nth=0'); await p.waitForSelector('.modal .curve'); ok(`Design ${n}: Verlauf passt`, await over() <= 0);
     }
     noErrors(errs); await done();
   },
