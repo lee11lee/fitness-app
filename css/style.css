@@ -356,6 +356,8 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .guide h2 { margin: 12px 0 4px; font-size: 25px; }
 .guide-line { display: flex; justify-content: space-between; align-items: baseline; color: var(--ink-dim); } .guide-line b { font: 700 26px/1 var(--cond); font-variant-numeric: tabular-nums; color: var(--accent); }
 #guide-text { min-height: 5.6em; margin: 12px 0 8px; font-size: 16px; line-height: 1.4; } #guide-note:empty { display: none; }
+.guide-load { display: none; margin-top: 12px; } .guide.loading .guide-load { display: block; } .guide-load .progress { height: 8px; margin: 8px 0; }
+.guide.loading :is(.guide-line, .guide-keys, #guide-text, #guide-note, #guide-then) { display: none; }
 .guide-keys button:not(.primary) { flex: 0 0 64px; font-size: 22px; }
 /* Aufwärmen, Supersatz, Sortieren */
 .warm-row { display: flex; width: calc(100% - 38px); margin: 4px 0 4px 38px; justify-content: flex-start; padding: 8px 10px; border: 1px dashed var(--hair-strong); font: 500 13px/1.2 'Barlow', sans-serif; letter-spacing: 0; text-transform: none; color: var(--ink-dim); }

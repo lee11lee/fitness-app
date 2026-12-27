@@ -5,11 +5,13 @@ import * as audio from '../audio.js';
 import { workout } from './workout.js';
 import { WorkoutSession } from './session.js';
 import { warmupSteps, flowSteps, isFlowItem } from './guided-plan.js';
-import { scriptFor, END_TEXTS } from './guided-script.js';
+import { scriptFor, completeTexts, END_TEXTS } from './guided-script.js';
 import { switchText } from './guided-cues.js';
 
-const READY_FIRST = 2; // so viele Ansagen liegen bereit, bevor es losgeht
-const READY_MS = 45000; // länger wartet der Anfang nicht
+const READY_FIRST = 3; // so viele Ansagen liegen bereit, bevor es losgeht
+const READY_MS = 75000; // länger wartet der Anfang nicht
+const LOAD_KEY = 'guide-load-secs'; // wie lange das Laden zuletzt gedauert hat
+const USUAL_LOAD_SECS = 30; // Schätzung, bis es auf diesem Gerät gemessen ist
 const STAY_MS = 25000; // so lange bleibt man in der Haltung, wenn die nächste Ansage noch fehlt
 const WAIT_MS = 8000; // danach geht es ohne die Stimme weiter
 const READ_CHARS = 14; // ohne Stimme: so viele Zeichen liest man je Sekunde
@@ -30,6 +32,10 @@ class Guided {
   left = 0; // Sekunden, die von der Übung noch übrig sind
   isPaused = false;
   isSilent = false; // die letzte Ansage war nicht zu hören
+  readUntil = 0; // ohne Stimme: Zeitpunkt, bis zu dem man lesen kann, danach läuft die Zeit
+  #ready = 0; // so viele der ersten Ansagen sind geladen
+  #loadStart = 0;
+  #skipLoading = () => {};
   #run = 0; // zählt hoch, sobald etwas Neues beginnt: Was noch auf eine alte Ansage wartet, hört dann auf
   #lastTick = 0;
   #view = null;
@@ -79,16 +85,49 @@ class Guided {
     audio.unlock();
     audio.stopSpeaking();
     const run = ++this.#run;
-    Object.assign(this, { ...offer, texts: [], index: 0, side: 1, phase: 'prepare', isPaused: false, isSilent: false, left: offer.steps[0].secs });
+    Object.assign(this, { ...offer, texts: [], index: 0, side: 1, phase: 'prepare', isPaused: false, isSilent: false, left: offer.steps[0].secs, readUntil: 0 });
+    this.#ready = 0;
+    this.#loadStart = Date.now();
     this.#lastTick = Date.now();
     this.#view.open();
-    const texts = await scriptFor(offer.kind, offer.steps);
+    const skipped = new Promise(resolve => { this.#skipLoading = resolve; });
+    await Promise.race([this.#loadFirst(run), skipped, sleep(READY_MS)]);
+    if (run !== this.#run) return;
+    if (!this.texts.length) { // auf Wunsch sofort los, bevor Gemini die Texte geschrieben hat
+      this.texts = completeTexts(this.kind, this.steps);
+      this.#loadAll();
+    }
+    this.#begin(this.index);
+  }
+  // Lädt, was zum Anfangen nötig ist: die Texte und die ersten Ansagen. Der Rest lädt währenddessen und danach weiter
+  async #loadFirst(run) {
+    const texts = await scriptFor(this.kind, this.steps);
     if (run !== this.#run) return;
     this.texts = texts;
+    this.#view.update();
     this.#loadAll();
-    const first = texts.slice(0, READY_FIRST).map(text => audio.prepareSpeech(text, 'guide'));
-    await Promise.race([Promise.all(first), sleep(READY_MS)]);
-    if (run === this.#run) this.#begin(this.index);
+    const results = await Promise.all(texts.slice(0, READY_FIRST).map(async text => {
+      const isLoaded = await audio.prepareSpeech(text, 'guide');
+      if (run === this.#run) this.#ready++;
+      return isLoaded;
+    }));
+    const secs = Math.round((Date.now() - this.#loadStart) / 1000);
+    if (run === this.#run && secs > 2 && results.every(Boolean)) localStorage.setItem(LOAD_KEY, String(secs));
+  }
+  // Stand des Ladens: { share: 0 bis 1, secsLeft: geschätzt, 0 = dauert länger als sonst, hasTexts, ready, count }
+  get loading() {
+    const usual = Number(localStorage.getItem(LOAD_KEY)) || USUAL_LOAD_SECS;
+    const secs = (Date.now() - this.#loadStart) / 1000;
+    const count = Math.min(READY_FIRST, this.steps.length);
+    const hasTexts = this.texts.length > 0;
+    const parts = count + 1; // die Texte zählen wie eine Ansage
+    const done = (hasTexts + this.#ready) / parts;
+    const share = Math.max(done, Math.min(done + 0.9 / parts, secs / usual)); // wandert zwischen zwei fertigen Teilen weiter
+    return { share: Math.min(1, share), secsLeft: Math.max(0, Math.ceil(usual - secs)), hasTexts, ready: this.#ready, count };
+  }
+  // Fängt sofort an, auch wenn noch Ansagen fehlen
+  skipLoading() {
+    this.#skipLoading();
   }
   // Holt alle Ansagen des Ablaufs in der Reihenfolge, in der sie gebraucht werden, danach die fürs übrige Training
   async #loadAll() {
@@ -118,7 +157,7 @@ class Guided {
   async #begin(index, wait = WAIT_MS) {
     const run = ++this.#run;
     const { secs } = this.steps[index];
-    Object.assign(this, { index, side: 1, left: secs, phase: 'talk', isPaused: false });
+    Object.assign(this, { index, side: 1, left: secs, phase: 'talk', isPaused: false, readUntil: 0 });
     this.#view.update();
     await this.#say(this.text, wait, run);
     if (run !== this.#run) return;
@@ -139,8 +178,9 @@ class Guided {
     if (wasHeard) return;
     audio.stopSpeaking(); // sonst platzt eine verspätete Ansage in die Übung
     if (!get().settings.geminiKey) audio.beep(...GONG);
+    this.readUntil = started + silentSecs * 1000;
     this.#view.update();
-    await sleep(Math.max(0, silentSecs * 1000 - (Date.now() - started)));
+    await sleep(Math.max(0, this.readUntil - Date.now()));
   }
   // Läuft vier Mal je Sekunde mit dem Takt des Trainings
   tick() {
@@ -164,7 +204,7 @@ class Guided {
   // Sagt den Seitenwechsel an, dann läuft die Zeit für die zweite Seite
   async #switchSide() {
     const run = ++this.#run;
-    Object.assign(this, { side: 2, left: this.step.secs, phase: 'switch' });
+    Object.assign(this, { side: 2, left: this.step.secs, phase: 'switch', readUntil: 0 });
     this.#view.update();
     const text = switchText(this.step.exId);
     await this.#say(text, WAIT_MS, run, Math.max(SWITCH_SECS, text.length / READ_CHARS));
