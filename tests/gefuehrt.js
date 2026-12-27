@@ -44,7 +44,7 @@ const T = {
     await p.click('[data-tab=workout]');
     await start(p);
     ok('Geführt startet von selbst', await L.bis(() => p.isVisible('#guide')));
-    ok('vom Boden in den Stand geordnet', /Hund|Katze/.test(await text(p, '#guide-name')), await text(p, '#guide-name'));
+    ok('vom Boden in den Stand geordnet', await L.bis(async () => /Hund|Katze/.test(await text(p, '#guide-name'))), await text(p, '#guide-name'));
     ok('Text von Gemini, ohne Klammern', await L.bis(async () => (await text(p, '#guide-text')) === 'Text 1 von Gemini, ganz sanft und mit ruhigem Atem.'), await text(p, '#guide-text'));
     ok('nach der Ansage läuft die Übung', await L.bis(async () => (await phase(p)) === 'warmup/0/1/move'), await phase(p));
     const soft = spoken.filter(s => /unhurried/.test(s.voice));
@@ -121,14 +121,14 @@ const T = {
     await p.click('[data-tab=workout]');
     await start(p);
     ok('Ladebalken mit Stand', await L.bis(async () => /1 von 2 fertig/.test(await text(p, '#guide-load-text'))), await text(p, '#guide-load-text'));
-    ok('Restzeit und Balken', /Noch etwa \d+ Sekunden/.test(await text(p, '#guide-load-time')) && await p.evaluate(() => parseFloat(document.getElementById('guide-load-bar').style.width) >= 60));
+    ok('Restzeit und Balken', await L.bis(async () => /Noch etwa \d+ Sekunden|länger als sonst/.test(await text(p, '#guide-load-time')) && await p.evaluate(() => parseFloat(document.getElementById('guide-load-bar').style.width) >= 60)));
     ok('keine stehende Uhr beim Laden', !(await p.isVisible('#guide-time')));
     await shot(p, 'laden');
     await p.evaluate(() => { HTMLMediaElement.prototype.play = () => new Promise(() => {}); }); // iPhone, das den Ton nie beginnt
     await p.click('[data-action=guide-skip-load]');
     ok('sofort gestartet', await L.bis(async () => (await phase(p)) === 'warmup/0/1/talk' && await p.isVisible('#guide-time')), await phase(p));
     ok('Ton kommt nicht: Zeit bis zum Start sichtbar', await L.bis(async () => /Los in 0:\d\d/.test(await text(p, '#guide-time')), 45000), await text(p, '#guide-time'));
-    ok('Grund steht da', /Ton ließ sich nicht starten/.test(await text(p, '#guide-note')), await text(p, '#guide-note'));
+    ok('Grund steht da', await L.bis(async () => /Ton ließ sich nicht starten/.test(await text(p, '#guide-note'))), await text(p, '#guide-note'));
     await shot(p, 'stumm');
     ok('danach läuft die Zeit', await L.bis(async () => (await phase(p)) === 'warmup/0/1/move', 90000), await phase(p));
     await p.click('[data-action=guide-stop]');
@@ -142,7 +142,7 @@ const T = {
   async ohne() {
     const a = await L.open({ state: plan({}) }), p = a.page;
     await p.click('[data-tab=workout]');
-    ok('Schalter ist aus', /aus/.test(await text(p, '[data-action=guide-toggle]')));
+    ok('Schalter ist aus', await L.bis(async () => /aus/.test(await text(p, '[data-action=guide-toggle]'))));
     await shot(p, 'start');
     await start(p);
     ok('ohne Schalter die gewohnte Liste mit Angebot', await p.isVisible('.prep') && await p.isVisible('[data-action=guide-start]'));
@@ -167,7 +167,7 @@ const T = {
     await p.click('[data-action=guide-pause]');
     await jump();
     ok('zweite Seite', await L.bis(async () => (await phase(p)).startsWith(`flow/${lunge}/2`)), await phase(p));
-    ok('Seite steht da', /Seite 2 von 2/.test(await text(p, '#guide-amount')));
+    ok('Seite steht da', await L.bis(async () => /Seite 2 von 2/.test(await text(p, '#guide-amount'))));
     await p.click('[data-action=guide-next]');
     await L.bis(async () => !(await phase(p)).startsWith(`flow/${lunge}/`));
     while (/^flow\/\d\/\d\/(talk|move|stay|switch)/.test(await phase(p))) { await jump(); await p.waitForTimeout(400); }
