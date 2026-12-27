@@ -9,7 +9,9 @@ await c.addInitScript(shift,SHIFT);c.setDefaultTimeout(60000);const errs=[];cons
 await page.addInitScript(()=>new MutationObserver(l=>{for(const m of l)for(const n of m.addedNodes)if(n.className==='toast')window.lastToast=n.textContent}).observe(document,{childList:true,subtree:true}));
 if(!o.net)await c.route(u=>!u.hostname.includes('localhost'),r=>r.abort());
 if(o.state)await page.addInitScript(st=>{if(!localStorage.getItem('fitnessapp.v1'))localStorage.setItem('fitnessapp.v1',JSON.stringify(st))},o.state);
-const url=`http://localhost:${s.address().port}/fitness-app/`;await page.goto(url+(o.hash||''));await page.waitForTimeout(500);return{b,c,page,errs,s,url,done:async()=>{await b.close();s.close()}}};
+const url=`http://localhost:${s.address().port}/fitness-app/`;await page.goto(url+(o.hash||''));
+// Erst weiter, wenn auch extras.js geladen ist: Ein früherer Tipp wirkt erst danach (das prüft kurz.js, Fall „frueh“), und ein langsamer Rechner läse vorher den alten Stand
+await page.evaluate(()=>import('./js/ui/actions.js').then(m=>m.actions.whenReady));await page.waitForTimeout(500);return{b,c,page,errs,s,url,done:async()=>{await b.close();s.close()}}};
 // Klappt in der Balance alles unter „Genauer ansehen“ auf, denn innerText liest nur Sichtbares
 exports.aufklappen=async p=>{await p.waitForSelector('.bal-more');await p.evaluate(()=>document.querySelectorAll('.bal-more details').forEach(d=>{d.open=true}))};
 // Startet die Testfälle einer Datei, höchstens drei gleichzeitig: Jeder öffnet einen eigenen Browser, alle auf einmal überlasten den Rechner. Mit TEIL=2/4 nur jeder vierte Fall, siehe alle.js

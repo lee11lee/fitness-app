@@ -525,7 +525,7 @@ export async function mount3d(el, ex, onFail, alive = () => true, idle = null, l
     if (!el.isConnected) { dispose(); return; }
     const still = idle?.();
     if (idle && now - last < (still ? 480 : 30)) { requestAnimationFrame(frame); return; }
-    const dt = still ? 0 : Math.min(0.1, (now - last) / 1000); last = now;
+    const dt = still ? 0 : Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; // das erste Bild kann vor dem Startzeitpunkt liegen
     if (el.classList.contains('off') || el.closest('[hidden]')) { requestAnimationFrame(frame); return; } // umgeschaltet: nicht rechnen
     if (playing) tt = (tt + dt * speed / mo.keys.reduce((a, k) => a + k.d, 0)) % 1;
     const st = sc.pose(tt);
