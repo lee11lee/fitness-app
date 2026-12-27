@@ -111,7 +111,7 @@ const T = {
     await a.c.route(u => !u.hostname.includes('localhost'), async r => {
       const body = r.request().postData() || '';
       if (!/tts/.test(r.request().url() + body)) { // Texte gleich beantworten, sonst wartet der Test auf die Wiederholungen nach einem Netzfehler
-        const texts = ['Komm in den herabschauenden Hund und atme ruhig weiter, ganz ohne Eile. '.repeat(3), 'Komm auf Hände und Knie und bewege den Rücken im Rhythmus deines Atems.'];
+        const texts = ['Komm in den herabschauenden Hund und atme ruhig weiter, ganz ohne Eile. '.repeat(10), 'Komm auf Hände und Knie und bewege den Rücken im Rhythmus deines Atems.'];
         return r.fulfill({ contentType: 'text/event-stream', headers, body: `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(texts) }] }, finishReason: 'STOP' }] })}\n\n` });
       }
       if (answered) return; // nur die erste Ansage kommt an, die anderen hängen
@@ -132,7 +132,7 @@ const T = {
     ok('Ton kommt nicht: Zeit bis zum Start sichtbar', await L.bis(() => p.evaluate(() => window.seenTimes.some(shown => /Los in 0:\d\d/.test(shown))), 45000), await p.evaluate(() => window.seenTimes.join(', ')));
     ok('Grund steht da', /Ton ließ sich nicht starten/.test(await text(p, '#guide-note')), await text(p, '#guide-note'));
     await shot(p, 'stumm');
-    ok('danach läuft die Zeit', await L.bis(async () => (await phase(p)) === 'warmup/0/1/move', 45000), await phase(p));
+    ok('danach läuft die Zeit', await L.bis(async () => (await phase(p)) === 'warmup/0/1/move', 90000), await phase(p));
     await p.click('[data-action=guide-stop]');
     await p.click('[data-action=guide-start]');
     await p.click('.guide-load [data-action=guide-stop]');
