@@ -8,6 +8,9 @@ export const fact = (label, value, { size = 'big', fill = false } = {}) =>
 // Kleine Einheit hinter einer Zahl
 export const unit = text => `<span class="unit"> ${text}</span>`;
 
+// Große Anzeige der Wiederholungen. Endet die Angabe mit einer Zahl, also ohne Einheit, steht „Wdh.“ dahinter
+export const bigReps = reps => `${esc(reps)}${/\d$/.test(reps) ? unit('Wdh.') : ''}`;
+
 // Kleine Kacheln in einer Reihe: [[Überschrift, Wert], …]. Leere Einträge fallen weg
 export function facts(entries) {
   const shown = entries.filter(Boolean);

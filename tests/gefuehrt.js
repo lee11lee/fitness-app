@@ -4,7 +4,7 @@ const L = require('./lib');
 let bad = 0;
 const ok = (name, isGood, extra = '') => { if (!isGood) bad++; console.log(isGood ? 'ok  ' : 'FAIL', name, isGood ? '' : extra); };
 const state = p => p.evaluate(() => JSON.parse(localStorage.getItem('fitnessapp.v1')));
-const text = (p, sel) => p.textContent(sel).catch(() => '');
+const text = (p, sel) => p.textContent(sel, { timeout: 2000 }).catch(() => ''); // kurz, sonst wartet L.bis nur auf ein fehlendes Element
 const shot = (p, name) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
 // Tag mit Aufwärmen, einer Kraftübung und zwei ruhigen Übungen
 const plan = settings => {

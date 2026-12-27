@@ -58,8 +58,8 @@ function showLoadError(stage, error, retry) {
 // Fotos statt 3D-Modell, antippen öffnet die Übung
 export const photoBox = ex => `<div class="ex-imgs anim" style="margin-top:12px" data-action="detail" data-id="${ex.id}">${photoTags(ex)}</div>`;
 
-// Figur im Training. Sie überlebt das Neuzeichnen der Seite (nach jedem Satz), in der Pause und unter offenen Fenstern
-// steht sie still.
+// Figur im Training. Sie überlebt das Neuzeichnen der Seite (nach jedem Satz) und den Wechsel ins Vollbild. Unter offenen
+// Fenstern steht sie still, in der Pause auch, außer im Vollbild.
 let current = null; // { id, element, failed }
 
 // Element der Figur, null = es gibt keine, dann Fotos zeigen
@@ -78,7 +78,7 @@ export function workoutFigure(ex) {
     if (element.isConnected) element.outerHTML = photoBox(ex);
   };
   const isCurrent = () => current === mine;
-  const isPaused = () => !!workout.session?.restEnd || modal.isOpen;
+  const isPaused = () => modal.isOpen || (!!workout.session?.restEnd && !workout.session.full);
   setTimeout(() => loadViewer().then(viewer => viewer.mount3d(element, ex, fail, isCurrent, isPaused)).catch(fail));
   return element;
 }

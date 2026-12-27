@@ -162,12 +162,36 @@ class Workout {
     const count = session.items.length;
     let idx = session.idx + direction;
     while (idx >= 0 && idx < count && !session.canPlay(idx)) idx += direction;
-    this.#stopHold();
-    audio.stopRestAudio();
-    session.restEnd = 0;
+    this.#stopTimers();
     if (idx >= 0 && idx < count) this.#openAndAnnounce(idx);
     else if (direction > 0) this.#finish();
     else this.#view.render();
+  }
+
+  // Direkt zu einer Übung aus der Liste im Vollbild. Die laufende bleibt, wie sie ist
+  goTo(itemUid) {
+    if (!this.sync()) return this.#view.render();
+    const idx = this.session.items.findIndex(it => it.uid === itemUid);
+    if (idx === this.session.idx || !this.session.canPlay(idx)) return;
+    this.#stopTimers();
+    this.#openAndAnnounce(idx);
+  }
+  // Beendet Haltetimer und Pause samt Ton
+  #stopTimers() {
+    this.#stopHold();
+    audio.stopRestAudio();
+    this.session.restEnd = 0;
+  }
+
+  // Vollbild ein- oder ausschalten. Ein schon eingetragenes Gewicht bleibt erhalten
+  setFull(on) {
+    if (!this.sync()) return this.#view.render();
+    const { session } = this;
+    const { weight } = this.#view.typed();
+    if (weight !== undefined) session.weights[session.uid] = decimal(weight);
+    session.full = on;
+    this.save();
+    this.#view.render(true);
   }
 
   // Übung heute getauscht oder zurückgetauscht: neu beginnen, wenn sie gerade dran ist. false = war nicht dran

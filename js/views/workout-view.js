@@ -18,20 +18,18 @@ import { $view, $scroll, byId } from '../ui/dom.js';
 import { DEVICE } from '../ui/platform.js';
 import { actions } from '../ui/actions.js';
 import { router, View } from '../ui/router.js';
+import { modal } from '../ui/modal.js';
 import { toast } from '../ui/notify.js';
-import { fact, unit } from '../ui/parts.js';
+import { bigReps, fact, unit } from '../ui/parts.js';
 import { thumb, videoLink } from '../ui/exercise-media.js';
 import { workoutFigure, photoBox } from '../ui/figure.js';
 import { emptyWeekHtml } from '../ui/week-texts.js';
 import { siriButton } from '../dialogs/siri-dialog.js';
 import { feelButtons } from '../dialogs/history-dialog.js';
+import { FULL_ICON, fullHtml, nextInfo, showCurrent } from './workout-full.js';
 import { guided } from '../training/guided.js';
 import { guidedView, guideButton, guideSwitch } from './guided-view.js';
 
-// Endet die Angabe mit einer Zahl, also ohne Einheit?
-const isPlainNumber = reps => /\d$/.test(reps);
-// Große Anzeige der Wiederholungen
-const bigReps = reps => `${esc(reps)}${isPlainNumber(reps) ? unit('Wdh.') : ''}`;
 // Knöpfe unter der Übung: Ersatz und „Wenig Zeit“
 const moreButtons = day => `<div class="btn-row tight"><button class="ghost" data-action="alts">Gerät fehlt oder besetzt?</button><button class="ghost" data-action="short" data-day="${day}">Wenig Zeit?</button></div>`;
 
@@ -140,6 +138,15 @@ class WorkoutView extends View {
     const open = items.filter(x => Number(x.sets));
     const position = open.indexOf(open.find(x => x.uid === it.uid));
     const figure = workoutFigure(ex);
+    if (figure && session.full) delete figure.dataset.action; // im Vollbild dreht der Finger die Figur, sonst öffnet er die Übung
+    else if (figure) figure.dataset.action = 'detail';
+    const figureHtml = figure ? '<div id="fig"></div>' : photoBox(ex);
+    if (session.full) {
+      $view.innerHTML = fullHtml(session, figureHtml);
+      if (figure) byId('fig').replaceWith(figure);
+      showCurrent();
+      return this.tick();
+    }
     $view.innerHTML = `
     <div class="wo-top"><span class="grow">${esc(title)} · Übung ${position + 1}/${open.length}</span>
       <button data-action="wo-prev" ${position === 0 ? 'disabled' : ''} aria-label="Vorherige Übung">‹</button>
@@ -147,7 +154,7 @@ class WorkoutView extends View {
       <button class="danger" data-action="wo-stop">Beenden</button></div>
     <div class="progress"><i style="width:${(position / open.length) * 100}%"></i></div>
     <div class="wo-ex">
-      ${figure ? '<div id="fig"></div>' : photoBox(ex)}
+      <div class="wo-figbox">${figureHtml}${figure ? `<button class="wo-full-on" data-action="wo-full" aria-label="3D-Vollbild">${FULL_ICON}Vollbild</button>` : ''}</div>
       <h2>${esc(ex.name)}</h2>
       ${it.swap ? `<p class="small ss-note">Nur heute statt ${esc(exById(it.swap.exId)?.name || 'der geplanten Übung')} · <a href="#" data-action="swap-back" data-uid="${it.uid}">Zurück</a></p>` : ''}
       ${mate >= 0 ? `<p class="small ss-note">Supersatz mit ${esc(exById(items[mate].exId).name)}</p>` : ''}
@@ -174,15 +181,11 @@ class WorkoutView extends View {
 
   // Pause mit Uhr und Ausblick
   #restHtml(session) {
-    const next = session.nextStep();
-    let info = 'Letzter Satz geschafft!';
-    if (next === session.idx) info = `Gleich: Satz ${session.set + 1} von ${session.item.sets}`;
-    else if (next >= 0) info = `Gleich: ${esc(exById(session.items[next].exId).name)}`;
     return `
         <span class="section-label" style="text-align:center;margin-top:18px">Pause</span>
         <div class="timer" id="timer">--</div>
         <div class="progress"><i id="rest-bar" style="width:0%"></i></div>
-        <p class="muted" style="text-align:center">${info}</p>
+        <p class="muted" style="text-align:center">${nextInfo(session)}</p>
         <div class="btn-row"><button data-action="rest-add">+30 s</button><button class="primary" data-action="rest-skip">Weiter</button></div>
         ${this.#lastSetHtml(true)}
       `;
@@ -298,6 +301,7 @@ class WorkoutView extends View {
   // Zählt Pause und Haltetimer weiter, ohne die Seite neu zu zeichnen
   tick() {
     const { session } = workout;
+    if (session && byId('wo-clock')) byId('wo-clock').textContent = clock(Math.max(0, Math.floor((Date.now() - session.startedAt) / 1000)));
     if (session?.restEnd && byId('timer')) this.#tickRest(session);
     if (session?.hold && byId('hold-n')) this.#tickHold(session.hold);
   }
@@ -351,6 +355,9 @@ actions.register({
   'rest-add': () => workout.extendRest(30),
   'wo-prev': () => workout.step(-1),
   'wo-next': () => workout.step(1),
+  'wo-full': () => workout.setFull(true),
+  'wo-full-off': () => workout.setFull(false),
+  'wo-goto': data => workout.goTo(data.uid),
   'wo-stop': () => {
     if (!confirm('Training beenden? Bisherige Sätze bleiben gespeichert, du kannst heute dort weitermachen.')) return;
     workout.end();
@@ -371,4 +378,9 @@ actions.register({
     $scroll.scrollTo(0, y);
     if (raised) toast('Gesteigert, auch im Plan');
   },
+});
+
+// Am Rechner schließt Escape das Vollbild, außer ein Fenster liegt darüber
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && byId('wo-full') && !modal.isOpen) workout.setFull(false);
 });
