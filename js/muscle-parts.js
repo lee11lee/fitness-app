@@ -8,7 +8,7 @@ const PARTS = {
   ],
   upperback: [
     ['Oberer Trapez', 'M. trapezius, Pars descendens', 'Hebt die Schulter und hält sie beim Tragen oben.', 'shrug farmers_walk'],
-    ['Mittlerer Trapez und Rauten', 'M. trapezius, Pars transversa, Mm. rhomboidei', 'Ziehen das Schulterblatt zur Wirbelsäule, wie am Ende jeder Ruderbewegung.', 'face_pull band_pull_apart reverse_fly cable_row bb_row db_row inverted_row band_row superman'],
+    ['Mittlerer Trapez und Rauten', 'M. trapezius, Pars transversa, Mm. rhomboidei', 'Ziehen das Schulterblatt zur Wirbelsäule, wie am Ende jeder Ruderbewegung.', 'face_pull band_pull_apart cable_row bb_row db_row inverted_row band_row superman'],
     ['Unterer Trapez', 'M. trapezius, Pars ascendens', 'Zieht das Schulterblatt nach unten und dreht es, damit der Arm über Kopf kommt. Das ist der Y-Teil der Übung.', 'surf_ytw'],
   ],
   reardelt: [

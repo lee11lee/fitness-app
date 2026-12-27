@@ -590,6 +590,17 @@ body:has(.wo-full) #speak-stop { top: calc(118px + var(--safe-t)); bottom: auto;
   .wf-fig { grid-area: 1 / 1 / 4 / 2; } .wf-top, .wf-list, .wf-panel { grid-column: 2; } .wf-panel { align-self: end; }
 }
 
+/* Entwicklung (js/ui/development-page.js): Balken je Woche, Übungen mit kleiner Kurve, große Kurve im Verlauf */
+:root { --dev-sport: #5B8DD0; }
+.dev h2 { margin-top: 14px; } .dev .offer-head { margin-top: 28px; } .dev .offer-head + p { margin-bottom: 8px; } .dev .bal-verdict { margin-bottom: 14px; }
+.dev-bars { display: flex; gap: 6px; margin: 12px 0 6px; } .dev-bars button { flex: 1 1 0; min-width: 0; height: 132px; padding: 0; border: 0; border-bottom: 1px solid var(--hair-strong); background: none; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--ink-dim); }
+.dev-bars b { font: 600 14px/18px 'Barlow', sans-serif; height: 18px; color: inherit; } .dev-bars .on { color: var(--ink); } .dev-bars .on b { font-weight: 700; }
+.dev-stack { flex: 1; min-height: 0; width: 100%; max-width: 34px; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; opacity: .6; } .dev-bars .on .dev-stack { opacity: 1; }
+.dev-stack i { display: block; flex: 0 1 auto; background: var(--accent); } .dev-stack .sp, .dev-key .sp { background: var(--dev-sport); } .dev-key .tr { background: var(--accent); }
+.dev-bar-text { margin: 8px 0 0; } .dev-ex .meta { font-size: 14px; } .dev-ex .meta .n { white-space: nowrap; }
+.spark { flex: none; width: 72px; height: 32px; } .spark polyline, .curve polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .spark circle { fill: var(--accent); }
+.curve { margin: 16px 0; } .curve svg { display: block; width: 100%; height: auto; background: var(--surface); } .curve circle { fill: var(--accent); stroke: var(--bg); stroke-width: 2; } .curve circle.on { r: 6.5px; fill: var(--ink); } .curve rect { fill: transparent; cursor: pointer; } .curve-text { margin: 6px 0 0; font-weight: 600; }
+
 /* Nach Muskel suchen (js/dialogs/muscle-finder.js): Figur zum Antippen, Muskeln nach Region, Kopf über den Übungen eines Muskels */
 .find-muscle { width: 100%; margin-bottom: 10px; }
 .pick-figs { display: flex; justify-content: center; gap: 12px; margin: 10px 0; } .pick-figs figure { margin: 0; text-align: center; } .pick-figs figcaption { font-size: 14px; color: var(--ink-dim); }

@@ -4,7 +4,7 @@ const MEDIA = 'training-media'; // Bilder und 3D-Modell, bleibt bei Updates erha
 const CORE = [
   './', 'index.html', 'css/style.css', 'css/design2.css', 'manifest.webmanifest', 'icons/ruecken-192.png', 'icons/ruecken-512.png', 'icons/ruecken-180.png',
   'js/alternatives.js', 'js/analysis.js', 'js/anatomy-coach.js', 'js/anatomy.js', 'js/app.js', 'js/audio.js', 'js/backup.js', 'js/bodypaths.js',
-  'js/channels.js', 'js/clips.js', 'js/dates.js', 'js/exercises-flow.js', 'js/exercises-iso.js', 'js/exercises.js', 'js/extras.js', 'js/find.js', 'js/flow3d.js', 'js/format.js', 'js/goals.js',
+  'js/channels.js', 'js/clips.js', 'js/dates.js', 'js/development.js', 'js/exercises-flow.js', 'js/exercises-iso.js', 'js/exercises.js', 'js/extras.js', 'js/find.js', 'js/flow3d.js', 'js/format.js', 'js/goals.js',
   'js/hands3d.js', 'js/hebel-werte.js', 'js/hebel.js', 'js/log.js', 'js/modell.js', 'js/motions3d-coach.js', 'js/motions3d-extra.js',
   'js/motions3d-flow.js', 'js/motions3d-iso.js', 'js/muscle-parts.js', 'js/motions3d.js', 'js/muscle3d.js', 'js/photodb.js', 'js/photomatch.js', 'js/photos.js', 'js/planlink.js', 'js/plans.js',
   'js/player.js', 'js/profile.js', 'js/progress.js', 'js/rating.js', 'js/rig3d.js', 'js/safety.js', 'js/share.js', 'js/short.js', 'js/siri.js', 'js/sports.js',
@@ -17,7 +17,7 @@ const CORE = [
   'js/dialogs/warmup-dialog.js', 'js/dialogs/welcome-dialog.js',
   'js/system/offline.js', 'js/system/updater.js',
   'js/training/announcements.js', 'js/training/guided.js', 'js/training/guided-cues.js', 'js/training/guided-plan.js', 'js/training/guided-script.js', 'js/training/hold-timer.js', 'js/training/session.js', 'js/training/workout.js',
-  'js/ui/actions.js', 'js/ui/balance-figure.js', 'js/ui/body-map.js', 'js/ui/day-status.js', 'js/ui/design.js', 'js/ui/design-start.js', 'js/ui/dom.js', 'js/ui/exercise-list.js', 'js/ui/exercise-media.js', 'js/ui/figure-images.js', 'js/ui/muscle-figure.js',
+  'js/ui/actions.js', 'js/ui/balance-figure.js', 'js/ui/body-map.js', 'js/ui/day-status.js', 'js/ui/design.js', 'js/ui/development-page.js', 'js/ui/design-start.js', 'js/ui/dom.js', 'js/ui/exercise-list.js', 'js/ui/exercise-media.js', 'js/ui/figure-images.js', 'js/ui/muscle-figure.js',
   'js/ui/figure.js', 'js/ui/haptics.js', 'js/ui/modal.js', 'js/ui/notify.js', 'js/ui/parts.js', 'js/ui/platform.js', 'js/ui/pointer.js',
   'js/ui/review.js', 'js/ui/router.js', 'js/ui/sort.js', 'js/ui/swipe.js', 'js/ui/touch.js', 'js/ui/week-texts.js',
   'js/vendor/three.min.js',
