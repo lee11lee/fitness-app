@@ -116,14 +116,16 @@ function hasRightSide(text, { exId, round }) {
   const said = firstSide(text);
   return !wanted || said === wanted || (round > 1 && !said);
 }
+// Ergänzt fehlende oder unpassende Texte durch die einfachen. Ohne texts gibt es nur einfache
+export const completeTexts = (kind, steps, texts = []) => steps.map((step, i) => {
+  const text = usable(texts[i]);
+  return text && hasRightSide(text, step) ? text : fallbackText(kind, step, i);
+});
 // Ein Sprechtext je Schritt. Wirft nie. isPatient: auf Gemini warten, sonst gibt es nach WAIT_MS die einfachen Texte
 export async function scriptFor(kind, steps, isPatient = false) {
   const key = keyOf(kind, steps);
   const saved = savedTexts().find(entry => entry.key === key && entry.texts.length === steps.length);
-  const complete = texts => steps.map((step, i) => {
-    const text = usable(texts[i]);
-    return text && hasRightSide(text, step) ? text : fallbackText(kind, step, i);
-  });
+  const complete = texts => completeTexts(kind, steps, texts);
   if (saved) {
     save(key, saved.texts); // wieder nach vorn
     return complete(saved.texts);

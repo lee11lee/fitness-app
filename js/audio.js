@@ -58,6 +58,7 @@ export function unlock() {
 
 // ---------------------------------------------------------------- Ansagen
 export let lastTtsError = '';
+const START_MS = 5000; // so lange darf das Abspielen brauchen, bis etwas zu hören ist
 let speakToken = 0; // zählt hoch, damit eine überholte Ansage nicht mehr startet
 const speakingListeners = new Set();
 // listener(true | false), wenn eine Ansage beginnt oder endet
@@ -105,7 +106,15 @@ function playVoice(url, rate) {
   lastTtsError = '';
   return new Promise(resolve => {
     let isAudible = true;
+    const giveUp = setTimeout(() => { // iOS beginnt manchmal nie und meldet auch keinen Fehler
+      isAudible = false;
+      lastTtsError = 'der Ton ließ sich nicht starten';
+      finish();
+    }, START_MS);
+    voicePlayer.onplaying = () => clearTimeout(giveUp);
     const finish = () => {
+      clearTimeout(giveUp);
+      voicePlayer.onplaying = null;
       voicePlayer.onpause = voicePlayer.onended = voicePlayer.onerror = null;
       URL.revokeObjectURL(url);
       setSpeaking(false);
@@ -116,6 +125,7 @@ function playVoice(url, rate) {
     setSpeaking(true);
     voicePlayer.play().catch(() => {
       isAudible = false;
+      lastTtsError ||= 'der Ton ließ sich nicht starten';
       finish();
     });
   });
