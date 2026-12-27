@@ -547,3 +547,4 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: 100%; pa
 .wp-days button:not(.on) span { color: var(--ink-dim); }
 .adapt-times button, .wp-times button { min-height: 40px; }
 .offer .why { color: var(--ink); }
+.counter-choices { margin-top: 10px; } .btn-row button.on { color: var(--accent); border-color: var(--accent); }
