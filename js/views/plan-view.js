@@ -196,7 +196,9 @@ class PlanView extends View {
   // state: 'none', 'partial', 'done' oder false, wenn man hier nicht trainieren kann
   #dayFootHtml(key, day, state, date) {
     const warmup = day.warmup.length ? '' : `<button data-action="warmup-add" data-day="${key}">+ Aufwärmen</button>`;
-    const counter = !day.sport.length || isPast(date) || day.items.some(it => it.extra) ? '' : `<button data-action="counter" data-date="${date}">+ Ausgleich</button>`;
+    // Ein eingetragener Ausgleich lässt sich über denselben Knopf erweitern, auch an Tagen ohne Sport
+    const hasExtra = day.items.some(it => it.extra);
+    const counter = isPast(date) || !(day.sport.length || hasExtra) ? '' : `<button data-action="counter" data-date="${date}">+ ${hasExtra ? 'Mehr ' : ''}Ausgleich</button>`;
     if (!day.items.length) {
       if (!day.sport.length) return '';
       return `<div class="day-foot">${warmup}${counter}<button data-action="move-day" data-day="${key}" data-n="${weeks.week()}">Verschieben</button></div>`;

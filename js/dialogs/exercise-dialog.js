@@ -309,6 +309,7 @@ class ExercisePage {
 const page = new ExercisePage();
 modal.onClose(() => page.onClose());
 // Baut die Seite neu auf, falls diese Übung offen ist
+export const openExercise = id => page.open(id);
 export const redrawExercise = id => page.redraw(id);
 
 // Eigene Übungen ohne Bild bekommen im Hintergrund ein Foto, sonst ein Video (dessen Vorschaubild dann als Bild dient).
