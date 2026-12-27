@@ -13,6 +13,7 @@
 //                    flat 0…1 mit palm (Richtung Handrücken) und fdir (Fingerrichtung): Hand liegt flach auf, t = Punkt darunter,
 //                    loose: Hände halten nichts Gemeinsames (Kurzhanteln), bow: Hand geht trotz Griff im Bogen um die Schulter,
 //                    tuck: so viele mm zieht der Ellbogen den freien Arm auf halbem Weg an, damit die Finger nicht durch den Boden streifen,
+//                    wrist: Handgelenk in Grad gebeugt (+ = zur Handfläche, − = zum Handrücken), das Gerät geht mit (Unterarm-Curls),
 //                    grip:[x,y,z] Richtung der Knöchellinie (Welt bzw. Brustkorb bei f:'t'), dreht den Unterarm passend }
 //   leg.L / leg.R: { t:[x,y,z] Ziel des Sprunggelenks, f:'w'|'p', pole:[...] Knierichtung, foot:[rx,ry,rz] Fußlage in Welt (Grad),
 //                    swing: Winkel in Grad, dann ist t das feste Knie und der Unterschenkel dreht darum (Beinbeuger, Beinstrecker) }
@@ -192,16 +193,18 @@ export function makeRig(J) {
       const twist = k => rigid(qAxis(l, pr * k).multiply(qL), L.el, E);
       const Mh = rigid(qU, L.gh, S), Mf = twist(0.12), Md = twist(1);
       const qD = qAxis(l, pr).multiply(qL), wrW = L.wr.clone().applyMatrix4(Md);
-      const ext = GRIP_EXT * (spec.fist ?? 0);
-      const qH = qD.clone().multiply(qAxis(X, ext));
+      const flex = (spec.wrist || 0) * D, ext = GRIP_EXT * (spec.fist ?? 0);
+      const qH = qD.clone().multiply(qAxis(X, ext - flex));
       if (fl) qH.slerp(qF, fl);
       const Mhd = rigid(qH, L.wr, wrW);
+      const held = L.grip.clone().applyMatrix4(Md); // Mitte der Faust
+      if (flex) held.sub(wrW).applyAxisAngle(X.clone().applyQuaternion(qD), -flex).add(wrW);
       const ib = L.ins.clone().applyMatrix4(Mt), is = L.ins.clone().applyMatrix4(Ms), iw = L.ins.clone().applyMatrix4(Mh);
       o = {
         clav: Mc, scap: Ms, hum: Mh, fore: Mf, fing: twist(0.56), fore2: Md, hand: Mhd,
         latpull: new T.Matrix4().makeTranslation(iw.x - ib.x, iw.y - ib.y, iw.z - ib.z).multiply(Mt),
         scappull: new T.Matrix4().makeTranslation(iw.x - is.x, iw.y - is.y, iw.z - is.z).multiply(Ms),
-        pr, rel: { dist: Wc.distanceTo(S), q: qT.clone().invert().multiply(frame3(Wc.clone().sub(S).normalize(), pp)) }, handW: fl ? L.grip.clone().applyMatrix4(Md).lerp(P, fl) : L.grip.clone().applyMatrix4(Md),
+        pr, rel: { dist: Wc.distanceTo(S), q: qT.clone().invert().multiply(frame3(Wc.clone().sub(S).normalize(), pp)) }, handW: fl ? held.lerp(P, fl) : held,
         fist: spec.fist ?? 0, open: Math.max(spec.open ?? 0, fl),
       };
     }
@@ -287,7 +290,7 @@ export function lerpPose(a, b, t) {
 // Fehlende Angaben ausfüllen, sonst übernimmt der Übergang den Wert der anderen Haltung
 const fill = p => {
   const o = { ...p, root: { p: O3, r: O3, ...p.root }, spine: p.spine || O3, neck: p.neck || O3 };
-  if (p.arm) { const arm = both(p.arm); o.arm = Object.fromEntries(Object.entries(arm).map(([sd, a]) => [sd, { f: 'w', shrug: 0, pro: 0, fist: 0, open: 0, flat: 0, palm: UP, fdir: FWD, ...a }])); }
+  if (p.arm) { const arm = both(p.arm); o.arm = Object.fromEntries(Object.entries(arm).map(([sd, a]) => [sd, { f: 'w', shrug: 0, pro: 0, wrist: 0, fist: 0, open: 0, flat: 0, palm: UP, fdir: FWD, ...a }])); }
   if (p.leg) o.leg = both(p.leg);
   return o;
 };

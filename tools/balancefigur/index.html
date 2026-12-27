@@ -1,17 +1,26 @@
 <!doctype html><script type=module>
-// Zeichnet die stehende Figur der App (js/muscle3d.js) für die Balance: alle Muskeln in der Farbe einer Stufe, dazu je Muskel eine Maske.
-// Die App setzt daraus zusammen, welcher Muskel welche Farbe bekommt (js/ui/balance-figure.js). Aufruf über bauen.js
+// Zeichnet die stehende Figur der App (js/muscle3d.js) für die Balance und die Muskelsuche: alle Muskeln in einer Farbe, dazu je Muskel eine Maske.
+// Die App setzt daraus zusammen, welcher Muskel welche Farbe bekommt (js/ui/figure-images.js). Aufruf über bauen.js
 import * as T from '../../js/vendor/three.min.js';
 import { loadModel, buildScene } from '../../js/muscle3d.js';
 import { MOTIONS3D } from '../../js/motions3d.js';
 import { TARGET } from '../../js/analysis.js';
-import { LEVEL_COLORS, WIDTH, HEIGHT, MASK_SCALE, MASK_COLUMNS } from '../../js/ui/balance-figure.js';
+import { MUSCLES as ALL_MUSCLES } from '../../js/exercises.js';
+import { LEVEL_COLORS } from '../../js/ui/balance-figure.js';
+import { PICK_COLORS } from '../../js/ui/muscle-figure.js';
+import { WIDTH, HEIGHT, MASK_SCALE, MASK_COLUMNS } from '../../js/ui/figure-images.js';
 
 const SHARP = 3; // so viel größer rendern und dann verkleinern, das glättet die Kanten
 const FRAME = 1790; // Bildhöhe in mm
 const CENTER = 838; // Bildmitte über dem Boden in mm
 const FACE = 0.172; // Anteil des Bildes von oben bis unter das Kinn
-const MUSCLES = Object.keys(TARGET);
+// Je Ordner unter img/: Muskeln in der Reihenfolge der Masken und die Farben der Figur
+const SETS = {
+  balance: { muscles: Object.keys(TARGET), colors: LEVEL_COLORS },
+  // Der untere Rücken liegt fast ganz unter der Sehnenplatte des Latissimus und ließe sich sonst nicht antippen. Von vorne gibt es ihn nicht
+  muskeln: { muscles: Object.keys(ALL_MUSCLES), colors: PICK_COLORS, uncovered: { muscle: 'lowerback', from: 'lats' } },
+};
+window.colorNames = Object.fromEntries(Object.entries(SETS).map(([name, { colors }]) => [name, Object.keys(colors)]));
 const VIEWS = { front: 180, back: 0 }; // Blickrichtung in Grad wie view in js/motions3d.js
 
 const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
@@ -55,17 +64,18 @@ function render(scene, view) {
   renderer.setScissorTest(false);
   neck.forEach(mesh => { mesh.visible = true; });
 }
-// Körper ohne Hintergrund, Boden und Geräte. Alle bewerteten Muskeln sind hervorgehoben
-function makeScene() {
-  const built = buildScene(model, { keys: [{ d: 1, label: '', pose }] }, { primary: MUSCLES });
+// Körper ohne Hintergrund, Boden und Geräte. muscles sind hervorgehoben
+function makeScene(muscles) {
+  const built = buildScene(model, { keys: [{ d: 1, label: '', pose }] }, { primary: muscles });
   built.pose(0);
   built.scene.traverse(mesh => { if (mesh.isMesh && !mesh.geometry.attributes.sIdx) mesh.visible = false; });
   return built;
 }
-// Bild der Figur, ganz in der Farbe einer Stufe
-window.figure = (view, level) => {
-  const { scene, dispose } = makeScene();
-  scene.traverse(mesh => { if (mesh.material?.uniforms?.uIn && mesh.renderOrder === 0) mesh.material.uniforms.uCol.value.set(...LEVEL_COLORS[level].map(c => c / 255)); });
+// Bild der Figur, ganz in einer Farbe
+window.figure = (set, view, color) => {
+  const { muscles, colors } = SETS[set];
+  const { scene, dispose } = makeScene(muscles);
+  scene.traverse(mesh => { if (mesh.material?.uniforms?.uIn && mesh.renderOrder === 0) mesh.material.uniforms.uCol.value.set(...colors[color].map(c => c / 255)); });
   render(scene, view);
   dispose();
   const out = canvas(WIDTH, HEIGHT);
@@ -75,11 +85,12 @@ window.figure = (view, level) => {
   return out.toDataURL('image/webp', 0.9);
 };
 // Masken aller Muskeln nebeneinander: deckend, wo der Muskel von dieser Seite zu sehen ist
-window.masks = view => {
-  const { scene, dispose } = makeScene();
+window.masks = (set, view) => {
+  const { muscles, uncovered } = SETS[set];
+  const { scene, dispose } = makeScene(muscles);
   const w = WIDTH * MASK_SCALE;
   const h = HEIGHT * MASK_SCALE;
-  const out = canvas(w * MASK_COLUMNS, h * Math.ceil(MUSCLES.length / MASK_COLUMNS));
+  const out = canvas(w * MASK_COLUMNS, h * Math.ceil(muscles.length / MASK_COLUMNS));
   const context = out.getContext('2d');
   context.imageSmoothingQuality = 'high';
   const bodies = [];
@@ -97,11 +108,22 @@ window.masks = view => {
   const copies = new Map();
   for (const mesh of bodies) if (!copies.has(mesh.material)) copies.set(mesh.material, [plain(mesh.material, false), plain(mesh.material, true)]);
   const own = bodies.map(mesh => copies.get(mesh.material));
-  MUSCLES.forEach((muscle, i) => {
-    bodies.forEach((mesh, k) => { mesh.material = own[k][Number(groupOf.get(mesh.geometry) === muscle)]; });
+  // Linke obere Ecke der Maske eines Muskels
+  const origin = muscle => [(muscles.indexOf(muscle) % MASK_COLUMNS) * w, Math.floor(muscles.indexOf(muscle) / MASK_COLUMNS) * h];
+  for (const muscle of muscles) {
+    if (uncovered?.muscle === muscle && view === 'front') continue;
+    const hidden = uncovered?.muscle === muscle ? uncovered.from : null; // was über diesem Muskel liegt, aber nicht verdecken soll
+    bodies.forEach((mesh, k) => { mesh.material = own[k][Number(groupOf.get(mesh.geometry) === muscle)]; mesh.visible = !hidden || groupOf.get(mesh.geometry) !== hidden; });
     render(scene, view);
-    context.drawImage(renderer.domElement, (i % MASK_COLUMNS) * w, Math.floor(i / MASK_COLUMNS) * h, w, h);
-  });
+    context.drawImage(renderer.domElement, ...origin(muscle), w, h);
+  }
+  // Jeder Punkt gehört nur zu einem Muskel: aus dem verdeckenden herausschneiden
+  if (uncovered) {
+    const cut = canvas(w, h);
+    cut.getContext('2d').drawImage(out, ...origin(uncovered.muscle), w, h, 0, 0, w, h);
+    context.globalCompositeOperation = 'destination-out';
+    context.drawImage(cut, ...origin(uncovered.from), w, h);
+  }
   dispose();
   return out.toDataURL('image/webp', 0.9);
 };

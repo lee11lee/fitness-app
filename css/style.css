@@ -602,3 +602,11 @@ body:has(.wo-full) #speak-stop { top: calc(118px + var(--safe-t)); bottom: auto;
 .dev-bar-text { margin: 8px 0 0; } .dev-ex .meta { font-size: 14px; } .dev-ex .meta .n { white-space: nowrap; }
 .spark { flex: none; width: 72px; height: 32px; } .spark polyline, .curve polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .spark circle { fill: var(--accent); }
 .curve { margin: 16px 0; } .curve svg { display: block; width: 100%; height: auto; background: var(--surface); } .curve circle { fill: var(--accent); stroke: var(--bg); stroke-width: 2; } .curve circle.on { r: 6.5px; fill: var(--ink); } .curve line { stroke: var(--hair); } .curve text { fill: var(--ink-dim); font: 500 12px 'Barlow', sans-serif; } .curve rect { fill: transparent; cursor: pointer; } .curve-text { margin: 6px 0 0; font-weight: 600; }
+
+/* Nach Muskel suchen (js/dialogs/muscle-finder.js): Figur zum Antippen, Muskeln nach Region, Kopf über den Übungen eines Muskels */
+.find-muscle { width: 100%; margin-bottom: 10px; }
+.pick-figs { display: flex; justify-content: center; gap: 12px; margin: 10px 0; } .pick-figs figure { margin: 0; text-align: center; } .pick-figs figcaption { font-size: 14px; color: var(--ink-dim); }
+.pick-fig { display: block; width: auto; height: min(48vh, 400px); aspect-ratio: 330 / 720; cursor: pointer; touch-action: manipulation; }
+.pick-go { position: sticky; top: 0; z-index: 2; padding: 6px 0; background: var(--bg); } .pick-go .primary { width: 100%; margin: 0; } .pick-go .primary:disabled { color: var(--ink-dim); } .pick-go p { margin: 6px 0 0; text-align: center; font-style: italic; } .pick-go p:empty { display: none; }
+.pick-row { display: flex; flex-wrap: wrap; gap: 6px; } .pick-row button { padding: 9px 11px; font: 600 13.5px/1.1 var(--semi); letter-spacing: .02em; text-transform: none; } .pick-row button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.mus-head { margin: 6px 0 14px; } .mus-head h2 { margin: 0 0 4px; } .mus-head p { margin: 0 0 8px; } .mus-head .pick-row + p { margin: 10px 0 0; }

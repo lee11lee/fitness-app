@@ -6,6 +6,7 @@ export const CLIPS = {
   'SbSNUXPRkc8': [0, 16], '54d4TFnM2Z8': [0, 17], 'NKekqeudgWs': [0, 17], 'ayQoxw8sRTk': [0, 23], 'f6EQ8QWMq-8': [0, 24],
   'eQaSpG7aMYQ': [0, 25], '8PNbAeLl68w': [0, 27], 'HlXdQjP0FJ0': [0, 28], 'c709Ym6HWHc': [0, 35], '3VGCNAqvdUQ': [0, 37],
   'U7HeutDqS_w': [0, 39], '0wrB8VduUnM': [0, 43], 'MtXdEcW3Eog': [0, 29], 'Nc-JGSZZMAQ': [0, 17],
+  'G9uNaXGTJ4w': [0, 12], '_t3lrPI6Ns4': [0, 11], 'aTYlqC_JacQ': [0, 17], 'jPjhQ2hsAds': [0, 13], 'Nhvz9EzdJ4U': [0, 16], 'zkP0MsTcIVU': [0, 16], '3VLTzIrnb5g': [0, 16], 'XY8KzdDcMFg': [0, 21], 'QYYz9EvYYFg': [0, 13], 'kkkTfzi2gj4': [0, 31], 'EtSJ8rwm5M8': [0, 16], 'xVSwJhJCsgo': [0, 27], '-X3sDsQ4QhI': [0, 13], 'BDXhn8ta3Vo': [0, 25], 'NnVhqMQRvmM': [0, 21], 'Z5FA9aq3L6A': [0, 15], 'x2K8uH7dcqg': [0, 22],
   // Von Gemini in Lees App gefunden (22.12.2026), an die Videolänge angepasst
   '6mf0oa2GGUc': [26, 39], '7v_V6xiA_AA': [180, 188], 'tg-jOYwhI5w': [132, 146], 'G-Vamqoy8qM': [365, 378], '5bJEigM5iVg': [360, 373],
   'Q2oZnfmwpUU': [105, 114], 'OYDmnI9NOzg': [22, 32], 'LBhaLLc153A': [174, 183], 'H8Swl1N-uis': [150, 160], '-4LVK1crLSw': [318, 328],

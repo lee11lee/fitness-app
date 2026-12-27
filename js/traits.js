@@ -12,6 +12,9 @@ export const GRADE = { 3: 'hoch', 2: 'mittel', 1: 'niedrig' };
 // id: 'M' mehrgelenkig oder 'E' eingelenkig, Nervensystem 1-3, Technik 1-3, danach frei: x = explosiv,
 // s = verträgt wenige schwere Wiederholungen (Maximalkraft). Rumpfübungen zählen als Rumpf, egal wie viele Gelenke arbeiten.
 const TABLE = {
+  db_fly: 'E11', db_pullover: 'E12', straight_arm_pulldown: 'E11', shrug: 'E11', front_raise: 'E11', cable_lateral_raise: 'E11', incline_curl: 'E11',
+  skullcrusher: 'E12', wrist_curl: 'E11', reverse_wrist_curl: 'E11', reverse_nordic: 'E12', slide_leg_curl: 'E12', clamshell: 'E11', donkey_kick: 'E11',
+  side_leg_raise: 'E11', adductor_raise: 'E11', crunch: 'E11', reverse_crunch: 'E11', side_bend: 'E11',
   goblet_squat: 'M21', back_squat: 'M33s', leg_press: 'M21s', front_squat: 'M33s',
   rdl: 'M22s', deadlift: 'M33s', hip_thrust: 'M22s', kb_swing: 'M23x', back_ext: 'E11',
   bulgarian: 'M22', reverse_lunge: 'M12', step_up: 'M11', surf_cossack: 'M12', surf_sl_rdl: 'M12', surf_stance: 'M11',
@@ -52,6 +55,9 @@ function guessTraits(ex, move) {
   if (/fortgeschr/i.test(ex.level || '')) skill = 3;
   return { move, multi, cns, skill, explosive: false, heavy: isLoaded && !!gear };
 }
+// Isolationsübung: ein Gelenk, höchstens zwei Hauptmuskeln. Übungen, bei denen der ganze Rumpf nur ruhig hält, gehören nicht dazu
+const STEADY = new Set(['plank', 'side_plank', 'dead_bug', 'pallof', 'ab_wheel', 'bird_dog', 'yoga_boat', 'surf_hollow', 'surf_scap_pushup']);
+export const isIsolation = ex => !ex.stretch && !STEADY.has(ex.id) && !!ex.primary?.length && ex.primary.length <= 2 && !traits(ex).multi;
 // Gleichwertiger Ersatz: gleiches Muster, gleiche Gelenkbeteiligung, ähnlich anstrengend fürs Nervensystem.
 // Er kann an derselben Stelle stehen bleiben.
 export function equal(a, b) {

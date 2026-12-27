@@ -1,5 +1,6 @@
 // Übungen finden: Unterkategorien und Suche. Beides gilt für die Übungsliste und für „Übung hinzufügen“.
 import { MUSCLES, PATTERNS, GROUPS, groupsOf } from './exercises.js';
+import { isIsolation } from './traits.js';
 
 // ---------------------------------------------------------------- Unterkategorien
 // Je Gruppe: [Schlüssel, Name, feste IDs oder Regel]. Eine Übung darf in mehreren stehen.
@@ -14,7 +15,7 @@ const ids = list => {
 };
 const SUBS = {
   strength: [
-    ['squat', 'Kniebeuge & Oberschenkel', e => pat(e, 'squat') || (has(e, 'quads') && !e.pattern)],
+    ['squat', 'Kniebeuge & Oberschenkel', e => pat(e, 'squat') || (has(e, 'quads', 'adductors') && !e.pattern)],
     ['hinge', 'Gesäß & Beinrückseite', e => pat(e, 'hinge') || has(e, 'hamstrings') || (has(e, 'glutes') && !e.pattern)],
     ['single', 'Einbeinig', e => pat(e, 'lunge') || ids('surf_sl_rdl copenhagen_plank')(e)],
     ['calves', 'Waden & Schienbein', e => has(e, 'calves', 'shin')],
@@ -72,6 +73,7 @@ const norm = text => String(text || '').toLowerCase()
 
 // Weitere Namen, unter denen man eine Übung sucht.
 const ALSO = {
+  db_fly: 'fliegende butterfly flys', db_pullover: 'pullover überzug', straight_arm_pulldown: 'lat pushdown überzüge kabel pullover', shrug: 'nacken trapez schulterzucken', front_raise: 'front raises', cable_lateral_raise: 'side raise einarmig', incline_curl: 'bizeps curls schräg', skullcrusher: 'french press frenchpress stirndrücken', wrist_curl: 'handgelenk curls', reverse_wrist_curl: 'handgelenk strecken tennisarm', reverse_nordic: 'sissy kniestrecker', slide_leg_curl: 'hamstring slider leg curl socken', clamshell: 'muschel gesäß seitlich', donkey_kick: 'kickback po', side_leg_raise: 'abduktion abduktoren gesäß seitlich', adductor_raise: 'adduktion adduktoren', crunch: 'crunches sit up bauchpressen', reverse_crunch: 'beckenheben bauch', side_bend: 'seitneigen',
   back_squat: 'back squat kniebeugen langhantelkniebeuge', front_squat: 'front squat', goblet_squat: 'kniebeuge kniebeugen', rdl: 'rdl romanian deadlift', deadlift: 'deadlift dl',
   hip_thrust: 'beckenheben hüftheben hüftstrecken', kb_swing: 'kugelhantel schwung', back_ext: 'hyperextensions back extension', bulgarian: 'split kniebeuge ausfallschritt',
   reverse_lunge: 'lunges', step_up: 'aufsteiger', leg_curl: 'leg curls', leg_ext: 'leg extension', calf_raise: 'calf raises', nordic_curl: 'nordics', glute_bridge: 'brücke hüftheben bridge', wall_sit: 'wall sit wandsitzen kniebeuge an der wand', copenhagen_plank: 'adduktoren seitstütz',
@@ -93,6 +95,9 @@ const CONCEPTS = [
   ['zu hause|zuhause|daheim|home|unterwegs|urlaub|reise|hotel', e => NO_GEAR.test(gear(e)) || bandy(e)],
   ['unterer rucken|unteren rucken|lower back|kreuz', e => has(e, 'lowerback')],
   ['oberer rucken|oberen rucken|upper back|nacken|trapez', e => has(e, 'upperback')],
+  ['seitliche schulter|side delt', e => has(e, 'sidedelt')],
+  ['vordere schulter|front delt', e => has(e, 'frontdelt')],
+  ['seitlicher bauch|schrager bauch|taille', e => has(e, 'obliques')],
   ['hintere schulter|rear delt', e => has(e, 'reardelt')],
   ['beine|bein|legs|leg|unterkorper', e => has(e, 'quads', 'hamstrings', 'glutes', 'adductors', 'calves', 'shin')],
   ['oberschenkel', e => has(e, 'quads', 'hamstrings', 'adductors')],
@@ -118,6 +123,7 @@ const CONCEPTS = [
   ['dehnen|dehnung|dehnubungen|stretch|stretching|stretchen', e => !!e.stretch],
   ['mobilitat|beweglichkeit|mobility', e => !!e.stretch || groupsOf(e).includes('mobility')],
   ['balance|gleichgewicht', e => subsOf(e, 'surf').includes('stance') || subsOf(e, 'yoga').includes('stand')],
+  ['isolation|isoliert|isolieren|isolations|isolationsubung|isolationsubungen|gezielt|einzeln', isIsolation],
   ['ganzkorper|full body', ids('deadlift kb_swing turkish_getup farmers_walk surf_squat_jump surf_mountain_climber surf_popup')],
   ['springen|sprung|sprunge|jump|explosiv', e => /jump|sprung|swing/.test(norm(e.name))],
   ['kurzhantel|kurzhanteln|dumbbell|dumbbells|db|kh', e => /kurzhantel/.test(gear(e))],
