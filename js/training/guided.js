@@ -15,6 +15,7 @@ const USUAL_LOAD_SECS = 30; // Schätzung, bis es auf diesem Gerät gemessen ist
 const STAY_MS = 25000; // so lange bleibt man in der Haltung, wenn die nächste Ansage noch fehlt
 const WAIT_MS = 8000; // danach geht es ohne die Stimme weiter
 const READ_CHARS = 14; // ohne Stimme: so viele Zeichen liest man je Sekunde
+const MIN_READ_SECS = 3; // so viel Zeit bleibt mindestens, wenn erst spät auffällt, dass nichts zu hören ist
 const SWITCH_SECS = 4; // Zeit für den Seitenwechsel, wenn keine Stimme zu hören ist
 const GONG = [392, 0.45]; // Ton beim Wechsel, wenn ohne Gemini-Schlüssel nie eine Stimme kommt: Höhe und Länge
 const MIN_FLOW = 2; // ab so vielen Übungen lohnt sich ein fließender Teil
@@ -179,7 +180,7 @@ class Guided {
     if (wasHeard) return;
     audio.stopSpeaking(); // sonst platzt eine verspätete Ansage in die Übung
     if (!get().settings.geminiKey) audio.beep(...GONG);
-    this.readUntil = started + silentSecs * 1000;
+    this.readUntil = Math.max(started + silentSecs * 1000, Date.now() + Math.min(silentSecs, MIN_READ_SECS) * 1000);
     this.#view.update();
     await sleep(Math.max(0, this.readUntil - Date.now()));
   }
