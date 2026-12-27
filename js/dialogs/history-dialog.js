@@ -1,6 +1,7 @@
 // Verlauf einer Übung, Sätze ändern oder zurücknehmen und die Frage „Wie schwer war's?“
-import { get, update, exById } from '../store.js';
+import { get, update, exById, isExpert } from '../store.js';
 import { history } from '../log.js';
+import { bestSets, maxStrength } from '../development.js';
 import { esc, fmt, decimal, dateDe, setTxt, FEEL } from '../format.js';
 import { workout } from '../training/workout.js';
 import { valueOf } from '../ui/dom.js';
@@ -9,6 +10,7 @@ import { router } from '../ui/router.js';
 import { modal } from '../ui/modal.js';
 import { toast } from '../ui/notify.js';
 import { fact, unit } from '../ui/parts.js';
+import { curveHtml } from '../ui/development-page.js';
 
 // Gespeicherter Satz zu einer ID
 const entryById = id => get().log.find(entry => entry.id === id);
@@ -69,8 +71,16 @@ function historyHtml(days) {
   return `
     <div class="facts">${fact('Bestwert', fmt(best(all)) + unit(unitName), { fill: true })}
       ${fact('Trainings', days.length)}${fact('Sätze', all.length)}</div>
+    ${isExpert() ? strengthHtml(all) : ''}
     <p class="note">Tippe auf einen Satz, um ihn zu ändern oder zu löschen.</p>
     ${days.slice(0, MAX_DAYS).map(dayRow).join('')}`;
+}
+
+// Nur im Expertenmodus: Kurve der besten Sätze und die geschätzte Maximalkraft
+function strengthHtml(entries) {
+  const max = maxStrength(entries);
+  const inOrder = [...entries].sort((a, b) => a.date.localeCompare(b.date));
+  return `${max ? `<div class="facts">${fact('Geschätzte Maximalkraft', `ca. ${fmt(Math.round(max))}${unit('kg')}`)}</div>` : ''}${curveHtml(bestSets(inOrder))}`;
 }
 
 // ---------------------------------------------------------------- Satz ändern

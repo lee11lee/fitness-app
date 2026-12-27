@@ -1,5 +1,5 @@
 // Reiter „Balance“: Wie ausgewogen waren die letzten sieben Tage, wie werden die nächsten? Kommende und frühere Wochen einzeln.
-// Dazu der Rückblick auf das, was trainiert wurde.
+// Dazu die Entwicklung über mehrere Wochen und der Rückblick auf das, was trainiert wurde.
 import { exById, isExpert } from '../store.js';
 import { balanceDays, hasPlan, lastDays, shownDays, week, weekStart } from '../weeks.js';
 import { mainItems } from '../today.js';
@@ -12,12 +12,13 @@ import { RATINGS, barPosition, muscleList, rateWeek, ratingText } from '../ratin
 import { analyzeWith, minutesWith, reasonFor, suggestComplement } from '../complement.js';
 import { ownMinutes, pains } from '../fit.js';
 import { reviewHtml, shiftMonth } from '../ui/review.js';
+import { developmentPage } from '../ui/development-page.js';
 import { count, esc, fmtHalf, sentence } from '../format.js';
 import { $view } from '../ui/dom.js';
 import { actions } from '../ui/actions.js';
 import { modal } from '../ui/modal.js';
 import { router, View } from '../ui/router.js';
-import { fact } from '../ui/parts.js';
+import { fact, switcher } from '../ui/parts.js';
 import { LEVEL_NAMES, figureHtml, levelOf, paintFigures } from '../ui/balance-figure.js';
 import { thumb } from '../ui/exercise-media.js';
 import { weekBar } from '../ui/week-texts.js';
@@ -43,21 +44,35 @@ const muscleKeys = (result, level) => result.muscles.filter(muscle => levelOf(mu
 class BalanceView extends View {
   title = 'Balance';
   #reviewDay = ''; // gewählter Tag im Rückblick, leer = Balance des Plans
+  #isDevelopment = false; // „Entwicklung“ statt Balance gewählt
   #skipped = new Set(); // weggetauschte Vorschläge
   #bodies = []; // gezeigte Stände für die große Ansicht: [{ title, result }]
 
   // Kleine Zeile neben dem Titel
   meta() {
+    if (this.#isDevelopment && !this.#reviewDay) return '';
     return count(Object.values(balanceDays()).filter(day => mainItems(day).length).length, 'Trainingstag', 'Trainingstage');
   }
 
-  // Zeichnet Balance oder Rückblick
+  // Zeichnet Balance, Entwicklung oder Rückblick
   render() {
     const day = this.#reviewDay;
     const open = new Set([...$view.querySelectorAll('.bal-more details[open]')].map(details => details.dataset.fold));
-    $view.innerHTML = day ? `<button class="ghost" data-action="rev-off">‹ Zur Balance</button>${reviewHtml(day)}` : this.#planHtml(analyze(balanceDays()));
+    if (day) $view.innerHTML = `<button class="ghost" data-action="rev-off">‹ ${this.#isDevelopment ? 'Zur Entwicklung' : 'Zur Balance'}</button>${reviewHtml(day)}`;
+    else $view.innerHTML = this.#switchHtml() + (this.#isDevelopment ? developmentPage.html() : this.#planHtml(analyze(balanceDays())));
     for (const details of $view.querySelectorAll('.bal-more details')) details.open = open.has(details.dataset.fold); // was offen war, bleibt offen
     paintFigures($view);
+  }
+
+  // Umschalter zwischen Balance und Entwicklung
+  #switchHtml() {
+    const button = (label, on) => [label, `data-action="bal-page" data-on="${on ? '1' : ''}"`, this.#isDevelopment === on];
+    return switcher([button('Balance', false), button('Entwicklung', true)]);
+  }
+  // Zeigt die Entwicklung oder die Balance
+  showDevelopment(on) {
+    this.#isDevelopment = on;
+    this.title = on ? 'Entwicklung' : 'Balance';
   }
 
   // ------------------------------------------------------------ Rückblick
@@ -297,6 +312,10 @@ actions.register({
   'rev-month': data => {
     balanceView.moveReview(Number(data.n));
     router.renderInPlace();
+  },
+  'bal-page': data => {
+    balanceView.showDevelopment(!!data.on);
+    router.render();
   },
   'bal-large': () => balanceView.showLarge(),
   'bal-swap': data => {
