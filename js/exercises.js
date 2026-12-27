@@ -1,4 +1,4 @@
-// Übungsdatenbank. Yoga und Surf stehen in exercises-flow.js, Körperspannung und Rücken je Übung in safety.js.
+// Übungsdatenbank. Yoga und Surf stehen in exercises-flow.js, Isolationsübungen in exercises-iso.js, Körperspannung und Rücken je Übung in safety.js.
 // Bilder: free-exercise-db (Unlicense, public domain), https://github.com/yuhonas/free-exercise-db. Mit img '3d/…' aus dem 3D-Modell gerendert.
 // Felder:
 //  pattern: Bewegungsmuster für den Balance-Check
@@ -7,6 +7,7 @@
 //  audio: kurze gesprochene Anleitung für den ersten Satz des Tages
 
 import { FLOW_EXERCISES } from './exercises-flow.js';
+import { ISO_EXERCISES } from './exercises-iso.js';
 
 export const MUSCLES = {
   chest: 'Brust',
@@ -1090,6 +1091,7 @@ export const EXERCISES = [
     mistakes: ['Knie heben ab und das Becken dreht mit.', 'Nur der Arm klappt nach hinten, der Brustkorb dreht nicht mit.', 'Den Arm mit Kraft nach unten drücken.', 'Zu schnell.'],
     audio: 'Open Book. Seitenlage, Knie im rechten Winkel aufeinander, Arme vor der Brust. Öffne den oberen Arm in einem Bogen nach hinten und schau der Hand nach. Achte darauf, dass die Knie aufeinander bleiben und die Drehung aus der Brust kommt.',
   },
+  ...ISO_EXERCISES,
   ...FLOW_EXERCISES,
 ];
 

@@ -281,10 +281,10 @@ M.achilles_eccentric = {
 
 // ---------- Drücken ----------
 // Bankdrücken: Rückenlage (Kopf nach +y), Bankoberkante 430
-const BENCH_BODY = { root: { p: [0, 150, -304], r: [-77, 0, 0] }, spine: [-10, 0, 0], neck: [-18, 0, 0], leg: { L: { t: [215, -280, 54], foot: [0, 0, 10], pole: [0.25, -1, 0.2] } } };
+export const BENCH_BODY = { root: { p: [0, 150, -304], r: [-77, 0, 0] }, spine: [-10, 0, 0], neck: [-18, 0, 0], leg: { L: { t: [215, -280, 54], foot: [0, 0, 10], pole: [0.25, -1, 0.2] } } };
 // Arme an der Stange beim Bankdrücken. pole: wohin die Ellbogen zeigen
 const benchArm = (y, z, pole) => ({ arm: { L: { t: [300, y, z], pole, pro: -14, shrug: -10 } } });
-const BENCH = { k: 'box', box: [[-140, -60, 160], [140, 1000, 430]] };
+export const BENCH = { k: 'box', box: [[-140, -60, 160], [140, 1000, 430]] };
 M.bench_press = {
   view: 55, el: 14, props: [{ k: 'barbell' }, BENCH],
   keys: [
@@ -307,7 +307,7 @@ M.db_bench = {
 };
 // Schrägbank 35°: Sitz unter dem Becken, Lehne steigt nach +y an
 const INC_R = [-55, 0, 0];
-const incBody = { root: place(INC_R, HIP, [0, 0, 585]), spine: [-6, 0, 0], neck: [-5, 0, 0], leg: { L: { t: [200, -330, 54], foot: [0, 0, 10], pole: [0.25, -1, 0.2] } } };
+export const incBody = { root: place(INC_R, HIP, [0, 0, 585]), spine: [-6, 0, 0], neck: [-5, 0, 0], leg: { L: { t: [200, -330, 54], foot: [0, 0, 10], pole: [0.25, -1, 0.2] } } };
 M.incline_db = {
   view: 60, el: 12, props: [{ k: 'dumbbell' }, { k: 'slab', c: [0, 315, 549], size: [280, 900, 80], rx: 35 }, { k: 'box', box: [[-140, -250, 160], [140, 100, 410]] }],
   keys: [
@@ -358,7 +358,7 @@ M.ohp = {
 };
 
 // Sitzen auf der Bank mit Lehne: Becken auf 540, Füße vorn
-const seat = (r = 0) => ({ root: place([r, 0, 0], HIP, [0, 20, 545]), leg: { L: { t: [190, -430, 54], foot: [0, 0, 12], pole: [0.25, -1, 0.3] } } });
+export const seat = (r = 0) => ({ root: place([r, 0, 0], HIP, [0, 20, 545]), leg: { L: { t: [190, -430, 54], foot: [0, 0, 12], pole: [0.25, -1, 0.3] } } });
 M.db_ohp = {
   view: 125, el: 8, props: [{ k: 'dumbbell' }, { k: 'box', box: [[-200, -130, 160], [200, 165, 412]] }, { k: 'slab', c: [0, 210, 900], size: [300, 80, 760], wall: 1 }],
   keys: [
@@ -478,7 +478,7 @@ M.band_pull_apart = {
 
 // ---------- Arme ----------
 // Ellbogen um deg Grad gebeugt
-const curl = (deg, pron) => ({ L: { f: 't', curl: deg, pron } });
+export const curl = (deg, pron) => ({ L: { f: 't', curl: deg, pron } });
 M.db_curl = {
   view: 120, el: 8, props: [{ k: 'dumbbell' }],
   keys: [

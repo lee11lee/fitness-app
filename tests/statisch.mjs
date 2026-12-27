@@ -147,7 +147,7 @@ for (const [id, m] of Object.entries(moves)) {
       const a = pose.arm?.[sd], g = pose.leg?.[sd], wrist = at(sol, `hand_${sd}`, `wr_${sd}`);
       // Flache Hand: Das Handgelenk liegt 37 mm über der Auflage und 55 mm hinter ihrer Mitte
       if (a?.flat === 1 && a.f === 'w' && wrist.distanceTo(new Vector3(...a.t).addScaledVector(new Vector3(...a.palm).normalize(), 37).addScaledVector(new Vector3(...a.fdir).normalize(), -55)) > 6) lost.add(`${id} Hand`);
-      if (end && a?.t && a.f === 'w' && !a.flat && !a.arc && a.hw == null && sol.hands[sd].distanceTo(new Vector3(...a.t)) > 12) lost.add(`${id} Griff`);
+      if (end && a?.t && a.f === 'w' && !a.flat && !a.arc && a.hw == null && !a.wrist && sol.hands[sd].distanceTo(new Vector3(...a.t)) > 12) lost.add(`${id} Griff`);
       if (end && g && (g.f || 'w') === 'w' && g.swing == null && sol.feet[sd].distanceTo(new Vector3(...g.t)) > 12) lost.add(`${id} Fuß`);
       for (const [bone, j, min] of [['tibia', 'kn', 30], ['hum', 'el', 20], ['hand', 'wr', 20], ['foot', 'an', 35]]) if (at(sol, `${bone}_${sd}`, `${j}_${sd}`).z - rig.FLOOR < min) lost.add(`${id} ${j} im Boden`);
       // Fußsohlen-Regel (Lee, 27.12.): Die Zehen zeigen dorthin, wohin das Knie zeigt, höchstens 30° daneben (unterwegs 40°), und die Sohle kippt nur so weit, wie ein Sprunggelenk das kann.
