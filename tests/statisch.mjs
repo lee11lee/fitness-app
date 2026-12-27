@@ -133,8 +133,10 @@ const top = k => shape[k].indexOf(Math.max(...shape[k])) / 40;
 ok('Hebel: Kniebeuge unten, Curl in der Mitte, Seitheben oben am schwersten', top('back_squat hip') < 0.1 && Math.abs(top('db_curl elbow') - 0.6) < 0.2 && top('lateral_raise shoulder') > 0.9, [top('back_squat hip'), top('db_curl elbow'), top('lateral_raise shoulder')].join());
 ok('Hebel: Hip Thrust wird wie gemessen zum Ende hin deutlich leichter', top('hip_thrust hip') < 0.15 && shape['hip_thrust hip'][40] > 0.25 && shape['hip_thrust hip'][40] < 0.5, shape['hip_thrust hip'][40]);
 // 3D-Bewegungen: Aufgestützte Hände und Füße erreichen ihren Platz, und kein Gelenk taucht in den Boden, auch unterwegs nicht
-await import('../js/hands3d.js'); const { Vector3 } = await import('../js/vendor/three.min.js');
-const lost = new Set(), at = (sol, bone, j) => new Vector3(...model.joints[j]).applyMatrix4(sol.M[bone]);
+await import('../js/hands3d.js'); const { Vector3, Quaternion, Euler } = await import('../js/vendor/three.min.js');
+const lost = new Set(), twisted = new Set(), at = (sol, bone, j) => new Vector3(...model.joints[j]).applyMatrix4(sol.M[bone]);
+// Drehung eines Knochens
+const turn = (sol, bone) => new Quaternion().setFromRotationMatrix(sol.M[bone]);
 for (const [id, m] of Object.entries(moves)) {
   const mo = prepare(rig, m, model.bones), total = mo.keys.reduce((a, k) => a + k.d, 0), ends = mo.keys.map((k, i) => mo.keys.slice(0, i + 1).reduce((a, x) => a + x.d, 0) / total - 1e-4);
   for (const t of [...ends, ...Array.from({ length: 24 }, (_, i) => i / 24)]) {
@@ -146,8 +148,14 @@ for (const [id, m] of Object.entries(moves)) {
       if (end && a?.t && a.f === 'w' && !a.flat && !a.arc && a.hw == null && sol.hands[sd].distanceTo(new Vector3(...a.t)) > 12) lost.add(`${id} Griff`);
       if (end && g && (g.f || 'w') === 'w' && g.swing == null && sol.feet[sd].distanceTo(new Vector3(...g.t)) > 12) lost.add(`${id} Fuß`);
       for (const [bone, j, min] of [['tibia', 'kn', 30], ['hum', 'el', 20], ['hand', 'wr', 20], ['foot', 'an', 35]]) if (at(sol, `${bone}_${sd}`, `${j}_${sd}`).z - rig.FLOOR < min) lost.add(`${id} ${j} im Boden`);
+      // Fußsohlen-Regel (Lee, 27.12.): Die Zehen zeigen dorthin, wohin das Knie zeigt, höchstens 30° daneben (unterwegs 40°), und die Sohle kippt nur so weit, wie ein Sprunggelenk das kann.
+      // Gemessen wird der Fuß gegen den Unterschenkel. Nur ein flach stehender Fuß in weiter Grätsche darf stärker kippen, weil das Bein schräg steht.
+      const foot = turn(sol, `foot_${sd}`), rel = new Euler().setFromQuaternion(turn(sol, `tibia_${sd}`).invert().multiply(foot), 'XZY');
+      const [bend, yaw, tilt] = [-rel.x, Math.abs(rel.z), Math.abs(rel.y)].map(a => a * 180 / Math.PI), flat = new Vector3(0, 0, -1).applyQuaternion(foot).z < -0.98 && at(sol, `foot_${sd}`, `an_${sd}`).z < 60;
+      if (yaw > (end ? 30 : 40) || tilt > (flat ? 55 : 35) || bend > 65 || bend < -78) twisted.add(`${id} ${sd}: Zehen ${yaw.toFixed()}°, Kippung ${tilt.toFixed()}°, Beugung ${bend.toFixed()}°`);
     }
   }
 }
 ok('3D: niemand schwebt oder steckt im Boden', !lost.size, [...lost].join());
+ok('3D: Fußsohlen zeigen in die richtige Richtung', !twisted.size, [...twisted].join('; '));
 process.exit(bad ? 1 : 0);
