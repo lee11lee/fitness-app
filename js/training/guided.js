@@ -280,6 +280,16 @@ class Guided {
     audio.stopSpeaking();
     this.#goOn(true);
   }
+  // Sagt die laufende Übung noch einmal an, danach läuft ihre Zeit von vorn. Auf der zweiten Seite nur deren Ansage.
+  // Liefert, ob das gerade geht
+  repeat() {
+    if (!['talk', 'move', 'switch'].includes(this.phase)) return false;
+    audio.stopSpeaking();
+    this.isPaused = false;
+    if (this.side > 1) this.#switchSide();
+    else this.#begin(this.index);
+    return true;
+  }
   // Zurück an den Anfang der Übung, oder zur vorigen, wenn sie gerade erst beginnt
   back() {
     if (this.phase === 'prepare' || this.phase === 'end') return;
