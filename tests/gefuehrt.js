@@ -159,7 +159,7 @@ const T = {
     ok('Angebot bei der ersten ruhigen Übung', await L.bis(async () => /2 Übungen/.test(await text(p, '[data-action=guide-start]'))));
     await p.click('[data-action=guide-start]');
     ok('erst knien, dann weiter unten', await L.bis(async () => (await phase(p)).startsWith('flow/0/1/talk')), await phase(p));
-    ok('Text aus der Übung', (await text(p, '#guide-text')).length > 60, await text(p, '#guide-text'));
+    ok('Text aus der Übung', await L.bis(async () => (await text(p, '#guide-text')).length > 60), await text(p, '#guide-text'));
     ok('Hinweis ohne Stimme', await L.bis(async () => /kein Gemini-Schlüssel/.test(await text(p, '#guide-note'))), await text(p, '#guide-note'));
     await p.waitForTimeout(6000);
     await shot(p, 'gefuehrt');
