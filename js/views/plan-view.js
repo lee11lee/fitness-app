@@ -217,7 +217,7 @@ class PlanView extends View {
   // Geschätzte Dauer, im Expertenmodus dazu Trainingsziel und Vorschläge nach einem Wechsel des Ziels
   #goalHtml(key, day, date) {
     if (!day.items.length || !canGoal(day)) return '';
-    const minutes = `ca. ${dayMinutes(day)} Min${fitText(day.fit)}`;
+    const minutes = `ca. ${dayMinutes(day)} Min${day.mix && day.items.length > 1 ? ' · im Wechsel' : ''}${fitText(day.fit)}`;
     const adapt = isPast(date) ? '' : `<button data-action="adapt" data-day="${key}">Zeit und Geräte</button>`;
     if (!isExpert()) return `<div class="goal-box"><div class="goal-line"><span class="grow">${minutes}</span>${adapt}</div></div>`;
     const hints = day.askW ? weightHints(day) : [];

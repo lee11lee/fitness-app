@@ -162,21 +162,44 @@ class Workout {
     if (!this.sync()) return this.#view.render();
     const { session } = this;
     const count = session.items.length;
+    if (direction > 0) session.skip();
     let idx = session.idx + direction;
     while (idx >= 0 && idx < count && !session.canPlay(idx)) idx += direction;
+    if (idx >= count) idx = session.upcoming()[0] ?? count; // am Ende des Plans fehlt noch, was verschoben oder übersprungen wurde
     this.#stopTimers();
     if (idx >= 0 && idx < count) this.#openAndAnnounce(idx);
     else if (direction > 0) this.#finish();
     else this.#view.render();
   }
 
-  // Direkt zu einer Übung aus der Liste im Vollbild. Die laufende bleibt, wie sie ist
+  // Direkt zu einer Übung aus der Liste. Die offenen Sätze der laufenden kommen danach wieder dran
   goTo(itemUid) {
     if (!this.sync()) return this.#view.render();
     const idx = this.session.items.findIndex(it => it.uid === itemUid);
     if (idx === this.session.idx || !this.session.canPlay(idx)) return;
+    this.session.recall(idx);
     this.#stopTimers();
     this.#openAndAnnounce(idx);
+  }
+  // Schiebt die offenen Sätze der laufenden Übung ans Ende und macht gleich mit der nächsten weiter. false = es ist nichts anderes offen
+  postpone() {
+    if (!this.sync()) {
+      this.#view.render();
+      return false;
+    }
+    const next = this.session.otherThanNow();
+    if (next < 0) return false;
+    this.session.postpone();
+    this.#stopTimers();
+    this.#openAndAnnounce(next);
+    return true;
+  }
+  // Heute im Wechsel (true) oder nacheinander (false) weitermachen. Die laufende Übung bleibt dran, der Plan ändert sich nicht
+  setMix(on) {
+    if (!this.sync()) return this.#view.render();
+    this.session.mix = on;
+    this.save();
+    this.#view.render();
   }
   // Beendet Haltetimer und Pause samt Ton
   #stopTimers() {
@@ -219,7 +242,7 @@ class Workout {
     this.#logSet(held);
     const next = session.nextStep();
     if (next < 0) return this.#finish();
-    this.#startRest(at, session.isSameRound(next) ? 0 : Number(session.item.rest) || 0);
+    this.#startRest(at, session.restBefore(next));
   }
   // Schreibt den Satz in den Verlauf. held: gehaltene Sekunden beim Haltetimer
   #logSet(held) {
@@ -385,7 +408,7 @@ class Workout {
   resumeAfterGuide() {
     if (!this.sync()) return this.#view.render();
     const { session } = this;
-    const next = session.items.findIndex((it, i) => session.canPlay(i) && session.doneSets(i) < Number(it.sets));
+    const [next = -1] = session.upcoming(true);
     if (next < 0) return this.#finish();
     const texts = this.announcements();
     this.#openAndAnnounce(next);
@@ -487,7 +510,7 @@ class Workout {
     this.#announce(session => {
       const text = say.openingText(session);
       const ex = exById(session.exId);
-      if (!say.isSupersetSwitch(session, session.idx) && say.isGuideDue(ex)) {
+      if (!say.isReturn(session, session.idx) && say.isGuideDue(ex)) {
         session.guideTexts[ex.id] = text;
         say.markGuideHeard(ex);
       }

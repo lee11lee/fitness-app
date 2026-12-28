@@ -1,5 +1,5 @@
 // Offline-Cache: immer zuerst frisch aus dem Netz (damit Updates sofort ankommen), offline aus dem Cache.
-const CACHE = 'training-v137';
+const CACHE = 'training-v138';
 const MEDIA = 'training-media'; // Bilder und 3D-Modell, bleibt bei Updates erhalten; js/system/offline.js füllt und erneuert ihn
 const CORE = [
   './', 'index.html', 'css/style.css', 'css/design2.css', 'manifest.webmanifest', 'icons/ruecken-192.png', 'icons/ruecken-512.png', 'icons/ruecken-180.png',
@@ -13,7 +13,7 @@ const CORE = [
   'js/complement.js', 'js/adapt.js', 'js/fit.js', 'js/pick.js', 'js/planner.js', 'js/dialogs/adapt-dialog.js', 'js/dialogs/week-planner.js', 'js/counter.js', 'js/dialogs/counter-dialog.js', 'js/dialogs/log-dialog.js', 'js/dialogs/muscle-dialog.js', 'js/dialogs/muscle-finder.js', 'js/dialogs/offers.js', 'js/coach/conversation.js', 'js/coach/gemini-api.js', 'js/coach/gemini-race.js', 'js/coach/prompt.js', 'js/coach/proposals.js', 'js/coach/report.js', 'js/coach/tools.js',
   'js/dialogs/alternatives-list.js', 'js/dialogs/custom-exercise.js', 'js/dialogs/day-dialogs.js', 'js/dialogs/day-picker.js',
   'js/dialogs/exercise-dialog.js', 'js/dialogs/history-dialog.js', 'js/dialogs/plan-dialogs.js', 'js/dialogs/plan-item.js',
-  'js/dialogs/settings-dialog.js', 'js/dialogs/siri-dialog.js', 'js/dialogs/sport-dialog.js', 'js/dialogs/test-plan.js', 'js/dialogs/today-dialogs.js',
+  'js/dialogs/settings-dialog.js', 'js/dialogs/siri-dialog.js', 'js/dialogs/sport-dialog.js', 'js/dialogs/test-plan.js', 'js/dialogs/order-dialog.js', 'js/dialogs/today-dialogs.js',
   'js/dialogs/warmup-dialog.js', 'js/dialogs/welcome-dialog.js',
   'js/system/offline.js', 'js/system/updater.js',
   'js/training/announcements.js', 'js/training/guided.js', 'js/training/guided-cues.js', 'js/training/guided-plan.js', 'js/training/guided-script.js', 'js/training/hold-timer.js', 'js/training/session.js', 'js/training/workout.js',

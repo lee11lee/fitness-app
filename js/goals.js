@@ -103,6 +103,22 @@ function nextBlock(left, last) {
   return opposite.find(entry => entry.plane === last.plane) || opposite[0] || equal[0];
 }
 
+// ---------------------------------------------------------------- Im Wechsel
+// Platz an einem Tag „im Wechsel“ (day.mix): 0 schwere Langhantel- und Sprungübungen am Stück und zuerst, solange man frisch ist,
+// 1 reihum je ein Satz, 2 Dehnen und Mobilität am Stück zum Schluss. Ein Supersatz richtet sich nach seiner schwereren Übung
+export function mixStage(items, i) {
+  const pair = [items[i], items[partner(items, i)]].map(it => it && exOf(it)).filter(Boolean);
+  if (pair.some(ex => traits(ex).cns === 3)) return 0;
+  return pair.every(isEasy) ? 2 : 1;
+}
+// Pause in Sekunden, wenn nach it reihum eine andere Übung kommt: die halbe, solange beide keinen Hauptmuskel teilen
+export function mixRest(it, next) {
+  const rest = Number(it.rest) || 0;
+  const muscles = exOf(it)?.primary || [];
+  const isShared = (exOf(next)?.primary || []).some(muscle => muscles.includes(muscle));
+  return isShared ? rest : Math.round(rest / 10) * 5;
+}
+
 // ---------------------------------------------------------------- Aufbau eines Tages
 // Ein Ganzkörpertag trainiert Beine, Drücken und Ziehen. Damit er nicht ausufert, bekommen dort nur die ersten zwei Übungen
 // den vollen Umfang.
