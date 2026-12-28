@@ -2,7 +2,7 @@
 // (tests/statisch.mjs prüft das) und unten den ältesten streichen, zehn reichen.
 // v: Version, d: Datum, t: kurzer Titel, x: was sich für Lee ändert.
 export const UPDATES = [
-  { v: '1.99.2', d: '28.12.', t: '„Satz fertig“ überspringt die Pause', x: 'Sagst du in der Pause „Hey Siri, Satz fertig“, geht es sofort mit dem nächsten Satz weiter. Bisher passierte dann nichts. Dein Kurzbefehl bleibt, wie er ist.' },
+  { v: '1.99.3', d: '28.12.', t: '„Satz fertig“ überspringt die Pause', x: 'Sagst du in der Pause „Hey Siri, Satz fertig“, geht es sofort mit dem nächsten Satz weiter. Bisher passierte dann nichts. Dein Kurzbefehl bleibt, wie er ist.' },
   { v: '1.99.1', d: '27.12.', t: '3D-Figur läuft flüssiger', x: 'Die neue 3D-Figur rechnet deutlich weniger und lädt schneller, Aussehen und Knöpfe bleiben gleich.' },
   { v: '1.99.0', d: '27.12.', t: '3D-Muskeln anatomisch genauer', x: 'Trapez, Serratus, Latissimus und Oberschenkel sitzen jetzt auch in der Bewegung an Ursprung und Ansatz, mit sichtbaren Sehnen. Der Zielmuskel ist feiner gezeichnet, und was ihn verdeckt, verschwindet. Im Expertenmodus zeigt ein neuer Knopf in der 3D-Ansicht nur den Zielmuskel oder legt die verdeckende Schicht durchscheinend darüber.' },
   { v: '1.98.1', d: '27.12.', t: 'Kleine Korrektur in 3D', x: 'Die Widerstandskurve unter der 3D-Figur konnte im allerersten Bild ohne Markierung sein. Das ist behoben.' },
