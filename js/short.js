@@ -3,6 +3,7 @@ import { exById } from './store.js';
 import { partner } from './today.js';
 import { repsUnit } from './format.js';
 import { groupsOf } from './exercises.js';
+import { mixRest, mixStage } from './goals.js';
 
 const MAX_SETS = 30;
 
@@ -18,13 +19,20 @@ function setSeconds(reps) {
   const sides = /seite|bein|arm/i.test(reps) ? 2 : 1;
   return Math.max(...numbers) * perRep * sides;
 }
-// Geschätzte Dauer in Minuten. sets: Sätze je Übung (uid), done: schon geschaffte Sätze je Position
-export function minutes(items, sets, done = []) {
+// Geschätzte Dauer in Minuten. sets: Sätze je Übung (uid), done: schon geschaffte Sätze je Position,
+// mix: Tag im Wechsel, dort ist die Pause zwischen zwei verschiedenen Übungen kürzer
+export function minutes(items, sets, done = [], mix = false) {
   const left = i => Math.max(0, (sets[items[i].uid] ?? Number(items[i].sets)) - (done[i] || 0));
+  const round = mix ? items.map((it, i) => i).filter(i => left(i) && exById(items[i].exId) && mixStage(items, i) === 1) : [];
+  // Pause nach einem Satz. Im Wechsel geschätzt mit der Übung, die in der Runde folgt
+  const restAfter = (it, i) => {
+    const next = round[(round.indexOf(i) + 1) % round.length];
+    return round.length > 1 && round.includes(i) ? mixRest(it, items[next]) : Number(it.rest) || 0;
+  };
   const seconds = (it, i) => {
     if (!left(i) || !exById(it.exId)) return 0;
     const mate = partner(items, i);
-    const rest = mate > i && left(mate) ? 0 : Number(it.rest) || 0; // im Supersatz folgt die Pause erst nach dem Partner
+    const rest = mate > i && left(mate) ? 0 : restAfter(it, i); // im Supersatz folgt die Pause erst nach dem Partner
     const start = done[i] ? 0 : PER_EXERCISE + (Number(it.warm) || 0) * PER_WARM_SET;
     return left(i) * (setSeconds(it.reps) + PER_SET + rest) + start;
   };
@@ -61,7 +69,7 @@ function ranked(items) {
 }
 
 // Sätze je Übung, die in die Zeit passen. Geschaffte Sätze bleiben, mindestens ein offener Satz bleibt übrig.
-export function shorten(items, limit, done = []) {
+export function shorten(items, limit, done = [], mix = false) {
   const sets = Object.fromEntries(items.map((it, i) => [it.uid, done[i] || 0]));
   const order = ranked(items);
   // Erhöht eine Übung auf n Sätze, wenn die Zeit reicht
@@ -70,7 +78,7 @@ export function shorten(items, limit, done = []) {
     const wanted = Math.min(Number(items[i].sets), n);
     if (wanted <= before) return;
     sets[uid] = wanted;
-    if (minutes(items, sets, done) > limit) sets[uid] = before;
+    if (minutes(items, sets, done, mix) > limit) sets[uid] = before;
   };
   // Erst jede Übung mit zwei Sätzen, dann reihum einen mehr
   for (const entry of order) raiseTo(entry, 2);

@@ -6,10 +6,11 @@ const S = p => p.evaluate(() => JSON.parse(localStorage.getItem('fitnessapp.v1')
 const shot = (p, n) => process.env.SHOTS && p.waitForTimeout(1500).then(() => p.screenshot({ path: `${process.env.SHOTS}/${n}.png` }));
 const pressed = p => p.getAttribute('[data-action=sound]', 'aria-pressed');
 // Öffnet die App mit nachgestellter Gemini-Stimme. asked: angefragte Texte, playing(): Länge der laufenden Töne in Sekunden
-const open = async (items, settings = {}, warmup = []) => {
+const open = async (items, settings = {}, { warmup = [], withFigure = false } = {}) => {
   const state = L.st({ settings: { geminiKey: 'test', bgTimer: true, audioIntro: true, welcomed: true, ...settings } });
   Object.assign(state.days[L.tk], { items, warmup });
   const a = await L.open({ state, net: true, scale: !!process.env.SHOTS }), p = a.page, asked = [];
+  if (!process.env.SHOTS && !withFigure) { await L.ohneFigur(a); await L.ohne3d(a); }
   const data = Buffer.alloc(24000 * 2 * 20, 1).toString('base64'); // 20 s, damit die Ansage beim Ausschalten sicher noch läuft
   await a.c.route(u => !u.hostname.includes('localhost'), r => {
     const body = r.request().postData() || '';
@@ -53,7 +54,7 @@ const T = {
   },
   // Von Anfang an stumm: kein Ton, kein Abruf, und die Anleitung gilt nicht als gehört
   async stumm() {
-    const { a, p, asked, playing } = await open([L.it('goblet_squat', 'a', 2, '8', 20), L.it('db_row', 'c', 1, '10', 18)], { sound: false });
+    const { a, p, asked, playing } = await open([L.it('goblet_squat', 'a', 2, '8', 20), L.it('db_row', 'c', 1, '10', 18)], { sound: false }, { withFigure: true }); // das Vollbild gibt es nur mit Figur
     await p.click('[data-tab=workout]'); await shot(p, 'auswahl-aus');
     await p.click(`[data-action=start][data-day=${L.tk}]`); await p.waitForSelector('#wo-reps');
     await p.click('[data-action=set-done]'); await p.click('[data-action=rest-skip]'); await p.waitForSelector('#wo-reps'); await p.waitForTimeout(600);
@@ -81,7 +82,7 @@ const T = {
   },
   // Geführter Teil läuft stumm zum Mitlesen, Einstellungen zeigen denselben Schalter
   async gefuehrt() {
-    const { a, p, asked, playing } = await open([L.it('goblet_squat', 'a', 2, '8', 20)], { sound: false, guided: true }, ['yoga_downdog', 'yoga_cat_cow']);
+    const { a, p, asked, playing } = await open([L.it('goblet_squat', 'a', 2, '8', 20)], { sound: false, guided: true }, { warmup: ['yoga_downdog', 'yoga_cat_cow'] });
     await p.click('[data-tab=workout]'); await p.click('[data-action=start]'); await p.waitForSelector('#guide');
     const hasNote = await L.bis(async () => /Der Ton ist aus\. Du kannst mitlesen/.test(await p.innerText('#guide-note')));
     ok('geführt ohne Ton: Hinweis zum Mitlesen', hasNote, await p.innerText('#guide'));

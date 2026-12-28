@@ -13,6 +13,7 @@ import { actions } from '../ui/actions.js';
 import { router } from '../ui/router.js';
 import { modal } from '../ui/modal.js';
 import { toast, undoToast } from '../ui/notify.js';
+import { orderHint, orderSwitch } from './order-dialog.js';
 import { shortDate, weekPicker } from '../ui/week-texts.js';
 
 const RUNNING = 'An dem Tag läuft gerade ein Training';
@@ -86,13 +87,22 @@ function openDayMenu(dayKey) {
   const n = day.items.length;
   const content = [count(n, 'Übung', 'Übungen'), day.sport.length && 'Sport', day.warmup.length && 'Aufwärmen'].filter(Boolean);
   const contentText = content.join(', ').replace(/, ([^,]*)$/, ' und $1');
-  modal.open(`${dayName(dayKey)}: ${dayTitle(day)}`, `<div class="btn-list"><button data-action="copy-day" data-day="${dayKey}">Auf einen anderen Tag kopieren${MORE}</button>
+  modal.open(`${dayName(dayKey)}: ${dayTitle(day)}`, `${n > 1 ? `<span class="section-label">Sätze machen</span>${orderSwitch('day-mix', !!day.mix, `data-day="${dayKey}"`)}<p class="note">${orderHint(!!day.mix, day.items)}</p>` : ''}
+    <div class="btn-list"><button data-action="copy-day" data-day="${dayKey}">Auf einen anderen Tag kopieren${MORE}</button>
     <button data-action="move-day" data-day="${dayKey}" data-n="${weeks.week()}">Auf einen anderen Tag verschieben${MORE}</button>
     ${n > 1 ? `<button data-action="sort-day" data-day="${dayKey}">Reihenfolge ordnen<span class="x">Schweres zuerst, Rumpf zuletzt</span></button>` : ''}
     ${n && !isPast(weeks.dayDate(dayKey)) ? `<button data-action="adapt" data-day="${dayKey}">Zeit und Geräte<span class="x">nur für diesen Tag</span></button>` : ''}
     ${weeks.dayDate(dayKey) === today() ? `${n ? `<button data-action="log-day" data-date="${today()}">Ohne Timer abhaken${MORE}</button>` : ''}` : ''}
     <button class="danger" data-action="clear-day" data-day="${dayKey}">Tag leeren<span class="x">${contentText}</span></button></div>
     <p class="note">Was du schon abgehakt hast, bleibt beim Leeren im Verlauf.</p>`);
+}
+
+// Nacheinander oder im Wechsel, im Plan festgelegt. Läuft der Tag gerade, macht das Training gleich so weiter
+function setDayMix(dayKey, on) {
+  update(() => { weeks.weekDays()[dayKey].mix = on || undefined; });
+  if (isRunning(dayKey)) workout.setMix(on);
+  router.renderInPlace();
+  modal.redraw(() => openDayMenu(dayKey));
 }
 
 // Fragt, auf welchen Tag kopiert wird
@@ -105,12 +115,12 @@ function openCopyDialog(dayKey) {
 // Kopiert Übungen und Aufwärmen auf einen anderen Tag derselben Woche
 function copyDay(fromKey, toKey) {
   const days = weeks.weekDays();
-  const { title, warmup, goal } = days[fromKey];
+  const { title, warmup, goal, mix } = days[fromKey];
   const items = fullItems(days[fromKey]).map(planned); // der eigentliche Plan, ohne was nur für diesen Tag galt
   const replaced = days[toKey].items.length;
   if (replaced && !confirm(`${dayName(toKey)} hat schon ${replaced} Übungen. Ersetzen?`)) return;
   update(() => {
-    days[toKey] = { ...days[toKey], title, warmup: [...warmup], goal, vals: undefined, askW: undefined, short: undefined, full: undefined, fit: undefined, items: items.map(it => ({ ...it, uid: uid() })) };
+    days[toKey] = { ...days[toKey], title, warmup: [...warmup], goal, mix, vals: undefined, askW: undefined, short: undefined, full: undefined, fit: undefined, items: items.map(it => ({ ...it, uid: uid() })) };
   });
   modal.close();
   router.render();
@@ -160,18 +170,18 @@ function clearDay(dayKey) {
   }
   const start = weeks.weekStart();
   weeks.keepPreview(start);
-  const { title, items, sport, warmup, goal, vals, full, fit } = weeks.weekDays()[dayKey];
+  const { title, items, sport, warmup, goal, mix, vals, full, fit } = weeks.weekDays()[dayKey];
   const put = values => {
     update(() => Object.assign(weeks.weekDays(start)[dayKey], values));
     weeks.settleWeek(start);
     router.renderInPlace();
   };
   modal.close();
-  put({ title: 'Ruhetag', items: [], sport: [], warmup: [], goal: undefined, vals: undefined, askW: undefined, full: undefined, fit: undefined });
+  put({ title: 'Ruhetag', items: [], sport: [], warmup: [], goal: undefined, mix: undefined, vals: undefined, askW: undefined, full: undefined, fit: undefined });
   undoToast(`${dayName(dayKey)} geleert`, () => {
     const isTaken = weeks.hasPlan({ day: weeks.weekDays(start)[dayKey] });
     if (isTaken && !confirm('An dem Tag steht schon etwas Neues. Durch das Alte ersetzen?')) return;
-    put({ title, items, sport, warmup, goal, vals, full, fit });
+    put({ title, items, sport, warmup, goal, mix, vals, full, fit });
   });
 }
 
@@ -185,6 +195,7 @@ actions.register({
   'w-take': data => takeWeightHints(data.day),
   boom: data => useExplosiveSwaps(data.day),
   'day-more': data => openDayMenu(data.day),
+  'day-mix': data => setDayMix(data.day, !!data.on),
   'sort-day': data => {
     modal.close();
     changeDay(data.day, 'Nach den Regeln sortiert', day => { day.items = sortItems(day.items); });

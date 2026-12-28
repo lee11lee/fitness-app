@@ -67,11 +67,16 @@ export function repeatText(session, idx) {
   return session.guideTexts[ex.id] || (isGuideDue(ex) ? newExerciseText(it, session.weightOf(it)) : introText(ex));
 }
 // Wechsel im Supersatz, nachdem die Übung heute schon dran war
-export const isSupersetSwitch = (session, idx) => partner(session.items, idx) >= 0 && session.doneSets(idx) > 0;
-// Ansage beim Öffnen einer Übung. Beim Wechsel im Supersatz nur der Name
+const isSupersetSwitch = (session, idx) => partner(session.items, idx) >= 0 && session.doneSets(idx) > 0;
+// Zurück zu einer angefangenen Übung: im Supersatz, im Wechsel oder nach „Später“
+export const isReturn = (session, idx) => isSupersetSwitch(session, idx) || (session.counts[session.uidAt(idx)] > 0 && session.isOpen(idx));
+// „Rudern. Satz 2, 10 Wiederholungen.“
+const returnText = (it, n) => `${exById(it.exId).name}. ${setText(n, it)}`;
+// Ansage beim Öffnen einer Übung. Beim Wechsel im Supersatz nur der Name, bei einer angefangenen Übung dazu der Satz
 export function openingText(session, idx = session.idx) {
   const it = session.items[idx];
-  return isSupersetSwitch(session, idx) ? `${exById(it.exId).name}.` : newExerciseText(it, session.weightOf(it));
+  if (isSupersetSwitch(session, idx)) return `${exById(it.exId).name}.`;
+  return isReturn(session, idx) ? returnText(it, session.doneSets(idx) + 1) : newExerciseText(it, session.weightOf(it));
 }
 // Die Ansage nach der Pause: wird während der Pause erzeugt und kommt dann sofort
 export function upcomingText(session) {
@@ -93,7 +98,9 @@ export function allTexts(session, isWanted = () => true) {
       if (it.warm) texts.push(setText(1, it));
       continue;
     }
-    for (let n = it.warm ? 1 : 2; n <= Number(it.sets); n++) texts.push(setText(n, it));
+    const isRound = session.rotates(i);
+    if (isRound && it.warm) texts.push(setText(1, it));
+    for (let n = it.warm && !isRound ? 1 : 2; n <= Number(it.sets); n++) texts.push(isRound ? returnText(it, n) : setText(n, it));
   }
   return [...texts, DONE_TEXT];
 }

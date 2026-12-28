@@ -141,7 +141,7 @@ function nextProgramDay(source, grow) {
     Object.entries(values).filter(([id]) => newUid[id]).map(([id, x]) => [newUid[id], endEase(x)]),
   );
   const vals = day.vals && Object.fromEntries(Object.entries(day.vals).map(([goal, values]) => [goal, moveValues(values)]));
-  return { title: day.title, warmup: day.warmup, items, goal: day.goal, vals, askW: undefined, short: undefined, full: undefined, fit: undefined };
+  return { title: day.title, warmup: day.warmup, items, goal: day.goal, mix: day.mix, vals, askW: undefined, short: undefined, full: undefined, fit: undefined };
 }
 // Trainingstage und benannte Tage, mit denen das Programm eine Woche ohne Übungen füllt, aus der letzten geplanten. null = nichts zu füllen.
 function programDays(start) {
@@ -239,9 +239,9 @@ export function copyWeek(start = weekStart()) {
   const days = copy(source.days);
   update(() => {
     for (const { key } of DAYS) {
-      const { title, warmup, goal, sport } = days[key];
+      const { title, warmup, goal, mix, sport } = days[key];
       target[key] = {
-        title, warmup, goal,
+        title, warmup, goal, mix,
         sport: sport.map(a => ({ ...a, uid: uid() })),
         items: mainItems({ items: fullItems(days[key]) }).map(it => ({ ...planned(it), uid: uid() })),
       };
@@ -285,7 +285,7 @@ export function fillWeek(start, changed) {
     // Kopie, damit Vorschlag und Plan nicht dieselben Einträge teilen. Inzwischen gelöschte Übungen fallen weg
     const items = copy(day.items).filter(it => exById(it.exId));
     if (add && before.items.length) return { ...before, items: withMissing(before.items, items) };
-    return { ...copy(day), items: withMissing(tickedItems(before.items, dayDate(key, start)), items) };
+    return { ...copy(day), mix: before.mix, items: withMissing(tickedItems(before.items, dayDate(key, start)), items) };
   };
   const isChanged = key => changed[key] && !isPast(dayDate(key, start));
   return Object.fromEntries(DAYS.map(({ key }) => [key, isChanged(key) ? replaced(key, changed[key]) : unchanged(key)]));
@@ -305,7 +305,7 @@ export function setPlans(plans, label, program, alwaysUndo = false) {
   const kept = sorted.filter(plan => plan.once).map(plan => addDays(plan.start, 7)).filter(start => !starts.includes(start) && previewWeek(start));
   const [before, ...others] = [...starts, ...kept].map(start => ({ of: start, days: copy(weekDays(start)) }));
   kept.forEach(keepPreview);
-  const emptied = { title: "Ruhetag", short: undefined, full: undefined, fit: undefined, goal: undefined, vals: undefined, askW: undefined };
+  const emptied = { title: "Ruhetag", short: undefined, full: undefined, fit: undefined, goal: undefined, mix: undefined, vals: undefined, askW: undefined };
   const changesProgram = program !== undefined;
   update(s => {
     if (alwaysUndo || wasPreview || others.length || hasItems(before.days)) {
@@ -332,9 +332,9 @@ export function undoPlan() {
     for (const { of, days } of [undo, ...(undo.others || [])]) {
       const target = weekDays(of || weekStart(0));
       for (const { key } of DAYS) {
-        const { title, items, warmup, goal, vals, full, fit } = days[key];
+        const { title, items, warmup, goal, mix, vals, full, fit } = days[key];
         const ticked = tickedItems(target[key].items, dayDate(key, of || weekStart(0)));
-        Object.assign(target[key], { title, items: withMissing(items, ticked), warmup, goal, vals, full, fit, askW: undefined, short: undefined });
+        Object.assign(target[key], { title, items: withMissing(items, ticked), warmup, goal, mix, vals, full, fit, askW: undefined, short: undefined });
       }
     }
     if ('program' in undo) s.program = undo.program;

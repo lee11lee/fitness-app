@@ -59,7 +59,7 @@ export function unlock() {
 
 // ---------------------------------------------------------------- Ansagen
 export let lastTtsError = '';
-const START_MS = 8000; // so lange darf das Abspielen brauchen, bis etwas zu hören ist
+const START_MS = 12000; // so lange darf das Abspielen brauchen, bis etwas zu hören ist
 let speakToken = 0; // zählt hoch, damit eine überholte Ansage nicht mehr startet
 const speakingListeners = new Set();
 // listener(true | false), wenn eine Ansage beginnt oder endet

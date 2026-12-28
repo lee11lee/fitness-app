@@ -158,7 +158,8 @@ function cleanFit({ full, fit }) {
   return { full: cleanItems(full), fit: { bare: !!fit.bare, min: integer(fit.min, 0, 0, 240) } };
 }
 
-// Ein Tag im Wochenplan. warmup: Übungs-IDs zum Aufwärmen, askW: nach passenden Gewichten fragen
+// Ein Tag im Wochenplan. warmup: Übungs-IDs zum Aufwärmen, askW: nach passenden Gewichten fragen,
+// mix: im Wechsel, also reihum je ein Satz
 export const cleanDay = d => ({
   title: text(d.title, 80) || 'Ruhetag',
   sport: list(d.sport).filter(a => isId(a?.id)).map(cleanSport),
@@ -167,6 +168,7 @@ export const cleanDay = d => ({
   goal: cleanGoal(d.goal),
   vals: cleanGoalValues(d.vals),
   askW: d.askW ? true : undefined,
+  mix: d.mix ? true : undefined,
   items: cleanItems(d.items),
   ...cleanFit(d),
 });

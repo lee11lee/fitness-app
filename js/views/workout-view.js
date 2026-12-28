@@ -26,7 +26,7 @@ import { workoutFigure, photoBox } from '../ui/figure.js';
 import { emptyWeekHtml } from '../ui/week-texts.js';
 import { siriButton } from '../dialogs/siri-dialog.js';
 import { effortSlider } from '../dialogs/history-dialog.js';
-import { FULL_ICON, fullHtml, nextInfo, showCurrent } from './workout-full.js';
+import { FULL_ICON, fullHtml, nextInfo, orderButtons, showCurrent } from './workout-full.js';
 import { guided } from '../training/guided.js';
 import { guidedView, guideButton, guideSwitch } from './guided-view.js';
 import { soundButton, soundSwitch } from './sound-button.js';
@@ -139,6 +139,7 @@ class WorkoutView extends View {
     const mate = session.mateOf(session.idx);
     const open = items.filter(x => Number(x.sets));
     const position = open.indexOf(open.find(x => x.uid === it.uid));
+    const progress = { done: items.reduce((sum, x, i) => sum + session.doneSets(i), 0), total: open.reduce((sum, x) => sum + Number(x.sets), 0) };
     const figure = workoutFigure(ex);
     if (figure && session.full) delete figure.dataset.action; // im Vollbild dreht der Finger die Figur, sonst öffnet er die Übung
     else if (figure) figure.dataset.action = 'detail';
@@ -154,7 +155,7 @@ class WorkoutView extends View {
       ${soundButton()}<button data-action="wo-prev" ${position === 0 ? 'disabled' : ''} aria-label="Vorherige Übung">‹</button>
       <button data-action="wo-next" aria-label="Nächste Übung">›</button>
       <button class="danger" data-action="wo-stop">Beenden</button></div>
-    <div class="progress"><i style="width:${(position / open.length) * 100}%"></i></div>
+    <div class="progress"><i style="width:${(progress.done / progress.total) * 100}%"></i></div>
     <div class="wo-ex">
       <div class="wo-figbox">${figureHtml}${figure ? `<button class="wo-full-on" data-action="wo-full" aria-label="3D-Vollbild">${FULL_ICON}Vollbild</button>` : ''}</div>
       <h2>${esc(ex.name)}</h2>
@@ -189,6 +190,7 @@ class WorkoutView extends View {
         <div class="progress"><i id="rest-bar" style="width:0%"></i></div>
         <p class="muted" style="text-align:center">${nextInfo(session)}</p>
         <div class="btn-row"><button data-action="rest-add">+30 s</button><button class="primary" data-action="rest-skip">Weiter</button></div>
+        ${orderButtons(session)}
         ${this.#lastSetHtml(true)}
       `;
   }
@@ -214,6 +216,7 @@ class WorkoutView extends View {
           <label class="f"><span>Gewicht (kg)</span><input id="wo-weight" inputmode="decimal" autocomplete="off" value="${fmt(decimal(weight))}"></label>
         </div>
         ${doneButton}
+        ${orderButtons(session)}
         ${siriButton()}
         ${this.#lastSetHtml(!session.restTotal)}
         <div class="btn-row">
@@ -238,6 +241,7 @@ class WorkoutView extends View {
     <p class="muted small">Locker und sauber, das zählt noch nicht mit. Danach kommen ${count(it.sets, 'Satz', 'Sätze')} mit ${weightTxt(weight)}.</p>
     <button class="big primary" data-action="set-done">Aufwärmsatz fertig</button>
     <button style="width:100%;margin-top:8px" data-action="warm-skip">Aufwärmsätze überspringen</button>
+    ${orderButtons(session)}
     ${moreButtons(session.day)}
     ${siriButton()}`;
   }
@@ -360,6 +364,10 @@ actions.register({
   'wo-full': () => workout.setFull(true),
   'wo-full-off': () => workout.setFull(false),
   'wo-goto': data => workout.goTo(data.uid),
+  'wo-later': () => {
+    const { item } = workout.session || {};
+    if (item && workout.postpone()) toast(`${exById(item.exId).name} kommt am Ende wieder`);
+  },
   'wo-stop': () => {
     if (!confirm('Training beenden? Bisherige Sätze bleiben gespeichert, du kannst heute dort weitermachen.')) return;
     workout.end();
