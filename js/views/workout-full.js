@@ -21,7 +21,7 @@ export function nextInfo(session) {
 // Das ganze Vollbild. figureHtml: Platzhalter der 3D-Figur oder die Fotos
 export const fullHtml = (session, figureHtml) => `<div class="wo-full" id="wo-full">
     <div class="wf-top"><h2>${esc(exById(session.item.exId).name)}</h2><span id="wo-clock" role="timer" aria-label="Trainingszeit"></span>
-      ${soundButton()}<button data-action="wo-full-off" aria-label="Vollbild schließen">${CLOSE_ICON}</button></div>
+      ${soundButton()}<button data-action="wo-full-off" aria-label="Vollbild schließen">${CLOSE_ICON}Schließen</button></div>
     ${listHtml(session)}
     <div class="wf-fig">${figureHtml}</div>
     <div class="wf-panel">${panelHtml(session)}</div>

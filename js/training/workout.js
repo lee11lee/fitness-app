@@ -206,11 +206,12 @@ class Workout {
   }
 
   // ------------------------------------------------------------ Sätze
-  // Hakt ab, was gerade dran ist. at: wann es fertig war (per Siri evtl. etwas früher als jetzt)
+  // Hakt ab, was gerade dran ist, und überspringt eine laufende Pause. at: wann es fertig war (per Siri evtl. etwas früher als jetzt)
   setDone(at = Date.now()) {
     if (!this.sync()) return this.#view.render();
     const { session } = this;
     if (this.#guide.isActive) return this.#guide.next();
+    if (session.isResting) return this.skipRest(at);
     if (session.prep) return this.#tickNextPrep();
     if (session.warm) return this.warmupSetDone(session.warm >= session.item.warm);
     const held = session.hold && this.#endHold(at);
@@ -309,19 +310,19 @@ class Workout {
     this.save();
     this.#view.tick();
   }
-  // Überspringt die Pause
-  skipRest() {
-    if (this.session?.restEnd) this.#endRest(true);
+  // Überspringt die Pause. at: wann das gewünscht war (per Siri evtl. etwas früher als jetzt)
+  skipRest(at = Date.now()) {
+    if (this.session?.restEnd) this.#endRest(at);
   }
-  // Pause vorbei: weiter mit dem nächsten Satz oder der nächsten Übung
-  #endRest(skipped = false) {
+  // Pause vorbei: weiter mit dem nächsten Satz oder der nächsten Übung. skippedAt: wann sie übersprungen wurde, 0 = abgelaufen
+  #endRest(skippedAt = 0) {
     // Läuft der Pausen-Timer als Audio, hat er am Ende schon selbst gepiept; sonst (oder beim Überspringen) hier piepen.
-    if (skipped || audio.mixMusic()) {
+    if (skippedAt || audio.mixMusic()) {
       audio.stopRestAudio();
       audio.beep();
     } else setTimeout(audio.stopRestAudio, 500);
     const { session } = this;
-    const readyAt = skipped ? Date.now() : session.restEnd;
+    const readyAt = skippedAt || session.restEnd;
     session.restEnd = 0;
     if (!this.sync()) return this.#view.render();
     const next = session.nextStep();

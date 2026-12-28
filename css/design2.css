@@ -227,7 +227,7 @@ html[data-design="2"] {
   & .train-days button :is(.d, .x) { margin: 0; width: auto; font-size: 15px; font-weight: 400; color: var(--ink-dim); } & .train-days button .d { font-weight: 600; color: var(--ink); } & .train-days button :is(.d, .x) { align-self: end; } & .train-days .t { grid-area: t; }
   & .train-days button.on { background: var(--band); color: var(--ink); box-shadow: inset 5px 0 0 var(--accent); }
   & .train-days .day-fig { grid-area: fig; width: 104px; height: 78px; border-radius: 14px; } & .train-days .chev { grid-area: chev; }
-  & .wo-top { padding: 8px 0; font-size: 14px; font-weight: 500; } & .wo-top button { padding: 8px 14px; } & .wo-top .sound-btn { padding: 8px; }
+  & .wo-top { padding: 8px 0; font-size: 14px; font-weight: 500; } & .wo-top button { padding: 8px 14px; } & :is(.wo-top, .wf-top) button.sound-btn { padding: 8px 10px; }
   & .progress { height: 6px; border-radius: 3px; overflow: hidden; background: var(--button); } & .progress > i { border-radius: 3px; }
   & .wo-ex h2 { margin-top: 16px; font-size: 32px; font-weight: 700; letter-spacing: -.03em; }
   & :is(.wo-figbox, .guide-stage) { margin: 12px calc(-1 * var(--bleed)) 0; } & .wo-fig { margin: 0; } & .wo-fig .m3d-stage { height: min(30vh, 270px); } & .wf-fig .wo-fig .m3d-stage { height: 100%; }
