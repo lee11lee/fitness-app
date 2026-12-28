@@ -24,7 +24,7 @@ export const siriButton = () => (IOS && (!isTest || isOn()) ? `<button class="gh
 // Anleitung zum Einrichten des Kurzbefehls
 function openSiriDialog() {
   modal.open('Satz per Siri abschließen', `
-    <p>Du sagst „Hey Siri, Satz fertig“ in die AirPods, und die App hakt den Satz ab und startet die Pause. Einmal einrichten:</p>
+    <p>Du sagst „Hey Siri, Satz fertig“ in die AirPods, und die App hakt den Satz ab und startet die Pause. Sagst du es in der Pause, geht es sofort weiter. Einmal einrichten:</p>
     <ol class="steps">
       <li>Kopiere deine persönliche Adresse.<br><button data-action="siri-copy" style="margin-top:8px">Adresse kopieren</button></li>
       <li>Öffne einen neuen Kurzbefehl in der App „Shortcuts“.<br><a class="btn" style="margin-top:8px" href="shortcuts://create-shortcut">Shortcuts öffnen</a></li>
@@ -35,7 +35,7 @@ function openSiriDialog() {
     </ol>
     <div class="card" id="siri-test">${isOn() ? 'Siri ist eingerichtet. Zum Testen den Kurzbefehl nochmal starten.' : 'Warte auf das Signal vom Kurzbefehl …'}</div>
     <h3>Im Training</h3>
-    <p>Lass die App offen und das iPhone entsperrt liegen. Gezählt werden die Wiederholungen und das Gewicht, die gerade eingetragen sind. In der Pause passiert nichts, wenn du es nochmal sagst. Ohne Internet geht es nicht.</p>
+    <p>Lass die App offen und das iPhone entsperrt liegen. Gezählt werden die Wiederholungen und das Gewicht, die gerade eingetragen sind. In der Pause überspringt derselbe Befehl den Rest der Pause. Ohne Internet geht es nicht.</p>
     <h3>Wenn es laut ist</h3>
     <p>Statt „Hey Siri“ zu rufen, kannst du den Stiel eines AirPods gedrückt halten und nur „Satz fertig“ sagen (falls „Press and Hold“ in den AirPods-Einstellungen auf Siri steht).</p>
     <p class="muted small">Das Signal läuft über den kostenlosen Dienst ntfy.sh. Übertragen wird nur „jetzt“, keine Trainingsdaten. Gib die Adresse nicht weiter, sonst können andere deine Sätze abhaken.</p>
@@ -64,18 +64,23 @@ function onTestSignal(at) {
   if (box) box.innerHTML = `<b>Signal um ${time} angekommen. Siri ist eingerichtet.</b>`;
 }
 
-// Signal im Training: Satz fertig
+const REPEAT_MS = 4000; // so kurz nacheinander ist es ein doppeltes Signal, kein neuer Befehl
+
+// Signal im Training: Satz fertig, in der Pause: weiter
 function onSetSignal(at) {
   if (!workout.session) return;
   if (router.tab !== 'workout') router.go('workout');
   else workout.tick(); // beendet eine inzwischen abgelaufene Pause
   const { session } = workout;
   if (!session) return;
-  // In der Pause gesagt, doppelt gesagt oder schon von Hand abgehakt: nicht nochmal zählen.
+  // Doppelt gesagt, gerade erst von Hand abgehakt oder noch zur schon abgelaufenen Pause gehörig: nichts tun.
+  const isRepeat = at < session.siriAt + REPEAT_MS || (session.isResting && at < session.restStart + REPEAT_MS);
   const isHoldNew = session.hold && at < session.hold.start + 1000;
-  if (session.restEnd || at + 2000 < session.readyAt || isHoldNew) return;
+  if (isRepeat || at < session.readyAt || isHoldNew) return;
+  const { isResting } = session;
+  session.siriAt = at;
   workout.setDone(Date.now() - at < 5000 ? Date.now() : at);
-  toast('Satz per Siri abgehakt');
+  toast(isResting ? 'Pause per Siri übersprungen' : 'Satz per Siri abgehakt');
   if (workout.session?.restEnd) setTimeout(confirmTone, 700); // Siri kurz ausreden lassen
 }
 
