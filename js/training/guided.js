@@ -102,7 +102,7 @@ class Guided {
   }
   // Lädt, was zum Anfangen nötig ist: die Texte und die ersten Ansagen. Der Rest lädt währenddessen und danach weiter
   async #loadFirst(run) {
-    const texts = await scriptFor(this.steps);
+    const texts = audio.isMuted() ? completeTexts(this.steps) : await scriptFor(this.steps); // zum Mitlesen lohnt sich kein Warten
     if (run !== this.#run) return;
     this.texts = texts;
     this.#view.update();
@@ -284,6 +284,16 @@ class Guided {
     if (this.phase === 'move' || this.phase === 'switch') this.#complete();
     audio.stopSpeaking();
     this.#goOn(true);
+  }
+  // Sagt die laufende Übung noch einmal an, danach läuft ihre Zeit von vorn. Auf der zweiten Seite nur deren Ansage.
+  // Liefert, ob das gerade geht
+  repeat() {
+    if (!['talk', 'move', 'switch'].includes(this.phase)) return false;
+    audio.stopSpeaking();
+    this.isPaused = false;
+    if (this.side > 1) this.#switchSide();
+    else this.#begin(this.index);
+    return true;
   }
   // Zurück an den Anfang der Übung, oder zur vorigen, wenn sie gerade erst beginnt
   back() {

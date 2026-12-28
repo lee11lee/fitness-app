@@ -158,8 +158,8 @@ function soundHtml(settings) {
     ${wideButton('test-voice', 'Stimme testen')}`;
 }
 // Abschnitt zu Siri, nur auf iPhone und iPad
-const siriHtml = settings => (IOS ? `<h3>Satz per Siri abschließen</h3>
-    ${hint('„Hey Siri, Satz fertig“ hakt den Satz ab, ohne dass du das iPhone anfasst.')}
+const siriHtml = settings => (IOS ? `<h3>Siri im Training</h3>
+    ${hint('„Hey Siri, Satz fertig“ hakt den Satz ab, „Hey Siri, Anleitung“ liest die Anleitung noch einmal vor. Das iPhone fasst du dafür nicht an.')}
     ${wideButton('siri', settings.siriOn ? 'Eingerichtet · Anleitung und Test' : 'Einrichten')}` : '');
 // Abschnitt zum 3D-Modell
 const modelHtml = settings => `<h3>3D-Modell</h3>

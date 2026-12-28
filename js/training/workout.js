@@ -27,7 +27,7 @@ class Workout {
   session = null;
   finished = null; // eben beendetes Training, falls der letzte Satz ein Versehen war
   #view = null;
-  #guide = { isActive: false, startIfWanted: () => false, covers: () => false, preloadRest() {}, soundOn() {} }; // geführter Teil, meldet sich über useGuide() an
+  #guide = { isActive: false, startIfWanted: () => false, covers: () => false, preloadRest() {}, soundOn() {}, repeat() {} }; // geführter Teil, meldet sich über useGuide() an
   #ticker = 0;
   #saveListeners = new Set();
   #beepedUntil = 0; // bis hierhin hat der Haltetimer gepiept (nur ohne Audiodatei nötig)
@@ -36,7 +36,7 @@ class Workout {
   attach(view) {
     this.#view = view;
   }
-  // guide: { isActive, startIfWanted(), covers(), preloadRest(texts), soundOn(), next(), tick(), check() }
+  // guide: { isActive, startIfWanted(), covers(), preloadRest(texts), soundOn(), next(), repeat(), tick(), check() }
   useGuide(guide) {
     this.#guide = guide;
     this.onSave(() => guide.check());
@@ -343,10 +343,15 @@ class Workout {
     else prep.push(exId);
     this.save();
   }
+  // Die nächste Aufwärmübung ohne Haken, undefined = alle erledigt
+  #nextPrep() {
+    const { day, prep } = this.session;
+    return get().days[day].warmup.find(id => exById(id) && !prep.includes(id));
+  }
   // Per Siri: die nächste Aufwärmübung abhaken
   #tickNextPrep() {
     const { session } = this;
-    const next = get().days[session.day].warmup.find(id => exById(id) && !session.prep.includes(id));
+    const next = this.#nextPrep();
     if (!next) return this.endPrep();
     session.readyAt = Date.now();
     this.togglePrep(next);
@@ -468,7 +473,10 @@ class Workout {
     const now = Date.now();
     if (audio.mixMusic()) {
       const due = dueTone(hold, Math.max(this.#beepedUntil, now - 1000), now);
-      if (due) audio.beep(due.freq, due.dur);
+      if (due) {
+        audio.stopSpeaking(); // sonst ginge der Ton in einer wiederholten Anleitung unter
+        audio.beep(due.freq, due.dur);
+      }
       this.#beepedUntil = now;
     }
     if (now > holdEnd(hold) + 500) this.setDone(holdEnd(hold)); // der Schlusston darf ausklingen
@@ -504,9 +512,24 @@ class Workout {
     if (this.#guide.startIfWanted()) return;
     this.#announce(session => {
       const text = say.openingText(session);
-      if (!audio.isMuted() && !say.isSupersetSwitch(session, session.idx)) say.markGuideHeard(exById(session.exId));
+      const ex = exById(session.exId);
+      if (!audio.isMuted() && !say.isSupersetSwitch(session, session.idx) && say.isGuideDue(ex)) {
+        session.guideTexts[ex.id] = text;
+        say.markGuideHeard(ex);
+      }
       return text;
     });
+  }
+  // Spricht die Anleitung noch einmal: zur laufenden Übung, in der Pause zu der, die als Nächstes kommt.
+  // Am Stand des Trainings ändert sich nichts. Liefert, ob etwas zu hören war
+  async repeatGuide() {
+    if (!this.sync()) return false;
+    if (this.#guide.isActive) return this.#guide.repeat();
+    const { session } = this;
+    const prepId = session.prep && this.#nextPrep();
+    if (prepId) return audio.speak(say.introText(exById(prepId)));
+    const next = session.isResting ? session.nextStep() : session.idx;
+    return audio.speak(say.repeatText(session, next < 0 ? session.idx : next), 'training', LATEST_MS);
   }
   // Ansage zum nächsten Satz derselben Übung
   #announceSet() {

@@ -24,6 +24,7 @@ export class WorkoutSession {
   weights = {}; // uid -> zuletzt benutztes Gewicht
   counts = {}; // uid -> Sätze in diesem Durchgang
   repeat = false; // Tag war schon fertig oder wird von vorne begonnen: Dann zählt nur dieser Durchgang
+  guideTexts = {}; // exId -> Ansage mit Anleitung, wie sie in diesem Training kam, zum Wiederholen
   full = false; // Vollbild mit großer Figur ist an
   startedAt = Date.now(); // Beginn, für die Trainingszeit im Vollbild
   unguided = []; // geführte Teile, die in diesem Training ohne Führung weitergehen sollen: 'warmup', 'flow'
