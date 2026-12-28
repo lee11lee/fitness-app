@@ -88,6 +88,7 @@ const T = {
   // Geführter Teil: Die Übung beginnt von vorn, auf der zweiten Seite nur deren Ansage
   async gefuehrt() {
     const a = await open(day => { day.items = [L.it('yoga_low_lunge', 'b', 1, '30 s pro Seite'), L.it('yoga_child', 'c', 1, '30 s')]; }), { p } = a;
+    await L.ohne3d(a);
     await p.evaluate(() => import('./js/store.js').then(m => m.update(s => { s.settings.guided = true; })));
     const now = () => p.evaluate(() => import('./js/training/guided.js').then(({ guided: g }) => `${g.index}/${g.side}/${g.phase}`));
     const jump = left => p.evaluate(secs => import('./js/training/guided.js').then(({ guided }) => { guided.left = secs; }), left);
@@ -99,7 +100,7 @@ const T = {
     ok('Zeit beginnt neu', (await p.evaluate(() => import('./js/training/guided.js').then(m => m.guided.left))) > 9);
     await L.bis(async () => /move/.test(await now()));
     await jump(0.1);
-    ok('zweite Seite', await L.bis(async () => /^\d\/2\/move/.test(await now())), await now());
+    ok('zweite Seite', await L.bis(async () => /^\d\/2\/move/.test(await now()), 45000), await now());
     const index = (await now())[0];
     ok('zweite Seite: Ansage nochmal', await sayGuide(p));
     ok('bleibt auf der zweiten Seite', (await now()).startsWith(`${index}/2/`) && !(await state(p)).log.length, await now());

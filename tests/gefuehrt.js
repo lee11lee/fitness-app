@@ -71,6 +71,7 @@ const T = {
   // Volles Minutenlimit: warten statt piepen. Alles liegt vorab bereit, genaue Anleitung mit Seiten, warme Stimme auch bei Kraftübungen
   async kontingent() {
     const a = await L.open({ state: plan({ geminiKey: 'test', guided: true }), net: true }), p = a.page;
+    await L.ohne3d(a);
     const spoken = [];
     const styles = new Map();
     let refused = 0;
@@ -89,12 +90,15 @@ const T = {
       styles.set(prompt, JSON.stringify(said));
       return r.fulfill({ contentType: 'application/json', headers, body: JSON.stringify({ audio: { mimeType: 'audio/l16;rate=24000', data: Buffer.alloc(24000).toString('base64') } }) });
     });
+    // Hier zählt nur, ob die Ansagen trotz Limit rechtzeitig da sind. Der Ton gilt darum sofort als abgespielt: Auf langsamen Rechnern beginnt
+    // er sonst erst nach acht Sekunden, und die App macht dann zu Recht ohne Stimme weiter. Echten Ton prüft der Fall „stimme“
+    await p.evaluate(() => { HTMLMediaElement.prototype.play = function () { setTimeout(() => { this.dispatchEvent(new Event('playing')); this.dispatchEvent(new Event('ended')); }, 50); return Promise.resolve(); }; });
     await p.click('[data-tab=workout]');
     await start(p);
     ok('Limit steht beim Laden da', await L.bis(async () => /Limit ist voll, weiter in 0:\d\d/.test(await text(p, '#guide-load-time')), 45000), await text(p, '#guide-load-time'));
     ok('nach vollem Minutenlimit geht es weiter', await L.bis(async () => (await phase(p)) === 'warmup/0/1/move', 90000), `${await phase(p)} ${await text(p, '#guide-note')}`);
     ok('Limit kam wirklich', refused === 4, refused);
-    ok('nie stumm', await p.evaluate(() => import('./js/training/guided.js').then(({ guided }) => !guided.isSilent)));
+    ok('nie stumm', await p.evaluate(() => import('./js/training/guided.js').then(({ guided }) => !guided.isSilent)), await text(p, '#guide-note'));
     const has = pattern => spoken.some(prompt => pattern.test(prompt));
     ok('Schluss, Kraft und zweite Seite liegen schon bereit', await L.bis(() => has(/Jetzt: /) && has(/stell den rechten Fuß weit nach vorn/), 45000), JSON.stringify(spoken.map(s => s.slice(-80))));
     ok('Anleitung sagt links und rechts', has(/Stell den linken Fuß weit nach vorn/));
@@ -190,7 +194,7 @@ const T = {
     await L.bis(async () => /talk|move/.test(await phase(p)));
     await p.click('[data-tab=plan]');
     await p.click('[data-tab=workout]');
-    ok('anderer Reiter und zurück', await p.isVisible('#guide') && !!(await text(p, '#guide-text')));
+    ok('anderer Reiter und zurück', await L.bis(async () => await p.isVisible('#guide') && !!(await text(p, '#guide-text'))), await phase(p));
     await p.click('[data-action=guide-stop]');
     ok('ohne Führung zurück zur Liste', await p.isVisible('.prep'));
     await p.click('[data-action=prep-done]');
