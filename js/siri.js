@@ -1,6 +1,6 @@
-// „Hey Siri, Satz fertig“: Ein iOS-Kurzbefehl ruft eine Adresse bei ntfy.sh auf, die offene App hört dort mit.
+// „Hey Siri, Satz fertig“ und „Hey Siri, Anleitung“: Ein iOS-Kurzbefehl ruft eine Adresse bei ntfy.sh auf, die offene App hört dort mit.
 // Umweg nötig, weil Kurzbefehle Home-Screen-Apps nicht mit einem Befehl öffnen können (eine URL landet in Safari,
-// das einen eigenen Speicher hat). Übertragen wird nur ein leeres Signal auf einem zufälligen, geheimen Kanal.
+// das einen eigenen Speicher hat). Übertragen wird nur, welcher der beiden Befehle es war, auf einem zufälligen, geheimen Kanal.
 import { get, update } from './store.js';
 
 const HOST = 'https://ntfy.sh';
@@ -18,13 +18,14 @@ function topic() {
   }
   return get().settings.siriTopic;
 }
-// Adresse, die der Kurzbefehl aufruft
-export const triggerUrl = () => `${HOST}/${topic()}/trigger`;
+const GUIDE_MESSAGE = 'anleitung';
+// Adresse, die der Kurzbefehl aufruft. command: 'done' = Satz fertig, 'guide' = Anleitung
+export const triggerUrl = (command = 'done') => `${HOST}/${topic()}/trigger${command === 'guide' ? `?message=${GUIDE_MESSAGE}` : ''}`;
 
 // Hört auf dem Kanal mit und verbindet sich nach Unterbrechungen von selbst neu
 class SiriListener {
   connected = false;
-  #wanted = null; // { since: () => ms, onSignal: ms => void }, null = nicht mithören
+  #wanted = null; // { since: () => ms, onSignal: (ms, command) => void }, null = nicht mithören
   #source = null;
   #lastSeen = 0;
   #retry = 0;
@@ -111,7 +112,7 @@ class SiriListener {
     }
     if (message.event !== 'message' || this.#handled.has(message.id)) return;
     this.#handled.add(message.id);
-    this.#wanted?.onSignal(message.time * 1000);
+    this.#wanted?.onSignal(message.time * 1000, message.message === GUIDE_MESSAGE ? 'guide' : 'done');
   }
 }
 

@@ -28,6 +28,7 @@ export class WorkoutSession {
   later = []; // uids der auf später geschobenen Übungen, in dieser Reihenfolge kommen sie am Ende dran
   skipped = {}; // uid -> mit › ausgelassen, kommt in diesem Training nicht von selbst wieder
   mix = null; // heute im Wechsel (true) oder nacheinander (false), null = wie im Plan
+  guideTexts = {}; // exId -> Ansage mit Anleitung, wie sie in diesem Training kam, zum Wiederholen
   full = false; // Vollbild mit großer Figur ist an
   startedAt = Date.now(); // Beginn, für die Trainingszeit im Vollbild
   unguided = []; // geführte Teile, die in diesem Training ohne Führung weitergehen sollen: 'warmup', 'flow'

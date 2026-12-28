@@ -45,7 +45,7 @@ export const introText = ex => `${ex.name}. ${guideText(ex)}`;
 // Die Anleitung kommt je Übung nur einmal am Tag
 const heardToday = () => get().spoken[today()] || [];
 // Soll die Anleitung heute noch kommen?
-const isGuideDue = ex => get().settings.audioIntro && !heardToday().includes(ex.id);
+export const isGuideDue = ex => get().settings.audioIntro && !heardToday().includes(ex.id);
 // Merkt sich, dass die Anleitung heute schon kam
 export function markGuideHeard(ex) {
   if (isGuideDue(ex)) update(s => { s.spoken = { [today()]: [...heardToday(), ex.id] }; });
@@ -58,6 +58,13 @@ function newExerciseText(it, weight = it.weight) {
   const load = Number(weight) ? ` mit ${fmt(Number(weight)).replace(',', ' Komma ')} Kilo` : '';
   const head = `Jetzt: ${ex.name}. ${it.sets} ${Number(it.sets) === 1 ? 'Satz' : 'Sätze'} à ${spokenReps(it.reps)}${load}.`;
   return isGuideDue(ex) ? `${head} ${guideText(ex)}`.trim() : head;
+}
+// Alles zu einer Übung samt Anleitung, auch wenn die heute schon kam. Kam sie in diesem Training, dann derselbe Text:
+// Seine Aufnahme liegt bereit und kostet kein Kontingent
+export function repeatText(session, idx) {
+  const it = session.items[idx];
+  const ex = exById(it.exId);
+  return session.guideTexts[ex.id] || (isGuideDue(ex) ? newExerciseText(it, session.weightOf(it)) : introText(ex));
 }
 // Wechsel im Supersatz, nachdem die Übung heute schon dran war
 const isSupersetSwitch = (session, idx) => partner(session.items, idx) >= 0 && session.doneSets(idx) > 0;
