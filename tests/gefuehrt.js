@@ -89,6 +89,9 @@ const T = {
       styles.set(prompt, JSON.stringify(said));
       return r.fulfill({ contentType: 'application/json', headers, body: JSON.stringify({ audio: { mimeType: 'audio/l16;rate=24000', data: Buffer.alloc(24000).toString('base64') } }) });
     });
+    // Hier zählt nur, ob die Ansagen trotz Limit rechtzeitig da sind. Der Ton gilt darum sofort als abgespielt: Auf langsamen Rechnern beginnt
+    // er sonst erst nach acht Sekunden, und die App macht dann zu Recht ohne Stimme weiter. Echten Ton prüft der Fall „stimme“
+    await p.evaluate(() => { HTMLMediaElement.prototype.play = function () { setTimeout(() => { this.dispatchEvent(new Event('playing')); this.dispatchEvent(new Event('ended')); }, 50); return Promise.resolve(); }; });
     await p.click('[data-tab=workout]');
     await start(p);
     ok('Limit steht beim Laden da', await L.bis(async () => /Limit ist voll, weiter in 0:\d\d/.test(await text(p, '#guide-load-time')), 45000), await text(p, '#guide-load-time'));
@@ -155,7 +158,7 @@ const T = {
     ok('Angebot bei der ersten ruhigen Übung', await L.bis(async () => /2 Übungen/.test(await text(p, '[data-action=guide-start]'))));
     await p.click('[data-action=guide-start]');
     ok('erst knien, dann weiter unten', await L.bis(async () => (await phase(p)).startsWith('flow/0/1/talk')), await phase(p));
-    ok('Text aus der Übung', (await text(p, '#guide-text')).length > 60, await text(p, '#guide-text'));
+    ok('Text aus der Übung', await L.bis(async () => (await text(p, '#guide-text')).length > 60), await text(p, '#guide-text'));
     ok('Hinweis ohne Stimme', await L.bis(async () => /kein Gemini-Schlüssel/.test(await text(p, '#guide-note'))), await text(p, '#guide-note'));
     await p.waitForTimeout(6000);
     await shot(p, 'gefuehrt');
@@ -190,7 +193,7 @@ const T = {
     await L.bis(async () => /talk|move/.test(await phase(p)));
     await p.click('[data-tab=plan]');
     await p.click('[data-tab=workout]');
-    ok('anderer Reiter und zurück', await p.isVisible('#guide') && !!(await text(p, '#guide-text')));
+    ok('anderer Reiter und zurück', await L.bis(async () => await p.isVisible('#guide') && !!(await text(p, '#guide-text'))), await phase(p));
     await p.click('[data-action=guide-stop]');
     ok('ohne Führung zurück zur Liste', await p.isVisible('.prep'));
     await p.click('[data-action=prep-done]');
