@@ -3,12 +3,13 @@ import { get, update, exById } from '../store.js';
 import { guided } from '../training/guided.js';
 import { flowMinutes } from '../training/guided-plan.js';
 import { esc, clock, count } from '../format.js';
-import { lastTtsError } from '../audio.js';
+import { isMuted, lastTtsError } from '../audio.js';
 import { $view, $scroll, byId } from '../ui/dom.js';
 import { actions } from '../ui/actions.js';
 import { router } from '../ui/router.js';
 import { motionFor } from '../motions3d-coach.js';
 import { thumb } from '../ui/exercise-media.js';
+import { refreshSoundButtons, soundButton } from './sound-button.js';
 
 const TITLES = { warmup: 'Aufwärmen', flow: 'Yoga und Dehnen' };
 
@@ -37,7 +38,7 @@ class GuidedView {
   // Gerüst der Seite
   #frameHtml() {
     return `<div id="guide" class="guide">
-      <div class="wo-top"><span class="grow" id="guide-top"></span><button data-action="guide-stop">Ohne Führung</button><button class="danger" data-action="wo-stop">Beenden</button></div>
+      <div class="wo-top"><span class="grow" id="guide-top"></span>${soundButton()}<button data-action="guide-stop">Ohne Führung</button><button class="danger" data-action="wo-stop">Beenden</button></div>
       <div class="progress"><i id="guide-bar"></i></div>
       <div class="guide-stage" id="guide-stage"></div>
       <h2 id="guide-name"></h2>
@@ -108,12 +109,13 @@ class GuidedView {
     const next = steps[index + 1];
     const isPreparing = phase === 'prepare';
     this.#syncFigure();
+    refreshSoundButtons(); // das Gerüst bleibt stehen, der Ton kann aber in den Einstellungen gewechselt haben
     byId('guide').classList.toggle('loading', isPreparing);
     byId('guide-top').textContent = `${TITLES[kind]} · ${index + 1}/${steps.length}`;
     byId('guide-name').textContent = exById(step.exId).name;
     byId('guide-amount').textContent = step.amount + (step.sides > 1 ? ` · Seite ${side} von 2` : '');
     byId('guide-text').textContent = guided.text;
-    byId('guide-note').textContent = phase === 'stay' ? 'Bleib noch kurz in der Haltung, die nächste Ansage kommt gleich.' : guided.isSilent ? `Ohne Stimme${lastTtsError ? `: ${lastTtsError}` : ''}. Du kannst mitlesen.` : '';
+    byId('guide-note').textContent = phase === 'stay' ? 'Bleib noch kurz in der Haltung, die nächste Ansage kommt gleich.' : guided.isSilent ? `${silentReason()}. Du kannst mitlesen.` : '';
     byId('guide-pause').textContent = isPaused ? 'Weiter' : 'Pause';
     byId('guide-then').textContent = next ? `Danach: ${exById(next.exId).name}` : kind === 'warmup' ? 'Danach beginnt dein Training' : 'Das ist die letzte Übung';
     for (const button of document.querySelectorAll('.guide-keys button')) button.disabled = phase === 'end';
@@ -139,6 +141,11 @@ class GuidedView {
     byId('guide-time').textContent = isTalking ? (readSecs > 0 ? `Los in ${clock(readSecs)}` : 'Hör zu') : clock(Math.ceil(left));
     byId('guide-bar').style.width = `${((index + done / total) / steps.length) * 100}%`;
   }
+}
+// Warum keine Stimme zu hören ist
+function silentReason() {
+  if (isMuted()) return 'Der Ton ist aus';
+  return `Ohne Stimme${lastTtsError ? `: ${lastTtsError}` : ''}`;
 }
 export const guidedView = new GuidedView();
 guided.attach(guidedView);

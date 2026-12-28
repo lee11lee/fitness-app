@@ -104,7 +104,7 @@ class Guided {
   }
   // Lädt, was zum Anfangen nötig ist: die Texte und die ersten Ansagen. Der Rest lädt währenddessen und danach weiter
   async #loadFirst(run) {
-    const texts = await scriptFor(this.steps);
+    const texts = audio.isMuted() ? completeTexts(this.steps) : await scriptFor(this.steps); // zum Mitlesen lohnt sich kein Warten
     if (run !== this.#run) return;
     this.texts = texts;
     this.#view.update();
@@ -153,6 +153,11 @@ class Guided {
     const steps = flowSteps(workout.session).filter(step => this.covers(step));
     if (steps.length) audio.prefetchSpeech(allTexts('flow', steps, await scriptFor(steps, true)), 'guide');
   }
+  // Der Ton ist wieder an: holt die Ansagen, die noch kommen
+  soundOn() {
+    if (!this.isActive) this.preloadRest(workout.announcements());
+    else if (this.texts.length) this.#loadAll();
+  }
   // Übernimmt der geführte Teil diese Übung? Dann braucht sie keine eigenen Ansagen
   covers(it) {
     return !!get().settings.guided && !workout.session?.unguided.includes('flow') && isFlowItem(it);
@@ -185,8 +190,8 @@ class Guided {
     const wasHeard = await Promise.race([speaking, giveUp]);
     stopListening();
     if (run !== this.#run) return;
-    this.isSilent = !wasHeard;
-    if (wasHeard) return;
+    this.isSilent = !wasHeard || audio.isMuted(); // mitten in der Ansage ausgeschaltet: den Rest kann man lesen
+    if (!this.isSilent) return;
     audio.stopSpeaking(); // sonst platzt eine verspätete Ansage in die Übung
     if (!get().settings.geminiKey) audio.beep(...GONG);
     this.readUntil = Math.max(started + silentSecs * 1000, Date.now() + Math.min(silentSecs, MIN_READ_SECS) * 1000);

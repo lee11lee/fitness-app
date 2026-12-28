@@ -6,6 +6,7 @@ import { esc, fmt } from '../format.js';
 import { holdFor, holdText } from '../training/hold-timer.js';
 import { byId } from '../ui/dom.js';
 import { bigReps, fact, unit } from '../ui/parts.js';
+import { soundButton } from './sound-button.js';
 
 export const FULL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 const CLOSE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
@@ -27,7 +28,7 @@ export function nextInfo(session) {
 // Das ganze Vollbild. figureHtml: Platzhalter der 3D-Figur oder die Fotos
 export const fullHtml = (session, figureHtml) => `<div class="wo-full" id="wo-full">
     <div class="wf-top"><h2>${esc(exById(session.item.exId).name)}</h2><span id="wo-clock" role="timer" aria-label="Trainingszeit"></span>
-      <button data-action="wo-full-off" aria-label="Vollbild schließen">${CLOSE_ICON}Schließen</button></div>
+      ${soundButton()}<button data-action="wo-full-off" aria-label="Vollbild schließen">${CLOSE_ICON}Schließen</button></div>
     ${listHtml(session)}
     <div class="wf-fig">${figureHtml}</div>
     <div class="wf-panel">${panelHtml(session)}</div>

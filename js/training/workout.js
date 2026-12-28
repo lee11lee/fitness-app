@@ -27,7 +27,7 @@ class Workout {
   session = null;
   finished = null; // eben beendetes Training, falls der letzte Satz ein Versehen war
   #view = null;
-  #guide = { isActive: false, startIfWanted: () => false, covers: () => false, preloadRest() {}, repeat() {} }; // geführter Teil, meldet sich über useGuide() an
+  #guide = { isActive: false, startIfWanted: () => false, covers: () => false, preloadRest() {}, soundOn() {}, repeat() {} }; // geführter Teil, meldet sich über useGuide() an
   #ticker = 0;
   #saveListeners = new Set();
   #beepedUntil = 0; // bis hierhin hat der Haltetimer gepiept (nur ohne Audiodatei nötig)
@@ -36,7 +36,7 @@ class Workout {
   attach(view) {
     this.#view = view;
   }
-  // guide: { isActive, startIfWanted(), covers(), preloadRest(texts), next(), repeat(), tick(), check() }
+  // guide: { isActive, startIfWanted(), covers(), preloadRest(texts), soundOn(), next(), repeat(), tick(), check() }
   useGuide(guide) {
     this.#guide = guide;
     this.onSave(() => guide.check());
@@ -439,9 +439,17 @@ class Workout {
     session.hold = startHoldTimer(timer);
     audio.unlock();
     audio.stopSpeaking();
-    audio.startRestAudio(holdLength(session.hold), holdTones(timer));
+    this.#playHold();
     this.save();
     this.#view.render();
+  }
+  // Startet die Pieptöne des Haltetimers, mittendrin nur die restlichen
+  #playHold() {
+    const { hold } = this.session;
+    const left = (holdEnd(hold) - Date.now()) / 1000;
+    const elapsed = holdLength(hold) - left;
+    const tones = holdTones(hold).map(tone => ({ ...tone, at: tone.at - elapsed }));
+    audio.startRestAudio(left, tones.filter(({ at }) => at >= 0));
   }
   // Bricht den Haltetimer ab, es wird nichts gezählt
   cancelHold() {
@@ -503,6 +511,24 @@ class Workout {
     this.tick();
   }
 
+  // ------------------------------------------------------------ Ton
+  // Schaltet Ansagen und Pieptöne ein oder aus, auch mitten im Satz oder in der Pause. Beim Einschalten in einem Tap-Handler aufrufen
+  setSound(on) {
+    update(({ settings }) => { settings.sound = on; });
+    audio.applyAudioSession();
+    if (!on) {
+      audio.stopSpeaking();
+      audio.stopRestAudio();
+      audio.cancelPrefetch();
+      return;
+    }
+    if (!this.session) return;
+    audio.unlock();
+    if (this.session.hold) this.#playHold();
+    else if (this.session.isResting) this.#playRest();
+    this.#guide.soundOn();
+  }
+
   // ------------------------------------------------------------ Ansagen
   // Ansage zu einer neuen Übung
   #announceExercise() {
@@ -510,7 +536,7 @@ class Workout {
     this.#announce(session => {
       const text = say.openingText(session);
       const ex = exById(session.exId);
-      if (!say.isReturn(session, session.idx) && say.isGuideDue(ex)) {
+      if (!audio.isMuted() && !say.isReturn(session, session.idx) && say.isGuideDue(ex)) {
         session.guideTexts[ex.id] = text;
         say.markGuideHeard(ex);
       }

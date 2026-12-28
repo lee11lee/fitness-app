@@ -11,13 +11,14 @@ let timerPlayer = null;
 // Spielt ab. iOS lehnt das manchmal ab, dann bleibt es eben still
 const play = player => player.play().catch(() => {});
 
-export { GEMINI_VOICES, prefetch as prefetchSpeech, prepare as prepareSpeech, cancelPrefetch, quotaWait } from './tts.js';
+export { GEMINI_VOICES, isMuted, prefetch as prefetchSpeech, prepare as prepareSpeech, cancelPrefetch, quotaWait } from './tts.js';
 export const SPEECH_RATES = [1, 1.1, 1.25, 1.5, 1.75, 2];
 
 // ---------------------------------------------------------------- Freischalten und Musik
 // Musik mischen: Mit "ambient" läuft Spotify & Co. weiter (Ansagen werden nur leiser darübergelegt).
 // Mit "auto" darf der Pausen-Timer auch bei gesperrtem Bildschirm piepen, pausiert aber andere Musik.
-export const mixMusic = () => !get().settings.bgTimer;
+// Ist der Ton ganz aus, gibt es nichts zu piepen, dann bleibt die Musik immer an.
+export const mixMusic = () => tts.isMuted() || !get().settings.bgTimer;
 // Audio-Modus von iOS setzen, andere Browser kennen ihn nicht
 function setSessionType(type) {
   try {
@@ -87,7 +88,8 @@ export async function speak(text, style = 'training', maxWait = Infinity) {
   const token = ++speakToken;
   const started = Date.now();
   if (!tts.enabled() || !voicePlayer) {
-    lastTtsError = get().settings.geminiKey ? '' : 'kein Gemini-Schlüssel eingetragen';
+    if (tts.isMuted()) lastTtsError = 'der Ton ist aus';
+    else lastTtsError = get().settings.geminiKey ? '' : 'kein Gemini-Schlüssel eingetragen';
     return false;
   }
   try {
@@ -174,6 +176,7 @@ export const stopRestAudio = () => timerPlayer?.pause();
 let beepUntil = 0;
 // Einzelner Piepton. freq: Tonhöhe in Hertz, dur: Länge in Sekunden
 export function beep(freq, dur) {
+  if (tts.isMuted()) return;
   const player = mixMusic() || !timerPlayer ? voicePlayer : timerPlayer;
   if (!player || (player === voicePlayer && !voicePlayer.paused)) return; // nicht in eine laufende Ansage piepen
   const url = toneUrl(0.5, [tone(0.02, freq, dur)]);
@@ -184,7 +187,7 @@ export function beep(freq, dur) {
 }
 // Zwei kurze, tiefere Töne: Satz per Siri angekommen (klingt anders als das Pausenende)
 export function confirmTone() {
-  if (!voicePlayer?.paused) return;
+  if (tts.isMuted() || !voicePlayer?.paused) return;
   loadVoice(toneUrl(0.35, [tone(0.02, 520, 0.09), tone(0.16, 780, 0.12)]));
   play(voicePlayer);
 }

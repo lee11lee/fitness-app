@@ -1,5 +1,5 @@
 // Offline-Cache: immer zuerst frisch aus dem Netz (damit Updates sofort ankommen), offline aus dem Cache.
-const CACHE = 'training-v138';
+const CACHE = 'training-v139';
 const MEDIA = 'training-media'; // Bilder und 3D-Modell, bleibt bei Updates erhalten; js/system/offline.js füllt und erneuert ihn
 const CORE = [
   './', 'index.html', 'css/style.css', 'css/design2.css', 'manifest.webmanifest', 'icons/ruecken-192.png', 'icons/ruecken-512.png', 'icons/ruecken-180.png',
@@ -21,7 +21,7 @@ const CORE = [
   'js/ui/figure.js', 'js/ui/haptics.js', 'js/ui/modal.js', 'js/ui/notify.js', 'js/ui/parts.js', 'js/ui/platform.js', 'js/ui/pointer.js',
   'js/ui/review.js', 'js/ui/router.js', 'js/ui/sort.js', 'js/ui/swipe.js', 'js/ui/touch.js', 'js/ui/week-texts.js',
   'js/vendor/three.min.js',
-  'js/views/balance-view.js', 'js/views/chat-view.js', 'js/views/guided-view.js', 'js/views/library-view.js', 'js/views/plan-view.js', 'js/views/workout-full.js', 'js/views/workout-view.js',
+  'js/views/sound-button.js', 'js/views/balance-view.js', 'js/views/chat-view.js', 'js/views/guided-view.js', 'js/views/library-view.js', 'js/views/plan-view.js', 'js/views/workout-full.js', 'js/views/workout-view.js',
   'fonts/Barlow-400.woff2', 'fonts/Barlow-500.woff2', 'fonts/Barlow-600.woff2', 'fonts/Barlow-700.woff2', 'fonts/BarlowCondensed-500.woff2',
   'fonts/BarlowCondensed-600.woff2', 'fonts/BarlowCondensed-700.woff2', 'fonts/BarlowSemiCondensed-500.woff2', 'fonts/BarlowSemiCondensed-600.woff2', 'fonts/BricolageGrotesque.woff2',
 ];
