@@ -94,7 +94,7 @@ const T = {
     ok('Limit steht beim Laden da', await L.bis(async () => /Limit ist voll, weiter in 0:\d\d/.test(await text(p, '#guide-load-time')), 45000), await text(p, '#guide-load-time'));
     ok('nach vollem Minutenlimit geht es weiter', await L.bis(async () => (await phase(p)) === 'warmup/0/1/move', 90000), `${await phase(p)} ${await text(p, '#guide-note')}`);
     ok('Limit kam wirklich', refused === 4, refused);
-    ok('nie stumm', await p.evaluate(() => import('./js/training/guided.js').then(({ guided }) => !guided.isSilent)));
+    ok('nie stumm', await p.evaluate(() => import('./js/training/guided.js').then(({ guided }) => !guided.isSilent)), await text(p, '#guide-note'));
     const has = pattern => spoken.some(prompt => pattern.test(prompt));
     ok('Schluss, Kraft und zweite Seite liegen schon bereit', await L.bis(() => has(/Jetzt: /) && has(/stell den rechten Fuß weit nach vorn/), 45000), JSON.stringify(spoken.map(s => s.slice(-80))));
     ok('Anleitung sagt links und rechts', has(/Stell den linken Fuß weit nach vorn/));

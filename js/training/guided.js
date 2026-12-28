@@ -13,6 +13,7 @@ const READY_MS = 60000; // länger wartet der Anfang nicht
 const LOAD_KEY = 'guide-load-secs'; // wie lange das Laden zuletzt gedauert hat
 const USUAL_LOAD_SECS = 30; // Schätzung, bis es auf diesem Gerät gemessen ist
 const STAY_MS = 25000; // so lange bleibt man in der Haltung, wenn die nächste Ansage noch fehlt
+const LOADED_WAIT_MS = 25000; // ist die Ansage schon geladen, kommt sie sicher, auf langsamen Geräten nur später
 const WAIT_MS = 8000; // danach geht es ohne die Stimme weiter
 const READ_CHARS = 14; // ohne Stimme: so viele Zeichen liest man je Sekunde
 const MIN_READ_SECS = 3; // so viel Zeit bleibt mindestens, wenn erst spät auffällt, dass nichts zu hören ist
@@ -37,6 +38,7 @@ class Guided {
   #ready = 0; // so viele der ersten Ansagen sind geladen
   #loadStart = 0;
   #skipLoading = () => {};
+  #loaded = new Set(); // Ansagen, die bereitliegen
   #run = 0; // zählt hoch, sobald etwas Neues beginnt: Was noch auf eine alte Ansage wartet, hört dann auf
   #lastTick = 0;
   #view = null;
@@ -108,7 +110,7 @@ class Guided {
     this.#view.update();
     this.#loadAll();
     const results = await Promise.all(texts.slice(0, READY_FIRST).map(async text => {
-      const isLoaded = await audio.prepareSpeech(text, 'guide');
+      const isLoaded = await this.#prepare(text);
       if (run === this.#run) this.#ready++;
       return isLoaded;
     }));
@@ -155,13 +157,20 @@ class Guided {
   covers(it) {
     return !!get().settings.guided && !workout.session?.unguided.includes('flow') && isFlowItem(it);
   }
+  // Lädt eine Ansage und merkt sich, dass sie bereitliegt. Liefert, ob es geklappt hat
+  async #prepare(text) {
+    const isLoaded = await audio.prepareSpeech(text, 'guide');
+    if (isLoaded) this.#loaded.add(text);
+    return isLoaded;
+  }
   // Geht zum Schritt an dieser Stelle und spricht ihn an
-  async #begin(index, wait = WAIT_MS) {
+  async #begin(index) {
     const run = ++this.#run;
     const { secs } = this.steps[index];
     Object.assign(this, { index, side: 1, left: secs, phase: 'talk', isPaused: false, readUntil: 0 });
     this.#view.update();
-    await this.#say(this.text, wait, run);
+    if (this.step.sides > 1) this.#prepare(switchText(this.step.exId));
+    await this.#say(this.text, WAIT_MS, run);
     if (run !== this.#run) return;
     this.phase = 'move';
     this.#view.update();
@@ -172,7 +181,7 @@ class Guided {
     const speaking = audio.speak(text, 'guide');
     let hasBegun = false;
     const stopListening = audio.onSpeakingChange(on => { hasBegun ||= on; });
-    const giveUp = sleep(wait).then(() => (hasBegun ? speaking : false));
+    const giveUp = sleep(this.#loaded.has(text) ? LOADED_WAIT_MS : wait).then(() => (hasBegun ? speaking : false));
     const wasHeard = await Promise.race([speaking, giveUp]);
     stopListening();
     if (run !== this.#run) return;
@@ -229,7 +238,7 @@ class Guided {
       const run = ++this.#run;
       this.phase = 'stay';
       const slow = setTimeout(() => { if (run === this.#run) this.#view.update(); }, 700); // liegt sie bereit, merkt man nichts
-      await Promise.race([audio.prepareSpeech(this.texts[next], 'guide'), sleep(STAY_MS)]);
+      await Promise.race([this.#prepare(this.texts[next]), sleep(STAY_MS)]);
       clearTimeout(slow);
       if (run !== this.#run) return;
     }
