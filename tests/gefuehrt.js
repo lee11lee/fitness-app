@@ -71,6 +71,7 @@ const T = {
   // Volles Minutenlimit: warten statt piepen. Alles liegt vorab bereit, genaue Anleitung mit Seiten, warme Stimme auch bei Kraftübungen
   async kontingent() {
     const a = await L.open({ state: plan({ geminiKey: 'test', guided: true }), net: true }), p = a.page;
+    await L.ohne3d(a);
     const spoken = [];
     const styles = new Map();
     let refused = 0;

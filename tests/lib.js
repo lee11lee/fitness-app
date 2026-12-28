@@ -12,6 +12,8 @@ if(o.state)await page.addInitScript(st=>{if(!localStorage.getItem('fitnessapp.v1
 const url=`http://localhost:${s.address().port}/fitness-app/`;await page.goto(url+(o.hash||''));
 // Erst weiter, wenn auch extras.js geladen ist: Ein früherer Tipp wirkt erst danach (das prüft kurz.js, Fall „frueh“), und ein langsamer Rechner läse vorher den alten Stand
 await page.evaluate(()=>import('./js/ui/actions.js').then(m=>m.actions.whenReady));await page.waitForTimeout(500);return{b,c,page,errs,s,url,done:async()=>{await b.close();s.close()}}};
+// Geführter Teil mit Vorschaubild statt 3D-Figur, für Fälle, die nur Ton und Ablauf prüfen: Ohne Grafikkarte rechnet der Prozessor die Figur, und bei GitHub blieb für den Ton oft zu wenig Zeit
+exports.ohne3d=a=>a.c.route('**/js/flow3d.js',r=>r.abort());
 // Klappt in der Balance alles unter „Genauer ansehen“ auf, denn innerText liest nur Sichtbares
 exports.aufklappen=async p=>{await p.waitForSelector('.bal-more');await p.evaluate(()=>document.querySelectorAll('.bal-more details').forEach(d=>{d.open=true}))};
 // Startet die Testfälle einer Datei, höchstens drei gleichzeitig: Jeder öffnet einen eigenen Browser, alle auf einmal überlasten den Rechner. Mit TEIL=2/4 nur jeder vierte Fall, siehe alle.js
