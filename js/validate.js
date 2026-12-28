@@ -246,6 +246,7 @@ function cleanSettings(value) {
   const settings = { ...object(value) };
   for (const key of TEXT_SETTINGS) if (key in settings) settings[key] = text(settings[key], 300);
   if ('expert' in settings) settings.expert = !!settings.expert;
+  if ('sound' in settings) settings.sound = settings.sound !== false;
   if ('guided' in settings) settings.guided = !!settings.guided;
   if ('counterGear' in settings) settings.counterGear = !!settings.counterGear;
   if ('speechRate' in settings) settings.speechRate = number(settings.speechRate, 1, 1, 2);

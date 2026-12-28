@@ -29,6 +29,7 @@ import { effortSlider } from '../dialogs/history-dialog.js';
 import { FULL_ICON, fullHtml, nextInfo, showCurrent } from './workout-full.js';
 import { guided } from '../training/guided.js';
 import { guidedView, guideButton, guideSwitch } from './guided-view.js';
+import { soundButton, soundSwitch } from './sound-button.js';
 
 // Knöpfe unter der Übung: Ersatz und „Wenig Zeit“
 const moreButtons = day => `<div class="btn-row tight"><button class="ghost" data-action="alts">Gerät fehlt oder besetzt?</button><button class="ghost" data-action="short" data-day="${day}">Wenig Zeit?</button></div>`;
@@ -82,10 +83,11 @@ class WorkoutView extends View {
     return `
       <span class="section-label">Welcher Tag?</span>
       ${trainingDays.length ? this.#dayButtons(trainingDays) : hasPlan(days) ? '<div class="intro"><div class="lead">Noch kein Trainingstag</div>Leg im Plan zuerst Übungen an einem Tag an.</div>' : emptyWeekHtml()}
-      ${trainingDays.length ? guideSwitch() : ''}
+      ${trainingDays.length ? guideSwitch() + soundSwitch() : ''}
       <details class="small" style="margin-top:22px"><summary>So funktioniert der Ton</summary><div class="muted" style="margin-top:8px">
         Mit Gemini-Schlüssel (Einstellungen) liest dir die App beim ersten Satz einer Übung am Tag vor, wie du dich hinstellst und worauf du achten musst. Der Bildschirm bleibt dafür während des Trainings an.<br><br>
-        Der Pausen-Timer läuft als Audio und piept auch, wenn du das ${DEVICE} sperrst oder in eine andere App wechselst. Dafür kann deine Musik anhalten. Willst du Spotify nebenher hören, schalte in den Einstellungen „Musik weiterlaufen lassen“ ein.
+        Der Pausen-Timer läuft als Audio und piept auch, wenn du das ${DEVICE} sperrst oder in eine andere App wechselst. Dafür kann deine Musik anhalten. Willst du Spotify nebenher hören, schalte in den Einstellungen „Musik weiterlaufen lassen“ ein.<br><br>
+        Mit dem Lautsprecher oben im Training schaltest du alles stumm: keine Ansagen, keine Pieptöne. Das bleibt so, bis du den Ton wieder einschaltest.
       </div></details>`;
   }
   // Ein Knopf je Trainingstag
@@ -120,7 +122,7 @@ class WorkoutView extends View {
       return `<div class="ex-row prep ${on ? 'on' : ''}"><img src="${thumb(ex)}" alt="" data-action="detail" data-id="${id}"><div class="grow" data-action="prep-tick" data-id="${id}"><div class="name">${esc(ex.name)}</div><div class="meta"><span class="n">${esc(warmAmount(id))}</span></div></div>
       <button class="small ${on ? 'on' : ''}" data-action="prep-tick" data-id="${id}" aria-pressed="${on}" aria-label="${esc(ex.name)} abhaken">${on ? '✓' : 'Fertig'}</button></div>`;
     };
-    return `<div class="wo-top"><span class="grow">${esc(dayTitle(day))} · Aufwärmen</span><button class="danger" data-action="wo-stop">Beenden</button></div>
+    return `<div class="wo-top"><span class="grow">${esc(dayTitle(day))} · Aufwärmen</span>${soundButton()}<button class="danger" data-action="wo-stop">Beenden</button></div>
     <p class="muted small">Zuerst 2 bis 3 Minuten locker in Bewegung kommen, zum Beispiel zügig gehen, Rad oder Rudergerät.</p>
     ${guideButton()}
     ${ids.map(row).join('')}
@@ -149,7 +151,7 @@ class WorkoutView extends View {
     }
     $view.innerHTML = `
     <div class="wo-top"><span class="grow">${esc(title)} · Übung ${position + 1}/${open.length}</span>
-      <button data-action="wo-prev" ${position === 0 ? 'disabled' : ''} aria-label="Vorherige Übung">‹</button>
+      ${soundButton()}<button data-action="wo-prev" ${position === 0 ? 'disabled' : ''} aria-label="Vorherige Übung">‹</button>
       <button data-action="wo-next" aria-label="Nächste Übung">›</button>
       <button class="danger" data-action="wo-stop">Beenden</button></div>
     <div class="progress"><i style="width:${(position / open.length) * 100}%"></i></div>

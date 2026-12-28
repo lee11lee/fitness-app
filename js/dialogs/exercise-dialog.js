@@ -12,7 +12,7 @@ import { esc, muscleName } from '../format.js';
 import * as videos from '../videos.js';
 import { mountClips, mountPlayers } from '../player.js';
 import { fillPhotos } from '../photos.js';
-import { lastTtsError, speak, unlock } from '../audio.js';
+import { isMuted, lastTtsError, speak, unlock } from '../audio.js';
 import { backgroundAllowed, quotaPaused } from '../coach/gemini-api.js';
 import { isCoachBusy } from '../coach/conversation.js';
 import { introText } from '../training/announcements.js';
@@ -349,6 +349,7 @@ function dropPhoto(id) {
 }
 // Liest die Anleitung vor
 async function readAloud(id) {
+  if (isMuted()) return toast('Der Ton ist aus. Einschalten kannst du ihn im Training oder in den Einstellungen.');
   if (!get().settings.geminiKey) return toast('Zum Vorlesen brauchst du einen kostenlosen Gemini-Schlüssel. Er kommt in die Einstellungen.');
   unlock();
   await speak(introText(exById(id)));

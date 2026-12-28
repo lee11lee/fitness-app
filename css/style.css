@@ -315,6 +315,7 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 /* Training */
 .wo-top { display: flex; align-items: center; gap: 6px; font: 600 10.5px/1.2 var(--semi); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-dim); }
 .wo-top button { font-size: 14px; padding: 7px 10px; }
+.sound-btn svg { display: block; width: 20px; height: 20px; } .wo-top .sound-btn svg { margin: -2px 0; } .sound-btn[aria-pressed=false] { color: var(--ink-dim); }
 .wo-ex { text-align: left; }
 .wo-ex h2 { font-size: 25px; margin: 10px 0 2px; }
 .setdots { display: flex; gap: 4px; margin: 12px 0; height: 22px; }

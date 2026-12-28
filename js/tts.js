@@ -26,8 +26,10 @@ export const GEMINI_VOICES = [
 ];
 // Eingestellte Stimme
 const chosenVoice = () => get().settings.geminiVoice || 'Kore';
-// Ohne Gemini-Schlüssel bleiben die Ansagen stumm
-export const enabled = () => !!get().settings.geminiKey;
+// Ist der Ton ganz ausgeschaltet?
+export const isMuted = () => get().settings.sound === false;
+// Ohne Gemini-Schlüssel oder mit Ton aus bleiben die Ansagen stumm, dann wird auch keine erzeugt
+export const enabled = () => !!get().settings.geminiKey && !isMuted();
 
 // ---------------------------------------------------------------- Zwischenspeicher
 const CACHE = 'tts-v2'; // bei Änderung an Klang/Text hochzählen, alte Caches werden gelöscht

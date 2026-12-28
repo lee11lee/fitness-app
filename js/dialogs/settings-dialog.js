@@ -2,7 +2,7 @@
 import { get, update, reset, allExercises, isExpert } from '../store.js';
 import { today } from '../dates.js';
 import { makeBackup, markBackup, parseBackup, restoreBackup } from '../backup.js';
-import { GEMINI_VOICES, SPEECH_RATES, applyAudioSession, lastTtsError, speak, unlock } from '../audio.js';
+import { GEMINI_VOICES, SPEECH_RATES, applyAudioSession, isMuted, lastTtsError, speak, unlock } from '../audio.js';
 import { checkQuota, FLASH, listModels, quotaPaused, quotaPausedUntil } from '../coach/gemini-api.js';
 import * as videos from '../videos.js';
 import { offline } from '../system/offline.js';
@@ -41,7 +41,7 @@ const keyField = (id, label, value, placeholder) => `<label class="f"><span>${la
 // ---------------------------------------------------------------- Fenster
 const PROVIDERS = [['gemini', 'Google Gemini (kostenloses Kontingent)'], ['claude', 'Anthropic Claude']];
 // Felder, die beim Ändern sofort gespeichert werden
-const FIELDS = ['s-intro', 's-mix', 's-wake', 's-levers', 's-levernums', 's-gvoice', 's-rate', 's-gkey', 's-key', 's-gmodel', 's-prov'];
+const FIELDS = ['s-sound', 's-intro', 's-mix', 's-wake', 's-levers', 's-levernums', 's-gvoice', 's-rate', 's-gkey', 's-key', 's-gmodel', 's-prov'];
 
 // sectionId: gleich zu diesem Abschnitt scrollen
 export function openSettings(sectionId) {
@@ -97,6 +97,7 @@ function saveSettings() {
     geminiModel: valueOf('s-gmodel').trim() || FLASH,
   }));
   applyAudioSession();
+  if (isChecked('s-sound') === isMuted()) workout.setSound(isMuted());
 }
 
 // ---------------------------------------------------------------- Abschnitte
@@ -146,6 +147,7 @@ function chooseDesign(number) {
 function soundHtml(settings) {
   const rates = SPEECH_RATES.map(rate => [rate, rate === 1 ? 'Normal' : `${fmt(rate)}× so schnell`]);
   return `<h3>Training und Ton</h3>
+    ${toggle('s-sound', !isMuted(), 'Ton im Training: Ansagen und Pieptöne')}
     ${toggle('s-mix', !settings.bgTimer, 'Musik (z. B. Spotify) weiterlaufen lassen')}
     ${hint(`An: Deine Musik läuft weiter, Ansagen kommen darüber. Der Pausen-Timer piept dann nur bei offenem Bildschirm.<br>Aus: Der Pausen-Timer piept auch bei gesperrtem ${DEVICE}, kann aber deine Musik anhalten.`)}
     ${toggle('s-wake', settings.wakeLock, 'Bildschirm während des Trainings anlassen')}
