@@ -29,6 +29,7 @@ export class WorkoutSession {
   startedAt = Date.now(); // Beginn, für die Trainingszeit im Vollbild
   unguided = []; // geführte Teile, die in diesem Training ohne Führung weitergehen sollen: 'warmup', 'flow'
   readyAt = Date.now(); // ab wann der nächste Satz per Siri zählt
+  siriAt = 0; // letztes Siri-Signal, das etwas bewirkt hat
 
   constructor(fields) {
     Object.assign(this, fields);
@@ -63,6 +64,10 @@ export class WorkoutSession {
   // Die Übung, die gerade dran ist
   get item() {
     return this.items[this.idx];
+  }
+  // Beginn der laufenden Pause als Zeitpunkt
+  get restStart() {
+    return this.restEnd - this.restTotal * 1000;
   }
   // Läuft gerade eine Pause?
   get isResting() {
