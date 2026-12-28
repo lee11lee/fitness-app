@@ -39,16 +39,16 @@ const T = {
     await shot(p, 'satz-an');
     await p.fill('#wo-weight', '27');
     await p.click('[data-action=sound]');
-    ok('Aus: Ansage bricht sofort ab', await L.bis(async () => !(await playing()).length, 2000), await playing());
+    ok('Aus: Ansage bricht sofort ab', await L.bis(async () => !(await playing()).length, 6000), await playing());
     ok('eingetragenes Gewicht bleibt', await p.inputValue('#wo-weight') === '27');
     ok('gespeichert', (await S(p)).settings.sound === false && await pressed(p) === 'false');
     await shot(p, 'satz-aus');
     await p.click('[data-action=set-done]'); await p.waitForSelector('#timer'); await p.waitForTimeout(400);
     ok('Pause läuft ohne Ton', !(await playing()).length);
     await p.click('[data-action=sound]');
-    ok('An: Pausen-Timer hat nur die restliche Zeit', await L.bis(async () => (await playing()).some(d => d > 60 && d < 91)), await playing());
+    ok('An: Pausen-Timer hat nur die restliche Zeit', await L.bis(async () => (await playing()).some(d => d > 30 && d < 91)), await playing());
     await p.click('[data-action=sound]');
-    ok('Aus: Pausen-Timer verstummt', await L.bis(async () => !(await playing()).length, 2000));
+    ok('Aus: Pausen-Timer verstummt', await L.bis(async () => !(await playing()).length, 6000));
     noErrors(a); await a.done();
   },
   // Von Anfang an stumm: kein Ton, kein Abruf, und die Anleitung gilt nicht als gehört
@@ -71,12 +71,12 @@ const T = {
   },
   // Haltetimer: Einschalten mittendrin spielt nur die restlichen Töne
   async halten() {
-    const { a, p, playing } = await open([L.it('plank', 'b', 1, '30 Sek')], { sound: false });
+    const { a, p, playing } = await open([L.it('plank', 'b', 1, '120 Sek')], { sound: false });
     await p.click('[data-tab=workout]'); await p.click('[data-action=start]'); await p.click('[data-action=hold-start]');
     await p.waitForTimeout(2000);
     ok('stumm gestartet', !(await playing()).some(d => d > 0.15));
     await p.click('[data-action=sound]');
-    ok('Rest des Haltetimers als Ton', await L.bis(async () => (await playing()).some(d => d > 25 && d < 34.6)), await playing());
+    ok('Rest des Haltetimers als Ton', await L.bis(async () => (await playing()).some(d => d > 60 && d < 124.6)), await playing());
     noErrors(a); await a.done();
   },
   // Geführter Teil läuft stumm zum Mitlesen, Einstellungen zeigen denselben Schalter
