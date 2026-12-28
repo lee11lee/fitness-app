@@ -576,7 +576,7 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: 100%; pa
 :is(.wo-full-on, .wf-top) svg { width: 20px; height: 20px; }
 .wo-full { position: fixed; inset: 0; bottom: calc(0px - var(--gap-b)); z-index: 45; display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: var(--safe-t) 0 var(--safe-b); background: #2c2c30; }
 .wf-top { display: flex; align-items: center; gap: 12px; padding: 6px 6px 0 14px; } .wf-top h2 { flex: 1; min-width: 0; margin: 0; font-size: 22px; line-height: 1.05; }
-.wf-top button { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-content: center; }
+.wf-top button { flex: none; min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 7px; font-size: 14px; }
 #wo-clock { font: 600 18px/1 var(--cond); font-variant-numeric: tabular-nums; color: var(--ink-dim); }
 .wf-list { display: flex; gap: 6px; overflow: auto hidden; padding: 8px 14px; scrollbar-width: none; position: relative; } .wf-list::-webkit-scrollbar { display: none; }
 .wf-list button { flex: none; display: block; max-width: 170px; min-height: 44px; padding: 5px 10px; text-align: left; font: 500 13px/1.2 'Barlow', sans-serif; letter-spacing: 0; text-transform: none; color: var(--ink-dim); }
@@ -588,6 +588,9 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: 100%; pa
 .wf-panel { padding: 0 14px 12px; } .wf-panel .facts { margin: 0 0 10px; } .wf-panel .facts .pv.big { font-size: 30px; }
 .wf-panel .timer { font-size: 76px; margin: 4px 0; } .wf-panel .section-label, .wf-panel p { display: block; text-align: center; margin: 6px 0; }
 .wf-panel .btn-row { margin-bottom: 0; }
+/* iPhones legen feste Elemente in #scroll unter Kopfzeile und Reiter, egal welcher z-index, und verdecken so den Knopf zum
+   Schließen. Darum verschwinden beide im Vollbild, und #scroll beginnt ganz oben, wie bei offenen Fenstern */
+body:has(.wo-full) :is(header.top, nav.tabs) { display: none; } body:has(.wo-full) #scroll { top: 0; height: 100lvh; }
 body:has(.wo-full) #speak-stop { top: calc(118px + var(--safe-t)); bottom: auto; padding: 10px 16px; font-size: 15px; }
 @media (orientation: landscape) and (max-height: 560px) {
   .wo-full { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(280px, 42%); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }

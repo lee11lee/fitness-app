@@ -19,7 +19,24 @@ const fits = p => p.evaluate(() => {
   const box = document.querySelector('.wf-panel').getBoundingClientRect(), fig = document.querySelector('.wf-fig').getBoundingClientRect(), b = document.querySelector('.wf-panel .primary').getBoundingClientRect();
   return box.bottom <= innerHeight + 1 && box.right <= innerWidth + 1 && fig.height > innerHeight * 0.4 && document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('.wf-panel') != null; // gesperrte Knöpfe lassen Tipps durch, dann trifft es die Leiste
 });
+// Ist der Knopf zu treffen, also nicht verdeckt?
+const reachable = (p, sel) => p.evaluate(s => { const b = document.querySelector(s).getBoundingClientRect(); return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest(s); }, sel);
 const T = {
+  // iPhones ordnen alles in #scroll unter Kopfzeile und Reiter ein, z-index: 0 stellt das nach
+  async iphone() {
+    const [a, p] = await start([L.it('goblet_squat', 'a', 2, '8-10', 22.5)]);
+    await p.addStyleTag({ content: '#scroll { z-index: 0; }' });
+    for (const design of ['1', '2']) {
+      await p.evaluate(d => { document.documentElement.dataset.design = d; }, design);
+      await p.click('[data-action=wo-full]');
+      ok(`Design ${design}: Schließen und Satz fertig nicht verdeckt`, await reachable(p, '[data-action=wo-full-off]') && await reachable(p, '.wf-panel .primary'));
+      await shot(p, `iphone-${design}`);
+      await p.click('[data-action=wo-full-off]');
+      ok(`Design ${design}: danach alles wieder da`, await p.isVisible('header.top') && await p.isVisible('nav.tabs') && await reachable(p, '[data-action=wo-stop]') && await p.evaluate(() => { const s = document.querySelector('#scroll'); s.scrollTop = 99; return s.scrollTop > 0; }));
+      await p.evaluate(() => document.querySelector('#scroll').scrollTo(0, 0));
+    }
+    await a.done();
+  },
   async ablauf() {
     const [a, p] = await start([L.it('goblet_squat', 'a', 2, '8-10', 22.5), L.it('plank', 'b', 1, '30 Sek'), L.it('db_row', 'c', 2, '10 pro Seite', 18), L.it('bench_press', 'd', 3, '8', 40), L.it('eigene', 'e', 2, '12')]);
     await shot(p, '0-normal');
