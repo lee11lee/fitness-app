@@ -2,7 +2,7 @@
 // Mit TEIL=2/4 läuft nur das zweite von vier Vierteln: So verteilt GitHub die Tests auf vier Rechner (.github/workflows/tests.yml).
 const { spawn } = require('child_process');
 // Datei und ungefähre Sekunden bei GitHub, danach werden die Rechner gleichmäßig gefüllt
-const SECONDS = { 'planung.js': 115, 'statisch.mjs': 5, 'logik.mjs': 3, 'kurz.js': 89, 'training.js': 73, 'hebel.js': 71, 'gefuehrt.js': 40, 'ablauf.js': 52, 'uebungen.js': 28, 'stimme.js': 26, 'offline.js': 16, 'modus.js': 15, 'design.js': 12, 'vollbild.js': 15, 'sport.js': 9, 'coach-wochen.js': 8, 'balance.js': 6, 'entwicklung.js': 8, 'muskelsuche.js': 10, 'planer.js': 12, 'ziele.js': 5, 'testplan.js': 4, 'schichten.js': 12, 'siri.js': 25 };
+const SECONDS = { 'planung.js': 115, 'statisch.mjs': 5, 'logik.mjs': 3, 'kurz.js': 89, 'training.js': 73, 'hebel.js': 71, 'gefuehrt.js': 40, 'ablauf.js': 52, 'uebungen.js': 28, 'stimme.js': 26, 'offline.js': 16, 'modus.js': 15, 'design.js': 12, 'vollbild.js': 15, 'sport.js': 9, 'coach-wochen.js': 8, 'balance.js': 6, 'entwicklung.js': 8, 'muskelsuche.js': 10, 'planer.js': 12, 'ziele.js': 5, 'testplan.js': 4, 'schichten.js': 12, 'siri-anleitung.js': 25 };
 const [part, parts] = (process.env.TEIL || '1/1').split('/').map(Number);
 if (!(part >= 1 && part <= parts)) throw new Error('TEIL muss wie 2/4 aussehen');
 // Dateien für diesen Rechner: planung.js bekommt jeder (und davon nur seine Testfälle), alle anderen gehen an den, der am wenigsten zu tun hat

@@ -1,4 +1,4 @@
-// Siri im Training: „Satz fertig“ hakt ab, „Anleitung“ liest die Anleitung noch einmal vor. ntfy.sh ist nachgestellt.
+// „Hey Siri, Anleitung“ liest die Anleitung noch einmal vor, „Satz fertig“ hakt daneben weiter ab. ntfy.sh ist nachgestellt.
 // SHOTS=ordner speichert Bilder.
 const L = require('./lib');
 let bad = 0;
