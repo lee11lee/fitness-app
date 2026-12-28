@@ -11,6 +11,7 @@ const ITEMS = () => [L.it('goblet_squat', 'a', 2, '10', 20), L.it('db_bench', 'b
 const start = async (items, day = {}, o = {}) => {
   const st = L.st(); Object.assign(st.days[L.tk], { items, ...day });
   const a = await L.open({ state: st, ...o }), p = a.page;
+  if (!process.env.SHOTS) await L.ohneFigur(a); // geprüft wird nur der Ablauf
   if (process.env.DESIGN) { await p.evaluate(d => localStorage.setItem('fitnessapp.design', d), process.env.DESIGN); await p.reload(); await p.waitForTimeout(800); }
   await p.click('[data-tab=workout]'); await p.click('[data-action=start]'); await p.waitForSelector('[data-action=set-done]');
   return [a, p];
