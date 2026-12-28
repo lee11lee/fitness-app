@@ -10,11 +10,18 @@ import { bigReps, fact, unit } from '../ui/parts.js';
 export const FULL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 const CLOSE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
 
+// Knöpfe für die freie Reihenfolge. „Später“ fehlt, wenn nichts anderes offen ist oder ohnehin die nächste Übung kommt
+export function orderButtons(session) {
+  const canPostpone = session.otherThanNow() >= 0 && !(session.isResting && session.nextStep() !== session.idx);
+  return `<div class="btn-row wo-order">${canPostpone ? '<button data-action="wo-later">Später</button>' : ''}<button data-action="wo-order">Reihenfolge</button></div>`;
+}
 // Was nach der Pause kommt
 export function nextInfo(session) {
   const next = session.nextStep();
   if (next < 0) return 'Letzter Satz geschafft!';
-  return next === session.idx ? `Gleich: Satz ${session.set + 1} von ${session.item.sets}` : `Gleich: ${esc(exById(session.items[next].exId).name)}`;
+  if (next === session.idx) return `Gleich: Satz ${session.set + 1} von ${session.item.sets}`;
+  const done = session.doneSets(next);
+  return `Gleich: ${esc(exById(session.items[next].exId).name)}${done ? `, Satz ${done + 1} von ${esc(session.items[next].sets)}` : ''}`;
 }
 
 // Das ganze Vollbild. figureHtml: Platzhalter der 3D-Figur oder die Fotos
@@ -54,7 +61,8 @@ const restHtml = session => `<span class="section-label">Pause</span>
     <div class="timer" id="timer">--</div>
     <div class="progress"><i id="rest-bar" style="width:0%"></i></div>
     <p class="muted">${nextInfo(session)}</p>
-    <div class="btn-row"><button data-action="rest-add">+30 s</button><button class="primary" data-action="rest-skip">Weiter</button></div>`;
+    <div class="btn-row"><button data-action="rest-add">+30 s</button><button class="primary" data-action="rest-skip">Weiter</button></div>
+    ${orderButtons(session)}`;
 // Laufender Haltetimer
 const holdHtml = session => `<span class="section-label" id="hold-label"></span>
     <div class="timer" id="hold-n">--</div>
@@ -72,5 +80,6 @@ function setHtml(session) {
     ? `<button class="big primary" data-action="hold-start">Timer starten<span class="unit"> · ${esc(holdText(it))}</span></button>`
     : `<button class="big primary" data-action="set-done">${now.label} fertig</button>`;
   return `<div class="facts target">${fact(now.label, `${now.nr}${unit(`/ ${esc(now.of)}`)}`, { fill: true })}${fact('Ziel', bigReps(now.reps))}${fact('Gewicht', load, { size: now.weight ? 'big' : '' })}</div>
-    ${button}`;
+    ${button}
+    ${orderButtons(session)}`;
 }

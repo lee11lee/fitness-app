@@ -24,14 +24,18 @@ function doneSets(dayKey) {
   return dayProgress(dayKey).done;
 }
 
+// Wird an dem Tag im Wechsel trainiert? Im laufenden Training gilt, was dort gewählt ist
+const isMixed = dayKey => (workout.session?.day === dayKey ? workout.session.isMixed : !!get().days[dayKey].mix);
+
 // Fragt, wie viel Zeit heute ist
 function openShortDialog(dayKey) {
   const { items } = get().days[dayKey];
+  const mix = isMixed(dayKey);
   const done = doneSets(dayKey);
-  const full = minutes(items, {}, done);
+  const full = minutes(items, {}, done, mix);
   const seen = new Set();
   const choice = min => {
-    const sets = shorten(items, min, done);
+    const sets = shorten(items, min, done, mix);
     const result = JSON.stringify(sets);
     if (seen.has(result)) return ''; // zwei Zeiten, gleiches Ergebnis: die kürzere reicht
     seen.add(result);
@@ -77,7 +81,7 @@ function afterSwap(itemUid) {
 actions.register({
   short: data => openShortDialog(data.day),
   'short-set': ({ day, min }) => {
-    applyShort(day, shorten(get().days[day].items, Number(min), doneSets(day)));
+    applyShort(day, shorten(get().days[day].items, Number(min), doneSets(day), isMixed(day)));
     toast(`Heute gekürzt auf etwa ${min} Minuten`);
   },
   'short-off': data => {

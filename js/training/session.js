@@ -3,6 +3,7 @@
 import { get, exById } from '../store.js';
 import { setsToday } from '../log.js';
 import { todayItems, dayProgress, partner } from '../today.js';
+import { mixStage, mixRest } from '../goals.js';
 
 // Sätze einer Übung als Zahl
 const setCount = it => Number(it.sets) || 0;
@@ -24,6 +25,9 @@ export class WorkoutSession {
   weights = {}; // uid -> zuletzt benutztes Gewicht
   counts = {}; // uid -> Sätze in diesem Durchgang
   repeat = false; // Tag war schon fertig oder wird von vorne begonnen: Dann zählt nur dieser Durchgang
+  later = []; // uids der auf später geschobenen Übungen, in dieser Reihenfolge kommen sie am Ende dran
+  skipped = {}; // uid -> mit › ausgelassen, kommt in diesem Training nicht von selbst wieder
+  mix = null; // heute im Wechsel (true) oder nacheinander (false), null = wie im Plan
   full = false; // Vollbild mit großer Figur ist an
   startedAt = Date.now(); // Beginn, für die Trainingszeit im Vollbild
   unguided = []; // geführte Teile, die in diesem Training ohne Führung weitergehen sollen: 'warmup', 'flow'
@@ -40,7 +44,7 @@ export class WorkoutSession {
     const isFresh = !progress.sets || session.repeat;
     if (isFresh && get().days[dayKey].warmup.some(exById)) session.prep = [];
     if (!session.repeat) session.#takeWeightsFromToday();
-    const first = session.nextOpen(-1);
+    const first = session.upcoming()[0] ?? -1;
     if (first < 0) return null;
     session.open(first);
     return session;
@@ -85,21 +89,87 @@ export class WorkoutSession {
     const mate = partner(this.items, idx);
     return this.canPlay(mate) ? mate : -1;
   }
-  // Nächste Übung nach idx, die noch offene Sätze hat (-1 = keine mehr)
-  nextOpen(idx) {
-    const { items } = this;
-    const { done } = dayProgress(this.day);
-    return items.findIndex((it, i) => i > idx && isPlayable(it) && (this.repeat || done[i] < setCount(it)));
+  // Hat die Übung an dieser Stelle noch offene Sätze?
+  isOpen(idx) {
+    return this.canPlay(idx) && this.doneSets(idx) < setCount(this.items[idx]);
   }
+
+  // ------------------------------------------------------------ Reihenfolge
+  // Wird heute im Wechsel trainiert?
+  get isMixed() {
+    return this.mix ?? !!get().days[this.day]?.mix;
+  }
+  // Kommt die Übung reihum mit je einem Satz dran?
+  rotates(idx) {
+    return this.isMixed && !this.later.includes(this.uidAt(idx)) && mixStage(this.items, idx) === 1;
+  }
+  // uid der Übung an dieser Stelle
+  uidAt(idx) {
+    return this.items[idx]?.uid;
+  }
+  // Die Übung und ihr Partner im Supersatz, als Positionen. Beide werden immer zusammen verschoben
+  blockOf(idx) {
+    const mate = this.mateOf(idx);
+    return mate < 0 ? [idx] : [idx, mate];
+  }
+  // Alle Übungen mit offenen Sätzen (als Positionen), wie sie dran sind: nach dem Plan, im Wechsel zuerst die mit den wenigsten
+  // Sätzen, Verschobenes ganz am Ende. Mit › Ausgelassene fehlen, außer mit withSkipped
+  upcoming(withSkipped = false) {
+    const { items } = this;
+    // Vergleichswerte einer Übung, der erste Unterschied entscheidet
+    const rankOf = i => {
+      const late = this.later.indexOf(items[i].uid);
+      if (late >= 0) return [3, late, i];
+      if (!this.isMixed) return [1, 0, i];
+      const stage = mixStage(items, i);
+      return [stage, stage === 1 ? this.doneSets(i) : 0, i];
+    };
+    return items.map((it, i) => i)
+      .filter(i => this.isOpen(i) && (withSkipped || !this.skipped[items[i].uid]))
+      .map(i => ({ i, rank: rankOf(i) }))
+      .sort((a, b) => a.rank[0] - b.rank[0] || a.rank[1] - b.rank[1] || a.rank[2] - b.rank[2])
+      .map(({ i }) => i);
+  }
+  // Nächste andere Übung, wenn die laufende (samt Partner) jetzt verschoben würde, -1 = es ist nichts anderes mehr offen
+  otherThanNow() {
+    const block = this.blockOf(this.idx);
+    return this.upcoming().find(i => !block.includes(i)) ?? -1;
+  }
+  // Schiebt die offenen Sätze der laufenden Übung ans Ende, im Supersatz beide
+  postpone() {
+    const block = this.blockOf(this.idx).sort((a, b) => this.doneSets(a) - this.doneSets(b) || a - b).map(i => this.uidAt(i));
+    this.later = [...this.later.filter(id => !block.includes(id)), ...block];
+  }
+  // Holt eine verschobene Übung wieder nach vorn
+  recall(idx) {
+    const block = this.blockOf(idx).map(i => this.uidAt(i));
+    this.later = this.later.filter(id => !block.includes(id));
+  }
+  // Lässt die laufende Übung aus, wenn sie noch offen ist
+  skip() {
+    if (this.isOpen(this.idx)) this.skipped[this.uid] = true;
+  }
+
   // Was nach einem Satz der laufenden Übung kommt: gleiche Übung, Partner im Supersatz, nächste offene Übung oder -1
   nextStep() {
     const { items, idx } = this;
     const mate = partner(items, idx);
+    const isLastSet = this.set >= setCount(items[idx]);
+    if (this.rotates(idx)) {
+      if (this.isOpen(mate) && this.doneSets(mate) < this.doneSets(idx)) return mate;
+      return this.upcoming()[0] ?? (isLastSet ? -1 : idx);
+    }
     if (mate >= 0 && exById(items[mate].exId)) {
       const open = [idx, mate].filter(i => this.doneSets(i) < Number(items[i].sets));
       if (open.length) return open.sort((a, b) => this.doneSets(a) - this.doneSets(b) || a - b)[0]; // wer weniger hat
     }
-    return this.set < Number(items[idx].sets) ? idx : this.nextOpen(Math.max(idx, mate));
+    return isLastSet ? this.upcoming().find(i => i !== idx) ?? -1 : idx;
+  }
+  // Pause in Sekunden vor der Übung next
+  restBefore(next) {
+    if (this.isSameRound(next)) return 0;
+    const isRound = next !== this.idx && this.rotates(this.idx) && this.rotates(next);
+    return isRound ? mixRest(this.item, this.items[next]) : Number(this.item.rest) || 0;
   }
   // Im Supersatz geht es ohne Pause zum Partner, solange der in dieser Runde noch dran ist
   isSameRound(next) {
@@ -110,6 +180,7 @@ export class WorkoutSession {
   open(idx) {
     const it = this.items[idx];
     if (this.repeat && this.doneSets(idx) >= Number(it.sets)) this.counts[it.uid] = 0;
+    delete this.skipped[it.uid];
     const done = this.doneSets(idx);
     Object.assign(this, {
       idx,
@@ -135,7 +206,7 @@ export class WorkoutSession {
   // Übung entfernt, getauscht oder für heute gestrichen: dort weiter, wo noch etwas offen ist (-1 = nirgends)
   replacementIndex() {
     const idx = this.items.findIndex(it => it.uid === this.uid);
-    return this.canPlay(idx) ? idx : this.nextOpen(-1);
+    return this.canPlay(idx) ? idx : this.upcoming(true)[0] ?? -1;
   }
   // Übung heute getauscht: von vorn, ohne Gewicht und Zähler der alten
   forget(itemUid) {

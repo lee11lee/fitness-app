@@ -40,7 +40,7 @@ function draw() {
   const day = weeks.weekDays()[key];
   const done = doneSets(key);
   const whole = adaptDay(day, { bare, min: 0 }, done);
-  const full = minutes(whole.items, {});
+  const full = minutes(whole.items, {}, [], day.mix);
   const { items } = min ? adaptDay(day, { bare, min }, done) : whole;
   const timeButton = n => `<button class="${min === n ? 'on' : ''}" aria-pressed="${min === n}" data-action="adapt-time" data-min="${n}">${n ? `${n} Min` : `Alles, ca. ${full} Min`}</button>`;
   const row = it => {
@@ -54,7 +54,7 @@ function draw() {
       ['Mit Geräten', 'data-action="adapt-gear" data-on=""', !bare],
     ])}
     <div class="chips adapt-times" role="group" aria-label="Wie viel Zeit?">${[0, ...TIMES.filter(n => n < full - 2)].map(timeButton).join('')}</div>
-    <span class="section-label">So sieht der Tag dann aus · ca. ${minutes(items, {})} Min</span>
+    <span class="section-label">So sieht der Tag dann aus · ca. ${minutes(items, {}, [], day.mix)} Min</span>
     ${items.map(row).join('') || '<p class="empty">Dafür finde ich keine passenden Übungen.</p>'}
     ${whole.dropped.length ? `<p class="note">Ohne guten Ersatz: ${whole.dropped.map(esc).join(', ')}.</p>` : ''}
     <button class="primary big" style="margin-top:12px" data-action="adapt-take" ${items.length ? '' : 'disabled'}>Übernehmen</button>

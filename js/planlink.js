@@ -40,7 +40,7 @@ async function pipe(bytes, stream) {
 }
 
 // ---------------------------------------------------------------- Teilen
-// Kurze Schlüssel halten den Link kurz. Je Tag: t Titel, z Ziel, w Aufwärmen, i Übungen.
+// Kurze Schlüssel halten den Link kurz. Je Tag: t Titel, z Ziel, m im Wechsel, w Aufwärmen, i Übungen.
 // Je Übung: x ID, s Sätze, r Wiederholungen, p Pause, a Aufwärmsätze, g Supersatz, k Gewicht, n Notiz
 function packItem(it, personal) {
   const packed = { x: it.exId, s: it.sets, r: it.reps, p: it.rest, a: it.warm || undefined, g: it.ss };
@@ -56,7 +56,7 @@ export async function planUrl(personal) {
     const day = week[key];
     const items = mainItems({ items: fullItems(day) }).map(planned);
     if (!items.length) continue;
-    days[key] = { t: day.title, z: day.goal, w: day.warmup, i: items.map(it => packItem(it, personal)) };
+    days[key] = { t: day.title, z: day.goal, m: day.mix, w: day.warmup, i: items.map(it => packItem(it, personal)) };
     for (const id of [...items.map(it => it.exId), ...day.warmup]) used.add(id);
   }
   // Eigene Übungen reisen mit, sonst fehlten sie beim Empfänger
@@ -103,7 +103,7 @@ function readCustom(list) {
 // Baut einen geprüften Tag aus den gepackten Übungen
 function readDay(source, packedItems, find) {
   const unpack = it => ({ uid: uid(), exId: it.x, sets: it.s, reps: it.r, rest: it.p, warm: it.a, ss: it.g, weight: it.k ?? startWeight(find(it.x)), note: it.n });
-  const { title, goal, warmup, items } = cleanDay({ title: source?.t, goal: source?.z, warmup: source?.w, items: packedItems.map(unpack) });
+  const { title, goal, mix, warmup, items } = cleanDay({ title: source?.t, goal: source?.z, mix: source?.m, warmup: source?.w, items: packedItems.map(unpack) });
   const hasItems = items.length > 0;
-  return { title: hasItems ? title : 'Ruhetag', items, goal: hasItems ? goal : undefined, warmup: warmup.filter(find) };
+  return { title: hasItems ? title : 'Ruhetag', items, goal: hasItems ? goal : undefined, mix: hasItems ? mix : undefined, warmup: warmup.filter(find) };
 }

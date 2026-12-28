@@ -21,7 +21,7 @@ export function adaptDay(day, { bare, min }, done = {}) {
   const fits = isBareDay(base) === bare;
   const { items, dropped } = fits ? { items: base, dropped: [] } : changeGear(day, base, bare, done);
   if (!min) return { items, dropped };
-  const sets = shorten(items, min, items.map(it => done[it.uid] || 0));
+  const sets = shorten(items, min, items.map(it => done[it.uid] || 0), day.mix);
   return { items: items.filter(it => sets[it.uid] > 0).map(it => ({ ...it, sets: sets[it.uid] })), dropped };
 }
 // Der eigentliche Plan. Ein Ersatz, der schon angefangen ist, bleibt an der Stelle der geplanten Übung
@@ -72,4 +72,4 @@ function withGoal(items, goal, bare) {
   return items.map((it, i) => (it.was && equal(exById(it.exId), exById(it.was)) ? { ...it, ...values[i] } : it));
 }
 // Dauer der vollen Fassung ohne Aufwärmen
-export const fullMinutes = (day, bare) => minutes(adaptDay(day, { bare, min: 0 }).items, {});
+export const fullMinutes = (day, bare) => minutes(adaptDay(day, { bare, min: 0 }).items, {}, [], day.mix);
