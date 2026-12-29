@@ -300,7 +300,7 @@ M.surf_band_pull = {
 };
 
 // Außenrotation: Hände innen oder außen
-const erArm = out => ({ L: { f: 't', t: out ? [470, -225, 1062] : [175, -368, 1062], pole: [0.15, 1, -0.4], pro: out ? -16 : 0, grip: Y_ } });
+export const erArm = out => ({ L: { f: 't', t: out ? [470, -225, 1062] : [175, -368, 1062], pole: [0.15, 1, -0.4], pro: out ? -16 : 0, grip: Y_ } });
 M.surf_band_er = {
   view: 155, el: 12, props: [{ k: 'band' }],
   keys: [
@@ -371,7 +371,7 @@ const skL = {
   leg: { L: { t: [400, -52, 54], foot: [0, 0, 6], pole: [0.05, -1, 0] }, R: { t: [420, 420, 210], foot: [50, 0, 0], pole: [-0.5, -1, -0.4] } },
 };
 // Spiegelt eine ganze Haltung auf die andere Seite
-const mirPose = p => ({ root: { p: [-p.root.p[0], p.root.p[1], p.root.p[2]], r: [p.root.r[0], -p.root.r[1], -p.root.r[2]] }, spine: [p.spine[0], -p.spine[1], -p.spine[2]], neck: [p.neck[0], -p.neck[1], -p.neck[2]], arm: { L: mir(p.arm.R), R: mir(p.arm.L) }, leg: { L: mir(p.leg.R), R: mir(p.leg.L) } });
+export const mirPose = p => ({ root: { p: [-p.root.p[0], p.root.p[1], p.root.p[2]], r: [p.root.r[0], -p.root.r[1], -p.root.r[2]] }, spine: [p.spine[0], -p.spine[1], -p.spine[2]], neck: [p.neck[0], -p.neck[1], -p.neck[2]], arm: { L: mir(p.arm.R), R: mir(p.arm.L) }, leg: { L: mir(p.leg.R), R: mir(p.leg.L) } });
 // Skatersprung in der Luft. dir: Sprungrichtung
 const skAir = dir => ({
   root: { p: [0, 40, 60], r: [12, 0, 0] }, spine: [2, 0, 0], neck: [-8, 0, 0],

@@ -22,6 +22,8 @@ const NEED = {
   'Kurzhanteln, Bank mit Lehne': [['Kurzhanteln']], // wie beim Rudern geht statt der Bank auch ein stabiler Stuhl
   'Box oder Bank, Kurzhanteln': [['Box oder Stufe'], ['Hantelbank']],
   'Bank': [['Hantelbank'], ['Box oder Stufe']],
+  'Box oder Stufe': [['Box oder Stufe']],
+  'Langhantel, Landmine oder Zimmerecke': [['Langhantel']],
   'Kurzhanteln oder Körpergewicht': [[]],
   'Stufe, Maschine oder Kurzhantel': [[]], // Treppenstufe reicht
   'Beinpresse': [['Maschine']],
@@ -57,6 +59,7 @@ const EXTRA = {
   bb_row: ['surf_ytw', 'superman'], db_row: ['surf_ytw', 'superman'], cable_row: ['surf_ytw', 'superman'], inverted_row: ['surf_ytw', 'superman'], band_row: ['surf_ytw', 'superman'],
   face_pull: ['reverse_fly', 'surf_ytw'], band_pull_apart: ['reverse_fly', 'surf_ytw'], back_ext: ['superman', 'yoga_bridge'],
   reverse_fly: ['face_pull', 'surf_ytw', 'band_pull_apart'],
+  suitcase_carry: ['farmers_walk', 'side_plank'], overhead_carry: ['pallof', 'side_plank'],
 };
 const RELATED = [['squat', 'lunge'], ['antiext', 'antirot']]; // ähnlich genug, wenn auch die Muskeln passen
 const MIN_SCORE = 3; // darunter trainiert die Übung etwas anderes

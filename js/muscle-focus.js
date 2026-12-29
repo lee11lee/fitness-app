@@ -5,11 +5,11 @@ const FOCUS = [
   // Querer Bauchmuskel: der tiefste, liegt unter den schrägen
   { ids: 'dead_bug', hot: /transversus/, soft: /oblique|rectus abdominis/ },
   // Schollenmuskel: unter dem Zwillingswadenmuskel, macht bei gebeugtem Knie die Arbeit
-  { ids: 'achilles_slow_bent', hot: /soleus|calcaneal/, soft: /gastrocnemius/ },
+  { ids: 'achilles_slow_bent sl_calf_raise_bent sl_calf_hold_bent', hot: /soleus|calcaneal/, soft: /gastrocnemius/ },
   { ids: 'hammer_curl', hot: /brachialis|brachioradialis/, soft: /biceps brachii|coracobrachialis/ },
-  { ids: 'surf_band_er', hot: /infraspinatus|teres minor/, soft: /spinal part of .* deltoid/ },
+  { ids: 'surf_band_er sa_cable_er', hot: /infraspinatus|teres minor/, soft: /spinal part of .* deltoid/ },
   { ids: 'face_pull', hot: /infraspinatus|teres minor/ },
-  { ids: 'clamshell side_leg_raise', hot: /gluteus (medius|minimus)/, soft: /gluteus maximus|tensor/ },
+  { ids: 'clamshell side_leg_raise hip_hike', hot: /gluteus (medius|minimus)/, soft: /gluteus maximus|tensor/ },
   { ids: 'shrug', hot: /descending part|levator/, soft: /(ascending|transverse) part of .* trapezius|rhomboid/ },
   { ids: 'surf_ytw', hot: /^ascending part|transverse part/, soft: /descending part of/ },
   // Liegestütz nur mit den Schulterblättern: Der vordere Sägemuskel zieht sie um die Rippen nach vorn

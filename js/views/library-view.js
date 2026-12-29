@@ -12,7 +12,7 @@ import { modal } from '../ui/modal.js';
 import { toast } from '../ui/notify.js';
 import { starButton } from '../ui/parts.js';
 import { kindOf, sportThumb, thumb } from '../ui/exercise-media.js';
-import { findExercises, groupChips, kindDot, muscleChips, sportsFavFirst, subChips } from '../ui/exercise-list.js';
+import { findExercises, groupChips, kindDot, muscleChips, sideChips, sportsFavFirst, subChips } from '../ui/exercise-list.js';
 import { redrawExercise } from '../dialogs/exercise-dialog.js';
 
 const FAV = 'fav'; // Wert von muscle, wenn der Filter „Favoriten“ an ist
@@ -27,7 +27,7 @@ const grid = cards => `<div class="lib-grid">${cards}</div>`;
 // Übungen und Sportarten zum Suchen und Stöbern
 class LibraryView extends View {
   title = 'Übungen';
-  #filter = { q: '', muscle: '', part: '', group: '', sub: '' }; // part: Fachname eines Muskelanteils, nur im Expertenmodus
+  #filter = { q: '', muscle: '', part: '', group: '', sub: '', side: '' }; // part: Fachname eines Muskelanteils, nur im Expertenmodus
 
   // Kleine Zeile neben dem Titel
   meta() {
@@ -70,7 +70,7 @@ class LibraryView extends View {
   #groupChipsHtml() {
     const { group } = this.#filter;
     const sportChip = `<button class="${group === SPORT ? 'on' : ''}" data-action="lib-g" data-g="${SPORT}">${kindDot(SPORT)}Sport</button>`;
-    return groupChips('data-action="lib-g" data-g', group, { colors: true }).replace(/(?=<button[^>]*data-g="mobility")/, sportChip);
+    return groupChips('data-action="lib-g" data-g', group, { colors: true }).replace(/(?=<button[^>]*data-g="mobility")/, sportChip) + sideChips('data-action="lib-side" data-side', this.#filter.side);
   }
   // Leiste mit Favoriten, Unterkategorien und Muskeln
   #subChipsHtml() {
@@ -78,7 +78,7 @@ class LibraryView extends View {
     const chip = (key, label) => `<button class="${muscle === key ? 'on' : ''}" data-action="lib-m" data-m="${key}">${label}</button>`;
     const favs = chip(FAV, this.#favLabel());
     if (group === SPORT) return favs;
-    if (group) return favs + subChips('data-action="lib-s" data-s', group, this.#onlyFavs ? null : sub);
+    if (group) return favs + subChips('data-action="lib-s" data-s', group, this.#onlyFavs ? null : sub, this.#filter.side);
     return chip('', 'Alle Muskeln') + favs + muscleChips('data-action="lib-m" data-m', muscle);
   }
   // Zahl am Favoriten-Knopf: unter „Alle“ Übungen und Sport zusammen, sonst nur, was die Auswahl zeigen kann
@@ -91,8 +91,15 @@ class LibraryView extends View {
   // Wählt Kraft, Yoga, Surf …, leer = alle
   chooseGroup(group) {
     const keepFavs = this.#onlyFavs && group; // „Alle“ hebt auch den Filter „Favoriten“ auf
-    Object.assign(this.#filter, { group, sub: '', part: '', muscle: keepFavs ? FAV : '' });
+    const side = group && group !== SPORT ? this.#filter.side : ''; // „Alle“ hebt auch „Einseitig“ auf
+    Object.assign(this.#filter, { group, side, sub: '', part: '', muscle: keepFavs ? FAV : '' });
     this.render();
+  }
+  // Zeigt nur einseitige ('uni') oder beidseitige ('bi') Übungen, leer = alle. Bei Sport gibt es das nicht
+  chooseSide(side) {
+    const x = $view.querySelector('.chips.groups').scrollLeft;
+    this.#chooseInBar({ side, ...(this.#filter.group === SPORT && { group: '' }) });
+    $view.querySelector('.chips.groups').scrollLeft = x;
   }
   // Wählt eine Unterkategorie, leer = alle
   chooseSub(sub) {
@@ -109,7 +116,7 @@ class LibraryView extends View {
   }
   // Zeigt alle Übungen eines Muskels, auch von anderen Reitern und Fenstern aus
   openMuscle(muscle) {
-    this.#filter = { q: '', muscle, part: '', group: '', sub: '' };
+    this.#filter = { q: '', muscle, part: '', group: '', sub: '', side: '' };
     modal.close();
     router.go('library');
     $view.querySelector('.chips.subs .on').scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -131,7 +138,7 @@ class LibraryView extends View {
   #exerciseListHtml() {
     const { q, group, muscle } = this.#filter;
     const { note, parts } = findExercises({ ...this.#filter, ids: this.#part?.ids });
-    const searchesSport = q.trim().length >= MIN_SPORT_SEARCH && !group && (!muscle || this.#onlyFavs);
+    const searchesSport = q.trim().length >= MIN_SPORT_SEARCH && !group && !this.#filter.side && (!muscle || this.#onlyFavs);
     const sports = searchesSport ? this.#sportGrid(this.#findSports()) : '';
     const partHtml = part => `${part.name ? `<h3 class="lib-h">${esc(part.name)}</h3>` : ''}${grid(part.list.map(this.#exerciseCard).join('') + (part.sport || []).map(this.#sportCard).join(''))}`;
     const isEmpty = !parts.some(part => part.list.length || part.sport?.length);
@@ -225,6 +232,7 @@ const favoriteToast = on => toast(on ? 'Zu Favoriten hinzugefügt' : 'Aus Favori
 
 actions.register({
   'lib-g': data => libraryView.chooseGroup(data.g),
+  'lib-side': data => libraryView.chooseSide(data.side),
   'lib-m': data => libraryView.chooseMuscle(data.m),
   'lib-s': data => libraryView.chooseSub(data.s),
   'lib-part': data => libraryView.choosePart(data.part),

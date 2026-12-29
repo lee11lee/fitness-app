@@ -158,8 +158,7 @@ function cleanFit({ full, fit }) {
   return { full: cleanItems(full), fit: { bare: !!fit.bare, min: integer(fit.min, 0, 0, 240) } };
 }
 
-// Ein Tag im Wochenplan. warmup: Übungs-IDs zum Aufwärmen, askW: nach passenden Gewichten fragen,
-// mix: im Wechsel, also reihum je ein Satz
+// Ein Tag im Wochenplan. warmup: Übungs-IDs zum Aufwärmen, mix: im Wechsel, also reihum je ein Satz
 export const cleanDay = d => ({
   title: text(d.title, 80) || 'Ruhetag',
   sport: list(d.sport).filter(a => isId(a?.id)).map(cleanSport),
@@ -167,7 +166,6 @@ export const cleanDay = d => ({
   short: cleanShort(d.short),
   goal: cleanGoal(d.goal),
   vals: cleanGoalValues(d.vals),
-  askW: d.askW ? true : undefined,
   mix: d.mix ? true : undefined,
   items: cleanItems(d.items),
   ...cleanFit(d),
@@ -220,12 +218,15 @@ function cleanUndoPlan(value) {
 }
 
 // ---------------------------------------------------------------- Verlauf, Profil, Einstellungen
+// Eine Seite eines einseitigen Satzes
+const cleanSide = side => ({ reps: text(side?.reps, 40), weight: number(side?.weight, 0, 0, 1000) });
 // Ein Satz im Verlauf
 const cleanLogEntry = l => ({
   ...l,
   id: idOrNew(l.id),
   reps: text(l.reps, 40),
   weight: number(l.weight, 0, 0, 1000),
+  sides: l.sides?.L && l.sides.R ? { L: cleanSide(l.sides.L), R: cleanSide(l.sides.R) } : undefined, // links und rechts getrennt, siehe sides.js
   feel: [1, 2, 3].includes(l.feel) ? l.feel : undefined, // bis v1.96.0
   rpe: Number.isInteger(l.rpe) && l.rpe >= 1 && l.rpe <= 10 ? l.rpe : undefined,
 });

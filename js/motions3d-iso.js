@@ -9,7 +9,7 @@ const ISO3D = {};
 const I = ISO3D;
 
 // Ablauf aus zwei Haltungen: Start, hin, halten, langsam zurück. texts: je ein Satz dazu, d: Dauer der vier Schritte
-const twoPose = (start, end, texts, d = [0.5, 1.0, 0.5, 1.6]) => [start, end, end, start].map((pose, i) => ({ d: d[i], label: texts[i], pose }));
+export const twoPose = (start, end, texts, d = [0.5, 1.0, 0.5, 1.6]) => [start, end, end, start].map((pose, i) => ({ d: d[i], label: texts[i], pose }));
 
 // ---------- Brust, Latissimus ----------
 // Fliegende: Arme leicht gebeugt, Hanteln zeigen längs
@@ -49,7 +49,7 @@ I.front_raise = {
     ['Hanteln vor den Oberschenkeln, Handrücken nach vorn', 'Arme nach vorn bis auf Schulterhöhe heben', 'Oben kurz halten, nicht zurücklehnen', 'Langsam absenken']),
 };
 // Hand in die Hüfte gestützt, rechte Seite
-const hipHand = { f: 't', t: [-185, -165, 915], pole: [-1, 0.9, 0], grip: X_ };
+export const hipHand = { f: 't', t: [-185, -165, 915], pole: [-1, 0.9, 0], grip: X_ };
 // Seitheben am Kabel: linker Arm
 const clPose = arm => ({ root: { p: [0, 0, -6], r: [3, 0, 0] }, arm: { L: { bow: 1, ...arm }, R: hipHand }, leg: STAND() });
 I.cable_lateral_raise = {
@@ -98,7 +98,7 @@ I.reverse_nordic = {
 };
 const floorArm = { L: { t: [285, 0, 28], pole: [1, 0, 0.2], grip: X_ } };
 // Beinbeuger mit Rutschtuch: Brücke, die Fersen rutschen vor und zurück
-const slPose = (lift, y, foot) => ({ root: place([-90 - lift, 0, 0], GH, [0, 506, 92]), neck: [lift * 1.3, 0, 0], arm: floorArm, leg: { L: { t: [110, y, 48], foot: [foot, 0, 6], pole: [0.1, -0.3, 1] } } });
+export const slPose = (lift, y, foot) => ({ root: place([-90 - lift, 0, 0], GH, [0, 506, 92]), neck: [lift * 1.3, 0, 0], arm: floorArm, leg: { L: { t: [110, y, 48], foot: [foot, 0, 6], pole: [0.1, -0.3, 1] } } });
 I.slide_leg_curl = {
   view: 75, el: 10, props: [],
   keys: twoPose(slPose(26, -330, -22), slPose(8, -722, -68), ['Brücke: Hüfte oben, Fersen auf einem Tuch nah am Gesäß', 'Fersen langsam wegrutschen, Hüfte bleibt vom Boden weg', 'Lang gestreckt kurz halten', 'Fersen wieder heranziehen, Hüfte steigt'], [1.3, 2.0, 0.3, 1.3]),

@@ -359,6 +359,16 @@ function makeProps(S, list, rig) {
         for (const s2 of [1, -1]) for (const [dx, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) last.push(c.clone().addScaledVector(dir, s2 * 840).add(new T.Vector3(0, dx * 225, dz * 225)));
       });
       ext.push(() => last);
+    } else if (p.k === 'landmine') { // Langhantel, ein Ende am Boden im Drehpunkt pivot, das andere in der Hand side
+      const bar = add(cylG, grip), plate = add(discG, gear), foot = add(cylG, steel), a = V(p.pivot);
+      seg(foot, a.clone().setZ(-14), a.clone().setZ(a.z + 25), 45);
+      ups.push(sol => {
+        const c = sol.hands[p.side]; if (!c) return;
+        const d = c.clone().sub(a).normalize();
+        seg(bar, a, c.clone().addScaledVector(d, 60), 16);
+        seg(plate, c.clone().addScaledVector(d, -260), c.clone().addScaledVector(d, -190), p.r || 170);
+      });
+      ext.push(() => [a]);
     } else if (p.k === 'dumbbell') { // Kurzhantel in jeder (oder einer) Hand
       for (const sd of p.side ? [p.side] : ['L', 'R']) {
         const h = add(cylG, grip), e = [add(headG, gear), add(headG, gear)];
@@ -418,19 +428,25 @@ function makeProps(S, list, rig) {
         ups.push(sol => { seg(m, sol.hands.L, a, 9); seg(m2, sol.hands.R, b, 9); });
         ext.push(() => [a, b]);
       } else ups.push(sol => seg(m, sol.hands.L, p.anchor ? V(p.anchor) : sol.hands.R, 9));
-    } else if (p.k === 'roller') { // Polster an den Unterschenkeln (Beinstrecker/-beuger), an Knöchel gebunden
+    } else if (p.k === 'roller') { // Polster an den Unterschenkeln (Beinstrecker/-beuger), an Knöchel gebunden; one: nur ans linke Bein
       const m = add(cylG, gear);
       ups.push(sol => {
-        const aL = sol.feet.L, aR = sol.feet.R; if (!aL || !aR) return;
+        const aL = sol.feet.L, aR = p.one ? aL : sol.feet.R; if (!aL || !aR) return;
         const tL = rig.J.kn.clone().applyMatrix4(sol.M.tibia_L);
         const sh = aL.clone().sub(tL).normalize(); // Schienbein-Richtung
         const n = new T.Vector3(1, 0, 0).transformDirection(sol.M.tibia_L).cross(sh).normalize();
         const c = aL.clone().add(aR).multiplyScalar(0.5).addScaledVector(sh, -(p.up || 60)).addScaledVector(n, p.side === 'back' ? 95 : -95);
         seg(m, c.clone().setX(-260), c.clone().setX(260), 50);
       });
-    } else if (p.k === 'platform') { // Fußplatte (Beinpresse), an den Füßen ausgerichtet
+    } else if (p.k === 'platform') { // Fußplatte (Beinpresse), an den Füßen ausgerichtet, mit side nur an einem
       const m = add(boxG, gear);
       ups.push(sol => {
+        if (p.side) { // ein Bein: Platte bleibt mittig und folgt nur diesem Fuß
+          const f = sol.feet[p.side], M = sol.M[`foot_${p.side}`]; if (!f) return;
+          const x = new T.Vector3(1, 0, 0), z = new T.Vector3(0, 0, 1).transformDirection(M).setX(0).normalize();
+          m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, new T.Vector3().crossVectors(z, x), z));
+          m.position.copy(f).setX(0).addScaledVector(z, -75); m.scale.set(700, 380, 30); return;
+        }
         const a = sol.feet.L, b = sol.feet.R; if (!a || !b) return;
         const c = a.clone().add(b).multiplyScalar(0.5);
         const q = new T.Quaternion().setFromRotationMatrix(sol.M.foot_L).slerp(new T.Quaternion().setFromRotationMatrix(sol.M.foot_R), 0.5); // Mitte aus beiden Füßen, die Zehen zeigen nach außen

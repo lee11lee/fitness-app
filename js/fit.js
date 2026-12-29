@@ -8,24 +8,24 @@ const profileText = (...keys) => keys.map(key => get().profile[key] || '').join(
 
 // ---------------------------------------------------------------- Beschwerden
 // Diese Übungen schlägt die App bei Beschwerden an der Stelle nicht von selbst vor. Die Namen stehen in js/profile.js (PAINS)
-const JUMPS = ['surf_squat_jump', 'surf_skater'];
+const JUMPS = ['surf_squat_jump', 'surf_skater', 'sl_pogo', 'sl_box_jump', 'bounding', 'sl_drop_landing'];
 export const AVOID = {
-  'Unterer Rücken': ['deadlift', 'rdl', 'kb_swing', 'bb_row', 'back_squat', 'front_squat', 'ohp', 'back_ext', 'surf_squat_jump', 'ab_wheel', 'hanging_leg_raise', 'surf_russian_twist', 'surf_hollow', 'superman', 'surf_paddle', 'side_bend', 'crunch', 'yoga_boat', 'yoga_cobra', 'yoga_forward_fold'],
+  'Unterer Rücken': ['suitcase_carry', 'cable_chop', 'overhead_carry', 'sl_bridge_hold', 'deadlift', 'rdl', 'kb_swing', 'bb_row', 'back_squat', 'front_squat', 'ohp', 'back_ext', 'surf_squat_jump', 'ab_wheel', 'hanging_leg_raise', 'surf_russian_twist', 'surf_hollow', 'superman', 'surf_paddle', 'side_bend', 'crunch', 'yoga_boat', 'yoga_cobra', 'yoga_forward_fold'],
   'Oberer Rücken': ['deadlift', 'bb_row', 'back_squat'],
-  'Nacken': ['shrug', 'crunch', 'ohp', 'db_ohp', 'back_squat', 'front_squat', 'turkish_getup', 'surf_hollow', 'superman', 'surf_paddle', 'yoga_cobra'],
-  'Schulter': ['db_fly', 'db_pullover', 'front_raise', 'cable_lateral_raise', 'incline_curl', 'ohp', 'db_ohp', 'dips', 'bench_press', 'incline_db', 'lateral_raise', 'cable_fly', 'turkish_getup', 'surf_popup', 'pullup', 'chinup', 'dead_hang', 'hanging_leg_raise', 'back_squat', 'chest_stretch', 'yoga_downdog'],
+  'Nacken': ['overhead_carry', 'sa_db_ohp', 'shrug', 'crunch', 'ohp', 'db_ohp', 'back_squat', 'front_squat', 'turkish_getup', 'surf_hollow', 'superman', 'surf_paddle', 'yoga_cobra'],
+  'Schulter': ['overhead_carry', 'sa_db_ohp', 'sa_db_bench', 'landmine_press', 'db_fly', 'db_pullover', 'front_raise', 'cable_lateral_raise', 'incline_curl', 'ohp', 'db_ohp', 'dips', 'bench_press', 'incline_db', 'lateral_raise', 'cable_fly', 'turkish_getup', 'surf_popup', 'pullup', 'chinup', 'dead_hang', 'hanging_leg_raise', 'back_squat', 'chest_stretch', 'yoga_downdog'],
   'Ellbogen': ['skullcrusher', 'incline_curl', 'wrist_curl', 'reverse_wrist_curl', 'dips', 'pullup', 'chinup', 'oh_triceps', 'triceps_pushdown', 'db_curl', 'hammer_curl'],
   'Handgelenk': ['wrist_curl', 'reverse_wrist_curl', 'donkey_kick', 'pushup', 'surf_popup', 'surf_mountain_climber', 'surf_scap_pushup', 'front_squat', 'bench_press', 'ohp', 'turkish_getup', 'bird_dog', 'yoga_downdog', 'yoga_cobra', 'yoga_cat_cow'],
-  'Finger': ['wrist_curl', 'shrug', 'pullup', 'chinup', 'dead_hang', 'hanging_leg_raise', 'farmers_walk', 'deadlift', 'hammer_curl'],
-  'Hüfte': ['bulgarian', 'deadlift', 'surf_cossack', 'copenhagen_plank', 'kb_swing', 'yoga_pigeon', ...JUMPS],
-  'Leiste': ['adductor_raise', 'copenhagen_plank', 'surf_cossack', 'bulgarian', 'yoga_low_lunge', 'yoga_pigeon', ...JUMPS],
-  'Oberschenkel hinten': ['slide_leg_curl', 'nordic_curl', 'deadlift', 'rdl', 'kb_swing', 'surf_sl_rdl', 'leg_curl', 'yoga_forward_fold', 'yoga_triangle', ...JUMPS],
-  'Knie': ['reverse_nordic', 'leg_ext', 'bulgarian', 'back_squat', 'front_squat', 'reverse_lunge', 'surf_cossack', 'step_up', 'surf_popup', 'nordic_curl', 'yoga_low_lunge', 'yoga_pigeon', 'yoga_child', ...JUMPS],
-  'Schienbein': ['tibialis_raise', ...JUMPS],
-  'Wade': ['calf_raise', 'achilles_eccentric', ...JUMPS],
-  'Achillessehne': ['achilles_eccentric', 'calf_raise', ...JUMPS],
-  'Sprunggelenk': ['surf_cossack', 'surf_sl_rdl', ...JUMPS],
-  'Fuß': ['surf_sl_rdl', 'calf_raise', ...JUMPS],
+  'Finger': ['suitcase_carry', 'wrist_curl', 'shrug', 'pullup', 'chinup', 'dead_hang', 'hanging_leg_raise', 'farmers_walk', 'deadlift', 'hammer_curl'],
+  'Hüfte': ['pistol_squat', 'lateral_lunge', 'bulgarian', 'deadlift', 'surf_cossack', 'copenhagen_plank', 'kb_swing', 'yoga_pigeon', ...JUMPS],
+  'Leiste': ['lateral_lunge', 'walking_lunge', 'adductor_raise', 'copenhagen_plank', 'surf_cossack', 'bulgarian', 'yoga_low_lunge', 'yoga_pigeon', ...JUMPS],
+  'Oberschenkel hinten': ['sl_slide_curl', 'sl_bridge_hold', 'slide_leg_curl', 'nordic_curl', 'deadlift', 'rdl', 'kb_swing', 'surf_sl_rdl', 'leg_curl', 'yoga_forward_fold', 'yoga_triangle', ...JUMPS],
+  'Knie': ['pistol_squat', 'skater_squat', 'step_down', 'walking_lunge', 'lateral_lunge', 'sl_leg_press_hold', 'sl_leg_ext_hold', 'split_squat_hold', 'reverse_nordic', 'leg_ext', 'bulgarian', 'back_squat', 'front_squat', 'reverse_lunge', 'surf_cossack', 'step_up', 'surf_popup', 'nordic_curl', 'yoga_low_lunge', 'yoga_pigeon', 'yoga_child', ...JUMPS],
+  'Schienbein': ['sl_tibialis_raise', 'tibialis_raise', ...JUMPS],
+  'Wade': ['sl_calf_raise', 'sl_calf_raise_bent', 'sl_calf_hold', 'sl_calf_hold_bent', 'calf_raise', 'achilles_eccentric', ...JUMPS],
+  'Achillessehne': ['sl_calf_raise', 'sl_calf_raise_bent', 'sl_calf_hold', 'sl_calf_hold_bent', 'achilles_eccentric', 'calf_raise', ...JUMPS],
+  'Sprunggelenk': ['pistol_squat', 'lateral_lunge', 'surf_cossack', 'surf_sl_rdl', ...JUMPS],
+  'Fuß': ['sl_calf_raise', 'sl_calf_raise_bent', 'surf_sl_rdl', 'calf_raise', ...JUMPS],
 };
 // Stellen mit Beschwerden: angekreuzt oder im freien Text genannt
 export function pains() {

@@ -60,12 +60,12 @@ M.goblet_squat = {
 
 // Beinpresse 45°: Schlitten bewegt sich entlang d
 const LP_R = [-50, 0, 0], LP_HIP = [70, -40, 420];
-const lpBody = place(LP_R, HIP, [0, -40, 420]);
+export const lpBody = place(LP_R, HIP, [0, -40, 420]);
 const lpD = [0, -0.707, 0.707], LP_UP = 130;
 // Beinpresse: Platte s mm von der Hüfte entfernt. Die Füße stehen etwas oberhalb der Hüftlinie, damit die Fersen unten aufliegen können
 // und das Sprunggelenk nicht zu stark beugt. foot: Sohle flach auf der 45°-Platte, Zehen 12° nach außen
-const lpLeg = s => ({ L: { t: add([118, -40 + 0.707 * LP_UP, 420 + 0.707 * LP_UP], lpD.map(x => x * s)), foot: [-135.6, 8.5, -8.5], pole: [0.35, 0.6, 0.7] } });
-const lpArm = { L: { t: [300, 40, 430], pole: [1, 0.3, -0.3] } };
+export const lpLeg = s => ({ L: { t: add([118, -40 + 0.707 * LP_UP, 420 + 0.707 * LP_UP], lpD.map(x => x * s)), foot: [-135.6, 8.5, -8.5], pole: [0.35, 0.6, 0.7] } });
+export const lpArm = { L: { t: [300, 40, 430], pole: [1, 0.3, -0.3] } };
 M.leg_press = {
   view: 80, el: 10, props: [{ k: 'slab', c: [0, 256, 460], size: [520, 700, 80], rx: 40 }, { k: 'slab', c: [0, -90, 300], size: [520, 380, 90], rx: 10 }, { k: 'platform' }],
   keys: [
@@ -77,7 +77,7 @@ M.leg_press = {
 };
 
 // Hängende Arme. dx, dy: Hände neben und hinter der Schulter
-const hangArm = (dx = 60, dy = -20, extra = {}) => ({ L: { hang: [dx, dy], pole: [0.6, 1, 0], ...extra } });
+export const hangArm = (dx = 60, dy = -20, extra = {}) => ({ L: { hang: [dx, dy], pole: [0.6, 1, 0], ...extra } });
 M.rdl = {
   view: 100, el: 8, props: [{ k: 'barbell' }],
   keys: [
@@ -104,9 +104,9 @@ M.deadlift = {
 };
 
 // Hip Thrust: oberer Rücken auf der Bankkante (Bank quer, Kante bei y = 380)
-const htTop = place([-83, 0, 0], HIP, [0, -90, 468]);
-const htBot = place([-45, 0, 0], HIP, [0, -28, 162]);
-const htLeg = { L: { t: [150, -470, 54], foot: [0, 0, 10], pole: [0.3, 0, 1] } };
+export const htTop = place([-83, 0, 0], HIP, [0, -90, 468]);
+export const htBot = place([-45, 0, 0], HIP, [0, -28, 162]);
+export const htLeg = { L: { t: [150, -470, 54], foot: [0, 0, 10], pole: [0.3, 0, 1] } };
 // Hip Thrust: Hände an der Stange auf der Hüfte
 const htArm = (y, z) => ({ L: { t: [380, y, z], pole: [0.5, 0, -1] } });
 M.hip_thrust = {
@@ -145,7 +145,7 @@ M.back_ext = {
 
 // Bulgarian Split Squat: linkes Bein vorn, rechter Fuß hinten auf der Bank
 const bsLegs = { L: FOOT(120, -380, 8, [0.15, -1, 0]), R: { t: [-120, 520, 470], foot: [156, 0, 0], pole: [0, 0, -1] } };
-const dbHang = hangArm(70, 0, { pron: 80 });
+export const dbHang = hangArm(70, 0, { pron: 80 });
 M.bulgarian = {
   view: 80, el: 8, props: [{ k: 'dumbbell' }, { k: 'box', box: [[-260, 480, -14], [260, 900, 420]] }],
   keys: [
@@ -157,7 +157,7 @@ M.bulgarian = {
 };
 
 const rlStand = { L: FOOT(110, -52, 8), R: FOOT(-110, -52, -8) };
-const rlBack = { L: FOOT(110, -52, 8, [0.15, -1, 0]), R: { ...onBall([-110, 658, -14], 55), pole: [0, -0.3, -1], detour: [0, 0, 60] } };
+export const rlBack = { L: FOOT(110, -52, 8, [0.15, -1, 0]), R: { ...onBall([-110, 658, -14], 55), pole: [0, -0.3, -1], detour: [0, 0, 60] } };
 M.reverse_lunge = {
   view: 80, el: 8, props: [{ k: 'dumbbell' }],
   keys: [
@@ -196,10 +196,10 @@ M.leg_curl = {
 };
 
 // Beinstrecker: sitzend, Knie an der Sitzkante
-const leBody = place([-6, 0, 0], HIP, [0, -80, 560]);
+export const leBody = place([-6, 0, 0], HIP, [0, -80, 560]);
 // Beinstrecker: Unterschenkel um deg Grad angehoben, 0 = hängend, 90 = Bein gestreckt
-const leLeg = deg => ({ L: { t: [95, -490, 545], swing: 270 - deg, footFollow: true, pole: [0, -0.4, 1] } });
-const leArm = { L: { t: [290, -60, 520], pole: [1, 0.3, 0] } };
+export const leLeg = deg => ({ L: { t: [95, -490, 545], swing: 270 - deg, footFollow: true, pole: [0, -0.4, 1] } });
+export const leArm = { L: { t: [290, -60, 520], pole: [1, 0.3, 0] } };
 M.leg_ext = {
   view: 80, el: 10, props: [{ k: 'box', box: [[-230, -455, 280], [230, 60, 385]] }, { k: 'slab', c: [0, 120, 850], size: [460, 80, 600], rx: -8, wall: 1 }, { k: 'roller', side: 'front' }],
   keys: [
@@ -213,11 +213,11 @@ M.leg_ext = {
 // Wadenheben: Fußballen auf einer Stufe (Höhe 100), Ferse frei
 const STEP = 100;
 // Fußballen auf der Stufe
-const cfBall = x => [x, -185, -14 + STEP + 14];
+export const cfBall = x => [x, -185, -14 + STEP + 14];
 // Wadenheben auf der Stufe: Füße um th Grad gekippt
 const calfLegs = th => ({ L: { ...onBall(cfBall(110), th, 8), pole: [0.1, -1, 0] } });
 // Der Körper dazu, senkrecht über den Füßen
-const calfBody = th => { const an = onBall(cfBall(0), th).t; return { root: { p: [0, an[1] - AN[1] + 6, an[2] - AN[2] - 3], r: [2, 0, 0] } }; };
+export const calfBody = th => { const an = onBall(cfBall(0), th).t; return { root: { p: [0, an[1] - AN[1] + 6, an[2] - AN[2] - 3], r: [2, 0, 0] } }; };
 M.calf_raise = {
   view: 80, el: 6, props: [{ k: 'dumbbell' }, { k: 'box', box: [[-300, -330, -14], [300, -150, STEP]] }],
   keys: [
@@ -295,7 +295,7 @@ M.bench_press = {
   ],
 };
 // Arme mit Kurzhanteln. pron: Drehung der Unterarme
-const dbBenchArm = (x, y, z, pole, pron) => ({ arm: { L: { t: [x, y, z], pole, pro: -14, shrug: -10, pron } } });
+export const dbBenchArm = (x, y, z, pole, pron) => ({ arm: { L: { t: [x, y, z], pole, pro: -14, shrug: -10, pron } } });
 M.db_bench = {
   view: 55, el: 14, props: [{ k: 'dumbbell' }, BENCH],
   keys: [
@@ -393,7 +393,7 @@ M.pullup = {
 };
 
 // Latzug: Sitz, r Grad zurückgelehnt (negativ)
-const latSeat = r => ({ root: place([r, 0, 0], HIP, [0, 20, 545]), leg: { L: { t: [150, -420, 54], foot: [0, 0, 10], pole: [0.2, -1, 0.3] } } });
+export const latSeat = r => ({ root: place([r, 0, 0], HIP, [0, 20, 545]), leg: { L: { t: [150, -420, 54], foot: [0, 0, 10], pole: [0.2, -1, 0.3] } } });
 M.lat_pulldown = {
   view: 25, el: 10, props: [{ k: 'cable', anchor: [0, -130, 2350], mode: 'bar', w: 1100 }, { k: 'box', box: [[-200, -130, 160], [200, 160, 414]] }, { k: 'slab', c: [0, -280, 680], size: [420, 110, 80] }],
   keys: [
@@ -584,13 +584,13 @@ M.hanging_leg_raise = {
   ],
 };
 
-const fwArm = hangArm(55, 0, { pron: 80, shrug: -10 });
+export const fwArm = hangArm(55, 0, { pron: 80, shrug: -10 });
 // Gehen: Körper, dz: Auf und Ab beim Schritt
-const fwBody = dz => ({ p: [0, -40, dz] });
-const fwA = { L: FOOT(100, -170, 6), R: { ...onBall([-100, -10, -14], 28), pole: [0, -1, 0] } };
-const fwB = { L: FOOT(100, -70, 6), R: { t: [-100, -150, 150], foot: [-5, 0, 0], pole: [0, -1, 0] } };
-const fwC = { L: { ...onBall([100, -10, -14], 28), pole: [0, -1, 0] }, R: FOOT(-100, -170, -6) };
-const fwD = { L: { t: [100, -150, 150], foot: [-5, 0, 0], pole: [0, -1, 0] }, R: FOOT(-100, -70, -6) };
+export const fwBody = dz => ({ p: [0, -40, dz] });
+export const fwA = { L: FOOT(100, -170, 6), R: { ...onBall([-100, -10, -14], 28), pole: [0, -1, 0] } };
+export const fwB = { L: FOOT(100, -70, 6), R: { t: [-100, -150, 150], foot: [-5, 0, 0], pole: [0, -1, 0] } };
+export const fwC = { L: { ...onBall([100, -10, -14], 28), pole: [0, -1, 0] }, R: FOOT(-100, -170, -6) };
+export const fwD = { L: { t: [100, -150, 150], foot: [-5, 0, 0], pole: [0, -1, 0] }, R: FOOT(-100, -70, -6) };
 M.farmers_walk = {
   view: 120, el: 8, props: [{ k: 'dumbbell', r: 65 }],
   keys: [

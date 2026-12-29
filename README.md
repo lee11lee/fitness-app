@@ -3,7 +3,7 @@
 Persönlicher Wochenplan als Web-App (PWA), läuft komplett im Browser und kostenlos auf GitHub Pages.
 
 ## Funktionen
-- **Übungsbibliothek** mit 92 Übungen: Bilder, Ausgangsposition, Schritt-für-Schritt-Ausführung, „Darauf achten", häufige Fehler, YouTube-Link (Suche oder eigener eingebetteter Link). Eigene Übungen anlegbar.
+- **Übungsbibliothek** mit 144 Übungen: Bilder, Ausgangsposition, Schritt-für-Schritt-Ausführung, „Darauf achten", häufige Fehler, YouTube-Link (Suche oder eigener eingebetteter Link). Eigene Übungen anlegbar.
 - **Wochenplan** Mo–So mit Sätzen, Wiederholungen, Gewicht, Pause und Notiz pro Übung.
 - **Wochen einzeln planen**: unten zwischen früheren, dieser und den nächsten sieben Wochen blättern. Der Coach ändert eine, mehrere oder alle acht Wochen auf einmal, eine leere Woche kannst du auch aus der Vorwoche kopieren. Am Montag rückt der vorbereitete Plan nach, frühere Wochen bleiben gespeichert.
 - **Woche planen ohne Coach**: Die App stellt eine Woche selbst zusammen (`js/planner.js`), je Tag mit Geräten, ohne Geräte oder frei. Sie beachtet Beschwerden, Ziele, Erfahrung und Zeit aus „Über dich“ (`js/fit.js`) und den Sport der Woche. Jeder Tag lässt sich mit „Zeit und Geräte“ für ein Datum umstellen oder kürzen (`js/adapt.js`), der eigentliche Plan bleibt gemerkt.
@@ -24,6 +24,7 @@ Persönlicher Wochenplan als Web-App (PWA), läuft komplett im Browser und koste
 - **Nach Muskel suchen**: Muskel an der Figur antippen (`js/dialogs/muscle-finder.js`, Bilder in `img/muskeln/`, neu bauen mit `node tools/balancefigur/bauen.js`), dann stehen Isolationsübungen vor Übungen für mehrere Muskeln (`isIsolation()` in `js/traits.js`). Im Expertenmodus dazu Fachnamen und Muskelanteile (`js/muscle-parts.js`). Isolationsübungen: `js/exercises-iso.js`, ihre 3D-Bewegungen: `js/motions3d-iso.js`.
 - **Coach-Chat** mit Google Gemini (Standard, kostenloser Schlüssel von aistudio.google.com) oder Anthropic Claude (Opus 5.5, eigener API-Schlüssel): bewertet den Plan mit Profil, Balance-Check und Trainingsverlauf und kann einen neuen Plan vorschlagen, den man mit einem Tipp übernimmt. Schlüssel werden nur im Browser gespeichert. „Fehlerbericht kopieren“ (`js/coach/report.js`) sammelt bei einer falschen Antwort, was der Coach wusste, ohne Schlüssel und Profil.
 
+- **Einseitige Übungen**: `js/exercises-single.js`, ihre 3D-Bewegungen in `js/motions3d-single.js`. Zusätzliche Felder dort: `category`, `contraction`, `tendon`, `unilateral`. Welche älteren Übungen einseitig sind, steht in `js/sides.js`. Links und rechts liegen im selben Satz des Protokolls unter `sides: { L: { reps, weight }, R: { reps, weight } }`, ältere Einträge ohne `sides` bleiben gültig. Der Vergleich der Seiten steht im Verlauf der Übung.
 - **Muskelwissen**: Ursprung, Ansatz und Funktion (`js/anatomy.js`) sowie Bewegungstabelle und Regeln zum Ableiten von Übungen (`js/anatomy-coach.js`), abgeglichen mit DocCheck Flexikon und Kenhub. Beides bekommt der Coach mit jeder Anfrage.
 - **Normal- und Expertenmodus**: umschaltbar in den Einstellungen (`isExpert()` in `js/store.js`). „Normal“ blendet Fachwerte aus (Trainingsziele, Aufwärmsätze und Supersätze einstellen, Hebel, Muskeldetails, Tabellen in Balance). Der Modus ändert nur die Anzeige, nie Plan oder Ablauf.
 

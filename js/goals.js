@@ -33,7 +33,14 @@ const SIZE = { quads: 0, hamstrings: 0, glutes: 0, chest: 1, lats: 1, upperback:
 const exOf = it => exById(it.exId);
 // Dehnung oder Mobilität
 const isEasy = ex => ex.stretch || groupsOf(ex)[0] === 'mobility';
-const isRehab = ex => isEasy(ex) || /^achilles_/.test(ex.id); // feste Vorgaben, die kein Ziel ändert
+// Schweres Halten für eine Sehne hat eine feste Dosis: 3 Sekunden bei hoher Last, siehe exercises-single.js
+const isTendonHold = ex => !!ex.tendon && ex.contraction === 'isometrisch';
+const isRehab = ex => isEasy(ex) || /^achilles_/.test(ex.id) || isTendonHold(ex); // feste Vorgaben, die kein Ziel ändert
+// Sprünge, Landungen, Kontrollübungen und langsames Absenken: Es zählt jede einzelne saubere Wiederholung, nicht die Ermüdung. Sie behalten ihre
+// Empfehlung bei jedem Ziel. Für Sprünge rät die NSCA Einsteigern zu etwa 40 Bodenkontakten je Einheit mit vollen Pausen
+const isTechnique = ex => ['Plyometrie', 'Kontrolle'].includes(ex.category) || ex.contraction === 'exzentrisch';
+// Bleibt die Übung bei jedem Ziel gleich?
+export const keepsValues = ex => isRehab(ex) || isTechnique(ex);
 // Mehrgelenkige Übung aus einem der sechs Grundmuster
 const isBasic = t => t.multi && BASICS.includes(t.move);
 
@@ -172,6 +179,10 @@ export function goalValues(items, goal, easy = false) {
   return items.map(it => {
     const ex = exOf(it);
     if (!ex || isRehab(ex) || it.extra) return null;
+    if (isTechnique(ex)) {
+      const { sets, reps, rest } = ex.defaults;
+      return { sets: isFull ? Math.min(sets, 2) : sets, reps, rest, warm: 0, ease: undefined };
+    }
     const t = traits(ex);
     const basic = isBasic(t);
     const pos = basic ? basicCount++ : Infinity; // wievielte Grundübung
@@ -194,7 +205,7 @@ export function goalValues(items, goal, easy = false) {
     else if (basic) rest = rule.rest[1];
     return {
       sets,
-      reps: repsFor(goal, t, isMain, t.heavy && !usuallyLoaded) + (each ? ` ${each}` : ''),
+      reps: repsFor(goal, t, isMain, (t.heavy || t.skill === 3) && !usuallyLoaded) + (each ? ` ${each}` : ''),
       rest,
       warm: isUnloaded ? Math.min(warm, t.explosive ? 1 : 0) : warm,
       ease: isEased ? 1 : undefined,
@@ -218,10 +229,10 @@ const NUMBERS = ['sets', 'reps', 'rest', 'warm', 'weight'];
 const valuesOf = it => ({ ...Object.fromEntries(NUMBERS.map(key => [key, it[key] ?? 0])), ease: it.ease });
 
 // Schaltet einen Tag auf ein Ziel um. Die bisherigen Werte bleiben je Ziel gespeichert (vals), 'own' sind die Werte vor der
-// ersten Auswahl.
+// ersten Auswahl. Beim ersten Mal je Ziel passt sich auch das Gewicht an. Liefert, wie viele Gewichte sich geändert haben.
 export function setGoal(day, goal, easy = false) {
   const from = day.goal || 'own';
-  if (from === goal) return;
+  if (from === goal) return 0;
   day.vals = { ...day.vals, [from]: Object.fromEntries(day.items.map(it => [it.uid, valuesOf(it)])) };
   for (const it of day.items) {
     if (!it.plain) continue;
@@ -233,7 +244,10 @@ export function setGoal(day, goal, easy = false) {
   day.items.forEach((it, i) => Object.assign(it, saved[it.uid] || calculated[i] || {}));
   day.goal = goal === 'own' ? undefined : goal;
   if (day.full && day.goal) goalValues(day.full, goal, easy).forEach((values, i) => Object.assign(day.full[i], values)); // auch im eigentlichen Plan
-  day.askW = day.goal && weightHints(day).length ? true : undefined;
+  const before = day.vals.own || day.vals.hyp || {};
+  const hints = day.goal ? mainItems(day).filter(it => !saved[it.uid]).map(it => weightHint(it, goal, before[it.uid])).filter(Boolean) : [];
+  for (const { uid, to } of hints) day.items.find(it => it.uid === uid).weight = to;
+  return hints.length;
 }
 // Ziele sind nur sinnvoll, wo es Kraftübungen gibt. Maximalkraft braucht etwas zum Beladen.
 export const canGoal = day => mainItems(day).some(it => {
@@ -280,16 +294,12 @@ function estimateMax(it, before) {
   return weight && reps && repsUnit(before.reps) === 'Wdh.' ? epley(weight, reps + 2) : 0; // +2: Wiederholungen in Reserve
 }
 
-// Vorschläge für passende Gewichte: [{ uid, ex, from, to }]. Übernommen wird nur auf Knopfdruck.
-export function weightHints(day) {
-  if (!day.goal) return [];
-  const before = day.vals?.own || day.vals?.hyp || {};
-  return mainItems(day).map(it => weightHint(it, day.goal, before[it.uid])).filter(Boolean);
-}
-// Vorschlag für eine Übung, null = passt schon oder zu wenig bekannt
+// Gewicht für eine frisch eingetragene Übung passend zum Ziel. before: ihre übliche Empfehlung { reps, weight }
+export const goalWeight = (it, goal, before) => weightHint(it, goal, before)?.to ?? it.weight;
+// Passendes Gewicht für eine Übung: { uid, ex, from, to }, null = passt schon oder zu wenig bekannt
 function weightHint(it, goal, before) {
   const ex = exOf(it);
-  if (!ex || isRehab(ex) || !Number(it.weight) || repsUnit(it.reps) !== 'Wdh.') return null;
+  if (!ex || keepsValues(ex) || !Number(it.weight) || repsUnit(it.reps) !== 'Wdh.') return null;
   const max = estimateMax(it, before);
   if (!max) return null;
   const share = goal === 'pow' && traits(ex).multi ? 0.45 : 1 / (1 + (topReps(it.reps) + 2) / 30);

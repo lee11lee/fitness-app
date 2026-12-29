@@ -4,6 +4,7 @@ import { get, exById } from '../store.js';
 import { setsToday } from '../log.js';
 import { todayItems, dayProgress, partner } from '../today.js';
 import { mixStage, mixRest } from '../goals.js';
+import { sidesOf } from '../sides.js';
 
 // Sätze einer Übung als Zahl
 const setCount = it => Number(it.sets) || 0;
@@ -22,7 +23,8 @@ export class WorkoutSession {
   hold = null; // laufender Haltetimer, siehe hold-timer.js
   restEnd = 0; // Ende der Pause als Zeitpunkt, 0 = keine Pause
   restTotal = 0; // Länge der Pause in Sekunden
-  weights = {}; // uid -> zuletzt benutztes Gewicht
+  weights = {}; // uid -> zuletzt benutztes Gewicht, bei einseitigen Übungen das der linken Seite
+  rightWeights = {}; // uid -> Gewicht der rechten Seite, nur wenn es ein anderes ist
   counts = {}; // uid -> Sätze in diesem Durchgang
   repeat = false; // Tag war schon fertig oder wird von vorne begonnen: Dann zählt nur dieser Durchgang
   later = []; // uids der auf später geschobenen Übungen, in dieser Reihenfolge kommen sie am Ende dran
@@ -56,7 +58,7 @@ export class WorkoutSession {
   #takeWeightsFromToday() {
     for (const entry of setsToday()) {
       for (const it of this.items) {
-        if (it.exId === entry.exId && (!entry.uid || entry.uid === it.uid)) this.weights[it.uid] = entry.weight;
+        if (it.exId === entry.exId && (!entry.uid || entry.uid === it.uid)) this.takeWeights(it.uid, entry);
       }
     }
   }
@@ -80,6 +82,26 @@ export class WorkoutSession {
   // Zuletzt benutztes Gewicht, sonst das aus dem Plan
   weightOf(it) {
     return this.weights[it.uid] ?? it.weight;
+  }
+  // Gewicht der rechten Seite, ohne eigenes das der linken
+  rightWeightOf(it) {
+    return this.rightWeights[it.uid] ?? this.weightOf(it);
+  }
+  // Merkt sich das Gewicht für die nächsten Sätze. right: rechte Seite, falls es dort ein anderes ist
+  setWeights(itemUid, left, right = left) {
+    this.weights[itemUid] = left;
+    if (right === left) delete this.rightWeights[itemUid];
+    else this.rightWeights[itemUid] = right;
+  }
+  // Übernimmt das Gewicht aus einem Satz im Verlauf
+  takeWeights(itemUid, entry) {
+    const { L, R } = sidesOf(entry);
+    this.setWeights(itemUid, L.weight, R.weight);
+  }
+  // Wieder das Gewicht aus dem Plan nehmen
+  clearWeights(itemUid) {
+    delete this.weights[itemUid];
+    delete this.rightWeights[itemUid];
   }
   // Lässt sich die Übung an dieser Stelle starten?
   canPlay(idx) {
@@ -216,6 +238,7 @@ export class WorkoutSession {
   }
   // Übung heute getauscht: von vorn, ohne Gewicht und Zähler der alten
   forget(itemUid) {
-    for (const map of [this.weights, this.warmed, this.counts]) delete map[itemUid];
+    this.clearWeights(itemUid);
+    for (const map of [this.warmed, this.counts]) delete map[itemUid];
   }
 }

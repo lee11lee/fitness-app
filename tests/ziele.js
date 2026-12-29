@@ -8,9 +8,8 @@ const T = {
   async ziel() {
     const { page: p, errs, done } = await L.open({ state: S }), day = async () => (await read(p)).days[L.tk], it = async i => (await day()).items[i], goal = g => p.click(`.goals [data-goal=${g}]`);
     ok('Bestehender Tag bleibt unverändert', (await it(0)).sets === 5 && !(await p.$('.goals .on')) && /eigene Werte/.test(await p.innerText('.goal-line')));
-    await goal('max'); ok('Maximalkraft', await L.bis(async () => { const x = await it(0); return x.reps === '3-5' && x.warm === 3 && x.rest === 240 && x.weight === 60; }));
-    ok('Gewicht erst als Vorschlag', /80|82,5/.test(await p.innerText('.goal-ask')), await p.innerText('.goal-ask').catch(() => '')); await pic(p, 'ziel-max');
-    await p.click('[data-action=w-take]'); ok('Gewicht übernommen', await L.bis(async () => (await it(0)).weight === 82.5 || (await it(0)).weight === 80), JSON.stringify(await it(0)));
+    await goal('max'); ok('Maximalkraft', await L.bis(async () => { const x = await it(0); return x.reps === '3-5' && x.warm === 3 && x.rest === 240; }));
+    ok('Gewicht geschätzt und angepasst', await L.bis(async () => [80, 82.5].includes((await it(0)).weight)), JSON.stringify(await it(0))); await pic(p, 'ziel-max');
     await goal('end'); await goal('max'); ok('Werte je Ziel gemerkt', await L.bis(async () => (await it(0)).weight >= 80));
     await p.click('[data-action=goal-info]'); await p.click('[data-goal=own]'); ok('Eigene Werte zurück', await L.bis(async () => { const x = await it(0), d = await day(); return x.sets === 5 && x.reps === '9' && x.weight === 60 && !d.goal; }));
     await goal('pow'); await p.click('[data-action=boom]'); ok('Explosive Variante', await L.bis(async () => (await day()).items.some(x => x.exId === 'surf_squat_jump')));

@@ -1,4 +1,5 @@
-// Übungsdatenbank. Yoga und Surf stehen in exercises-flow.js, Isolationsübungen in exercises-iso.js, Körperspannung und Rücken je Übung in safety.js.
+// Übungsdatenbank. Yoga und Surf stehen in exercises-flow.js, Isolationsübungen in exercises-iso.js,
+// einseitige Übungen mit zusätzlichen Feldern in exercises-single.js, Körperspannung und Rücken je Übung in safety.js.
 // Bilder: free-exercise-db (Unlicense, public domain), https://github.com/yuhonas/free-exercise-db. Mit img '3d/…' aus dem 3D-Modell gerendert.
 // Felder:
 //  pattern: Bewegungsmuster für den Balance-Check
@@ -8,6 +9,7 @@
 
 import { FLOW_EXERCISES } from './exercises-flow.js';
 import { ISO_EXERCISES } from './exercises-iso.js';
+import { SINGLE_EXERCISES } from './exercises-single.js';
 
 export const MUSCLES = {
   chest: 'Brust',
@@ -1093,6 +1095,7 @@ export const EXERCISES = [
   },
   ...ISO_EXERCISES,
   ...FLOW_EXERCISES,
+  ...SINGLE_EXERCISES,
 ];
 
 // Eigene Übungen ohne feste Gruppe werden am Namen erkannt.

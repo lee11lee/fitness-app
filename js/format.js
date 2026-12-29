@@ -1,5 +1,6 @@
 // Gemeinsame Helfer für Texte und Zahlen in der Anzeige
 import { MUSCLES } from './exercises.js';
+import { isEven } from './sides.js';
 
 const HTML_CHARS = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 // Maskiert Text für HTML. Pflicht für alles, was der Nutzer, der Coach oder ein Link geliefert hat.
@@ -33,9 +34,15 @@ export function repsUnit(reps) {
 export const weightTxt = weight => (Number(weight) ? `${fmt(Number(weight))} kg` : 'Körpergewicht');
 // Ein gemachter Satz: „8 × 22,5 kg“, „30 Sek.“
 export function setTxt(entry) {
+  if (entry.sides && !isEven(entry.sides)) return sidesTxt(entry);
   const amount = `${entry.reps || '–'}${entry.unit ? ' ' + entry.unit : ''}`;
   if (Number(entry.weight)) return `${amount} × ${fmt(Number(entry.weight))} kg`;
   return entry.unit ? amount : `${amount} Wdh.`;
+}
+// Links und rechts verschieden: „L 8 · R 10 × 20 kg“, „L 8 × 20 kg · R 8 × 22 kg“
+function sidesTxt({ sides: { L, R }, unit }) {
+  if (Number(L.weight) !== Number(R.weight)) return `L ${setTxt({ ...L, unit })} · R ${setTxt({ ...R, unit })}`;
+  return `L ${L.reps || '–'} · R ${setTxt({ ...R, unit })}`;
 }
 // Vorgeschlagene Steigerung { weight } oder { reps }: „22,5 kg“, „10-12“
 export const raiseTxt = raise => (raise.weight ? `${fmt(raise.weight)} kg` : raise.reps);

@@ -119,7 +119,7 @@ const noKey = Object.keys(MUSCLES).filter(m => !ANATOMY[m]), wrongKey = [...anat
 ok('Coach kennt jede Muskelgruppe', !noKey.length && !wrongKey.length, `${noKey} / ${wrongKey}`);
 // Last- und Kraftarm: jede Übung durchrechnen. Referenzwerte von Hand: Curl 10 kg × 9,81 × 34 cm, Beinstrecker 15 kg × 9,81 × 36 cm, Seitheben 6 kg × 9,81 × 57 cm
 const { unpack } = await import('../js/modell.js'), { makeRig, sample, prepare } = await import('../js/rig3d.js'), { MOTIONS3D } = await import('../js/motions3d.js'), { COACH3D } = await import('../js/motions3d-coach.js');
-await import('../js/motions3d-flow.js'); const { LEVERS, setup, compute, resistance, explain } = await import('../js/hebel-werte.js');
+await import('../js/motions3d-single.js'); const { LEVERS, setup, compute, resistance, explain } = await import('../js/hebel-werte.js');
 const bin = fs.readFileSync(new URL('models/figur4.bin', root)), model = unpack(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length)), rig = makeRig(model.joints, model.chest), moves = { ...COACH3D, ...MOTIONS3D };
 const on = Object.keys(moves).filter(k => moves[k].levers), off = [...on.filter(k => !LEVERS[moves[k].levers]), ...Object.keys(LEVERS).filter(k => moves[k]?.levers !== k)];
 ok('Hebel: Übungen und Einträge passen zusammen', on.length > 60 && !off.length, off.join());

@@ -30,10 +30,17 @@ const TABLE = {
   surf_russian_twist: 'E11', surf_hollow: 'E12', surf_mountain_climber: 'M11', superman: 'E11', surf_paddle: 'E11',
   farmers_walk: 'M21', dead_hang: 'E11', turkish_getup: 'M23',
   surf_popup: 'M22x', surf_squat_jump: 'M32x', surf_skater: 'M22x',
+  walking_lunge: 'M12', step_down: 'M11', pistol_squat: 'M23', skater_squat: 'M12', sl_leg_press: 'M21s', lateral_lunge: 'M12',
+  sl_hip_thrust: 'M12', sl_glute_bridge: 'E11', sl_slide_curl: 'E12s', hip_hike: 'E11',
+  sl_calf_raise: 'E11', sl_calf_raise_bent: 'E11', sl_tibialis_raise: 'E11',
+  sl_calf_hold: 'E11', sl_calf_hold_bent: 'E11', sl_leg_press_hold: 'M11', sl_leg_ext_hold: 'E11', split_squat_hold: 'M11', sl_bridge_hold: 'E11',
+  sa_db_bench: 'M22', sa_db_ohp: 'M22', landmine_press: 'M21', sa_cable_press: 'M12', sa_cable_row: 'M12', sa_lat_pulldown: 'M21s', sa_cable_er: 'E11',
+  suitcase_carry: 'M21', overhead_carry: 'M22', cable_chop: 'M12',
+  sl_pogo: 'E12x', sl_box_jump: 'M33x', bounding: 'M33x', sl_drop_landing: 'M22x',
 };
 const MOVE = { squat: 'knee', lunge: 'knee', hinge: 'hip', hpush: 'hpush', vpush: 'vpush', hpull: 'hpull', vpull: 'vpull', antiext: 'core', antirot: 'core', carry: 'core' };
 // Wo das Muster der Balance nichts sagt oder etwas anderes meint
-const SPECIAL = { copenhagen_plank: 'iso', surf_stance: 'knee', surf_popup: 'hpush', superman: 'core', surf_paddle: 'core' };
+const SPECIAL = { copenhagen_plank: 'iso', surf_stance: 'knee', surf_popup: 'hpush', bounding: 'hip', superman: 'core', surf_paddle: 'core' };
 
 // Ist die Übung eingestuft?
 export const inTable = id => Object.hasOwn(TABLE, id);
