@@ -9,8 +9,9 @@ import { dayProgress } from '../today.js';
 import { decimal, repsUnit } from '../format.js';
 import * as audio from '../audio.js';
 import { toast } from '../ui/notify.js';
+import { sideFields, tracksSides } from '../sides.js';
 import { WorkoutSession } from './session.js';
-import { holdFor, holdState, holdEnd, holdTones, holdLength, dueTone, startHoldTimer } from './hold-timer.js';
+import { holdFor, heldSides, holdState, holdEnd, holdTones, holdLength, dueTone, startHoldTimer } from './hold-timer.js';
 import * as say from './announcements.js';
 
 // localStorage, weil iOS sessionStorage beim Schließen der App löscht
@@ -32,7 +33,7 @@ class Workout {
   #saveListeners = new Set();
   #beepedUntil = 0; // bis hierhin hat der Haltetimer gepiept (nur ohne Audiodatei nötig)
 
-  // view: { show(), bringToFront(), render(), tick(), typed(): eingetragene Werte }
+  // view: { show(), bringToFront(), render(), tick(), typed(): eingetragene Werte { reps, weight, right: { reps, weight } } }
   attach(view) {
     this.#view = view;
   }
@@ -212,8 +213,7 @@ class Workout {
   setFull(on) {
     if (!this.sync()) return this.#view.render();
     const { session } = this;
-    const { weight } = this.#view.typed();
-    if (weight !== undefined) session.weights[session.uid] = decimal(weight);
+    this.#takeTypedWeights();
     session.full = on;
     this.save();
     this.#view.render(true);
@@ -237,23 +237,36 @@ class Workout {
     if (session.isResting) return this.skipRest(at);
     if (session.prep) return this.#tickNextPrep();
     if (session.warm) return this.warmupSetDone(session.warm >= session.item.warm);
+    const bothHeld = session.hold && heldSides(session.hold, at);
     const held = session.hold && this.#endHold(at);
     if (held === 0) return; // vor dem Start gibt es nichts zu zählen
-    this.#logSet(held);
+    this.#logSet(held, bothHeld);
     const next = session.nextStep();
     if (next < 0) return this.#finish();
     this.#startRest(at, session.restBefore(next));
   }
-  // Schreibt den Satz in den Verlauf. held: gehaltene Sekunden beim Haltetimer
-  #logSet(held) {
+  // Merkt sich die eingetragenen Gewichte. Ohne sichtbare Felder bleibt alles, wie es ist
+  #takeTypedWeights() {
+    const { weight, right } = this.#view.typed();
+    if (weight !== undefined) this.session.setWeights(this.session.uid, decimal(weight), decimal(right?.weight ?? weight));
+  }
+  // Schreibt den Satz in den Verlauf. held: gehaltene Sekunden beim Haltetimer, bothHeld: die beider Seiten.
+  // Links und rechts stehen nur getrennt da, wenn beide Werte bekannt sind, also eingetragen oder gestoppt
+  #logSet(held, bothHeld) {
     const { session } = this;
     const it = session.item;
     const typed = held ? {} : this.#view.typed();
-    const weight = typed.weight === undefined ? Number(session.weightOf(it)) : decimal(typed.weight);
-    session.weights[it.uid] = weight;
-    this.#addSet(it, { set: session.set, reps: held ? String(held) : (typed.reps ?? firstNumber(it.reps)), weight });
+    if (!held) this.#takeTypedWeights();
+    const weight = Number(session.weightOf(it));
+    const left = { reps: held ? String(held) : (typed.reps ?? firstNumber(it.reps)), weight };
+    const right = { reps: typed.right?.reps, weight: Number(session.rightWeightOf(it)) };
+    let values = left;
+    if (bothHeld && tracksSides(exById(it.exId))) values = sideFields({ reps: String(bothHeld[0]), weight }, { ...right, reps: String(bothHeld[1]) });
+    else if (typed.right) values = sideFields(left, right);
+    session.setWeights(it.uid, weight, right.weight);
+    this.#addSet(it, { set: session.set, ...values });
   }
-  // Neuer Eintrag im Verlauf. values: { set, reps, weight }
+  // Neuer Eintrag im Verlauf. values: { set, reps, weight, sides }
   #addSet(it, values) {
     const { session } = this;
     const unit = repsUnit(it.reps);
@@ -271,7 +284,7 @@ class Workout {
   // Ein gespeicherter Satz wurde geändert: Der nächste startet mit dem richtigen Gewicht
   setEdited(entry) {
     if (!this.session) return;
-    if (this.lastSet() === entry) this.session.weights[entry.uid] = entry.weight;
+    if (this.lastSet() === entry) this.session.takeWeights(entry.uid, entry);
     this.save();
   }
   // Nimmt einen Satz zurück. War es der letzte im laufenden (oder eben beendeten) Training, geht es genau dort weiter.
@@ -302,7 +315,7 @@ class Workout {
     if (!this.sync()) return false;
     const { session } = this;
     update(s => Object.assign(s.days[session.day].items[session.idx], raise));
-    if (raise.weight) session.weights[session.uid] = raise.weight;
+    if (raise.weight) session.setWeights(session.uid, raise.weight);
     this.save();
     return true;
   }
@@ -435,7 +448,7 @@ class Workout {
     const it = session.item;
     const timer = holdFor(it);
     if (!timer || session.hold || session.restEnd) return;
-    session.weights[it.uid] = decimal(this.#view.typed().weight ?? session.weightOf(it));
+    this.#takeTypedWeights();
     session.hold = startHoldTimer(timer);
     audio.unlock();
     audio.stopSpeaking();

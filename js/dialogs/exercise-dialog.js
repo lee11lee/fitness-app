@@ -170,7 +170,7 @@ class ExercisePage {
       defaults && ['Pause', esc(defaults.rest) + unit('s')],
       ex.equipment && ['Gerät', esc(ex.equipment)],
     ])}
-    ${ex.stretch || !isExpert() ? '' : `<p class="muted small">${kindText}</p>`}
+    ${ex.stretch || !isExpert() ? '' : `<p class="muted small">${kindText}</p>${this.#loadTypeHtml(ex)}`}
     ${this.#alternativesHtml(ex)}
     ${ex.byCoach ? '<p class="muted small">Vom Coach erstellt. Bitte die Anleitung mit dem Video gegenprüfen.</p>' : ''}
 
@@ -187,6 +187,11 @@ class ExercisePage {
     ${this.#sourcesHtml(ex, media)}
     </div>
     ${ex.custom ? `<div class="btn-row" style="margin-top:14px"><button data-action="edit-custom" data-id="${ex.id}">Bearbeiten</button><button class="danger" data-action="del-custom" data-id="${ex.id}">Löschen</button></div>` : ''}`;
+  }
+  // Art der Belastung, bisher nur bei den Übungen aus exercises-single.js angegeben
+  #loadTypeHtml({ category, contraction, tendon }) {
+    const parts = [category, contraction && (contraction === 'exzentrisch' ? 'exzentrisch betont' : contraction), tendon && `Sehne: ${tendon}`].filter(Boolean);
+    return parts.length ? `<p class="muted small load-type">${parts.map(esc).join(' · ')}</p>` : '';
   }
   // Abschnitt zum Aufklappen. hint: kurze Vorschau neben dem Titel
   #section(key, title, hint, html) {

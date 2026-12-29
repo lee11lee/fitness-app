@@ -8,7 +8,8 @@ import { dayTitle } from '../sports.js';
 import { youtubeSearchUrl } from '../exercises.js';
 import { warmAmount, warmSets } from '../warmup.js';
 import { suggestion, effort } from '../progress.js';
-import { GOALS } from '../goals.js';
+import { SIDES, sidesOf, tracksSides } from '../sides.js';
+import { GOALS, keepsValues } from '../goals.js';
 import { traits } from '../traits.js';
 import { esc, fmt, decimal, clock, count, dateDe, repsUnit, raiseTxt, setTxt, weightTxt } from '../format.js';
 import { unlock } from '../audio.js';
@@ -72,7 +73,8 @@ class WorkoutView extends View {
 
   // Was in den Feldern steht, undefined = Feld ist nicht zu sehen
   typed() {
-    return { reps: byId('wo-reps')?.value, weight: byId('wo-weight')?.value };
+    const right = byId('wo-reps-r') && { reps: byId('wo-reps-r').value, weight: byId('wo-weight-r').value };
+    return { reps: byId('wo-reps')?.value, weight: byId('wo-weight')?.value, right: right || undefined };
   }
 
   // ------------------------------------------------------------ Tag auswählen
@@ -211,10 +213,7 @@ class WorkoutView extends View {
         ${this.#goalHint(get().days[session.day].goal, ex)}
         ${it.note ? `<p class="muted small">${esc(it.note)}</p>` : ''}
         ${this.#lastTimeHtml(session, weight)}
-        <div class="inputs">
-          <label class="f"><span>Geschafft (${repsUnit(it.reps)})</span><input id="wo-reps" inputmode="numeric" value="${firstNumber(it.reps)}"></label>
-          <label class="f"><span>Gewicht (kg)</span><input id="wo-weight" inputmode="decimal" autocomplete="off" value="${fmt(decimal(weight))}"></label>
-        </div>
+        ${this.#inputsHtml(session, ex)}
         ${doneButton}
         ${orderButtons(session)}
         ${siriButton()}
@@ -224,6 +223,16 @@ class WorkoutView extends View {
           <a class="btn yt" href="${esc(videoLink(ex) || youtubeSearchUrl(ex))}" target="_blank" rel="noopener">Video</a>
         </div>
         ${moreButtons(session.day)}`;
+  }
+
+  // Felder für Geschafftes und Gewicht, bei einseitigen Übungen für links und rechts getrennt
+  #inputsHtml(session, ex) {
+    const it = session.item;
+    const field = (id, label, mode, value) => `<label class="f"><span>${label}</span><input id="${id}" inputmode="${mode}" autocomplete="off" value="${esc(value)}"></label>`;
+    const fields = (suffix, [repsLabel, weightLabel], weight) => field(`wo-reps${suffix}`, `${repsLabel} (${repsUnit(it.reps)})`, 'numeric', firstNumber(it.reps)) + field(`wo-weight${suffix}`, `${weightLabel} (kg)`, 'decimal', fmt(decimal(weight)));
+    const left = session.weightOf(it);
+    if (!tracksSides(ex)) return `<div class="inputs">${fields('', ['Geschafft', 'Gewicht'], left)}</div>`;
+    return `<div class="inputs sides">${fields('', [SIDES.L, SIDES.L], left)}${fields('-r', [SIDES.R, SIDES.R], session.rightWeightOf(it))}</div>`;
   }
 
   // Leichter Satz vor den Arbeitssätzen. Wird nicht gespeichert.
@@ -259,7 +268,7 @@ class WorkoutView extends View {
 
   // Eine Zeile zum Ziel des Tages, nur im Expertenmodus. Prozente nur bei Grundübungen, für Isolation gilt nur die Reserve
   #goalHint(goal, ex) {
-    if (!isExpert() || !goal || ex.stretch) return '';
+    if (!isExpert() || !goal || keepsValues(ex)) return '';
     const { move, multi, heavy } = traits(ex);
     if (move === 'core') return '';
     const { name, load, reserve } = GOALS[goal];
@@ -325,7 +334,7 @@ class WorkoutView extends View {
     const labels = { lead: 'Mach dich bereit', switch: 'Seite wechseln' };
     const share = { hold: held / hold.secs, end: 1 }[phase] || 0;
     byId('hold-n').textContent = isCountdown ? seconds : clock(seconds);
-    byId('hold-label').textContent = labels[phase] || (hold.sides > 1 ? `Halten · Seite ${side} von 2` : 'Halten');
+    byId('hold-label').textContent = labels[phase] || (hold.sides > 1 ? `Halten · Seite ${side} von 2 (${side > 1 ? SIDES.R : SIDES.L})` : 'Halten');
     byId('hold-bar').style.width = `${share * 100}%`;
     byId('hold-done').disabled = phase === 'lead';
   }
@@ -377,8 +386,14 @@ actions.register({
   'take-last': data => {
     const entry = get().log.find(x => x.id === data.id);
     if (!entry) return;
-    byId('wo-reps').value = entry.reps;
-    byId('wo-weight').value = fmt(Number(entry.weight));
+    const { L, R } = sidesOf(entry);
+    const fill = (suffix, { reps, weight }) => {
+      if (!byId(`wo-reps${suffix}`)) return;
+      byId(`wo-reps${suffix}`).value = reps;
+      byId(`wo-weight${suffix}`).value = fmt(Number(weight));
+    };
+    fill('', byId('wo-reps-r') ? L : entry);
+    fill('-r', R);
   },
   // Steigerung im Training und im Plan übernehmen
   'up-take': data => {
@@ -388,6 +403,18 @@ actions.register({
     $scroll.scrollTo(0, y);
     if (raised) toast('Gesteigert, auch im Plan');
   },
+});
+
+// Das Gewicht rechts zieht mit dem linken mit, solange dort noch nichts Eigenes steht
+let leftBefore = '';
+$view.addEventListener('focusin', ({ target }) => {
+  if (target.id === 'wo-weight') leftBefore = target.value;
+});
+$view.addEventListener('input', ({ target }) => {
+  const right = byId('wo-weight-r');
+  if (target.id !== 'wo-weight' || !right) return;
+  if (right.value === leftBefore) right.value = target.value;
+  leftBefore = target.value;
 });
 
 // Am Rechner schließt Escape das Vollbild, außer ein Fenster liegt darüber

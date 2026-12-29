@@ -10,8 +10,8 @@ import { experience, isFamiliar, isGentle, isTooHard, wishFor } from './fit.js';
 
 // Ersatzmuskel, wenn es für eine Bewegung nichts Passendes gibt: Rudern geht ohne Geräte nicht, der obere Rücken schon
 const MUSCLE_OF = { knee: 'quads', hip: 'glutes', hpush: 'chest', hpull: 'upperback', vpush: 'frontdelt', vpull: 'lats', core: 'abs' };
-// Reha-Übungen mit festen Vorgaben und Griffübungen schlägt die App nicht von selbst vor
-const NOT_ALONE = /^achilles_(iso|slow_bent|eccentric)|^dead_hang$|^farmers_walk$|^turkish_getup$|^surf_stance$/;
+// Reha-Übungen und schweres Halten mit festen Vorgaben, Trage- und Griffübungen schlägt die App nicht von selbst vor
+const NOT_ALONE = /^achilles_(iso|slow_bent|eccentric)|^dead_hang$|^farmers_walk$|^turkish_getup$|^surf_stance$|_hold(_bent)?$|_carry$/;
 
 // Mit dem vollen eigenen Gewicht: für Einsteiger meist noch zu schwer
 const FULL_BODYWEIGHT = /^(pullup|chinup|dips|nordic_curl)$/;

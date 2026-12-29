@@ -2,7 +2,7 @@
 // Bis dahin steht das Vorschaubild da.
 import { get, update, isExpert } from '../store.js';
 import { motionFor } from '../motions3d-coach.js';
-import '../motions3d-flow.js'; // meldet die Übergänge bei fließenden Bewegungen an
+import '../motions3d-single.js'; // meldet alle Bewegungen an, auch Yoga, Surf und die einseitigen
 import { workout } from '../training/workout.js';
 import { design } from './design.js';
 import { modal } from './modal.js';

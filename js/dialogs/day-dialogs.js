@@ -4,7 +4,7 @@ import * as weeks from '../weeks.js';
 import { DAYS, dayName, today, isPast } from '../dates.js';
 import { uid } from '../validate.js';
 import { fullItems, planned } from '../today.js';
-import { GOALS, setGoal, goalOk, weightHints, explosiveSwaps, sortItems } from '../goals.js';
+import { GOALS, setGoal, goalOk, explosiveSwaps, sortItems } from '../goals.js';
 import { startWeight } from '../plans.js';
 import { dayTitle } from '../sports.js';
 import { esc, count } from '../format.js';
@@ -20,7 +20,8 @@ const RUNNING = 'An dem Tag läuft gerade ein Training';
 const MORE = '<span class="chev" style="margin-left:auto">›</span>';
 const isRunning = (dayKey, start = weeks.weekStart()) => workout.session?.day === dayKey && start === weeks.weekStart(0);
 
-// Ändert einen Tag der angesehenen Woche und bietet „Rückgängig“ an. change bekommt den Tag
+// Ändert einen Tag der angesehenen Woche und bietet „Rückgängig“ an. change bekommt den Tag, message ist der Hinweis
+// oder eine Funktion, die ihn nach der Änderung liefert
 function changeDay(dayKey, message, change) {
   const start = weeks.weekStart();
   const before = JSON.stringify(weeks.weekDays()[dayKey]);
@@ -30,7 +31,7 @@ function changeDay(dayKey, message, change) {
   };
   update(() => change(weeks.weekDays()[dayKey]));
   refresh();
-  undoToast(message, () => {
+  undoToast(typeof message === 'function' ? message() : message, () => {
     update(() => { weeks.weekDays(start)[dayKey] = JSON.parse(before); });
     refresh();
   });
@@ -54,17 +55,14 @@ function chooseGoal(dayKey, goal) {
   if (day.goal === goal) return openGoalInfo(dayKey);
   if (goal !== 'own' && !goalOk(day, goal)) return toast('Maximalkraft braucht Gewichte');
   if (modal.isOpen) modal.close();
-  const message = goal === 'own' ? 'Deine Werte sind zurück' : `Ziel: ${GOALS[goal].name}`;
-  changeDay(dayKey, message, d => setGoal(d, goal, weeks.easyWeek()));
-}
-// Übernimmt alle vorgeschlagenen Gewichte
-function takeWeightHints(dayKey) {
-  changeDay(dayKey, 'Gewichte übernommen', day => {
-    for (const hint of weightHints(day)) {
-      day.items.find(it => it.uid === hint.uid).weight = hint.to;
-      if (workout.session && !weeks.week()) delete workout.session.weights[hint.uid];
-    }
-    day.askW = undefined;
+  let changed = 0; // Zahl der angepassten Gewichte
+  const message = () => {
+    if (goal === 'own') return 'Deine Werte sind zurück';
+    return `Ziel: ${GOALS[goal].name}${changed ? `, ${count(changed, 'Gewicht', 'Gewichte')} geschätzt und angepasst` : ''}`;
+  };
+  changeDay(dayKey, message, d => {
+    changed = setGoal(d, goal, weeks.easyWeek());
+    if (workout.session?.day === dayKey && !weeks.week()) d.items.forEach(it => workout.session.clearWeights(it.uid)); // sonst bliebe das alte Gewicht stehen
   });
 }
 // Tauscht die ersten Beinübungen gegen ihre explosive Variante
@@ -120,7 +118,7 @@ function copyDay(fromKey, toKey) {
   const replaced = days[toKey].items.length;
   if (replaced && !confirm(`${dayName(toKey)} hat schon ${replaced} Übungen. Ersetzen?`)) return;
   update(() => {
-    days[toKey] = { ...days[toKey], title, warmup: [...warmup], goal, mix, vals: undefined, askW: undefined, short: undefined, full: undefined, fit: undefined, items: items.map(it => ({ ...it, uid: uid() })) };
+    days[toKey] = { ...days[toKey], title, warmup: [...warmup], goal, mix, vals: undefined, short: undefined, full: undefined, fit: undefined, items: items.map(it => ({ ...it, uid: uid() })) };
   });
   modal.close();
   router.render();
@@ -177,7 +175,7 @@ function clearDay(dayKey) {
     router.renderInPlace();
   };
   modal.close();
-  put({ title: 'Ruhetag', items: [], sport: [], warmup: [], goal: undefined, mix: undefined, vals: undefined, askW: undefined, full: undefined, fit: undefined });
+  put({ title: 'Ruhetag', items: [], sport: [], warmup: [], goal: undefined, mix: undefined, vals: undefined, full: undefined, fit: undefined });
   undoToast(`${dayName(dayKey)} geleert`, () => {
     const isTaken = weeks.hasPlan({ day: weeks.weekDays(start)[dayKey] });
     if (isTaken && !confirm('An dem Tag steht schon etwas Neues. Durch das Alte ersetzen?')) return;
@@ -188,11 +186,6 @@ function clearDay(dayKey) {
 actions.register({
   goal: data => chooseGoal(data.day, data.goal),
   'goal-info': data => openGoalInfo(data.day),
-  'w-no': data => {
-    update(() => { weeks.weekDays()[data.day].askW = undefined; });
-    router.renderInPlace();
-  },
-  'w-take': data => takeWeightHints(data.day),
   boom: data => useExplosiveSwaps(data.day),
   'day-more': data => openDayMenu(data.day),
   'day-mix': data => setDayMix(data.day, !!data.on),

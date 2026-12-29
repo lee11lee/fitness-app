@@ -141,7 +141,7 @@ function nextProgramDay(source, grow) {
     Object.entries(values).filter(([id]) => newUid[id]).map(([id, x]) => [newUid[id], endEase(x)]),
   );
   const vals = day.vals && Object.fromEntries(Object.entries(day.vals).map(([goal, values]) => [goal, moveValues(values)]));
-  return { title: day.title, warmup: day.warmup, items, goal: day.goal, mix: day.mix, vals, askW: undefined, short: undefined, full: undefined, fit: undefined };
+  return { title: day.title, warmup: day.warmup, items, goal: day.goal, mix: day.mix, vals, short: undefined, full: undefined, fit: undefined };
 }
 // Trainingstage und benannte Tage, mit denen das Programm eine Woche ohne Übungen füllt, aus der letzten geplanten. null = nichts zu füllen.
 function programDays(start) {
@@ -305,7 +305,7 @@ export function setPlans(plans, label, program, alwaysUndo = false) {
   const kept = sorted.filter(plan => plan.once).map(plan => addDays(plan.start, 7)).filter(start => !starts.includes(start) && previewWeek(start));
   const [before, ...others] = [...starts, ...kept].map(start => ({ of: start, days: copy(weekDays(start)) }));
   kept.forEach(keepPreview);
-  const emptied = { title: "Ruhetag", short: undefined, full: undefined, fit: undefined, goal: undefined, mix: undefined, vals: undefined, askW: undefined };
+  const emptied = { title: "Ruhetag", short: undefined, full: undefined, fit: undefined, goal: undefined, mix: undefined, vals: undefined };
   const changesProgram = program !== undefined;
   update(s => {
     if (alwaysUndo || wasPreview || others.length || hasItems(before.days)) {
@@ -334,7 +334,7 @@ export function undoPlan() {
       for (const { key } of DAYS) {
         const { title, items, warmup, goal, mix, vals, full, fit } = days[key];
         const ticked = tickedItems(target[key].items, dayDate(key, of || weekStart(0)));
-        Object.assign(target[key], { title, items: withMissing(items, ticked), warmup, goal, mix, vals, full, fit, askW: undefined, short: undefined });
+        Object.assign(target[key], { title, items: withMissing(items, ticked), warmup, goal, mix, vals, full, fit, short: undefined });
       }
     }
     if ('program' in undo) s.program = undo.program;

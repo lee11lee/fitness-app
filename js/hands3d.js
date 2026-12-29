@@ -1,11 +1,11 @@
 // Handhaltung je Bewegung: Faust um ein Gerät, flach auf Boden oder Wand, sonst locker oder gestreckt.
-// Läuft einmal über alle Schlüsselbilder aus motions3d.js, motions3d-extra.js, motions3d-coach.js und motions3d-flow.js.
+// Läuft einmal über alle Schlüsselbilder aus motions3d.js, motions3d-extra.js, motions3d-coach.js, motions3d-flow.js und motions3d-single.js.
 import { MOTIONS3D } from './motions3d.js';
 import { COACH3D } from './motions3d-coach.js';
-import './motions3d-flow.js';
+import './motions3d-single.js'; // lädt auch motions3d-flow.js
 
 const FLOOR_Z = -14;
-const HOLD = /^(barbell|dumbbell|goblet|kettlebell|cable|band|bar|wheel)$/;
+const HOLD = /^(barbell|landmine|dumbbell|goblet|kettlebell|cable|band|bar|wheel)$/;
 const NO_GRIP = /nordic|chest_stretch|wall/;                       // Stange hält hier die Füße oder ist ein Türrahmen
 const GRIP_EXTRA = { leg_press: 1, leg_ext: 1, leg_curl: 1, yoga_happy_baby: 0.6, yoga_seated_fold: 0.3 }; // Haltegriffe, Füße greifen
 const WALL = /^(achilles_iso|achilles_slow_straight|achilles_slow_bent|knee_to_wall)$/;
@@ -17,7 +17,7 @@ function dress(id, mo) {
   if (mo.dressed) return; mo.dressed = true;
   const holds = !NO_GRIP.test(id) && (mo.props || []).some(p => HOLD.test(p.k));
   const fist = holds ? 1 : GRIP_EXTRA[id] || 0;
-  const side = (mo.props || []).find(p => /^(dumbbell|kettlebell)$/.test(p.k) && p.side)?.side || ONE_HAND[id];
+  const side = (mo.props || []).find(p => /^(dumbbell|kettlebell|landmine)$/.test(p.k) && p.side)?.side || ONE_HAND[id];
   const shared = (mo.props || []).some(p => /^(barbell|goblet|kettlebell|bar|wheel)$/.test(p.k) || (p.k === 'cable' && p.mode && !/rope|grip/.test(p.mode)));
   const seen = new Map();
   for (const k of mo.keys) {

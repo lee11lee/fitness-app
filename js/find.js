@@ -1,6 +1,7 @@
 // Übungen finden: Unterkategorien und Suche. Beides gilt für die Übungsliste und für „Übung hinzufügen“.
 import { MUSCLES, PATTERNS, GROUPS, groupsOf } from './exercises.js';
-import { isIsolation } from './traits.js';
+import { isIsolation, traits } from './traits.js';
+import { isUnilateral } from './sides.js';
 
 // ---------------------------------------------------------------- Unterkategorien
 // Je Gruppe: [Schlüssel, Name, feste IDs oder Regel]. Eine Übung darf in mehreren stehen.
@@ -17,14 +18,14 @@ const SUBS = {
   strength: [
     ['squat', 'Kniebeuge & Oberschenkel', e => pat(e, 'squat') || (has(e, 'quads', 'adductors') && !e.pattern)],
     ['hinge', 'Gesäß & Beinrückseite', e => pat(e, 'hinge') || has(e, 'hamstrings') || (has(e, 'glutes') && !e.pattern)],
-    ['single', 'Einbeinig', e => pat(e, 'lunge') || ids('surf_sl_rdl copenhagen_plank')(e)],
+    ['single', 'Einbeinig', e => pat(e, 'lunge') || ids('surf_sl_rdl copenhagen_plank')(e) || (e.unilateral && has(e, 'hamstrings', 'glutes', 'quads', 'calves', 'shin'))],
     ['calves', 'Waden & Schienbein', e => has(e, 'calves', 'shin')],
     ['push', 'Brust & Drücken', e => pat(e, 'hpush', 'vpush') || has(e, 'chest')],
     ['pull', 'Rücken & Ziehen', e => pat(e, 'hpull', 'vpull') || (has(e, 'lats', 'upperback', 'lowerback') && !pat(e, 'carry', 'antirot') && e.id !== 'surf_scap_pushup')],
     ['shoulders', 'Schultern', e => pat(e, 'vpush') || has(e, 'frontdelt', 'sidedelt', 'reardelt')],
     ['arms', 'Arme', e => has(e, 'biceps', 'triceps', 'forearms')],
     ['core', 'Rumpf & Bauch', e => pat(e, 'antiext', 'antirot') || has(e, 'abs', 'obliques')],
-    ['full', 'Griff & Ganzkörper', e => pat(e, 'carry') || ids('turkish_getup kb_swing deadlift surf_squat_jump surf_mountain_climber')(e)],
+    ['full', 'Griff & Ganzkörper', e => pat(e, 'carry') || ids('turkish_getup kb_swing deadlift surf_squat_jump surf_mountain_climber sl_box_jump bounding')(e)],
   ],
   yoga: [
     ['stand', 'Stehen & Gleichgewicht', ids('yoga_warrior1 yoga_warrior2 yoga_triangle yoga_tree yoga_chair yoga_low_lunge')],
@@ -83,6 +84,11 @@ const ALSO = {
   turkish_getup: 'tgu türkisches aufstehen', farmers_walk: 'farmers carry koffer tragen', dead_hang: 'aushängen', superman: 'rückenstrecker boden', chest_stretch: 'türrahmen pec stretch', open_book: 'brustwirbelsäule bws',
   yoga_downdog: 'downdog down dog', yoga_child: 'childs pose kind', yoga_warrior1: 'warrior', yoga_warrior2: 'warrior', yoga_bridge: 'glute bridge brücke', surf_popup: 'takeoff aufstehen brett', surf_sl_rdl: 'einbeiniges rdl',
   surf_squat_jump: 'sprungkniebeuge jump squat', surf_hollow: 'hohlkörper schiffchen', surf_band_er: 'rotatorenmanschette external rotation', surf_ytw: 'ytw',
+  walking_lunge: 'walking lunges gehende ausfallschritte lunge', step_down: 'stepdown exzentrisch treppe', pistol_squat: 'einbeinige kniebeuge pistols box pistol', skater_squat: 'shrimp squat einbeinige kniebeuge',
+  sl_leg_press: 'single leg press', lateral_lunge: 'side lunge seitausfallschritt cossack', sl_hip_thrust: 'beckenheben hüftheben', sl_glute_bridge: 'brücke hüftheben bridge', sl_slide_curl: 'hamstring curl swiss ball beinbeuger', hip_hike: 'pelvic drop gluteus medius beckensenken',
+  sl_calf_raise: 'wadenheben gastrocnemius', sl_calf_raise_bent: 'wadenheben soleus', sl_tibialis_raise: 'schienbein tib raise', sl_calf_hold: 'isometrie achillessehne', sl_calf_hold_bent: 'soleus isometrie achillessehne', sl_leg_press_hold: 'isometrie patellasehne', sl_leg_ext_hold: 'isometrie patellasehne leg extension', split_squat_hold: 'isometrie patellasehne ausfallschritt', sl_bridge_hold: 'isometrie hamstring bridge brücke',
+  sa_db_bench: 'dumbbell bench', sa_db_ohp: 'schulterdrücken overhead press', landmine_press: 'landminenpresse', sa_cable_press: 'brustpresse kabel', sa_cable_row: 'rudern stehend', sa_lat_pulldown: 'latziehen', sa_cable_er: 'rotatorenmanschette external rotation infraspinatus',
+  suitcase_carry: 'koffertragen farmers', overhead_carry: 'waiter walk überkopf tragen', cable_chop: 'holzhacker woodchop woodchopper rumpfrotation', sl_pogo: 'pogos hüpfen hops', sl_box_jump: 'kastensprung boxsprung', bounding: 'sprunglauf sprünge', sl_drop_landing: 'landung landen drop jump',
 };
 const NO_GEAR = /^(korpergewicht|matte|flacher boden|wand|treppenstufe)|oder korpergewicht/;
 // Geräteangabe, vereinheitlicht für die Suche
@@ -119,13 +125,18 @@ const CONCEPTS = [
   ['drucken|push|druckubungen', e => pat(e, 'hpush', 'vpush')],
   ['ziehen|pull|zugubungen', e => pat(e, 'hpull', 'vpull')],
   ['kniebeuge|kniebeugen|squat|squats', e => pat(e, 'squat')],
+  ['einseitig|unilateral|einseitige', isUnilateral],
+  ['einarmig|einarmige', e => isUnilateral(e) && !e.stretch && has(e, 'chest', 'lats', 'upperback', 'frontdelt', 'sidedelt', 'reardelt', 'biceps', 'triceps', 'forearms')],
+  ['beidseitig|bilateral|beidbeinig|beidarmig', e => !isUnilateral(e)],
+  ['sehne|sehnen|sehnentraining|tendon', e => !!e.tendon || /achilles/i.test(e.name)],
+  ['isometrisch|isometrie|halten|haltekraft', e => e.contraction === 'isometrisch' || /\d\s*sek/i.test(e.defaults?.reps)],
   ['einbeinig|ausfallschritt|ausfallschritte|lunge|lunges', e => pat(e, 'lunge') || e.id === 'surf_sl_rdl'],
   ['dehnen|dehnung|dehnubungen|stretch|stretching|stretchen', e => !!e.stretch],
   ['mobilitat|beweglichkeit|mobility', e => !!e.stretch || groupsOf(e).includes('mobility')],
   ['balance|gleichgewicht', e => subsOf(e, 'surf').includes('stance') || subsOf(e, 'yoga').includes('stand')],
   ['isolation|isoliert|isolieren|isolations|isolationsubung|isolationsubungen|gezielt|einzeln', isIsolation],
   ['ganzkorper|full body', ids('deadlift kb_swing turkish_getup farmers_walk surf_squat_jump surf_mountain_climber surf_popup')],
-  ['springen|sprung|sprunge|jump|explosiv', e => /jump|sprung|swing/.test(norm(e.name))],
+  ['springen|sprung|sprunge|jump|explosiv|plyometrie|plyo|plyometrisch', e => traits(e).explosive || /jump|sprung|swing/.test(norm(e.name))],
   ['kurzhantel|kurzhanteln|dumbbell|dumbbells|db|kh', e => /kurzhantel/.test(gear(e))],
   ['langhantel|barbell|lh', e => /langhantel/.test(gear(e))],
   ['kettlebell|kettlebells|kugelhantel|kb', e => /kettlebell/.test(gear(e))],

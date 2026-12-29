@@ -3,8 +3,8 @@
 // Je Muskel: [Name, Fachname, warum diese Übungen, IDs mit Leerzeichen getrennt]
 const PARTS = {
   chest: [
-    ['Oberer Teil', 'Pars clavicularis', 'Kommt vom Schlüsselbein und hebt den Arm nach vorne oben. Er arbeitet mit, sobald du schräg nach oben drückst.', 'incline_db'],
-    ['Mittlerer und unterer Teil', 'Pars sternocostalis', 'Kommt von Brustbein und Rippen und zieht den Arm vor den Körper und nach unten.', 'cable_fly db_fly db_bench bench_press pushup dips'],
+    ['Oberer Teil', 'Pars clavicularis', 'Kommt vom Schlüsselbein und hebt den Arm nach vorne oben. Er arbeitet mit, sobald du schräg nach oben drückst.', 'incline_db landmine_press'],
+    ['Mittlerer und unterer Teil', 'Pars sternocostalis', 'Kommt von Brustbein und Rippen und zieht den Arm vor den Körper und nach unten.', 'cable_fly db_fly sa_db_bench sa_cable_press db_bench bench_press pushup dips'],
   ],
   upperback: [
     ['Oberer Trapez', 'M. trapezius, Pars descendens', 'Hebt die Schulter und hält sie beim Tragen oben.', 'shrug farmers_walk'],
@@ -13,7 +13,7 @@ const PARTS = {
   ],
   reardelt: [
     ['Hinterer Delta', 'M. deltoideus, Pars spinalis', 'Führt den Arm auf Schulterhöhe nach hinten außen.', 'reverse_fly band_pull_apart face_pull surf_ytw'],
-    ['Außenrotatoren', 'M. infraspinatus, M. teres minor', 'Gehören zur Rotatorenmanschette, liegen unter dem hinteren Delta, drehen den Arm nach außen und halten den Oberarmkopf in der Pfanne.', 'surf_band_er face_pull'],
+    ['Außenrotatoren', 'M. infraspinatus, M. teres minor', 'Gehören zur Rotatorenmanschette, liegen unter dem hinteren Delta, drehen den Arm nach außen und halten den Oberarmkopf in der Pfanne.', 'surf_band_er sa_cable_er face_pull'],
   ],
   biceps: [
     ['Zweiköpfiger Armmuskel', 'M. biceps brachii', 'Beugt den Ellbogen und dreht die Handfläche nach oben. Deshalb arbeitet er mit Handfläche nach oben am besten.', 'db_curl incline_curl chinup'],
@@ -31,15 +31,15 @@ const PARTS = {
   ],
   quads: [
     ['Gerader Kopf', 'M. rectus femoris', 'Läuft vom Becken über das Knie. Mit gestreckter Hüfte wird er gedehnt, bei Kniebeugen hilft er weniger.', 'reverse_nordic leg_ext'],
-    ['Innerer, äußerer und mittlerer Kopf', 'M. vastus medialis, lateralis, intermedius', 'Beginnen am Oberschenkelknochen und strecken nur das Knie.', 'leg_ext wall_sit leg_press goblet_squat back_squat front_squat bulgarian step_up'],
+    ['Innerer, äußerer und mittlerer Kopf', 'M. vastus medialis, lateralis, intermedius', 'Beginnen am Oberschenkelknochen und strecken nur das Knie.', 'leg_ext wall_sit leg_press goblet_squat back_squat front_squat bulgarian step_up step_down pistol_squat sl_leg_press sl_leg_press_hold sl_leg_ext_hold'],
   ],
   glutes: [
-    ['Großer Gesäßmuskel', 'M. gluteus maximus', 'Streckt die Hüfte und dreht das Bein nach außen.', 'hip_thrust glute_bridge donkey_kick back_ext rdl deadlift kb_swing'],
-    ['Mittlerer Gesäßmuskel', 'M. gluteus medius', 'Sitzt seitlich, spreizt das Bein ab und hält das Becken im Einbeinstand gerade.', 'side_leg_raise clamshell surf_sl_rdl bulgarian step_up'],
+    ['Großer Gesäßmuskel', 'M. gluteus maximus', 'Streckt die Hüfte und dreht das Bein nach außen.', 'hip_thrust sl_hip_thrust sl_glute_bridge glute_bridge donkey_kick back_ext rdl deadlift kb_swing'],
+    ['Mittlerer Gesäßmuskel', 'M. gluteus medius', 'Sitzt seitlich, spreizt das Bein ab und hält das Becken im Einbeinstand gerade.', 'side_leg_raise clamshell hip_hike surf_sl_rdl bulgarian step_up'],
   ],
   calves: [
-    ['Zwillingswadenmuskel', 'M. gastrocnemius', 'Beginnt über dem Knie und arbeitet am besten mit gestrecktem Knie.', 'calf_raise achilles_slow_straight achilles_eccentric achilles_iso'],
-    ['Schollenmuskel', 'M. soleus', 'Beginnt unter dem Knie. Mit gebeugtem Knie macht er den Großteil der Arbeit.', 'achilles_slow_bent'],
+    ['Zwillingswadenmuskel', 'M. gastrocnemius', 'Beginnt über dem Knie und arbeitet am besten mit gestrecktem Knie.', 'calf_raise sl_calf_raise sl_calf_hold achilles_slow_straight achilles_eccentric achilles_iso'],
+    ['Schollenmuskel', 'M. soleus', 'Beginnt unter dem Knie. Mit gebeugtem Knie macht er den Großteil der Arbeit.', 'achilles_slow_bent sl_calf_raise_bent sl_calf_hold_bent'],
   ],
   abs: [
     ['Gerader Bauchmuskel', 'M. rectus abdominis', 'Rollt den Rumpf ein und verhindert das Hohlkreuz.', 'crunch reverse_crunch hanging_leg_raise ab_wheel plank surf_hollow'],

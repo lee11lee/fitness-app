@@ -235,6 +235,7 @@ html[data-design="2"] {
   & .score-plate { border: 0; border-radius: 16px; background: var(--ink-xfaint); overflow: hidden; } & .score-plate .facts { border-radius: 0; background: none; } & .score-plate .sl { font-size: 13px; font-weight: 500; } & .score { letter-spacing: -.05em; }
   & .setdots { gap: 6px; height: 12px; margin: 14px 0; } & .setdots i { border: 0; border-radius: 6px; background: var(--button); } & .setdots i.done { background: var(--ok); } & .setdots i.cur { background: var(--accent); }
   & .inputs { gap: 8px; border: 0; } & .inputs label.f { padding: 0; border: 0 !important; } & .inputs input { padding: 10px 14px; font-size: 28px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
+  & .inputs.right-side { margin-top: 8px; } & .inputs.right-side span:first-child:empty { border: 0; }
   & .modal .inputs { align-items: end; } & .modal .inputs input { font-size: 22px; }
   & :is(.last-time, .last-set) { padding: 14px; border: 0; border-radius: 16px; background: var(--surface); font-size: 15px; } & .last-time .pl { font-size: 13px; } & :is(.last-time, .last-set) button { font-size: 14px; }
   & .last-time.up-box { background: var(--green); }

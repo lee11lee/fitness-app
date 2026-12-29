@@ -2,9 +2,10 @@
 import { get, update, exById, isExpert } from '../store.js';
 import { history } from '../log.js';
 import { bestSets, maxStrength } from '../development.js';
+import { SIDES, compareSides, isEven, sideFields, sidesOf, tracksSides } from '../sides.js';
 import { esc, fmt, decimal, dateDe, setTxt, effortOf, effortTxt, effortWord } from '../format.js';
 import { workout } from '../training/workout.js';
-import { valueOf } from '../ui/dom.js';
+import { byId, valueOf } from '../ui/dom.js';
 import { actions } from '../ui/actions.js';
 import { router } from '../ui/router.js';
 import { modal } from '../ui/modal.js';
@@ -109,11 +110,21 @@ function historyHtml(days) {
   return `
     <div class="facts">${fact('Bestwert', fmt(best(all)) + unit(unitName), { fill: true })}
       ${fact('Trainings', days.length)}${fact('Sätze', all.length)}</div>
+    ${sidesHtml(days)}
     ${isExpert() ? strengthHtml(all) : ''}
     <p class="note">Tippe auf einen Satz, um ihn zu ändern oder zu löschen.</p>
     ${days.slice(0, MAX_DAYS).map(dayRow).join('')}`;
 }
 
+const SIDE_DAYS = 4; // so viele der letzten Trainings gehen in den Vergleich der Seiten ein
+// Vergleich von links und rechts, leer ohne getrennte Angaben
+function sidesHtml(days) {
+  const recent = days.filter(day => day.sets.some(entry => entry.sides)).slice(0, SIDE_DAYS);
+  const diff = compareSides(recent.flatMap(day => day.sets));
+  if (!diff) return '';
+  const text = diff.percent ? `${SIDES[diff.side]} ${diff.percent} % stärker` : 'Beide Seiten gleich stark';
+  return `<div class="last-time side-diff"><span class="grow"><span class="pl">Links und rechts · ${recent.length > 1 ? `letzte ${recent.length} Trainings` : 'letztes Training'}</span><b>${text}</b></span></div>`;
+}
 // Nur im Expertenmodus: Kurve der besten Sätze und die geschätzte Maximalkraft
 function strengthHtml(entries) {
   const max = maxStrength(entries);
@@ -127,19 +138,31 @@ function openSetEditor({ id, back = '' }) {
   const entry = entryById(id);
   if (!entry) return;
   modal.open('Satz ändern', `<div class="lead">${exerciseName(entry)}</div><p class="muted small">${dateDe(entry.date)} · Satz ${esc(entry.set)}</p>
-    <div class="inputs"><label class="f"><span>Geschafft (${esc(entry.unit || 'Wdh.')})</span><input id="e-reps" inputmode="numeric" autocomplete="off" value="${esc(entry.reps)}"></label>
-      <label class="f"><span>Gewicht (kg)</span><input id="e-weight" inputmode="decimal" autocomplete="off" value="${fmt(Number(entry.weight))}"></label></div>
+    <div class="inputs">${editorFields(entry)}</div>
     ${effortSlider(entry)}
     <button class="primary big" data-action="save-set" data-id="${id}" data-back="${back}">Speichern</button>
     <div class="btn-row"><button class="danger" data-action="undo-set" data-id="${id}" data-back="${back}">Satz löschen</button></div>`);
 }
+// Felder des Fensters, bei einseitigen Übungen für links und rechts
+function editorFields(entry) {
+  const unitName = esc(entry.unit || 'Wdh.');
+  const fields = (suffix, repsLabel, weightLabel, { reps, weight }) => `<label class="f"><span>${repsLabel} (${unitName})</span><input id="e-reps${suffix}" inputmode="numeric" autocomplete="off" value="${esc(reps)}"></label>
+      <label class="f"><span>${weightLabel} (kg)</span><input id="e-weight${suffix}" inputmode="decimal" autocomplete="off" value="${fmt(Number(weight))}"></label>`;
+  if (!entry.sides && !tracksSides(exById(entry.exId))) return fields('', 'Geschafft', 'Gewicht', entry);
+  const { L, R } = sidesOf(entry);
+  return fields('', SIDES.L, SIDES.L, L) + fields('-r', SIDES.R, SIDES.R, R);
+}
+// Eingaben einer Seite aus dem Fenster
+const typedSide = suffix => ({ reps: valueOf(`e-reps${suffix}`).trim().slice(0, 40), weight: decimal(valueOf(`e-weight${suffix}`)) });
 // Speichert einen korrigierten Satz. back: danach zurück zum Verlauf
 function saveSet({ id, back }) {
   const entry = entryById(id);
   if (!entry) return;
-  const reps = valueOf('e-reps').trim().slice(0, 40);
-  const weight = decimal(valueOf('e-weight'));
-  update(() => Object.assign(entry, { reps, weight }));
+  const left = typedSide('');
+  const right = byId('e-reps-r') ? typedSide('-r') : left;
+  // Stand der Satz ohne Seiten im Verlauf und bleibt er auf beiden gleich, wurden sie nie getrennt gezählt
+  const isSplit = entry.sides || !isEven({ L: left, R: right });
+  update(() => Object.assign(entry, isSplit ? sideFields(left, right) : left));
   workout.setEdited(entry);
   returnFromEditor(entry.exId, back);
   toast('Geändert');

@@ -6,11 +6,11 @@ import { DAYS, DAY_MS, todayDay, today, isPast } from '../dates.js';
 import { dayProgress, partner, todayItems } from '../today.js';
 import { itemStates, openItems, sportDone } from '../log.js';
 import { backupDue, backupLater } from '../backup.js';
-import { canGoal, explosiveSwaps, weightHints } from '../goals.js';
+import { canGoal, explosiveSwaps } from '../goals.js';
 import { suggestion } from '../progress.js';
 import { LEVELS, dayTitle, sportName } from '../sports.js';
 import { warmMinutes } from '../warmup.js';
-import { esc, count, fmt, raiseTxt, warmTxt, weightTxt } from '../format.js';
+import { esc, count, raiseTxt, warmTxt, weightTxt } from '../format.js';
 import { APP_VERSION } from '../version.js';
 import { installSort } from '../ui/sort.js';
 import { installSwipe } from '../ui/swipe.js';
@@ -214,15 +214,13 @@ class PlanView extends View {
   }
 
   // ------------------------------------------------------------ Inhalt eines Tages
-  // Geschätzte Dauer, im Expertenmodus dazu Trainingsziel und Vorschläge nach einem Wechsel des Ziels
+  // Geschätzte Dauer, im Expertenmodus dazu Trainingsziel und explosive Varianten bei Schnellkraft
   #goalHtml(key, day, date) {
     if (!day.items.length || !canGoal(day)) return '';
     const minutes = `ca. ${dayMinutes(day)} Min${day.mix && day.items.length > 1 ? ' · im Wechsel' : ''}${fitText(day.fit)}`;
     const adapt = isPast(date) ? '' : `<button data-action="adapt" data-day="${key}">Zeit und Geräte</button>`;
     if (!isExpert()) return `<div class="goal-box"><div class="goal-line"><span class="grow">${minutes}</span>${adapt}</div></div>`;
-    const hints = day.askW ? weightHints(day) : [];
     const swaps = day.goal === 'pow' ? explosiveSwaps(day) : [];
-    const hintRow = ({ ex, from, to }) => `<div class="row small"><span class="grow">${esc(ex.name)}</span><span>${fmt(from)} → <b class="up">${fmt(to)} kg</b></span></div>`;
     const swapRow = swap => {
       const { exId } = day.items.find(it => it.uid === swap.uid);
       return `<div class="small">${esc(exById(exId).name)} → ${esc(exById(swap.to).name)}</div>`;
@@ -231,9 +229,6 @@ class PlanView extends View {
     <div class="goal-line"><span class="grow">${minutes}${day.goal ? '' : ' · eigene Werte'}</span>
       ${adapt}
       <button data-action="goal-info" data-day="${key}" aria-label="Was bedeuten die Ziele?">i</button></div>
-    ${hints.length ? `<div class="goal-ask"><b>Gewichte zum Ziel</b>${hints.map(hintRow).join('')}
-      <p class="note">Vorsichtig geschätzt aus deinem Verlauf oder dem Plangewicht. Fühlt es sich zu schwer an, nimm weniger.</p>
-      <div class="btn-row"><button data-action="w-no" data-day="${key}">So lassen</button><button class="primary" data-action="w-take" data-day="${key}">Übernehmen</button></div></div>` : ''}
     ${swaps.length ? `<div class="goal-ask"><b>Explosive Varianten</b>${swaps.map(swapRow).join('')}<div class="btn-row"><button data-action="boom" data-day="${key}">Einsetzen</button></div></div>` : ''}
   </div>`;
   }

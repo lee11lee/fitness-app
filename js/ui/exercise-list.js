@@ -3,6 +3,7 @@ import { get, allExercises, exById, isFav, isFavSport } from '../store.js';
 import { GROUPS, MUSCLES, groupsOf } from '../exercises.js';
 import { search, sections } from '../find.js';
 import { allSports } from '../sports.js';
+import { SIDE_FILTER, fitsSide } from '../sides.js';
 import { isIsolation } from '../traits.js';
 import { esc, muscleName } from '../format.js';
 import { kindOf } from './exercise-media.js';
@@ -15,10 +16,15 @@ export function groupChips(attribute, selected, { colors = false } = {}) {
   const chip = ([key, name]) => `<button class="${selected === key ? 'on' : ''}" ${attribute}="${key}">${colors && key ? kindDot(key) : ''}${esc(name)}</button>`;
   return [['', 'Alle'], ...Object.entries(GROUPS)].map(chip).join('');
 }
+// Knöpfe „Einseitig“ und „Beidseitig“, sie gelten zusätzlich zu Untergruppe und Muskel. Nochmal getippt schaltet sie aus
+export function sideChips(attribute, selected) {
+  const chip = ([key, name]) => `<button class="side-chip ${selected === key ? 'on' : ''}" aria-pressed="${selected === key}" ${attribute}="${selected === key ? '' : key}">${name}</button>`;
+  return Object.entries(SIDE_FILTER).map(chip).join('');
+}
 // Knöpfe für die Unterkategorien einer Untergruppe
-export function subChips(attribute, group, selected) {
+export function subChips(attribute, group, selected, side = '') {
   const chip = ({ key, name, list }) => `<button class="${selected === key ? 'on' : ''}" ${attribute}="${key}">${esc(name)}${list ? ` · ${list.length}` : ''}</button>`;
-  return [{ key: '', name: `Alles aus ${GROUPS[group]}` }, ...sections(allExercises(), group)].map(chip).join('');
+  return [{ key: '', name: `Alles aus ${GROUPS[group]}` }, ...sections(allExercises().filter(ex => fitsSide(ex, side)), group)].map(chip).join('');
 }
 
 // Knöpfe für die Muskeln
@@ -35,9 +41,10 @@ const sorted = (list, group) => toFront(group ? toFront(list, ex => kindOf(ex) =
 export const sportsFavFirst = () => toFront(allSports(), sport => isFavSport(sport.id));
 
 // Gefilterte Übungen als Abschnitte: { note, parts: [{ name, list, sport }] }.
-// q: Suchtext, muscle: Muskel oder 'fav', ids: nur diese Übungen, group und sub: Untergruppe und Unterkategorie
-export function findExercises({ q, muscle, ids, group, sub }) {
-  const all = allExercises();
+// q: Suchtext, muscle: Muskel oder 'fav', ids: nur diese Übungen, group und sub: Untergruppe und Unterkategorie,
+// side: 'uni' nur einseitige, 'bi' nur beidseitige
+export function findExercises({ q, muscle, ids, group, sub, side }) {
+  const all = allExercises().filter(ex => fitsSide(ex, side));
   const groupSections = group ? sections(sorted(all, group), group) : [];
   const section = groupSections.find(x => x.key === sub);
   const inGroup = section ? section.list : sorted(all, group).filter(ex => !group || groupsOf(ex).includes(group));
@@ -46,10 +53,10 @@ export function findExercises({ q, muscle, ids, group, sub }) {
 
   if (q.trim()) return searchIn(selection, all, q);
   if (group && !section && !muscle) return { note: '', parts: groupSections };
-  const favSports = !group && (!muscle || muscle === 'fav') ? allSports().filter(sport => isFavSport(sport.id)) : [];
+  const favSports = !group && !side && (!muscle || muscle === 'fav') ? allSports().filter(sport => isFavSport(sport.id)) : [];
   if (muscle === 'fav') return { note: '', parts: [{ list: selection, sport: favSports }] };
   if (muscle && !group) return { note: '', parts: muscleSections(selection, muscle) };
-  const favs = !group && !muscle ? get().favs.map(exById).filter(Boolean) : [];
+  const favs = !group && !muscle ? get().favs.map(exById).filter(ex => ex && fitsSide(ex, side)) : [];
   if (!favs.length && !favSports.length) return { note: '', parts: [{ list: selection }] };
   return {
     note: '',

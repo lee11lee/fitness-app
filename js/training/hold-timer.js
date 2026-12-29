@@ -37,6 +37,12 @@ export function holdState(hold, at = Date.now()) {
   return { phase: 'hold', side: 2, left: secondSide + secs - time, held: time - secondSide };
 }
 
+// Gehaltene Sekunden beider Seiten: [erste, zweite], null = nur eine Seite oder die zweite war noch nicht dran
+export function heldSides(hold, at) {
+  const { side, held } = holdState(hold, at);
+  return side === 2 ? [hold.secs, Math.round(held)] : null;
+}
+
 // Pieptöne ab Beginn des Einrichtens: hoch = los, tief = unteres Ziel geschafft, lang = Ende
 export function holdTones({ secs, min, sides }) {
   const starts = Array.from({ length: sides }, (_, side) => LEAD + side * (secs + SWITCH));

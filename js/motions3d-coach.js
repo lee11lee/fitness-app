@@ -100,10 +100,10 @@ C.superman = {
 };
 
 // ---------- Rückenlage (Kopf nach +y) ----------
-const gbLeg = { L: { t: [115, -335, 54], foot: [0, 0, 8], pole: [0.1, -0.3, 1] } };
+export const gbLeg = { L: { t: [115, -335, 54], foot: [0, 0, 8], pole: [0.1, -0.3, 1] } };
 const gbArm = { L: { t: [285, 0, 28], pole: [1, 0, 0.2], grip: X_ } };
 // Brücke: Hüfte um th Grad angehoben
-const gbPose = th => ({ root: place([-90 - th, 0, 0], GH, [0, 506, 92]), neck: [th * 1.3, 0, 0], arm: gbArm, leg: gbLeg });
+export const gbPose = th => ({ root: place([-90 - th, 0, 0], GH, [0, 506, 92]), neck: [th * 1.3, 0, 0], arm: gbArm, leg: gbLeg });
 C.glute_bridge = {
   view: 75, el: 10, props: [],
   keys: [
@@ -167,7 +167,7 @@ const wsLeg = { L: FOOT(120, -500, 8, [0.1, -1, 0.3]) };
 // Wandsitz: Becken um dz mm verschoben, negativ = tiefer
 const wsPose = dz => ({ root: { p: [0, 0, dz] }, arm: { L: { f: 't', t: [140, -400, 900], pole: [0.8, 0.6, -0.5], grip: Y_ } }, leg: wsLeg });
 // Wand, deren Vorderseite bei y steht
-const WALL = y => ({ k: 'box', box: [[-450, y, -14], [450, y + 80, 1900]] });
+export const WALL = y => ({ k: 'box', box: [[-450, y, -14], [450, y + 80, 1900]] });
 C.wall_sit = {
   view: 75, el: 8, props: [WALL(32)],
   keys: [
@@ -189,7 +189,7 @@ C.wall_angel = {
   ],
 };
 // Zehenheben an der Wand: Vorfuß oben oder unten
-const trPose = up => ({ root: place([-13, 0, 0], AN, [0, -330, up ? 62 : 50]), spine: [2, 0, 0], neck: [8, 0, 0], arm: { L: { hang: [50, 25], pole: [0.6, 1, 0], grip: Y_ } }, leg: { L: { t: [100, -330, up ? 66 : 54], foot: [up ? -28 : 0, 0, 6], pole: [0.1, -1, 0] } } });
+export const trPose = up => ({ root: place([-13, 0, 0], AN, [0, -330, up ? 62 : 50]), spine: [2, 0, 0], neck: [8, 0, 0], arm: { L: { hang: [50, 25], pole: [0.6, 1, 0], grip: Y_ } }, leg: { L: { t: [100, -330, up ? 66 : 54], foot: [up ? -28 : 0, 0, 6], pole: [0.1, -1, 0] } } });
 C.tibialis_raise = {
   view: 80, el: 4, props: [WALL(36)],
   keys: [

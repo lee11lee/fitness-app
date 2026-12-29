@@ -416,6 +416,7 @@ ul.ticks.bad li::before { background: none; border: 1px solid var(--bad); }
 .progress { height: 3px; background: var(--hair); position: relative; margin-top: 10px; }
 .progress > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); transition: width .25s linear; }
 .inputs.three { grid-template-columns: repeat(3, 1fr); margin: 0 0 14px; } .inputs.three label.f:nth-child(n) { border-top: 0; border-right: 1px solid var(--hair); } .inputs.three label.f:last-child { border-right: 0; }
+.inputs.three:has(+ .right-side) { margin-bottom: 0; } .inputs.right-side { border-top: 0; } .inputs.right-side span:first-child:empty { border-right: 1px solid var(--hair); }
 .btn-row { display: flex; gap: 6px; margin-top: 8px; }
 .btn-row > * { flex: 1; }
 .done-n { font: 700 96px/0.9 var(--cond); color: var(--accent); }

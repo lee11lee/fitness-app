@@ -1,13 +1,13 @@
 // Offline-Cache: immer zuerst frisch aus dem Netz (damit Updates sofort ankommen), offline aus dem Cache.
-const CACHE = 'training-v139';
+const CACHE = 'training-v140';
 const MEDIA = 'training-media'; // Bilder und 3D-Modell, bleibt bei Updates erhalten; js/system/offline.js füllt und erneuert ihn
 const CORE = [
   './', 'index.html', 'css/style.css', 'css/design2.css', 'manifest.webmanifest', 'icons/ruecken-192.png', 'icons/ruecken-512.png', 'icons/ruecken-180.png',
   'js/alternatives.js', 'js/analysis.js', 'js/anatomy-coach.js', 'js/anatomy.js', 'js/app.js', 'js/audio.js', 'js/backup.js', 'js/bodypaths.js',
-  'js/channels.js', 'js/clips.js', 'js/dates.js', 'js/development.js', 'js/exercises-flow.js', 'js/exercises-iso.js', 'js/exercises.js', 'js/extras.js', 'js/find.js', 'js/flow3d.js', 'js/format.js', 'js/goals.js',
+  'js/channels.js', 'js/clips.js', 'js/dates.js', 'js/development.js', 'js/exercises-flow.js', 'js/exercises-iso.js', 'js/exercises-single.js', 'js/exercises.js', 'js/extras.js', 'js/find.js', 'js/flow3d.js', 'js/format.js', 'js/goals.js',
   'js/hands3d.js', 'js/hebel-werte.js', 'js/hebel.js', 'js/log.js', 'js/modell.js', 'js/motions3d-coach.js', 'js/motions3d-extra.js',
-  'js/motions3d-flow.js', 'js/motions3d-iso.js', 'js/muscle-parts.js', 'js/motions3d.js', 'js/muscle3d.js', 'js/muscle-focus.js', 'js/photodb.js', 'js/photomatch.js', 'js/photos.js', 'js/planlink.js', 'js/plans.js',
-  'js/player.js', 'js/profile.js', 'js/progress.js', 'js/rating.js', 'js/rig3d.js', 'js/safety.js', 'js/share.js', 'js/short.js', 'js/siri.js', 'js/sports.js',
+  'js/motions3d-flow.js', 'js/motions3d-iso.js', 'js/motions3d-single.js', 'js/muscle-parts.js', 'js/motions3d.js', 'js/muscle3d.js', 'js/muscle-focus.js', 'js/photodb.js', 'js/photomatch.js', 'js/photos.js', 'js/planlink.js', 'js/plans.js',
+  'js/player.js', 'js/profile.js', 'js/progress.js', 'js/rating.js', 'js/rig3d.js', 'js/safety.js', 'js/share.js', 'js/short.js', 'js/sides.js', 'js/siri.js', 'js/sports.js',
   'js/store.js', 'js/test-data.js', 'js/test-mode.js', 'js/today.js', 'js/traits.js', 'js/tts.js', 'js/updates.js', 'js/validate.js', 'js/version.js', 'js/videos.js', 'js/voice.js',
   'js/warmup.js', 'js/wav.js', 'js/weeks.js',
   'js/complement.js', 'js/adapt.js', 'js/fit.js', 'js/pick.js', 'js/planner.js', 'js/dialogs/adapt-dialog.js', 'js/dialogs/week-planner.js', 'js/counter.js', 'js/dialogs/counter-dialog.js', 'js/dialogs/log-dialog.js', 'js/dialogs/muscle-dialog.js', 'js/dialogs/muscle-finder.js', 'js/dialogs/offers.js', 'js/coach/conversation.js', 'js/coach/gemini-api.js', 'js/coach/gemini-race.js', 'js/coach/prompt.js', 'js/coach/proposals.js', 'js/coach/report.js', 'js/coach/tools.js',

@@ -9,7 +9,8 @@ import { rateWeek } from '../rating.js';
 import { anatomyText } from '../anatomy-coach.js';
 import { profileText } from '../profile.js';
 import { allSports, dayTitle, sportById, sportText } from '../sports.js';
-import { effortTxt, fmt } from '../format.js';
+import { effortTxt, fmt, setTxt } from '../format.js';
+import { isEven } from '../sides.js';
 import { WEEKS } from './tools.js';
 import { proposalsText } from './proposals.js';
 
@@ -179,7 +180,7 @@ function sportLoadText({ count, min, sports }) {
   return `${count} Einheiten, ${min} Minuten (${names(sports).join(', ')}). Seine Belastung steckt grob geschätzt schon in den Muskelwerten oben.`;
 }
 // Zeile für einen Satz aus dem Verlauf
-const logText = l => `${l.date} ${exById(l.exId)?.name || l.exId}: ${l.reps} ${l.unit || 'Wdh'} x ${l.weight} kg${effortTxt(l) ? ` (${effortTxt(l)})` : ''}`;
+const logText = l => `${l.date} ${exById(l.exId)?.name || l.exId}: ${l.sides && !isEven(l.sides) ? setTxt(l) : `${l.reps} ${l.unit || 'Wdh'} x ${l.weight} kg`}${effortTxt(l) ? ` (${effortTxt(l)})` : ''}`;
 // Zeile für eine Übung aus der Bibliothek
 const exerciseText = ex => `${ex.id}: ${ex.name} (${ex.equipment || ''}; Muster: ${ex.pattern || '-'}; primär: ${(ex.primary || []).join(', ')})`;
 

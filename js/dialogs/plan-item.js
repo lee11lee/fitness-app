@@ -6,14 +6,14 @@ import { lastLog } from '../log.js';
 import { mainItems, partner } from '../today.js';
 import { uid } from '../validate.js';
 import { alternatives } from '../alternatives.js';
-import { canGoal, goalValues, DEFAULT_GOAL } from '../goals.js';
+import { canGoal, goalValues, goalWeight, DEFAULT_GOAL } from '../goals.js';
 import { equal } from '../traits.js';
 import { suggestion } from '../progress.js';
 import { warmSets } from '../warmup.js';
 import { sportName } from '../sports.js';
 import { MUSCLES } from '../exercises.js';
 import { esc, fmt, decimal, dateDe, raiseTxt, repsUnit, weightTxt } from '../format.js';
-import { findExercises, groupChips, muscleChips, subChips } from '../ui/exercise-list.js';
+import { findExercises, groupChips, muscleChips, sideChips, subChips } from '../ui/exercise-list.js';
 import { byId, valueOf } from '../ui/dom.js';
 import { actions } from '../ui/actions.js';
 import { router } from '../ui/router.js';
@@ -114,6 +114,7 @@ function swapItem(day, it, exId) {
   const perSide = / pro \S+/; // „8 pro Seite“ gehört zur Übung, die Zahl zum Ziel
   const reps = it.reps.replace(perSide, '') + (perSide.exec(fresh.reps)?.[0] || '');
   Object.assign(it, fresh, { uid: it.uid, swap: undefined, plain: undefined }, keepGoal && { sets, reps, rest, warm });
+  if (keepGoal) it.weight = goalWeight(it, day.goal, fresh);
 }
 // Wiederholungen und Pause für einen gleichwertigen Ersatz an einem Tag mit Ziel, sonst undefined
 export function goalSetsFor(dayKey, itemUid, exId) {
@@ -134,7 +135,11 @@ export function addToDay(dayKey, exId, values, start = weekStart()) {
     if (!mainItems(day).length) day.goal = canGoal({ items: [it] }) ? DEFAULT_GOAL : undefined;
     day.items.push(it);
     // Bei Hypertrophie passt die Empfehlung der Übung
-    if (!values && day.goal && day.goal !== DEFAULT_GOAL) Object.assign(it, goalValues(day.items, day.goal).at(-1));
+    if (!values && day.goal && day.goal !== DEFAULT_GOAL) {
+      const usual = { ...it };
+      Object.assign(it, goalValues(day.items, day.goal).at(-1));
+      it.weight = goalWeight(it, day.goal, usual);
+    }
     if (day.title === 'Ruhetag') day.title = 'Training';
   });
   return it.uid;
@@ -168,11 +173,11 @@ export function removeFromDay(dayKey, listName, itemUid) {
 }
 
 // ---------------------------------------------------------------- Auswahlliste
-const pickerFilter = { group: '', sub: '', muscle: '' }; // bleibt für das nächste Mal erhalten
+const pickerFilter = { group: '', sub: '', muscle: '', side: '' }; // bleibt für das nächste Mal erhalten
 
 // swapUid: diese Übung ersetzen statt eine neue einzutragen
 function openPicker(dayKey, swapUid) {
-  if (swapUid) pickerFilter.muscle = ''; // sonst fehlten die Vorschläge zum Tauschen
+  if (swapUid) pickerFilter.muscle = pickerFilter.side = ''; // sonst fehlten die Vorschläge zum Tauschen
   const swapped = swapUid && itemOf(dayKey, swapUid)?.exId;
   const inPlan = weekDays()[dayKey].items.map(it => it.exId);
   const picker = { dayKey, swapUid, swapped: swapped && exById(swapped), fits: swapped && alternatives(swapped, inPlan) };
@@ -185,17 +190,21 @@ function openPicker(dayKey, swapUid) {
     <div id="pick-list" style="margin-top:8px"></div>`);
   const showList = () => { byId('pick-list').innerHTML = pickerListHtml(picker); };
   const showChips = () => {
-    const { group, sub, muscle } = pickerFilter;
-    byId('pick-groups').innerHTML = groupChips('data-pick-group', group);
+    const { group, sub, muscle, side } = pickerFilter;
+    byId('pick-groups').innerHTML = groupChips('data-pick-group', group) + sideChips('data-pick-side', side);
     const allMuscles = `<button class="${muscle ? '' : 'on'}" data-pick-muscle="">Alle Muskeln</button>`;
-    byId('pick-subs').innerHTML = group ? subChips('data-pick-sub', group, sub) : allMuscles + muscleChips('data-pick-muscle', muscle);
+    byId('pick-subs').innerHTML = group ? subChips('data-pick-sub', group, sub, side) : allMuscles + muscleChips('data-pick-muscle', muscle);
   };
   byId('pick-q').addEventListener('input', showList);
   byId('pick-groups').addEventListener('click', e => {
     const button = e.target.closest('button');
     if (!button) return;
-    Object.assign(pickerFilter, { group: button.dataset.pickGroup, sub: '', muscle: '' });
+    const { pickGroup, pickSide } = button.dataset;
+    Object.assign(pickerFilter, pickGroup === undefined ? { side: pickSide } : { group: pickGroup, sub: '', muscle: '', ...(!pickGroup && { side: '' }) });
+    const bar = e.currentTarget;
+    const x = bar.scrollLeft;
     showChips();
+    bar.scrollLeft = x;
     showList();
   });
   byId('pick-subs').addEventListener('click', e => {
@@ -217,7 +226,7 @@ function openPicker(dayKey, swapUid) {
 function pickerListHtml({ dayKey, swapUid, swapped, fits }) {
   const q = valueOf('pick-q');
   const { note, parts } = findExercises({ q, ...pickerFilter });
-  if (fits && !q.trim() && !pickerFilter.group && !pickerFilter.muscle) { // beim Tauschen passende Übungen zuerst
+  if (fits && !q.trim() && !pickerFilter.group && !pickerFilter.muscle && !pickerFilter.side) { // beim Tauschen passende Übungen zuerst
     const matching = [
       { name: `Passt als Ersatz für ${swapped.name}`, list: fits.fits },
       { name: 'Passt auch, braucht andere Geräte', list: fits.others },

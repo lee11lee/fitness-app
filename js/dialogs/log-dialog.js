@@ -7,6 +7,7 @@ import { todayItems } from '../today.js';
 import { uid } from '../validate.js';
 import { dayTitle } from '../sports.js';
 import { count, dateDe, decimal, esc, fmt, repsUnit } from '../format.js';
+import { SIDES, sideFields, tracksSides } from '../sides.js';
 import { workout, firstNumber } from '../training/workout.js';
 import { byId, valueOf } from '../ui/dom.js';
 import { actions } from '../ui/actions.js';
@@ -59,21 +60,31 @@ function openChoice(date) {
 function showForm(date, rows, title, note) {
   draft = { date, rows };
   const field = (id, label, value, mode) => `<label class="f"><span>${label}</span><input id="${id}" inputmode="${mode}" autocomplete="off" value="${esc(value)}"></label>`;
+  // Wiederholungen und Gewicht, side: 'L', 'R' oder leer
+  const values = (it, id, side = '') => {
+    const name = side && `${SIDES[side]}: `;
+    return field(`l-reps-${id}`, `${name}${repsUnit(it.reps)}`, firstNumber(it.reps), 'numeric') + field(`l-weight-${id}`, `${name}kg`, fmt(Number(it.weight) || 0), 'decimal');
+  };
+  const fields = (it, left, i) => {
+    const sets = field(`l-sets-${i}`, 'Sätze', left, 'numeric');
+    if (!tracksSides(exById(it.exId))) return `<div class="inputs three">${sets}${values(it, i)}</div>`;
+    return `<div class="inputs three">${sets}${values(it, i, 'L')}</div><div class="inputs three right-side"><span></span>${values(it, `${i}-r`, 'R')}</div>`;
+  };
   const row = ({ it, done, left }, i) => `<label class="toggle"><input type="checkbox" id="l-on-${i}" checked><span class="grow">${esc(exById(it.exId).name)}${done ? ` <span class="muted small">${count(done, 'Satz', 'Sätze')} schon abgehakt</span>` : ''}</span></label>
-    <div class="inputs three">${field(`l-sets-${i}`, 'Sätze', left, 'numeric')}${field(`l-reps-${i}`, repsUnit(it.reps), firstNumber(it.reps), 'numeric')}${field(`l-weight-${i}`, 'kg', fmt(Number(it.weight) || 0), 'decimal')}</div>`;
+    ${fields(it, left, i)}`;
   modal.open(title, `<p class="muted small">${note}</p>${rows.map(row).join('')}
     <button class="primary big" data-action="log-save">Abhaken</button>`);
 }
 // Werte einer Zeile aus dem Formular, 0 Sätze = ausgeschaltet
-const typed = i => ({
-  sets: byId(`l-on-${i}`).checked ? Math.min(MAX_SETS, Math.max(0, parseInt(valueOf(`l-sets-${i}`)) || 0)) : 0,
-  reps: valueOf(`l-reps-${i}`).trim().slice(0, 40),
-  weight: decimal(valueOf(`l-weight-${i}`)),
-});
+function typed(i) {
+  const values = id => ({ reps: valueOf(`l-reps-${id}`).trim().slice(0, 40), weight: decimal(valueOf(`l-weight-${id}`)) });
+  const sets = byId(`l-on-${i}`).checked ? Math.min(MAX_SETS, Math.max(0, parseInt(valueOf(`l-sets-${i}`)) || 0)) : 0;
+  return { sets, ...(byId(`l-reps-${i}-r`) ? sideFields(values(i), values(`${i}-r`)) : values(i)) };
+}
 // Neue Sätze einer Übung für den Verlauf
-function entriesOf({ it, done }, date, { sets, reps, weight }) {
+function entriesOf({ it, done }, date, { sets, ...values }) {
   const unit = repsUnit(it.reps);
-  const base = { date, day: keyOf(date), uid: it.uid, exId: it.exId, reps, weight, ...(unit !== 'Wdh.' && { unit }) };
+  const base = { date, day: keyOf(date), uid: it.uid, exId: it.exId, ...values, ...(unit !== 'Wdh.' && { unit }) };
   return Array.from({ length: sets }, (_, n) => ({ ...base, id: uid(), set: done + n + 1 }));
 }
 // Speichert alles Eingeschaltete aus dem Formular
