@@ -3,7 +3,7 @@ import { update, allWeeks, isFavSport } from '../store.js';
 import { weekDays, dayDate, fold, plannedDay } from '../weeks.js';
 import { dayName } from '../dates.js';
 import { cleanSport, uid } from '../validate.js';
-import { LEVELS, findSport, newSport, sportById, sportName } from '../sports.js';
+import { LEVELS, findSport, isPassive, newSport, sportById, sportName } from '../sports.js';
 import { MUSCLES } from '../exercises.js';
 import { loggedSport, logSport, sportDone, toggleSportDone, unlogSport } from '../log.js';
 import { dateDe, esc, muscleName } from '../format.js';
@@ -39,7 +39,7 @@ function openEditor(entry, when, buttons) {
   modal.open(sportName(entry.id), `<img class="sport-pic" src="${sportThumb(entry.id)}" alt="">
     <p class="muted small">${when}</p>
     <label class="f"><span>Dauer (Minuten)</span><input id="sp-min" inputmode="numeric" autocomplete="off" value="${entry.min}"></label>
-    <label class="f"><span>Wie anstrengend?</span><select id="sp-level">${Object.entries(LEVELS).map(level).join('')}</select></label>
+    ${sport?.passive ? '' : `<label class="f"><span>Wie anstrengend?</span><select id="sp-level">${Object.entries(LEVELS).map(level).join('')}</select></label>`}
     ${sport?.why ? `<p class="note">${esc(sport.why)}</p>` : ''}
     ${buttons}
     ${sport?.custom ? `<button class="ghost small danger" data-action="del-own-sport" data-id="${entry.id}">Sportart ganz löschen</button>` : ''}`);
@@ -59,7 +59,7 @@ function openLogEditor(date, sportId, itemUid) {
     ${logged ? `<div class="btn-row"><button class="danger" data-action="del-log-sport" ${target}>Aus dem Verlauf entfernen</button></div>` : ''}`);
 }
 // Eintrag mit den Werten aus dem Fenster
-const entryFromForm = (id, itemUid) => cleanSport({ uid: itemUid || uid(), id, min: valueOf('sp-min'), level: Number(valueOf('sp-level')) });
+const entryFromForm = (id, itemUid) => cleanSport({ uid: itemUid || uid(), id, min: valueOf('sp-min'), level: isPassive(id) ? 2 : Number(valueOf('sp-level')) });
 
 // Trägt Sport in den Plan ein oder ändert den Eintrag. Ohne uid ist er neu. Ist er schon abgehakt, ändert sich der Verlauf mit
 function saveSport({ day, id, uid: itemUid }) {

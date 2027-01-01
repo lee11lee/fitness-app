@@ -32,6 +32,13 @@ const logSets = (date, it, n) => Array.from({ length: n }, (_, i) => ({ id: `${i
   const log = [{ rpe: 8 }, { feel: 3 }, { rpe: 11 }, { rpe: '7' }, {}].map((more, i) => ({ id: 'e' + i, exId: 'pushup', date: NOW, reps: '10', weight: 0, ...more })), kept = cleanState({ log }).log.map(effortTxt).join();
   ok('Alte und neue Angaben überstehen Laden und Sicherung', kept === 'RPE 8,hart,,,', kept); }
 
+// ---------- Sauna ist Erholung, Namen von Sportarten und Kursen werden erkannt
+{ const S = await import('../js/sports.js'), { activity } = await import('../js/development.js'), { sportOnly, suggestWarmup: warm } = await import('../js/warmup.js'), s = fresh(), sauna = newSport('sauna'); s.days.mi.sport = [sauna]; s.sportLog = [{ ...sauna, date: NOW }];
+  const { sport } = analyze(s.days); ok('Sauna belastet nichts und ist kein Trainingstag', !sport.count && !Object.values(sport.sets).some(Boolean) && !activity(NOW, NOW).sportOnly && !sportOnly(s.days.mi) && S.sportText(sauna) === 'Sauna, 30 Min, Erholung', JSON.stringify(sport));
+  s.days.mi.sport.push(newSport('snorkel')); ok('Sauna neben Sport: Aufwärmen nur zum Sport', sportOnly(s.days.mi) && warm(s.days.mi).length === 4 && analyze(s.days).sport.sets.calves === 1.5);
+  const want = { 'Yoga Stunde': 'yogaclass', Yoga: 'yogaclass', 'Yin Yoga': 'softyoga', Pilates: 'pilates', 'Pilates Stunde': 'pilates', 'nordic walking': 'nordic', Kitesurfen: 'wind', 'Skifahren': 'ski', Spaziergang: 'walk', Mountainbike: 'mtb' }, wrong = Object.keys(want).filter(n => S.findSport(n)?.id !== want[n]); ok('Sportarten am Namen erkannt', !wrong.length, wrong.join());
+  const words = SPORTS.flatMap(x => [x.id, x.name, ...x.name.split(' / '), ...x.also.split(' ')].map(w => w.toLowerCase().replace(/[\s-]+/g, '')).filter((w, i, l) => l.indexOf(w) === i)), twice = words.filter((w, i) => words.indexOf(w) !== i); ok('Kein Name steht bei zwei Sportarten', !twice.length, twice.join()); }
+
 // ---------- Geräte
 { fresh({ equipment: 'Klimmzugstange', level: 'Noch nie trainiert' }); const only = withOwnGear([exById('leg_press'), exById('pushup')]).map(ex => ex.id).join(); ok('Nur eigene Geräte, auch wenn die Liste keins davon braucht', only === 'pushup', only);
   fresh({ equipment: 'Kurzhanteln' }); const week = planWeek(NEXT, { mo: 'gear', mi: 'gear', fr: 'gear' }, 60), items = Object.values(week).flatMap(day => day.items); ok('Kurzhanteln reichen zum Rudern', items.some(it => it.exId === 'db_row') && items.every(it => fitsOwnGear(exById(it.exId))), items.map(it => it.exId).join());
