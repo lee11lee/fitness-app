@@ -219,7 +219,7 @@ main:has(> .week-bar) { padding-bottom: calc(128px + var(--safe-b) + var(--short
 /* Stern neben dem Namen, damit er nichts vom Bild verdeckt; die Tippfläche ist größer als das Zeichen */
 .fav-btn { position: absolute; top: 0; right: 0; width: 24px; height: 28px; padding: 0; background: none; border: 0; color: var(--ink-faint); font: 400 15px/1 'Barlow', sans-serif; }
 .fav-btn::after { content: ""; position: absolute; inset: -8px -2px 0 -8px; }
-.fav-btn.on { color: var(--accent); }
+.fav-btn.on { color: var(--accent); } .sport-pick .fav-btn { position: relative; flex: none; width: 44px; height: 40px; font-size: 20px; }
 .empty { text-align: center; padding: 34px 10px; color: var(--ink-dim); }
 .empty .big-n { font: 700 64px/1 var(--cond); color: var(--accent); }
 

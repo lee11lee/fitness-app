@@ -13,14 +13,14 @@ import { warmSets } from '../warmup.js';
 import { sportName } from '../sports.js';
 import { MUSCLES } from '../exercises.js';
 import { esc, fmt, decimal, dateDe, raiseTxt, repsUnit, weightTxt } from '../format.js';
-import { findExercises, groupChips, muscleChips, sideChips, subChips } from '../ui/exercise-list.js';
+import { findExercises, groupChips, muscleChips, sideChips, sportsFor, subChips } from '../ui/exercise-list.js';
 import { byId, valueOf } from '../ui/dom.js';
 import { actions } from '../ui/actions.js';
 import { router } from '../ui/router.js';
 import { modal } from '../ui/modal.js';
 import { toast, undoToast } from '../ui/notify.js';
 import { STAR } from '../ui/parts.js';
-import { thumb } from '../ui/exercise-media.js';
+import { sportThumb, thumb } from '../ui/exercise-media.js';
 import { openDayPicker } from './day-picker.js';
 
 // Übung in der gezeigten Woche
@@ -225,7 +225,8 @@ function openPicker(dayKey, swapUid) {
 // Trefferliste beim Hinzufügen oder Tauschen
 function pickerListHtml({ dayKey, swapUid, swapped, fits }) {
   const q = valueOf('pick-q');
-  const { note, parts } = findExercises({ q, ...pickerFilter });
+  const { note, parts, isWeak } = findExercises({ q, ...pickerFilter });
+  const sports = swapUid ? [] : sportsFor(q, isWeak); // tauschen lässt sich eine Übung nur gegen eine Übung
   if (fits && !q.trim() && !pickerFilter.group && !pickerFilter.muscle && !pickerFilter.side) { // beim Tauschen passende Übungen zuerst
     const matching = [
       { name: `Passt als Ersatz für ${swapped.name}`, list: fits.fits },
@@ -240,7 +241,11 @@ function pickerListHtml({ dayKey, swapUid, swapped, fits }) {
         <div class="meta">${(ex.primary || []).map(m => MUSCLES[m]).join(', ')}${swapInfo(ex)}</div></div></div>`;
   const section = part => `${part.name ? `<h3 class="lib-h">${esc(part.name)}</h3>` : ''}${part.list.map(row).join('')}`;
   const empty = parts.some(part => part.list.length) ? '' : '<p class="empty">Keine Übung gefunden.</p>';
-  return (note ? `<p class="muted small">${note}</p>` : '') + parts.map(section).join('') + empty;
+  const sportRow = sport => `<div class="ex-row" data-action="pick-sport" data-day="${dayKey}" data-id="${sport.id}">
+        <img src="${sportThumb(sport.id)}" loading="lazy"><div class="grow"><div class="name">${esc(sport.name)}</div><div class="meta">${sport.passive ? 'Erholung' : 'Sport'}</div></div></div>`;
+  const sportHtml = sports.length ? `<h3 class="lib-h">Sport</h3>${sports.map(sportRow).join('')}` : '';
+  if (sportHtml && isWeak) return sportHtml;
+  return sportHtml + (sportHtml && '<h3 class="lib-h">Übungen</h3>') + (note ? `<p class="muted small">${note}</p>` : '') + parts.map(section).join('') + empty;
 }
 
 // Übung in der Liste angetippt. swap: uid der Übung, die ersetzt wird
