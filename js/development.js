@@ -4,7 +4,7 @@
 import { get, exById } from './store.js';
 import { DAY_MS, addDays, dateOf, today } from './dates.js';
 import { TARGET, countMuscles, rateMuscle } from './analysis.js';
-import { sportLoad } from './sports.js';
+import { isPassive, sportLoad } from './sports.js';
 import { fmt } from './format.js';
 
 // Zeiträume zur Auswahl. weeks: Länge, step: so viele Wochen fasst ein Balken zusammen
@@ -34,7 +34,7 @@ function firstDate() {
 // Tage mit Training und Tage nur mit Sport, dazu das Volumen: Kraftsätze und bewegtes Gewicht in kg
 export function activity(from, to) {
   const sets = between(get().log, from, to);
-  const sport = between(get().sportLog, from, to);
+  const sport = between(get().sportLog, from, to).filter(({ id }) => !isPassive(id)); // Sauna ist kein aktiver Tag
   const training = new Set(sets.map(({ date }) => date));
   return {
     from, to,

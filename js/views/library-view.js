@@ -204,7 +204,7 @@ class LibraryView extends View {
         <img src="${sportThumb(sport.id)}" loading="lazy" alt="">
         <div class="foot">
           <div class="t">${esc(sport.name)}</div>
-          <div class="s">${mostLoaded.map(([muscle]) => esc(muscleName(muscle))).join(', ')}</div>
+          <div class="s">${sport.passive ? 'Erholung' : mostLoaded.map(([muscle]) => esc(muscleName(muscle))).join(', ')}</div>
           ${starButton('fav-sport', sport.id, isFavSport(sport.id), `${sport.name} als Favorit`)}
           <button class="add-btn" aria-label="${esc(sport.name)} zu einem Tag hinzufügen">+</button>
         </div>

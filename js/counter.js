@@ -5,7 +5,7 @@ import { keyOf, mondayOf } from './dates.js';
 import { TARGET, analyze, countMuscles } from './analysis.js';
 import { daysAround, shownDays } from './weeks.js';
 import { mainItems } from './today.js';
-import { sportById, sportLoad } from './sports.js';
+import { activeSport, sportById, sportLoad } from './sports.js';
 import { ownGear } from './warmup.js';
 import { traits } from './traits.js';
 import { isGentle } from './fit.js';
@@ -57,7 +57,8 @@ function situation(date, have) {
   const tired = countMuscles(mainItems(day).map(it => [exById(it.exId), Number(it.sets)]));
   const fromSport = sportLoad(day.sport).sets;
   for (const muscle in tired) tired[muscle] += fromSport[muscle];
-  const sports = day.sport.length ? day.sport.map(entry => sportById(entry.id)).filter(Boolean) : result.sport.sports;
+  const active = activeSport(day);
+  const sports = active.length ? active.map(entry => sportById(entry.id)).filter(Boolean) : result.sport.sports;
   return {
     sets, tired,
     help: new Set(sports.flatMap(sport => sport.help)),

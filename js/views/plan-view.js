@@ -8,7 +8,7 @@ import { itemStates, openItems, sportDone } from '../log.js';
 import { backupDue, backupLater } from '../backup.js';
 import { canGoal, explosiveSwaps } from '../goals.js';
 import { suggestion } from '../progress.js';
-import { LEVELS, dayTitle, sportName } from '../sports.js';
+import { activeSport, dayTitle, levelText, sportName } from '../sports.js';
 import { warmMinutes } from '../warmup.js';
 import { esc, count, raiseTxt, warmTxt, weightTxt } from '../format.js';
 import { APP_VERSION } from '../version.js';
@@ -196,10 +196,11 @@ class PlanView extends View {
   }
   // state: 'none', 'partial', 'done' oder false, wenn man hier nicht trainieren kann
   #dayFootHtml(key, day, state, date) {
-    const warmup = day.warmup.length ? '' : `<button data-action="warmup-add" data-day="${key}">+ Aufwärmen</button>`;
+    const hasSport = activeSport(day).length > 0;
+    const warmup = day.warmup.length || !(day.items.length || hasSport) ? '' : `<button data-action="warmup-add" data-day="${key}">+ Aufwärmen</button>`;
     // Ein eingetragener Ausgleich lässt sich über denselben Knopf erweitern, auch an Tagen ohne Sport
     const hasExtra = day.items.some(it => it.extra);
-    const counter = isPast(date) || !(day.sport.length || hasExtra) ? '' : `<button data-action="counter" data-date="${date}">+ ${hasExtra ? 'Mehr ' : ''}Ausgleich</button>`;
+    const counter = isPast(date) || !(hasSport || hasExtra) ? '' : `<button data-action="counter" data-date="${date}">+ ${hasExtra ? 'Mehr ' : ''}Ausgleich</button>`;
     if (!day.items.length) {
       if (!day.sport.length) return '';
       return `<div class="day-foot">${warmup}${counter}<button data-action="move-day" data-day="${key}" data-n="${weeks.week()}">Verschieben</button></div>`;
@@ -244,7 +245,7 @@ class PlanView extends View {
     const canTick = date <= today();
     const done = canTick && sportDone(entry, date);
     return `<div class="ex-row sport-row" data-kind="sport" ${isOld ? '' : 'data-swipe="sport"'} ${target}><div class="grow sport-tap" ${isOld ? '' : 'data-action="edit-sport"'} ${target}><img src="${sportThumb(entry.id)}" alt="" loading="lazy">
-      <div><div class="name">${esc(sportName(entry.id))}</div><div class="meta"><span class="n">${entry.min} Min</span> · ${LEVELS[entry.level]}</div></div></div>
+      <div><div class="name">${esc(sportName(entry.id))}</div><div class="meta"><span class="n">${entry.min} Min</span> · ${levelText(entry)}</div></div></div>
     ${canTick ? `<button class="small ${done ? 'on' : ''}" data-action="sport-done" data-date="${date}" ${target} aria-pressed="${done}">${done ? '✓ Gemacht' : 'Abhaken'}</button>` : ''}</div>`;
   }
   // Kästchen zum Abhaken einer Übung, angefangen mit der Zahl der Sätze. state: aus itemStates()

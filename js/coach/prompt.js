@@ -53,7 +53,7 @@ const RULES = [
     'ihn dort nicht mit. Plane Übungen als Ausgleich dazu: kräftige, was der Sport vernachlässigt, und spar bei ' +
     'Muskeln, die er schon stark belastet. Lege kein schweres Training für dieselben Muskeln auf den Tag davor. ' +
     'Erzählt der Nutzer von einem Sporttermin, trag ihn mit sport_eintragen ein; fehlen Tag oder Dauer, frag kurz ' +
-    'nach.',
+    'nach. Sauna ist Erholung und kein Training: Sie belastet keinen Muskel und braucht keinen Ausgleich.',
   // gemeinsam planen
   'Will der Nutzer eine Woche gemeinsam planen, plant ihr im Gespräch: Stell zuerst in einer Nachricht höchstens ' +
     'drei kurze Fragen, deren Antwort noch nicht feststeht, etwa an welchen Tagen er Zeit hat, welcher Sport oder ' +
