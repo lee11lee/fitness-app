@@ -1,0 +1,56 @@
+/* Farben von Design 3 (Mint) und Design 4 (Taubenblau), siehe js/ui/design.js. Mint baut auf design2.css auf, Taubenblau auf style.css.
+   Hier stehen nur Farben, keine Abstände. Neue Flächen brauchen hier meist nichts, wenn sie die Farbvariablen benutzen. */
+
+/* ---------------------------------------------------------------- Mint: ein Grundton, nur was heute zählt ist weiß hervorgehoben */
+html[data-design="3"] {
+  color-scheme: light;
+  --bg: #C3D6D2; --ink: #22322F; --accent: #415855; --on-accent: #FFFFFF; --surface: #E6EFED; --surface-2: #FFFFFF;
+  --ink-dim: #3E504C; --ink-faint: #465753; --button: #E6EFED;
+  --bad: #8E3F1E; --ok: #3F7568; --lv-ok: #508A7B; --lv-low: #D79064; --lv-missing: #B5532A; --dev-sport: #D79064;
+  --copper: #D79064; --on-copper: #22322F; --today: #F5F5F5; --on-stage: #EEF4EF; --deep: #2A3B38;
+  --stage: radial-gradient(ellipse 85% 75% at 55% 50%, #4E6A66, var(--deep));
+  /* Die vier Farbflächen aus Design 2 liegen hier alle im Grundton, dafür trennt sie eine Linie */
+  --green: var(--bg); --blue: var(--bg); --rose: var(--bg); --violet: var(--bg);
+}
+html[data-design="3"] {
+  /* iPhones zeigen Uhr und Akku immer weiß, dahinter muss es dunkel sein */
+  & header.top { background: linear-gradient(var(--accent) var(--safe-t), var(--bg) 0); } & body.modal-open::before { background: var(--accent); }
+
+  & button.primary:not(:active, .pressed, :disabled), & .day-head .pill.fill { background: var(--copper); color: var(--on-copper); }
+  & :is(.day, .train-days button, .quick button, .modal > section, .bal-more > details), & #lib-list > h3:not(:first-of-type) { border-top: 1px solid var(--hair); }
+  & .modal > section:first-of-type { border-top: 0; }
+  & :is(.day.rest[data-wd], .week-bar) { --band: var(--bg); background: var(--bg); }
+  & :is(.day.today[data-wd], .train-days button.on[data-day]) { --band: var(--today); border-top: 0; }
+  & .day.today { --button: #DEE8E6; }
+  & .goals { background: #DEE8E6; } & .day.today .goals button:not(.on) { background: none; }
+  & :is(.intro, .guide-start, .last-time.up-box, .proposal, .msg.u, .empty:has(.done-n), .warn) { background: var(--today); }
+  & .wp-days button.on { background: var(--accent); color: var(--on-accent); } & .wp-days button.on * { color: inherit; }
+  & details { background: var(--surface); } & .anat-list details { background: var(--bg); } & .bm { --accent: var(--copper); } & .bm-switch button.on { color: var(--ink); }
+  & button.primary:disabled { color: var(--ink-dim); }
+  & .facts, & .more > details { background: var(--surface); } & .score-plate { background: var(--surface); } & .score-plate .facts { background: none; }
+  & .toggle input[type=checkbox]::after { background: #FFFFFF; }
+
+  /* Auf der dunklen Bühne ist die Schrift hell */
+  & :is(.day.today .day-head, .m3d, .media, .wo-figbox, .guide-stage, .wo-full, .pick-figs, .bal-figs) { --ink: var(--on-stage); --ink-dim: #D5E1DA; --ink-faint: #C6D5CB; --muted: var(--ink-dim); --text: var(--ink); --accent: #C3D6D2; --on-accent: #22322F; --button: rgba(238, 244, 239, .16); --surface: rgba(238, 244, 239, .12); --hair: rgba(238, 244, 239, .2); --hair-strong: rgba(238, 244, 239, .34); color: var(--on-stage); }
+  & .day.today .day-head input { color: var(--on-stage); text-shadow: 0 1px 12px var(--deep); }
+  & :is(.media .media-switch, .m3d-layers button:not([aria-pressed="true"]), .m3d-info) { background: rgba(34, 50, 47, .88); }
+  & :is(.wo-full, .m3d.full, .lever-bar, .lever) { background: var(--deep); }
+
+  /* Farben der Übungsarten */
+  & [data-kind=strength] { --dot: #415855; } & [data-kind=yoga] { --dot: #E3A995; } & [data-kind=surf] { --dot: #7FB0A6; } & [data-kind=mobility] { --dot: #B0947A; } & [data-kind=sport] { --dot: #D79064; }
+}
+
+/* ---------------------------------------------------------------- Taubenblau: Aufbau und Schrift von Design 1 */
+html[data-design="4"] {
+  --bg: #465966; --ink: #F4F1EA; --accent: #EBCF98; --on-accent: #26323A; --surface: color-mix(in srgb, var(--ink) 3%, var(--bg));
+  --ink-dim: #DCE4E9; --ink-faint: #D3DCE2;
+  --bad: #FCCFBC; --ok: #C9DCBE; --lv-ok: #B3C3A9; --lv-low: #E4C487; --lv-missing: #E39A80; --dev-sport: #A9C4D6;
+  --deep: #1A242C; --stage: radial-gradient(ellipse 85% 75% at 55% 50%, #3A4B58, var(--deep));
+  & :is(.ex-row img, .thumb, .lib-item img, .sport-pic, .m3d-stage, .guide-stage, .pick-figs, .bal-figs) { background: var(--stage); }
+  & :is(.wo-full, .m3d.full) { background: var(--deep); } & .wo-full .m3d-stage { background: none; }
+  & .m3d-hint { color: var(--ink-dim); }
+  & .m3d-key .k-hot { background: #F07F4D; } & .m3d-key .k-soft { background: #E6BD9E; } & .m3d-key .k-brace { background: #5BAAF2; }
+
+  & [data-kind] { --kind: #4E616E; }
+  & [data-kind=strength] { --dot: #8FA382; } & [data-kind=yoga] { --dot: #D0A5A6; } & [data-kind=surf] { --dot: #A9C4D6; } & [data-kind=mobility] { --dot: #B3C3A9; } & [data-kind=sport] { --dot: #D08A6C; }
+}

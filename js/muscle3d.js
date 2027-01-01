@@ -133,13 +133,15 @@ void main(){ float l=1.; for(int i=0;i<${NSEG};i++){ vec4 a=uA[i], e=uE[i]; if(a
 const PVS = `varying vec3 vN; varying vec3 vP; varying vec3 vF; varying float vC; varying float vT; void main(){vF=vec3(0.);vC=0.;vT=0.;vN=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*p;}`;
 
 // Farben je Design (js/ui/design.js): beanspruchte, helfende und angespannte Muskeln, übriger Körper, bewegtes Gerät und Griffe,
-// Hintergrund in der Mitte und am Rand, Polster und Kästen, Farbe vor dem ersten Bild. Design 2 ist die „Nachtbühne“: kräftigeres Orange und Blau vor Nachtblau
+// Hintergrund in der Mitte und am Rand, Polster und Kästen, Farbe vor dem ersten Bild. Ab Design 2 steht die Figur auf der „Nachtbühne“: kräftigeres Orange und Blau vor dunklem Grund, in Mint (3) grün, in Taubenblau (4) fast schwarzblau, damit sich Blau abhebt
 const LOOKS = {
   1: { hot: [0.878, 0.412, 0.169], soft: [0.867, 0.69, 0.549], tense: [0.373, 0.525, 0.639], rest: [0.863, 0.831, 0.78], gear: [0.553, 0.69, 0.541], grip: [0.788, 0.839, 0.761], mid: [0.265, 0.265, 0.285], rim: [0.095, 0.095, 0.105], pad: [0.412, 0.404, 0.416], clear: 0x2c2c30 },
   2: { hot: [0.95, 0.5, 0.3], soft: [0.9, 0.74, 0.62], tense: [0.33, 0.66, 0.95], rest: [0.8, 0.84, 0.92], gear: [0.56, 0.72, 0.66], grip: [0.78, 0.87, 0.83], mid: [0.231, 0.267, 0.345], rim: [0.118, 0.137, 0.176], pad: [0.47, 0.52, 0.63], clear: 0x2c3342 },
+  3: { hot: [0.95, 0.5, 0.3], soft: [0.9, 0.74, 0.62], tense: [0.33, 0.66, 0.95], rest: [0.8, 0.84, 0.92], gear: [0.56, 0.72, 0.66], grip: [0.78, 0.87, 0.83], mid: [0.306, 0.416, 0.4], rim: [0.165, 0.231, 0.22], pad: [0.47, 0.52, 0.63], clear: 0x3a504c },
+  4: { hot: [0.95, 0.5, 0.3], soft: [0.9, 0.74, 0.62], tense: [0.33, 0.66, 0.95], rest: [0.8, 0.84, 0.92], gear: [0.56, 0.72, 0.66], grip: [0.78, 0.87, 0.83], mid: [0.227, 0.294, 0.345], rim: [0.102, 0.141, 0.173], pad: [0.47, 0.52, 0.63], clear: 0x2a3741 },
 };
 // Farben des gewählten Designs
-export const look = () => LOOKS[document.documentElement.dataset.design] || LOOKS[1];
+export const look = () => LOOKS[document.documentElement.dataset.design] || LOOKS[1]; // Werkzeuge haben kein Design
 
 // Werte von three.js, die im verkleinerten Paket keinen Namen haben: beide Seiten zeichnen (dünne Muskeln falten sich in der Bewegung), Schablone „ungleich“ und „ersetzen“
 const BOTH_SIDES = 2, NOT_EQUAL = 517, REPLACE = 7681;
