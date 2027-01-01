@@ -257,6 +257,155 @@ S.ride = {
     k.ring([0, -1205, 1655], [0, -0.75, -0.65], 88, 10, 'gear'); for (const s of 'LR') k.boot(s, 'dark', 330); k.shadow([0, -500, 300], [0, 650, 300], 170); },
 };
 
+// ---------- Unter und auf dem Wasser ----------
+// Taucherflosse am Fuß, länge in mm
+const fin = (k, sd, len) => { const s = sd === 'L' ? 1 : -1, m = k.sol.M[`foot_${sd}`]; k.ell([s * 97, -75, 30], [56, 130, 46], 'pad', { m, box: 0.75 }); k.board({ len, width: 210, thick: 16, shape: p => 0.95 - 0.42 * (p + 1) / 2, m: k.at([s * 97, -150 - len / 2, 2], [4, 0, 0], m) }); };
+// Tauchmaske mit Band
+const mask = k => { const m = k.sol.M.head; k.ell([0, -172, 1560], [74, 30, 44], 'gear', { m, box: 0.55 }); k.ell([0, -194, 1562], [60, 16, 31], 'dark', { m, box: 0.5 }); k.ring(k.on('head', [0, -82, 1566]), k.V([0, 0, 1]).transformDirection(m), 92, 9, 'pad', { oval: 1.12 }); };
+S.snorkel = {
+  view: [62, 15], gear: 0.3,
+  pose: { root: hip(0, 0, 60, [90, 0, 0]), spine: [-4, 0, 0], neck: [-8, 0, 0],
+    arm: { L: loose([300, -860, 20], [1, 0.3, 0.3], X, { open: 0.8 }), R: loose([-235, 120, 75], [-1, 0, 0.3], Y) },
+    leg: { L: { t: [85, 740, 130], foot: [150, 0, 0], pole: [0, 0, -1] }, R: { t: [-85, 750, -50], foot: [150, 0, 0], pole: [0, 0, -1] } } },
+  props(k) { for (const s of 'LR') fin(k, s, 430); mask(k); k.tube([[20, -180, 1500], [75, -185, 1495], [108, -130, 1530], [112, -60, 1640], [112, 10, 1790]].map(p => k.on('head', p)), 13, 'gear'); k.water(70, 2400, 0.75, [0, -50]); },
+};
+S.dive = {
+  view: [66, -6], roll: 6, gear: 0.35,
+  pose: { root: hip(0, 0, 700, [78, 0, 0]), spine: [-6, 0, 0], neck: [-34, 0, 0],
+    arm: { L: loose([130, -560, 560], [1, 0.3, -0.3], X, { open: 0.5 }), R: loose([-130, -540, 560], [-1, 0.3, -0.3], X, { open: 0.5 }) },
+    leg: { L: { t: [85, 700, 690], foot: [140, 0, 0], pole: [0, -0.3, -1] }, R: { t: [-85, 640, 430], foot: [135, 0, 0], pole: [0, -0.3, -1] } } },
+  props(k) { const m = k.sol.M.thorax, at = p => k.on(N, p); for (const s of 'LR') fin(k, s, 480); mask(k);
+    k.rod(at([0, 150, 870]), at([0, 150, 1380]), 88, 'gear'); k.ell([0, 150, 1390], [86, 86, 50], 'gear', { m }); k.rod(at([0, 150, 1430]), at([0, 150, 1475]), 24, 'steel'); k.ell([0, 62, 1170], [150, 34, 230], 'pad', { m, box: 0.5 });
+    for (const s of [1, -1]) k.tube([[s * 100, 80, 1400], [s * 100, -40, 1405], [s * 112, -125, 1330], [s * 140, -140, 1220], [s * 172, -50, 1110], [s * 150, 70, 1030]].map(at), 17, 'pad', { flat: 0.45 });
+    k.tube([at([0, 150, 1460]), at([190, 90, 1480]), k.on('head', [150, -90, 1480]), k.on('head', [30, -195, 1490])], 11, 'dark'); k.ell([0, -205, 1490], [38, 28, 30], 'dark', { m: k.sol.M.head });
+    const h = k.on('head', [30, -230, 1480]); for (const [x, y, z, r] of [[20, 0, 70, 20], [60, 30, 170, 28], [0, 50, 260, 22], [50, 90, 350, 34], [-10, 120, 440, 26]]) k.ball([h.x + x, h.y + y, h.z + z], r, [0.72, 0.84, 0.86]); k.water(1330, 3000, 0.7); },
+};
+S.aqua = {
+  view: [150, 12], gear: 0.2,
+  pose: { root: hip(0, 0, 790), spine: [0, 0, 0], neck: [0, 0, 0],
+    arm: { L: hold([520, -230, 1130], [0.6, 0.8, -0.8], Y), R: hold([-520, -230, 1130], [-0.6, 0.8, -0.8], Y) },
+    leg: { L: foot(200, -52, 54, [0, 0, 14], [0.3, -1, 0]), R: { t: [-120, -330, 470], foot: [20, 0, 0], pole: [-0.2, -1, 0.5] } } },
+  props(k) { for (const s of 'LR') { const h = k.V(k.sol.hands[s]); k.rod(h.clone().add(k.V([0, -80, 0])), h.clone().add(k.V([0, 80, 0])), 15, 'grip'); for (const q of [-1, 1]) k.rod(h.clone().add(k.V([0, q * 75, 0])), h.clone().add(k.V([0, q * 140, 0])), 62, 'gear'); } k.water(1010, 2000, 0.72); },
+};
+S.wind = {
+  view: [40, 7], gear: 0.55,
+  pose: { root: hip(210, 40, 730, [-12, 0, -90]), spine: [4, 0, 0], neck: [6, -30, 0],
+    arm: { L: hold([-235, -230, 1290], [0.4, -0.3, -1], Y), R: hold([-235, 260, 1270], [0.4, 0.3, -1], Y) },
+    leg: { L: foot(60, -230, 54, [0, 0, -75], [-1, -0.3, 0.2]), R: foot(60, 330, 54, [0, 0, -100], [-1, 0.3, 0.2]) } },
+  props(k) { k.board({ len: 2500, width: 620, thick: 90, shape: surfShape, bend: p => (p < 0 ? 170 * p ** 4 : 0), m: k.at([0, 0, -14]) });
+    const B = k.V([-120, -520, 0]), T = k.V([-330, -250, 3000]), at = f => B.clone().lerp(T, f); k.rod(B, T, 20, 'dark', { loose: true });
+    k.grid((u, v) => { const p = at(0.07 + 0.92 * v), w = (1250 * Math.sin(Math.PI * (0.2 + 0.72 * v)) ** 1.1 + 60) * u; return [p.x - 190 * Math.sin(u * Math.PI) * (1 - v * 0.6), p.y + w, p.z - 90 * u * (1 - v)]; }, 24, 40, 'gear', { loose: true });
+    const c = at(0.43), e = k.V([-260, 950, 1230]); for (const s of [1, -1]) k.tube([c, k.V([-250 + s * 15 + (s > 0 ? 0 : -210), -150, 1290]), k.V([-250 + s * 15 + (s > 0 ? 0 : -210), 300, 1270]), e], 14, 'grip', { n: 40, loose: true }); k.water(-80, 2700, 0.85); },
+};
+S.wake = {
+  view: [128, 8], roll: 5, gear: 0.5,
+  pose: { root: hip(0, 130, 560, [-22, 0, -50]), spine: [18, 0, 0], neck: [6, 20, 0],
+    arm: { L: hold([60, -560, 860], [1, 0.3, -0.6], X), R: hold([-60, -560, 860], [-1, 0.3, -0.6], X) },
+    leg: { L: foot(240, -150, 125, [-10, 0, -50], [0.2, -1, 0.4]), R: foot(-240, -70, 125, [-10, 0, -50], [-0.4, -1, 0.4]) } },
+  props(k) { for (const s of 'LR') k.boot(s, 'pad', 220, 78); k.board({ len: 1400, width: 430, thick: 34, shape: p => Math.max(0, 1 - Math.abs(p) ** 5) ** 0.5, bend: p => 110 * Math.abs(p) ** 3, m: k.at([20, -130, 42], [0, 0, 80]) });
+    const h = k.V(k.sol.hands.L).lerp(k.V(k.sol.hands.R), 0.5), e = k.V(k.sol.hands.L).sub(h).normalize().multiplyScalar(170), a = h.clone().add(k.V([0, -290, 20])); k.rod(h.clone().sub(e), h.clone().add(e), 17, 'grip'); for (const s of [1, -1]) k.rod(h.clone().addScaledVector(e, s * 0.97), a, 7, 'steel'); k.rod(a, [a.x, -3200, 1000], 7, 'steel', { loose: true }); k.water(-50, 2600, 0.85); },
+};
+
+// ---------- Gehen, Steigen, Rollen ----------
+S.nordic = {
+  view: [70, 5], gear: 0.35,
+  pose: { ...S.walk.pose, arm: { L: hold([235, -400, 1000], [0.6, 1, -0.6], X), R: hold([-255, 130, 800], [-0.5, 1, 0], X) } },
+  props(k) { pole(k, 'L', [255, -120, -14]); pole(k, 'R', [-270, 760, -14]); },
+};
+S.snowshoe = {
+  view: [68, 8], gear: 0.35,
+  pose: { ...S.hike.pose, root: hip(0, 0, 800, [14, 0, 0]), leg: { L: foot(110, -330, 210, [-8, 0, 4], [0.1, -1, 0.2]), R: foot(-110, 210, 110, [22, 0, -4]) } },
+  props(k) { k.snow(2500, 0.9); pole(k, 'L', [300, -560, -14], true); pole(k, 'R', [-330, 250, -14], true);
+    for (const s of 'LR') { const x = s === 'L' ? 97 : -97, m = k.sol.M[`foot_${s}`]; k.boot(s, 'pad', 250, 78); k.board({ len: 640, width: 210, thick: 18, shape: p => Math.max(0, 1 - Math.abs(p) ** 4) ** 0.5 * (1 - 0.14 * p), bend: p => (p < -0.6 ? 70 * ((-p - 0.6) / 0.4) ** 2 : 0), m: k.at([x, -90, -22], [0, 0, 0], m) }); } k.shadow([110, -500, 0], [110, -150, 0], 60); },
+};
+S.skitour = {
+  view: [74, 7], roll: -9, gear: 0.45,
+  pose: { root: hip(0, 0, 770, [24, 0, 0]), spine: [6, 6, 0], neck: [-22, -6, 0],
+    arm: { L: hold([260, -520, 1130], [0.7, 0.6, -1], X), R: hold([-270, 120, 870], [-0.6, 1, 0.1], X) },
+    leg: { L: tip(97, 340, 2, 26), R: foot(-97, -300, 72, [0, 0, 0], [0, -1, 0]) } },
+  props(k) { const m = k.sol.M.thorax; k.snow(2500, 0.9); const ski = (x, y) => k.board({ len: 1700, width: 92, thick: 20, shape: p => (p < -0.93 ? Math.sqrt(Math.max(0, 1 - ((p + 0.93) / 0.07) ** 2)) : 0.88 + 0.12 * p * p), bend: p => (p < -0.76 ? 160 * ((-p - 0.76) / 0.24) ** 2 : 0), m: k.at([x, y, 4]) });
+    for (const s of 'LR') k.boot(s, 'pad', 270, 78); ski(-97, -400); ski(97, 220); k.ell([0, 150, 1210], [150, 95, 220], 'gear', { m, box: 0.55 }); for (const s of [1, -1]) k.tube([[s * 100, 90, 1400], [s * 100, -40, 1405], [s * 112, -125, 1330], [s * 140, -140, 1220], [s * 172, -50, 1110], [s * 150, 90, 1030]].map(p => k.on(N, p)), 17, 'gear', { flat: 0.45 });
+    pole(k, 'L', [290, -470, -14], true); pole(k, 'R', [-300, 560, -14], true); k.shadow([-97, -1100, 0], [-97, 400, 0], 40); k.shadow([97, -500, 0], [97, 1000, 0], 40); },
+};
+S.mtb = {
+  view: [64, 8], roll: -9, gear: 0.6,
+  pose: { root: hip(0, 190, 985, [48, 0, 0]), spine: [8, 0, 0], neck: [-40, 0, 0],
+    arm: { L: hold([330, -430, 1000], [1, 0.4, 0.1], X), R: hold([-330, -430, 1000], [-1, 0.4, 0.1], X) },
+    leg: { L: foot(125, -195, 372, [6, 0, 0], [0.4, -1, 0.2]), R: foot(-125, 185, 372, [6, 0, 0], [-0.4, -1, 0.2]) } },
+  props(k) { const F = [0, -720, 330], R = [0, 480, 330], B = [0, 20, 318];
+    for (const w of [F, R]) { k.ring(w, X, 318, 34, 'dark'); k.ring(w, X, 286, 10, 'steel'); k.rod([-45, w[1], w[2]], [45, w[1], w[2]], 24, 'steel'); for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; k.rod(w, [0, w[1] + Math.cos(a) * 284, w[2] + Math.sin(a) * 284], 2.6, 'steel', { seg: 6 }); } k.shadow([0, w[1], -10], [0, w[1], -10], 40); }
+    const r = (a, b, t = 22) => k.rod(a, b, t, 'gear'); r([0, -470, 800], B, 27); r([0, -455, 850], [0, 130, 640], 24); r(B, [0, 150, 690], 23); k.rod([0, 145, 680], [0, 160, 760], 15, 'steel'); k.tube([[0, 50, 772], [0, 150, 778], [0, 280, 785]], [28, 50, 80], 'dark', { flat: 0.4 });
+    for (const s of [20, -20]) { r([s, 20, 318], [s * 2.4, 480, 330], 13); r([s, 130, 630], [s * 2.4, 480, 330], 11); k.rod([s * 2.6, -500, 740], [s * 2.6, -610, 530], 19, 'steel'); r([s * 2.6, -585, 580], [s * 2.6, -720, 330], 24); } k.rod([-60, -495, 745], [60, -495, 745], 24, 'pad'); r([0, -445, 880], [0, -500, 740], 27);
+    k.tube([[-390, -430, 1000], [-200, -445, 985], [0, -460, 950], [200, -445, 985], [390, -430, 1000]], 14, 'steel'); k.rod([0, -445, 890], [0, -460, 950], 20, 'steel'); for (const s of [1, -1]) k.rod([s * 265, -430, 1000], [s * 400, -430, 1000], 18, 'dark');
+    k.ring([52, 20, 318], X, 82, 8, 'steel'); k.rod([48, 20, 318], [60, 20, 318], 38, 'steel'); for (const [x, y] of [[125, -165], [-125, 205]]) { k.rod([Math.sign(x) * 66, 20, 318], [Math.sign(x) * 66, y, 318], 14, 'steel'); k.box([x, y, 322], [105, 100, 24], 'dark'); } },
+};
+const step = (k, n, h, d, y0) => { for (let i = 0; i < n; i++) k.box([0, y0 - i * d - d * (n - i) / 2, -14 + h * (i + 0.5)], [1000, d * (n - i), h], i % 2 ? 'pad' : 'grip', { loose: true }); };
+S.stairs = {
+  view: [72, 8], gear: 0.35,
+  pose: { root: hip(0, -40, 905, [14, 0, 0]), spine: [4, 4, 0], neck: [-10, 0, 0],
+    arm: { L: loose([235, 90, 960], [0.6, 1, 0.1], Y), R: loose([-235, -340, 1130], [-0.6, 1, -0.6], Y) },
+    leg: { L: foot(95, -330, 394, [0, 0, 4], [0.1, -1, 0.1]), R: tip(-95, 200, 156, 30, -4) } },
+  props(k) { step(k, 5, 170, 290, 380); },
+};
+S.ellip = {
+  view: [62, 7], gear: 0.6,
+  pose: { root: hip(0, 60, 1010, [6, 0, 0]), spine: [2, 6, 0], neck: [-6, 0, 0],
+    arm: { L: hold([250, -480, 1420], [0.8, 0.7, -0.8], Z), R: hold([-250, -230, 1360], [-0.8, 0.9, -0.6], Z) },
+    leg: { L: foot(130, 250, 290, [18, 0, 0], [0.1, -1, 0]), R: foot(-130, -230, 330, [0, 0, 0], [-0.1, -1, 0.1]) } },
+  props(k) { k.rod([-300, -800, 10], [300, -800, 10], 26, 'pad'); k.rod([-300, 860, 10], [300, 860, 10], 26, 'pad'); k.rod([0, -800, 20], [0, 860, 20], 28, 'steel'); k.rod([-60, 690, 330], [60, 690, 330], 270, 'pad', { seg: 48 }); k.ring([64, 690, 330], X, 262, 13, 'steel'); k.ring([-64, 690, 330], X, 262, 13, 'steel');
+    k.tube([[0, -620, 20], [0, -600, 700], [0, -560, 1260]], [44, 36, 28], 'gear'); k.box([0, -560, 1330], [250, 50, 170], 'dark', { rot: [20, 0, 0] });
+    for (const s of ['L', 'R']) { const q = s === 'L' ? 1 : -1, h = k.V(k.sol.hands[s]), f = s === 'L' ? [250, 236] : [-230, 276], foot = k.V([q * 130, f[0] - 50, f[1]]); k.box([q * 130, f[0] - 60, f[1] - 22], [150, 380, 36], 'dark', { rot: [s === 'L' ? 10 : 0, 0, 0] }); k.rod(k.V([q * 130, f[0] - 200, f[1] - 40]), k.V([q * 110, 690, s === 'L' ? 190 : 470]), 20, 'gear'); const low = k.V([q * 200, foot.y - 330, foot.z - 10]); k.tube([h.clone().add(k.V([0, 0, 110])), h, h.clone().add(k.V([0, -30, -260])), k.V([q * 200, -590, 720]), low], 18, 'gear'); k.rod(low, k.V([q * 130, f[0] - 200, f[1] - 40]), 18, 'gear'); } k.shadow([0, -800, 0], [0, 860, 0], 80); },
+};
+S.tramp = {
+  view: [150, 9], gear: 0.3,
+  pose: { root: hip(0, 30, 1290, [6, 0, 0]), spine: [0, 0, 0], neck: [-4, 0, 0],
+    arm: { L: loose([560, -160, 1950], [0.6, 0.5, -0.8], X, { open: 1 }), R: loose([-560, -160, 1950], [-0.6, 0.5, -0.8], X, { open: 1 }) },
+    leg: { L: { t: [230, 190, 640], foot: [44, 0, 12], pole: [0.4, -1, 0] }, R: { t: [-230, 190, 640], foot: [44, 0, -12], pole: [-0.4, -1, 0] } } },
+  props(k) { k.ring([0, 0, 260], Z, 760, 26, 'gear'); k.grid((u, v) => { const a = v * Math.PI * 2; return [690 * u * Math.cos(a), 690 * u * Math.sin(a), 262]; }, 10, 60, 'dark'); for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); k.rod([690 * c, 690 * s, 262], [740 * c, 740 * s, 262], 6, 'steel', { seg: 8 }); } for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * Math.PI * 2; k.rod([760 * Math.cos(a), 760 * Math.sin(a), 255], [760 * Math.cos(a), 760 * Math.sin(a), -8], 20, 'steel'); } k.shadow([0, 0, 0], [0, 0, 0], 600); },
+};
+
+// ---------- Kurse, Halle, Sauna ----------
+const mat = (k, c = [0, 0], s = [620, 1800]) => k.box([c[0], c[1], -18], [s[0], s[1], 10], 'gear');
+const last = id => { const { keys } = MOTIONS3D[id]; return keys[2].pose; };
+S.pilates = { view: [96, 9], gear: 0.35, pose: last('yoga_boat'), props(k) { mat(k); } };
+S.mobility = { view: [104, 12], gear: 0.35, pose: last('yoga_low_lunge'), props(k) { mat(k); } };
+S.softyoga = { view: [104, 12], gear: 0.35, pose: last('yoga_child'), props(k) { mat(k); } };
+S.bbp = { view: [150, 16], gear: 0.35, pose: MOTIONS3D.side_leg_raise.keys[1].pose, props(k) { mat(k, [0, -60], [1900, 700]); } };
+S.stepclass = {
+  view: [118, 9], gear: 0.5,
+  pose: { root: hip(0, -40, 870, [6, 0, 0]), spine: [0, 0, 0], neck: [-4, 0, 0],
+    arm: { L: loose([330, -330, 1330], [1, 0.4, -0.7], Y, { open: 0.3 }), R: loose([-330, -200, 1000], [-1, 0.6, -0.2], Y, { open: 0.3 }) },
+    leg: { L: foot(110, -280, 214, [0, 0, 6], [0.1, -1, 0.1]), R: tip(-110, 180, -14, 32, -4) } },
+  props(k) { k.box([0, -330, 128], [1000, 380, 36], 'gear'); k.box([0, -330, 148], [960, 340, 8], 'dark'); for (const s of [1, -1]) k.box([s * 360, -330, 48], [240, 420, 124], 'pad'); k.shadow([-400, -330, 0], [400, -330, 0], 170); },
+};
+S.taichi = {
+  view: [146, 6], gear: 0.1,
+  pose: { root: hip(70, 20, 640, [2, 0, 24]), spine: [0, 10, 0], neck: [0, 8, 0],
+    arm: { L: loose([390, -470, 1250], [0.8, 0.4, -0.8], X, { open: 1 }), R: loose([-360, -210, 830], [-0.9, 0.6, 0], Y, { open: 1 }) },
+    leg: { L: foot(330, -190, 54, [0, 0, 36], [0.6, -1, 0]), R: foot(-330, 90, 54, [0, 0, -24], [-0.5, -1, 0]) } },
+  props(k) { },
+};
+S.tt = {
+  view: [256, 9], gear: 0.5,
+  pose: { root: hip(-20, 90, 690, [30, 0, -20]), spine: [6, 10, 0], neck: [-22, 8, 0],
+    arm: { R: hold([-430, -400, 980], [-0.8, 0.8, -0.5], [-0.3, -1, 0.2]), L: loose([330, -330, 1010], [1, 0.5, -0.5], X, { open: 0.6 }) },
+    leg: { L: foot(260, -60, 54, [0, 0, 14], [0.5, -1, 0]), R: foot(-300, 90, 54, [0, 0, -22], [-0.6, -1, 0]) } },
+  props(k) { const h = k.V(k.sol.hands.R), d = k.V([-0.35, -0.75, 0.55]).normalize(), c = h.clone().addScaledVector(d, 165), n = k.V([0.75, -0.6, -0.3]); n.addScaledVector(d, -n.dot(d)).normalize(); k.rod(h.clone().addScaledVector(d, -55), h.clone().addScaledVector(d, 90), 15, 'grip'); k.rod(c.clone().addScaledVector(n, -7), c.clone().addScaledVector(n, 7), 82, 'gear', { seg: 48 });
+    k.ball([-380, -860, 1080], 21, [0.92, 0.91, 0.88]); k.box([0, -1290, 745], [1525, 1200, 28], 'pad', { loose: true }); k.box([0, -700, 745], [1530, 14, 32], 'grip', { loose: true }); for (const s of [1, -1]) k.rod([s * 640, -850, 730], [s * 640, -850, -14], 24, 'steel', { loose: true }); },
+};
+S.calis = {
+  view: [132, 7], gear: 0.3, pose: MOTIONS3D.dips.keys[0].pose,
+  props(k) { for (const s of 'LR') { const h = k.V(k.sol.hands[s]); k.rod([h.x, -560, h.z], [h.x, 560, h.z], 21, 'gear'); for (const y of [-470, 470]) k.rod([h.x, y, h.z], [h.x, y, -14], 21, 'steel'); k.rod([h.x, -620, -2], [h.x, 620, -2], 24, 'pad'); k.shadow([h.x, -500, 0], [h.x, 500, 0], 40); } },
+};
+S.sauna = {
+  view: [128, 9], gear: 0.5,
+  pose: { root: hip(0, 60, 560, [-4, 0, 0]), spine: [10, 0, 0], neck: [6, 0, 0],
+    arm: { L: loose([150, -330, 640], [1, 0.8, -0.2], Y), R: loose([-150, -330, 640], [-1, 0.8, -0.2], Y) },
+    leg: { L: foot(150, -430, 54, [0, 0, 8], [0.15, -1, 0.5]), R: foot(-150, -430, 54, [0, 0, -8], [-0.15, -1, 0.5]) } },
+  props(k) { const W = [0.62, 0.47, 0.33]; for (let i = 0; i < 5; i++) { k.box([0, -140 + i * 105, 425], [1900, 92, 34], W, { loose: true }); k.box([0, 300 + i * 105, 845], [1900, 92, 34], W, { loose: true }); } k.box([0, -185, 385], [1900, 30, 60], W, { loose: true }); k.box([0, 255, 805], [1900, 30, 60], W, { loose: true }); for (const s of [-850, 0, 850]) { k.box([s, 60, 190], [60, 420, 400], W, { loose: true }); k.box([s, 510, 400], [60, 420, 800], W, { loose: true }); }
+    k.box([0, 20, 448], [460, 420, 14], 'grip'); k.rod([520, -330, -10], [520, -330, 210], 120, W); k.ring([520, -330, 60], Z, 121, 7, 'steel'); k.ring([520, -330, 170], Z, 121, 7, 'steel'); k.rod([520, -330, 190], [430, -450, 480], 13, W); k.shadow([-700, 0, 0], [700, 0, 0], 200); },
+};
+
 // Eigene Sportarten: neutrale Figur mit Ball
 S.eigene = {
   view: [148, 5], gear: 0.4,

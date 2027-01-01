@@ -2,7 +2,7 @@
 // (2) leichtere Aufwärmsätze direkt vor einer Übung. Steht nur Sport am Tag, passt die Liste zur Sportart
 // und kommt ganz ohne Geräte aus (SPORT_WARM). Beides zählt weder in der Balance noch im Verlauf.
 import { get, exById } from './store.js';
-import { sportById } from './sports.js';
+import { activeSport, sportById } from './sports.js';
 import { mainItems } from './today.js';
 import { isGentle } from './fit.js';
 import { repsUnit } from './format.js';
@@ -63,15 +63,35 @@ export const SPORT_WARM = {
   ride: { go: 'Geh 2 Minuten zügig und schwing dann jedes Bein 10 × locker zur Seite.', end: 'Reite die ersten 10 Minuten im Schritt.', ids: ['surf_cossack', 'yoga_cat_cow', 'yoga_low_lunge', 'surf_stance', 'yoga_bridge', 'bird_dog'] },
   golf: { go: 'Geh 2 Minuten zügig, dann Arme und Handgelenke kreisen und den Oberkörper locker drehen.', end: 'Mach 10 lockere Schwünge, erst halb, dann ganz, bevor du voll schlägst.', ids: ['surf_stance', 'yoga_cat_cow', 'surf_cossack', 'surf_sl_rdl', 'surf_scap_pushup', 'open_book'] },
   walk: { go: 'Kreise kurz Fußgelenke, Hüfte und Schultern.', end: 'Geh die ersten 5 Minuten gemütlich.', ids: ['achilles_slow_straight', 'reverse_lunge', 'surf_sl_rdl', 'yoga_low_lunge'] },
+  snorkel: { go: 'Geh 2 Minuten zügig und kreise dann Fußgelenke, Hüfte und Schultern.', end: 'Schnorchle die ersten Minuten ruhig in flachem Wasser, mit kleinen Flossenschlägen.', ids: ['yoga_bridge', 'achilles_slow_straight', 'yoga_cat_cow', 'surf_sl_rdl', 'yoga_low_lunge', 'yoga_downdog'] },
+  dive: { go: 'Geh 2 Minuten zügig und kreise dann Fußgelenke, Hüfte und Schultern, bevor du die Ausrüstung anlegst.', end: 'Tauch ruhig ab, gleich den Druck früh aus und mach kleine, langsame Flossenschläge.', ids: ['yoga_cat_cow', 'yoga_bridge', 'achilles_slow_straight', 'bird_dog', 'yoga_low_lunge', 'surf_sl_rdl'] },
+  aqua: { go: 'Kreise 1 bis 2 Minuten Arme, Hüfte und Fußgelenke.', end: 'Geh oder lauf die ersten 3 Minuten locker durchs Wasser.', ids: ['reverse_lunge', 'surf_scap_pushup', 'yoga_cat_cow', 'yoga_bridge', 'surf_cossack', 'achilles_slow_straight'] },
+  wind: { go: 'Lauf 2 Minuten locker am Strand, dann Arme groß kreisen, Handgelenke kreisen und die Finger 20 × öffnen und schließen.', end: 'Fahr die ersten Schläge locker und lass zwischendurch die Hände ausruhen.', ids: ['surf_scap_pushup', 'yoga_cat_cow', 'surf_stance', 'surf_cossack', 'yoga_downdog', 'surf_ytw', 'reverse_lunge'] },
+  wake: { go: 'Geh 2 Minuten zügig, dann Arme und Handgelenke kreisen und die Finger 20 × öffnen und schließen.', end: 'Fahr die erste Runde ohne Sprünge und mit weichen Knien.', ids: ['reverse_lunge', 'surf_stance', 'yoga_cat_cow', 'surf_scap_pushup', 'surf_cossack', 'surf_sl_rdl', 'bird_dog'] },
+  nordic: { go: 'Kreise kurz Fußgelenke, Hüfte und Schultern.', end: 'Geh die ersten 5 Minuten gemütlich und setz die Stöcke dann kräftiger ein.', ids: ['achilles_slow_straight', 'surf_scap_pushup', 'reverse_lunge', 'surf_sl_rdl', 'yoga_low_lunge'] },
+  snowshoe: { go: 'Geh 3 Minuten locker und kreise Fußgelenke und Hüfte.', end: 'Geh die ersten 10 Minuten bewusst langsam, am besten auf flachem Gelände.', ids: ['reverse_lunge', 'surf_cossack', 'achilles_slow_straight', 'surf_sl_rdl', 'yoga_low_lunge'] },
+  skitour: { go: 'Geh 2 Minuten zügig und schwing dann jedes Bein 10 × locker vor und zurück.', end: 'Steig die ersten 10 Minuten langsam auf. Nimm vor der Abfahrt ein paar lockere Kniebeugen mit, denn die Beine sind dann schon müde.', ids: ['yoga_low_lunge', 'reverse_lunge', 'surf_sl_rdl', 'surf_cossack', 'achilles_slow_straight', 'surf_stance'] },
+  mtb: { go: 'Geh 2 Minuten zügig und kreise dabei Schultern, Hüfte und Handgelenke.', end: 'Fahr die ersten 10 Minuten in einem leichten Gang, bevor es ins Gelände geht.', ids: ['yoga_cat_cow', 'reverse_lunge', 'yoga_low_lunge', 'surf_scap_pushup', 'surf_sl_rdl', 'bird_dog'] },
+  stairs: { go: 'Geh 2 Minuten locker auf flachem Boden und kreise die Fußgelenke.', end: 'Steig die ersten 2 bis 3 Minuten langsam und setz den ganzen Fuß auf.', ids: ['achilles_slow_straight', 'reverse_lunge', 'surf_sl_rdl', 'yoga_low_lunge', 'yoga_bridge'] },
+  ellip: { go: 'Kreise kurz Schultern, Hüfte und Fußgelenke.', end: 'Fahr die ersten 5 Minuten mit wenig Widerstand.', ids: ['reverse_lunge', 'yoga_cat_cow', 'yoga_bridge', 'achilles_slow_straight', 'surf_sl_rdl'] },
+  tramp: { go: 'Geh 2 Minuten zügig auf der Stelle und kreise Fußgelenke und Hüfte.', end: 'Federe die ersten 2 Minuten nur leicht, ohne abzuheben.', ids: ['achilles_slow_straight', 'reverse_lunge', 'surf_sl_rdl', 'surf_squat_jump', 'yoga_bridge', 'dead_bug'] },
+  tt: { go: 'Lauf 1 bis 2 Minuten locker auf der Stelle, dann Arme und Handgelenke kreisen.', end: 'Spiel die ersten Minuten lange, ruhige Ballwechsel.', ids: ['surf_stance', 'surf_scap_pushup', 'surf_cossack', 'open_book', 'reverse_lunge', 'achilles_slow_straight'] },
+  calis: { go: 'Hüpf oder lauf 2 Minuten locker, dann Arme groß kreisen und die Handgelenke in alle Richtungen lockern.', end: 'Mach von jeder schweren Übung zuerst eine leichtere Variante.', ids: ['surf_scap_pushup', 'pushup', 'dead_bug', 'yoga_downdog', 'surf_ytw', 'yoga_cat_cow', 'surf_mountain_climber'] },
+  pilates: { go: 'Atme 1 Minute ruhig und kreise Schultern und Hüfte.', end: 'Mach die ersten Übungen klein und langsam, mit ruhigem Atem.', ids: ['yoga_cat_cow', 'dead_bug', 'yoga_bridge', 'bird_dog', 'open_book', 'yoga_low_lunge'] },
+  bbp: { go: 'Marschier 2 Minuten auf der Stelle und kreise dabei Arme und Hüfte.', end: 'Mach die erste Runde klein und langsam.', ids: ['yoga_bridge', 'dead_bug', 'reverse_lunge', 'surf_cossack', 'yoga_cat_cow', 'yoga_low_lunge'] },
+  stepclass: { go: 'Marschier 2 Minuten auf der Stelle und kreise Fußgelenke und Schultern.', end: 'Übe die ersten Schritte ohne Arme und auf niedriger Stufe.', ids: ['achilles_slow_straight', 'reverse_lunge', 'surf_sl_rdl', 'surf_cossack', 'yoga_low_lunge'] },
+  mobility: { go: 'Geh 2 bis 3 Minuten zügig, denn warm dehnt es sich leichter.', end: 'Geh in jede Dehnung langsam hinein und nur so weit, wie es angenehm zieht.', ids: ['yoga_cat_cow', 'yoga_bridge', 'open_book', 'yoga_low_lunge', 'yoga_downdog'] },
+  softyoga: { go: 'Atme 1 bis 2 Minuten ruhig und kreise Schultern und Hüfte.', end: 'Nimm Kissen oder Decke dazu und geh nur so tief, wie es angenehm ist.', ids: ['yoga_cat_cow', 'open_book', 'yoga_bridge', 'yoga_low_lunge'] },
+  taichi: { go: 'Steh 1 Minute ruhig, atme tief und kreise Schultern, Hüfte und Knie.', end: 'Mach die ersten Bewegungen klein und in hohem Stand.', ids: ['yoga_cat_cow', 'surf_cossack', 'achilles_slow_straight', 'yoga_low_lunge', 'reverse_lunge'] },
 };
 const OWN_SPORT = { go: 'Komm 2 bis 3 Minuten locker in Bewegung, zum Beispiel mit zügigem Gehen, und kreise Arme und Hüfte.', end: 'Fang danach locker an und steigere dich langsam.', ids: [] };
 const POOL_BY_ID = new Map(POOL.map(entry => [entry.id, entry]));
 
-// Tag ohne Krafttraining, nur mit Sport
-export const sportOnly = day => !mainItems(day).length && day.sport.length > 0;
+// Tag ohne Krafttraining, nur mit Sport. Sauna allein zählt nicht
+export const sportOnly = day => !mainItems(day).length && activeSport(day).length > 0;
 // Verschiedene Sportarten des Tages mit ihrem Aufwärmen: [{ name, go, end, ids }]. Eigene Sportarten laufen über ihre Muskeln
 export function sportWarm(day) {
-  const sports = [...new Set(day.sport.map(entry => entry.id))].map(sportById).filter(Boolean);
+  const sports = [...new Set(activeSport(day).map(entry => entry.id))].map(sportById).filter(Boolean);
   return sports.map(sport => ({ name: sport.name, ...(SPORT_WARM[sport.id] || OWN_SPORT) }));
 }
 // Wie lange oder wie oft, etwa „8 ×“
@@ -156,7 +176,7 @@ export function suggestWarmup(day, count = 4, have = [], avoid = []) {
   return POOL.map(entry => entry.id).filter(id => chosen.includes(id)); // vom Rumpf nach außen, wie in POOL
 }
 // Neue Liste, wenn sich die Übungen des Tages geändert haben. Hatte er kein Aufwärmen, bekommt er auch keins
-export const renewWarmup = day => (day.warmup.length && (day.items.length || day.sport.length) ? suggestWarmup(day) : []);
+export const renewWarmup = day => (day.warmup.length && (day.items.length || activeSport(day).length) ? suggestWarmup(day) : []);
 // Liste für einen Tag ohne Geräte: Was Band oder Stange braucht, wird ersetzt
 export function bareWarmup(day) {
   const kept = day.warmup.filter(id => isGearless(POOL_BY_ID.get(id) || {}));

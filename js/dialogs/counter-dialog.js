@@ -6,7 +6,7 @@ import { counterChoices, counterItem, hasCounter, moreCounter, suggestCounter, s
 import { analyze } from '../analysis.js';
 import { rateWeek } from '../rating.js';
 import { minutes } from '../short.js';
-import { sportName } from '../sports.js';
+import { activeSport, sportName } from '../sports.js';
 import { MUSCLE_WORDS } from '../exercises.js';
 import { pains } from '../fit.js';
 import { esc } from '../format.js';
@@ -46,7 +46,7 @@ function openCounter({ date }) {
 function showDraft() {
   const { date, isFixed, onlyStretch, ids } = draft;
   const items = ids.map(itemOf);
-  const sports = weeks.shownDays(mondayOf(date))[keyOf(date)].sport.map(entry => sportName(entry.id));
+  const sports = activeSport(weeks.shownDays(mondayOf(date))[keyOf(date)]).map(entry => sportName(entry.id));
   const day = `${dayName(keyOf(date))}, ${shortDate(date)}`;
   const intro = sports.length
     ? `Kräftigt, was bei ${esc([...new Set(sports)].join(' und '))} und in deiner Woche zu kurz kommt, und dehnt, was müde wird.`
