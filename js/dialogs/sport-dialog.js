@@ -7,15 +7,15 @@ import { LEVELS, findSport, isPassive, newSport, sportById, sportName } from '..
 import { MUSCLES } from '../exercises.js';
 import { loggedSport, logSport, sportDone, toggleSportDone, unlogSport } from '../log.js';
 import { dateDe, esc, muscleName } from '../format.js';
-import { valueOf } from '../ui/dom.js';
+import { byId, valueOf } from '../ui/dom.js';
 import { actions } from '../ui/actions.js';
 import { router } from '../ui/router.js';
 import { modal } from '../ui/modal.js';
 import { toast } from '../ui/notify.js';
-import { STAR } from '../ui/parts.js';
+import { starButton } from '../ui/parts.js';
 import { shortDate } from '../ui/week-texts.js';
 import { sportThumb } from '../ui/exercise-media.js';
-import { sportsFavFirst } from '../ui/exercise-list.js';
+import { findSports, sportSections, sportsFavFirst } from '../ui/exercise-list.js';
 import { openDayPicker } from './day-picker.js';
 import { removeFromDay } from './plan-item.js';
 
@@ -25,11 +25,21 @@ const targetAttrs = ({ day, date }) => (date ? `data-date="${date}"` : `data-day
 // Sportart für einen Tag im Plan oder zum Nachtragen wählen. target: { day } oder { date }
 function openSportPicker(target) {
   const attrs = targetAttrs(target);
-  const button = sport => `<button data-action="pick-sport" ${attrs} data-id="${sport.id}"><img class="thumb" src="${sportThumb(sport.id)}" alt="" loading="lazy">${esc(sport.name)}${isFavSport(sport.id) ? ' ' + STAR : ''}<span class="chev" style="margin-left:auto">›</span></button>`;
   const note = target.date ? 'Was hast du gemacht? Danach gibst du Dauer und Anstrengung an.' : 'Sport zählt im Balance-Check mit, und der Coach plant den Ausgleich dazu.';
   modal.open(`Sport am ${target.date ? dateDe(target.date) : dayName(target.day)}`, `<p class="muted small">${note}</p>
-    <div class="btn-list">${sportsFavFirst().map(button).join('')}</div>
+    <label class="search"><span>Suche</span><input id="sport-q" type="search" placeholder="z. B. Schnorcheln" autocomplete="off" autocorrect="off" spellcheck="false"></label>
+    <div id="sport-list"></div>
     <button style="width:100%;margin-top:10px" data-action="new-sport" ${attrs}>+ Andere Sportart</button>`);
+  const showList = () => { byId('sport-list').innerHTML = pickerListHtml(attrs, valueOf('sport-q')); };
+  byId('sport-q').addEventListener('input', showList);
+  showList();
+}
+// Favoriten, darunter alle anderen von A bis Z. Beim Suchen nur die Treffer
+function pickerListHtml(attrs, q) {
+  const row = sport => `<div class="ex-row sport-pick" data-action="pick-sport" ${attrs} data-id="${sport.id}"><img src="${sportThumb(sport.id)}" alt="" loading="lazy">
+      <div class="grow name">${esc(sport.name)}</div>${starButton('fav-sport', sport.id, isFavSport(sport.id), `${sport.name} als Favorit`)}</div>`;
+  const section = ({ name, list }) => `${name ? `<h3 class="lib-h">${name}</h3>` : ''}${list.map(row).join('')}`;
+  return sportSections(findSports(sportsFavFirst(), q), !!q.trim()).map(section).join('') || '<p class="empty">Keine Sportart gefunden.</p>';
 }
 
 // Fenster für Dauer und Anstrengung. when: Tag als Text, buttons: Knöpfe darunter

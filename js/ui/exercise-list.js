@@ -1,7 +1,7 @@
 // Übungen filtern und die Knopfleisten dazu. Gilt für den Reiter „Übungen“ und für „Übung hinzufügen“ im Plan.
 import { get, allExercises, exById, isFav, isFavSport } from '../store.js';
 import { GROUPS, MUSCLES, groupsOf } from '../exercises.js';
-import { search, sections } from '../find.js';
+import { norm, search, searchSports, sections } from '../find.js';
 import { allSports } from '../sports.js';
 import { SIDE_FILTER, fitsSide } from '../sides.js';
 import { isIsolation } from '../traits.js';
@@ -39,8 +39,27 @@ const toFront = (list, test) => [...list.filter(test), ...list.filter(x => !test
 const sorted = (list, group) => toFront(group ? toFront(list, ex => kindOf(ex) === group) : list, ex => isFav(ex.id));
 // Alle Sportarten, Favoriten zuerst
 export const sportsFavFirst = () => toFront(allSports(), sport => isFavSport(sport.id));
+// Sportarten zu einem Suchtext, ohne Text alle. Tippfehler zählen erst, wenn es keinen genauen Treffer gibt
+export function findSports(sports, q) {
+  if (!q.trim()) return sports;
+  const exact = searchSports(sports, q);
+  return exact.length ? exact : searchSports(sports, q, true);
+}
+// Sportarten in Abschnitten: Favoriten, dann alle anderen von A bis Z. flat: ohne Überschriften, etwa beim Suchen
+export function sportSections(sports, flat) {
+  if (flat) return sports.length ? [{ name: '', list: sports }] : [];
+  const [favs, others] = [true, false].map(on => sports.filter(sport => isFavSport(sport.id) === on));
+  return [{ name: `Favoriten · ${favs.length}`, list: favs }, { name: 'Alle von A bis Z', list: others }].filter(({ list }) => list.length);
+}
+const MIN_SPORT_SEARCH = 3; // ab so vielen Zeichen zeigt die Übungssuche auch Sportarten
+// Sportarten zu einer Übungssuche, egal welcher Filter für Übungen gewählt ist. isWeak: Für Übungen gab es keinen genauen
+// Treffer, dann zählen auch Tippfehler
+export function sportsFor(q, isWeak) {
+  if (norm(q).length < MIN_SPORT_SEARCH) return [];
+  return isWeak ? findSports(sportsFavFirst(), q) : searchSports(sportsFavFirst(), q);
+}
 
-// Gefilterte Übungen als Abschnitte: { note, parts: [{ name, list, sport }] }.
+// Gefilterte Übungen als Abschnitte: { note, parts: [{ name, list, sport }], isWeak }. isWeak: Suche ohne genauen Treffer.
 // q: Suchtext, muscle: Muskel oder 'fav', ids: nur diese Übungen, group und sub: Untergruppe und Unterkategorie,
 // side: 'uni' nur einseitige, 'bi' nur beidseitige
 export function findExercises({ q, muscle, ids, group, sub, side }) {
@@ -85,5 +104,5 @@ function searchIn(selection, all, q) {
     const wide = search(all, q, isFav);
     if (wide.list.length && !wide.loose) return { note: 'In dieser Auswahl nichts gefunden, das sind Treffer aus allen Übungen.', parts: [{ list: wide.list }] };
   }
-  return { note: found.note, parts: [{ list: found.list }] };
+  return { note: found.note, parts: [{ list: found.list }], isWeak: !!found.note || !found.list.length };
 }

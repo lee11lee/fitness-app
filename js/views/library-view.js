@@ -12,12 +12,11 @@ import { modal } from '../ui/modal.js';
 import { toast } from '../ui/notify.js';
 import { starButton } from '../ui/parts.js';
 import { kindOf, sportThumb, thumb } from '../ui/exercise-media.js';
-import { findExercises, groupChips, kindDot, muscleChips, sideChips, sportsFavFirst, subChips } from '../ui/exercise-list.js';
+import { findExercises, findSports, groupChips, kindDot, muscleChips, sideChips, sportSections, sportsFavFirst, sportsFor, subChips } from '../ui/exercise-list.js';
 import { redrawExercise } from '../dialogs/exercise-dialog.js';
 
 const FAV = 'fav'; // Wert von muscle, wenn der Filter „Favoriten“ an ist
 const SPORT = 'sport'; // Wert von group für die Sportarten
-const MIN_SPORT_SEARCH = 3; // ab so vielen Zeichen zeigt die Suche auch Sportarten
 
 // Abschnitt mit Überschrift
 const section = (title, html) => `<h3 class="lib-h">${title}</h3>${html}`;
@@ -48,7 +47,7 @@ class LibraryView extends View {
     const { q, group } = this.#filter;
     const isSport = group === SPORT;
     $view.innerHTML = `
-    <label class="search"><span>Suche</span><input id="lib-q" type="search" placeholder="z. B. Brust Kurzhantel, ohne Geräte" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(q)}"></label>
+    <label class="search"><span>Suche</span><input id="lib-q" type="search" placeholder="z. B. Brust Kurzhantel, Schnorcheln" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(q)}"></label>
     <button class="find-muscle" data-action="muscle-finder" data-m="${this.#muscle}">Nach Muskel suchen</button>
     <div class="chips groups">${this.#groupChipsHtml()}</div>
     <div class="chips subs">${this.#subChipsHtml()}</div>
@@ -136,10 +135,10 @@ class LibraryView extends View {
   }
   // Gefundene Übungen, nach Unterkategorien geordnet
   #exerciseListHtml() {
-    const { q, group, muscle } = this.#filter;
-    const { note, parts } = findExercises({ ...this.#filter, ids: this.#part?.ids });
-    const searchesSport = q.trim().length >= MIN_SPORT_SEARCH && !group && !this.#filter.side && (!muscle || this.#onlyFavs);
-    const sports = searchesSport ? this.#sportGrid(this.#findSports()) : '';
+    const { q } = this.#filter;
+    const { note, parts, isWeak } = findExercises({ ...this.#filter, ids: this.#part?.ids });
+    const sports = this.#sportGrid(sportsFor(q, isWeak));
+    if (sports && isWeak) return section('Sport', sports); // nur ähnlich klingende Übungen würden hier verwirren
     const partHtml = part => `${part.name ? `<h3 class="lib-h">${esc(part.name)}</h3>` : ''}${grid(part.list.map(this.#exerciseCard).join('') + (part.sport || []).map(this.#sportCard).join(''))}`;
     const isEmpty = !parts.some(part => part.list.length || part.sport?.length);
     const emptyText = this.#onlyFavs && !q.trim() ? 'Noch keine Favoriten. Tippe auf den Stern bei einer Übung oder Sportart.' : 'Keine Übung gefunden.';
@@ -169,19 +168,14 @@ class LibraryView extends View {
   #sportListHtml() {
     const isSearch = !!this.#filter.q.trim();
     const found = this.#findSports();
-    const favs = found.filter(sport => isFavSport(sport.id));
-    const split = favs.length && !this.#onlyFavs && !isSearch;
-    const list = split
-      ? section(`Favoriten · ${favs.length}`, this.#sportGrid(favs)) + section('Alle anderen', this.#sportGrid(found.slice(favs.length)))
-      : this.#sportGrid(found);
+    const sportSection = ({ name, list: sports }) => (name ? section(name, this.#sportGrid(sports)) : this.#sportGrid(sports));
+    const list = sportSections(found, isSearch || this.#onlyFavs).map(sportSection).join('');
     const emptyText = this.#onlyFavs && !isSearch ? 'Noch kein Sport in den Favoriten. Tippe auf den Stern bei einer Sportart.' : 'Keine Sportart gefunden.';
     return `<p class="muted small">Tippe auf einen Sport und wähle den Tag. Er zählt im Balance-Check mit, und der Coach plant den Ausgleich dazu.</p>${list || `<p class="empty">${emptyText}</p>`}`;
   }
   // Sportarten passend zu Suche und Filter
   #findSports() {
-    const text = this.#filter.q.trim().toLowerCase();
-    const matches = sport => `${sport.name} ${sport.also} sport`.toLowerCase().includes(text);
-    return sportsFavFirst().filter(sport => (!this.#onlyFavs || isFavSport(sport.id)) && matches(sport));
+    return findSports(sportsFavFirst().filter(sport => !this.#onlyFavs || isFavSport(sport.id)), this.#filter.q);
   }
   // Raster der Sportarten
   #sportGrid(sports) {
@@ -213,15 +207,15 @@ class LibraryView extends View {
 
   // ------------------------------------------------------------ Favoriten
   // Nach dem Tippen auf einen Stern: Er ändert sich an Ort und Stelle, ohne die Liste neu zu sortieren (sonst springt die
-  // Seite). Er steht evtl. in mehreren Abschnitten. Nur im Filter „Favoriten“ fällt die Karte gleich weg.
+  // Seite), auch in der Sportliste beim Eintragen. Er steht evtl. in mehreren Abschnitten. Nur im Filter „Favoriten“ fällt die Karte gleich weg.
   showFavorite(action, id, on) {
-    if (this.#onlyFavs || router.tab !== 'library') return router.renderInPlace();
-    for (const star of $view.querySelectorAll(`.fav-btn[data-action="${action}"][data-id="${CSS.escape(id)}"]`)) {
+    if (!modal.isOpen && (this.#onlyFavs || router.tab !== 'library')) return router.renderInPlace();
+    for (const star of document.querySelectorAll(`.fav-btn[data-action="${action}"][data-id="${CSS.escape(id)}"]`)) {
       star.classList.toggle('on', on);
       star.textContent = on ? '★' : '☆';
       star.setAttribute('aria-pressed', on);
     }
-    $view.querySelector('[data-m="fav"]').textContent = this.#favLabel();
+    if (router.tab === 'library') $view.querySelector('[data-m="fav"]').textContent = this.#favLabel();
   }
 }
 

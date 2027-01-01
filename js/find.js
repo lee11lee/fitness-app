@@ -68,7 +68,7 @@ export function sections(list, group) {
 
 // ---------------------------------------------------------------- Suche
 // Umlaute, ae/oe/ue, ß, Akzente und Bindestriche spielen keine Rolle.
-const norm = text => String(text || '').toLowerCase()
+export const norm = text => String(text || '').toLowerCase()
   .replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/([aou])e/g, '$1').replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -296,4 +296,20 @@ function nameBonus(ex, typed) {
   const { name } = indexOf(ex);
   if (name === typed) return 20;
   return typed && name.startsWith(typed) ? 8 : 0;
+}
+
+// ---------------------------------------------------------------- Sport
+// Sportarten, deren Name oder andere Namen zu allen Wörtern passen, ganze Wörter zuerst. isLoose: auch mit Tippfehlern
+export function searchSports(sports, query, isLoose = false) {
+  const words = norm(query).split(' ').filter(word => word && word !== 'sport' && !STOP.has(word));
+  const isLike = (known, word) => {
+    if (known.startsWith(word) || (word.length >= 4 && known.includes(word))) return true;
+    const max = word.length >= 8 ? 2 : 1;
+    return isLoose && word.length >= 5 && distance(word, known, max) <= max;
+  };
+  if (!words.length) return /sport/.test(norm(query)) ? sports : [];
+  const namesOf = sport => norm(`${sport.name} ${sport.also}`).split(' ').filter(Boolean);
+  const isWhole = sport => words.every(word => namesOf(sport).includes(word));
+  const found = sports.filter(sport => words.every(word => namesOf(sport).some(known => isLike(known, word))));
+  return [...found.filter(isWhole), ...found.filter(sport => !isWhole(sport))];
 }
