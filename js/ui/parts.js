@@ -17,7 +17,7 @@ export function facts(entries) {
   return shown.length ? `<div class="facts">${shown.map(([label, value]) => fact(label, value, { size: '' })).join('')}</div>` : '';
 }
 
-// Umschalter mit zwei Knöpfen: [[Text, Attribute, gewählt], …]
+// Umschalter mit zwei oder drei Knöpfen: [[Text, Attribute, gewählt], …]
 export const switcher = buttons => `<div class="media-switch">${buttons.map(([label, attributes, on]) => `<button class="${on ? 'on' : ''}" aria-pressed="${on}" ${attributes}>${label}</button>`).join('')}</div>`;
 
 // Knöpfe für die Trainingsziele. action und attributes gelten für jeden Knopf
