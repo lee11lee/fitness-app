@@ -194,7 +194,7 @@ const T = {
     await L.bis(async () => /talk|move/.test(await phase(p)));
     await p.click('[data-tab=plan]');
     await p.click('[data-tab=workout]');
-    ok('anderer Reiter und zurück', await L.bis(async () => await p.isVisible('#guide') && !!(await text(p, '#guide-text'))), await phase(p));
+    ok('anderer Reiter und zurück', await L.bis(() => p.evaluate(() => !!document.querySelector('#guide')?.offsetHeight && !!document.querySelector('#guide-text').textContent), 60000), await phase(p)); // ohne Zeitlimit je Abfrage: Auf langsamen Rechnern blockiert der Aufbau der 3D-Figur länger als 2 s
     await p.click('[data-action=guide-stop]');
     ok('ohne Führung zurück zur Liste', await p.isVisible('.prep'));
     await p.click('[data-action=prep-done]');
