@@ -4,7 +4,10 @@ const L = require('./lib');
 let bad = 0;
 const ok = (name, isGood, extra = '') => { if (!isGood) bad++; console.log(isGood ? 'ok  ' : 'FAIL', name, isGood ? '' : extra); };
 const state = p => p.evaluate(() => JSON.parse(localStorage.getItem('fitnessapp.v1')));
-const text = (p, sel) => p.textContent(sel, { timeout: 2000 }).catch(() => ''); // kurz, sonst wartet L.bis nur auf ein fehlendes Element
+// Auf langsamen Rechnern blockiert der Aufbau der 3D-Figur die Seite sekundenlang, und der Ablauf braucht viel länger als 15 s.
+// Deshalb hat eine Abfrage kein eigenes Zeitlimit, und gewartet wird bis zu 90 s. Ist alles schnell da, kostet das nichts
+const text = (p, sel) => p.evaluate(s => document.querySelector(s)?.textContent || '', sel);
+const until = (f, max = 90000) => L.bis(f, max);
 const shot = (p, name) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
 // Tag mit Aufwärmen, einer Kraftübung und zwei ruhigen Übungen
 const plan = settings => {
@@ -43,27 +46,27 @@ const T = {
     await p.evaluate(() => { window.rates = []; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.addEventListener('playing', () => rates.push(this.playbackRate), { once: true }); return play.call(this); }; });
     await p.click('[data-tab=workout]');
     await start(p);
-    ok('Geführt startet von selbst', await L.bis(() => p.isVisible('#guide')));
-    ok('vom Boden in den Stand geordnet', await L.bis(async () => /Hund|Katze/.test(await text(p, '#guide-name'))), await text(p, '#guide-name'));
-    ok('Text von Gemini, ohne Klammern', await L.bis(async () => (await text(p, '#guide-text')) === 'Text 1 von Gemini, ganz sanft und mit ruhigem Atem.'), await text(p, '#guide-text'));
-    ok('nach der Ansage läuft die Übung', await L.bis(async () => (await phase(p)) === 'warmup/0/1/move'), await phase(p));
+    ok('Geführt startet von selbst', await until(() => p.isVisible('#guide')));
+    ok('vom Boden in den Stand geordnet', await until(async () => /Hund|Katze/.test(await text(p, '#guide-name'))), await text(p, '#guide-name'));
+    ok('Text von Gemini, ohne Klammern', await until(async () => (await text(p, '#guide-text')) === 'Text 1 von Gemini, ganz sanft und mit ruhigem Atem.'), await text(p, '#guide-text'));
+    ok('nach der Ansage läuft die Übung', await until(async () => (await phase(p)) === 'warmup/0/1/move'), await phase(p));
     const soft = spoken.filter(s => /unhurried/.test(s.voice));
     ok('sanfte Regie mit gewählter Stimme', soft.length && soft.every(s => /gentle yoga teacher/.test(s.voice) && !/teacher/.test(s.text) && /Leda/.test(s.voice)), JSON.stringify(spoken).slice(0, 400));
     ok('normales Tempo trotz 2×', (await p.evaluate(() => rates.at(-1))) === 1);
     await skipTime(p);
-    ok('gleitet von selbst weiter', await L.bis(async () => (await phase(p)) === 'warmup/1/1/move', 45000), await phase(p));
+    ok('gleitet von selbst weiter', await until(async () => (await phase(p)) === 'warmup/1/1/move'), await phase(p));
     await skipTime(p);
-    ok('danach beginnt das Training', await L.bis(() => p.isVisible('[data-action=set-done]')));
+    ok('danach beginnt das Training', await until(() => p.isVisible('[data-action=set-done]')));
     ok('Kraftübung ohne geführten Teil', !(await p.isVisible('#guide')) && !(await p.isVisible('[data-action=guide-start]')));
     ok('Aufwärmen steht nicht im Verlauf', !(await state(p)).log.length);
-    ok('Yoga-Teil ist auch schon vorbereitet', await L.bis(() => scripts === 2 && spoken.some(s => /linken Fuß weit nach vorn/.test(s.text)), 45000), scripts);
+    ok('Yoga-Teil ist auch schon vorbereitet', await until(() => scripts === 2 && spoken.some(s => /linken Fuß weit nach vorn/.test(s.text))), scripts);
     await p.evaluate(() => { localStorage.removeItem('wo'); });
     await p.reload();
     await p.waitForTimeout(500);
     const before = spoken.filter(s => /Text \d von Gemini/.test(s.text)).length;
     await p.click('[data-tab=workout]');
     await start(p);
-    await L.bis(async () => (await phase(p)) === 'warmup/0/1/move');
+    await until(async () => (await phase(p)) === 'warmup/0/1/move');
     ok('gleicher Ablauf: kein neuer Text, keine neue Aufnahme', scripts === 2 && spoken.filter(s => /Text \d von Gemini/.test(s.text)).length === before, `${scripts} ${before}`);
     ok('keine Fehler (Stimme)', !problems(a).length, problems(a).join());
     await a.done();
@@ -95,12 +98,12 @@ const T = {
     await p.evaluate(() => { HTMLMediaElement.prototype.play = function () { setTimeout(() => { this.dispatchEvent(new Event('playing')); this.dispatchEvent(new Event('ended')); }, 50); return Promise.resolve(); }; });
     await p.click('[data-tab=workout]');
     await start(p);
-    ok('Limit steht beim Laden da', await L.bis(async () => /Limit ist voll, weiter in 0:\d\d/.test(await text(p, '#guide-load-time')), 45000), await text(p, '#guide-load-time'));
-    ok('nach vollem Minutenlimit geht es weiter', await L.bis(async () => (await phase(p)) === 'warmup/0/1/move', 90000), `${await phase(p)} ${await text(p, '#guide-note')}`);
+    ok('Limit steht beim Laden da', await until(async () => /Limit ist voll, weiter in 0:\d\d/.test(await text(p, '#guide-load-time'))), await text(p, '#guide-load-time'));
+    ok('nach vollem Minutenlimit geht es weiter', await until(async () => (await phase(p)) === 'warmup/0/1/move'), `${await phase(p)} ${await text(p, '#guide-note')}`);
     ok('Limit kam wirklich', refused === 4, refused);
     ok('nie stumm', await p.evaluate(() => import('./js/training/guided.js').then(({ guided }) => !guided.isSilent)), await text(p, '#guide-note'));
     const has = pattern => spoken.some(prompt => pattern.test(prompt));
-    ok('Schluss, Kraft und zweite Seite liegen schon bereit', await L.bis(() => has(/Jetzt: /) && has(/stell den rechten Fuß weit nach vorn/), 45000), JSON.stringify(spoken.map(s => s.slice(-80))));
+    ok('Schluss, Kraft und zweite Seite liegen schon bereit', await until(() => has(/Jetzt: /) && has(/stell den rechten Fuß weit nach vorn/)), JSON.stringify(spoken.map(s => s.slice(-80))));
     ok('Anleitung sagt links und rechts', has(/Stell den linken Fuß weit nach vorn/));
     ok('Kraftansage in der warmen Stimme', spoken.filter(s => /Jetzt: /.test(s)).every(s => /warm, gentle/.test(styles.get(s)) && /natural speaking speed/.test(styles.get(s))));
     ok('nichts doppelt angefragt', new Set(spoken).size === spoken.length);
@@ -124,23 +127,23 @@ const T = {
     });
     await p.click('[data-tab=workout]');
     await start(p);
-    ok('Ladebalken mit Stand', await L.bis(async () => /1 von 2 fertig/.test(await text(p, '#guide-load-text'))), await text(p, '#guide-load-text'));
-    ok('Restzeit und Balken', await L.bis(async () => /Noch etwa \d+ Sekunden/.test(await text(p, '#guide-load-time')) && await p.evaluate(() => parseFloat(document.getElementById('guide-load-bar').style.width) >= 60)), await text(p, '#guide-load-time'));
+    ok('Ladebalken mit Stand', await until(async () => /1 von 2 fertig/.test(await text(p, '#guide-load-text'))), await text(p, '#guide-load-text'));
+    ok('Restzeit und Balken', await until(async () => /Noch etwa \d+ Sekunden/.test(await text(p, '#guide-load-time')) && await p.evaluate(() => parseFloat(document.getElementById('guide-load-bar').style.width) >= 60)), await text(p, '#guide-load-time'));
     ok('keine stehende Uhr beim Laden', !(await p.isVisible('#guide-time')));
     await shot(p, 'laden');
     await p.evaluate(() => { HTMLMediaElement.prototype.play = () => new Promise(() => {}); }); // iPhone, das den Ton nie beginnt
     // Die Seite merkt sich selbst jede Anzeige mit Zeitpunkt: „Los in 0:05“ steht nur ein paar Sekunden da, das verpasst eine Abfrage von außen auf langsamen Rechnern
     await p.evaluate(() => { const seen = window.seenTimes = [], begin = Date.now(); new MutationObserver(() => { const shown = document.getElementById('guide-time')?.textContent; if (shown && !seen.at(-1)?.endsWith(shown)) seen.push(`${((Date.now() - begin) / 1000).toFixed(1)} s: ${shown}`); }).observe(document.body, { childList: true, subtree: true, characterData: true }); });
     await p.click('[data-action=guide-skip-load]');
-    ok('sofort gestartet', await L.bis(async () => (await phase(p)) === 'warmup/0/1/talk' && await p.isVisible('#guide-time')), await phase(p));
-    ok('Ton kommt nicht: Zeit bis zum Start sichtbar', await L.bis(() => p.evaluate(() => window.seenTimes.some(shown => /Los in 0:\d\d/.test(shown))), 45000), await p.evaluate(() => window.seenTimes.join(', ')));
-    ok('Grund steht da', await L.bis(async () => /Ton ließ sich nicht starten/.test(await text(p, '#guide-note'))), await text(p, '#guide-note'));
+    ok('sofort gestartet', await until(async () => (await phase(p)) === 'warmup/0/1/talk' && await p.isVisible('#guide-time')), await phase(p));
+    ok('Ton kommt nicht: Zeit bis zum Start sichtbar', await until(() => p.evaluate(() => window.seenTimes.some(shown => /Los in 0:\d\d/.test(shown)))), await p.evaluate(() => window.seenTimes.join(', ')));
+    ok('Grund steht da', await until(async () => /Ton ließ sich nicht starten/.test(await text(p, '#guide-note'))), await text(p, '#guide-note'));
     await shot(p, 'stumm');
-    ok('danach läuft die Zeit', await L.bis(async () => (await phase(p)) === 'warmup/0/1/move', 90000), await phase(p));
+    ok('danach läuft die Zeit', await until(async () => (await phase(p)) === 'warmup/0/1/move'), await phase(p));
     await p.click('[data-action=guide-stop]');
     await p.click('[data-action=guide-start]');
     await p.click('.guide-load [data-action=guide-stop]');
-    ok('Abbrechen führt zur Liste', await L.bis(() => p.isVisible('.prep')));
+    ok('Abbrechen führt zur Liste', await until(() => p.isVisible('.prep')));
     ok('keine Fehler (Laden)', !problems(a).length, problems(a).join());
     await a.done();
   },
@@ -148,7 +151,7 @@ const T = {
   async ohne() {
     const a = await L.open({ state: plan({}) }), p = a.page;
     await p.click('[data-tab=workout]');
-    ok('Schalter ist aus', await L.bis(async () => /aus/.test(await text(p, '[data-action=guide-toggle]'))));
+    ok('Schalter ist aus', await until(async () => /aus/.test(await text(p, '[data-action=guide-toggle]'))));
     await shot(p, 'start');
     await start(p);
     ok('ohne Schalter die gewohnte Liste mit Angebot', await p.isVisible('.prep') && await p.isVisible('[data-action=guide-start]'));
@@ -156,28 +159,28 @@ const T = {
     await p.click('[data-action=prep-done]');
     await p.click('[data-action=set-done]');
     await p.click('[data-action=rest-skip]'); // ohne kurze Frist: Neben der 3D-Figur braucht ein Klick auf langsamen Rechnern länger
-    ok('Angebot bei der ersten ruhigen Übung', await L.bis(async () => /2 Übungen/.test(await text(p, '[data-action=guide-start]'))));
+    ok('Angebot bei der ersten ruhigen Übung', await until(async () => /2 Übungen/.test(await text(p, '[data-action=guide-start]'))));
     await p.click('[data-action=guide-start]');
-    ok('erst knien, dann weiter unten', await L.bis(async () => (await phase(p)).startsWith('flow/0/1/talk')), await phase(p));
-    ok('Text aus der Übung', await L.bis(async () => (await text(p, '#guide-text')).length > 60), await text(p, '#guide-text'));
-    ok('Hinweis ohne Stimme', await L.bis(async () => /kein Gemini-Schlüssel/.test(await text(p, '#guide-note'))), await text(p, '#guide-note'));
+    ok('erst knien, dann weiter unten', await until(async () => (await phase(p)).startsWith('flow/0/1/talk')), await phase(p));
+    ok('Text aus der Übung', await until(async () => (await text(p, '#guide-text')).length > 60), await text(p, '#guide-text'));
+    ok('Hinweis ohne Stimme', await until(async () => /kein Gemini-Schlüssel/.test(await text(p, '#guide-note'))), await text(p, '#guide-note'));
     await p.waitForTimeout(6000);
     await shot(p, 'gefuehrt');
     const jump = async () => { await p.evaluate(() => import('./js/training/guided.js').then(({ guided }) => { guided.phase = 'move'; guided.left = 0.1; })); };
     const steps = await p.evaluate(() => import('./js/training/guided.js').then(({ guided }) => guided.steps.map(s => `${s.exId} ${s.round} ${s.sides} ${s.secs}`)));
     ok('Runden: alle einmal, dann der zweite Satz', steps.length === 3 && / 2 1 30$/.test(steps[2]) && steps.includes('yoga_low_lunge 1 2 30'), JSON.stringify(steps));
     const lunge = steps.findIndex(s => /lunge/.test(s));
-    if (lunge) { await jump(); await L.bis(async () => (await phase(p)).startsWith('flow/1/1')); }
+    if (lunge) { await jump(); await until(async () => (await phase(p)).startsWith('flow/1/1')); }
     await p.click('[data-action=guide-pause]');
     ok('Pause hält an', await p.evaluate(() => import('./js/training/guided.js').then(({ guided }) => guided.isPaused)));
     await p.click('[data-action=guide-pause]');
     await jump();
-    ok('zweite Seite', await L.bis(async () => (await phase(p)).startsWith(`flow/${lunge}/2`)), await phase(p));
-    ok('Seite steht da', await L.bis(async () => /Seite 2 von 2/.test(await text(p, '#guide-amount'))));
+    ok('zweite Seite', await until(async () => (await phase(p)).startsWith(`flow/${lunge}/2`)), await phase(p));
+    ok('Seite steht da', await until(async () => /Seite 2 von 2/.test(await text(p, '#guide-amount'))));
     await p.click('[data-action=guide-next]');
-    await L.bis(async () => !(await phase(p)).startsWith(`flow/${lunge}/`));
+    await until(async () => !(await phase(p)).startsWith(`flow/${lunge}/`));
     while (/^flow\/\d\/\d\/(talk|move|stay|switch)/.test(await phase(p))) { await jump(); await p.waitForTimeout(400); }
-    ok('danach ist das Training fertig', await L.bis(async () => /Training geschafft/.test(await text(p, '#view'))), await text(p, '#view'));
+    ok('danach ist das Training fertig', await until(async () => /Training geschafft/.test(await text(p, '#view'))), await text(p, '#view'));
     const { log } = await state(p);
     ok('alle Sätze im Verlauf', log.length === 4 && log.filter(l => l.exId === 'yoga_child').map(l => `${l.set}:${l.reps}`).join() === '1:30,2:30', JSON.stringify(log));
     ok('keine Fehler (ohne)', !problems(a).length, problems(a).join());
@@ -190,18 +193,18 @@ const T = {
     await p.click('[data-action=guide-toggle]');
     ok('Schalter gespeichert', (await state(p)).settings.guided === true);
     await start(p);
-    await L.bis(() => p.isVisible('#guide'));
-    await L.bis(async () => /talk|move/.test(await phase(p)));
+    await until(() => p.isVisible('#guide'));
+    await until(async () => /talk|move/.test(await phase(p)));
     await p.click('[data-tab=plan]');
     await p.click('[data-tab=workout]');
-    ok('anderer Reiter und zurück', await L.bis(() => p.evaluate(() => !!document.querySelector('#guide')?.offsetHeight && !!document.querySelector('#guide-text').textContent), 60000), await phase(p)); // ohne Zeitlimit je Abfrage: Auf langsamen Rechnern blockiert der Aufbau der 3D-Figur länger als 2 s
+    ok('anderer Reiter und zurück', await until(async () => await p.isVisible('#guide') && !!(await text(p, '#guide-text'))), await phase(p));
     await p.click('[data-action=guide-stop]');
     ok('ohne Führung zurück zur Liste', await p.isVisible('.prep'));
     await p.click('[data-action=prep-done]');
     await p.click('[data-action=wo-next]');
-    ok('Yoga danach wieder von selbst geführt', await L.bis(() => p.isVisible('#guide')));
+    ok('Yoga danach wieder von selbst geführt', await until(() => p.isVisible('#guide')));
     await p.click('[data-action=wo-stop]');
-    ok('Beenden räumt auf', await L.bis(async () => (await phase(p)).startsWith('/') && !(await p.isVisible('#guide'))), await phase(p));
+    ok('Beenden räumt auf', await until(async () => (await phase(p)).startsWith('/') && !(await p.isVisible('#guide'))), await phase(p));
     ok('keine Fehler (verlassen)', !problems(a).length, problems(a).join());
     await a.done();
   },
