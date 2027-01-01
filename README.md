@@ -53,7 +53,7 @@ Kein Build: Der Browser lädt `index.html`, die Dateien in `css/` und die ES-Mod
 | `js/coach/` | Coach-Chat: Gespräch, Werkzeuge, Vorgaben, Verbindung zu Gemini |
 | `js/system/` | Versionen und Offline-Speicher |
 
-Zwei Designs, umschaltbar in den Einstellungen: `css/style.css` ist Design 1 und die Grundlage, `css/design2.css` enthält nur, was in Design 2 anders ist. `js/ui/design.js` kennt die Wahl, sie liegt je Gerät unter `fitnessapp.design`. Neue Oberflächen in beiden ansehen.
+Vier Designs, umschaltbar in den Einstellungen: `css/style.css` ist Design 1 und die Grundlage, `css/design2.css` enthält nur, was in Design 2 und Mint anders ist, `css/palettes.css` die Farben von Mint (Aufbau wie Design 2) und Taubenblau (Aufbau wie Design 1). `js/ui/design.js` kennt alle Designs und die Wahl, sie liegt je Gerät unter `fitnessapp.design`. Farben der 3D-Figur: `LOOKS` in `js/muscle3d.js`. Neue Oberflächen in allen vier ansehen.
 
 Knöpfe tragen `data-action="name"`. Das zuständige Modul meldet dafür mit `actions.register({ name: … })` eine Funktion an.
 

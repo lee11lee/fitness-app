@@ -25,7 +25,7 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html:not([data-design="2"]) * { border-radius: 0 !important; } /* Design 2 (css/design2.css) rundet ab */
+html:not([data-design="2"], [data-design="3"]) * { border-radius: 0 !important; } /* Design 2 und 3 (css/design2.css) runden ab */
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 'Barlow', -apple-system, sans-serif; overscroll-behavior: none; }
 /* iOS 27 (WebKit-Bug 336512): Web-App ist manchmal 59pt zu kurz. Jede Seite mindestens bildschirmhoch, damit die Reiter überall gleich sitzen. */
 html { min-height: calc(100lvh + 1px); }
@@ -237,7 +237,7 @@ main:has(> .week-bar) { padding-bottom: calc(128px + var(--safe-b) + var(--short
   body.modal-open .modal { height: auto; overflow: visible; margin: 0 auto; }
 }
 @media (min-width: 800px) { .modal-bg { align-items: center; background: color-mix(in srgb, var(--bg) 80%, transparent); } .modal { height: auto; max-height: 92vh; border: 1px solid var(--ink); } }
-.modal .mh { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; background: var(--bg); padding: 12px 0 7px; margin-bottom: 10px; z-index: 2; border-bottom: 1px solid var(--ink); padding-top: calc(12px + var(--safe-t)); }
+.modal .mh { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; background: var(--bg); padding: 12px 0 7px; margin-bottom: 10px; z-index: 4; border-bottom: 1px solid var(--ink); padding-top: calc(12px + var(--safe-t)); }
 .modal .mh h2 { flex: 1; margin: 0; font-size: 22px; }
 :is(.modal .mh, .wo-top, .day-head, .day-foot, .last-set, .last-time) button::before, header.top .gear::before, .ex-row > button::before, .chips button::before, button.ghost.small::before, main summary::before, .modal summary::before { content: ""; position: absolute; inset: -7px -3px; } /* Tippfläche größer als der Knopf */
 :is(.modal .mh, .wo-top, .day-head, .day-foot, .last-set, .last-time) button, header.top .gear, .ex-row > button, .chips button, button.ghost.small, summary { position: relative; }
@@ -516,6 +516,8 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: 100%; pa
 .media-switch { display: grid; grid-template-columns: 1fr 1fr; margin: 10px 0 14px; }
 .media-switch button { padding: 10px; }
 .media-switch button + button { border-left: 0; }
+/* Mit mehr als zwei Knöpfen (Auswahl des Designs) gibt es zwei Reihen, die zweite braucht ihren linken Rand wieder */
+.media-switch button:nth-child(n+3) { border-top: 0; } .media-switch button:nth-child(2n+3) { border-left: 1px solid var(--hair-strong); }
 .media-switch button.on { color: var(--on-accent); border-color: var(--accent); background: var(--accent); }
 .media { position: relative; }
 .media .media-switch { position: absolute; right: 7px; top: 7px; z-index: 3; display: flex; margin: 0; }
