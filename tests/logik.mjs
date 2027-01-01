@@ -52,6 +52,24 @@ const logSets = (date, it, n) => Array.from({ length: n }, (_, i) => ({ id: `${i
     ok('Tag davor kommt aus der Zeit vor dem Zeitraum', !tiredAround(next, TODAY).before.size && tiredAround(next, '2026-12-28').after.size > 0 && !Object.keys(t.weeks).includes('2026-12-07')); }
   const quiet = fresh(); quiet.days.mi.sport = [newSport('walk', 30, 1)]; ok('Spaziergang gibt keinen Warnhinweis', !analyze(quiet.days).warnings.length, analyze(quiet.days).warnings.map(w => w.text).join()); }
 
+// ---------- Erholung: Heute ist Mittwoch, der 23.12. Hart ab 3 Sätzen = zwei Tage Pause, ab 1,5 Sätzen ein Tag
+{ const { muscleStates, weekRest, isActive } = await import('../js/recovery.js'), left = key => muscleStates().find(m => m.key === key).left, YESTERDAY = '2026-12-22';
+  const s = fresh(), squat = item('goblet_squat', 4), push = item('pushup', 3), curl = item('db_curl', 2); s.days.mo.items = [squat]; s.days.di.items = [push]; s.days.mi.items = [curl];
+  ok('Nichts gemacht: alles bereit, Geplantes ermüdet noch nicht', muscleStates().length === 17 && muscleStates().every(m => !m.left));
+  s.log = [...logSets(NOW, squat, 4), ...logSets(YESTERDAY, push, 3), ...logSets(TODAY, curl, 2)];
+  ok('Zwei Tage Pause nach hart, einer nach wenig', left('quads') === 0 && left('chest') === 1 && left('triceps') === 0 && left('biceps') === 1, JSON.stringify(muscleStates().filter(m => m.left)));
+  const chest = muscleStates().find(m => m.key === 'chest'); ok('Bereit ab und warum', chest.readyOn === '2026-12-24' && chest.causes.join() === 'Liegestütze' && chest.status === 'low', JSON.stringify(chest));
+  s.sportLog = [{ ...newSport('boulder', 60, 2), date: TODAY }]; ok('Sport zählt mit', left('lats') === 2 && muscleStates().find(m => m.key === 'lats').causes.join() === 'Bouldern');
+  const before = JSON.stringify(muscleStates().map(m => m.left)); s.sportLog.push({ ...newSport('walk', 30, 1), date: TODAY }); ok('Erholung macht nichts müder und nichts schneller bereit', JSON.stringify(muscleStates().map(m => m.left)) === before);
+
+  const t = fresh(); t.days.do.items = [item('pushup', 4)]; t.days.fr.items = [item('db_bench', 4)]; t.days.sa.sport = [newSport('walk', 300, 2)]; t.days.so.items = [item('pushup', 2, { extra: 1 }), item('yoga_child', 3)];
+  const r = weekRest(); ok('Derselbe Muskel zwei Tage hintereinander', r.pairs.length === 1 && r.pairs[0].from === '2026-12-24' && r.pairs[0].to === '2026-12-25' && r.pairs[0].muscles.includes('chest'), JSON.stringify(r.pairs));
+  ok('Ruhige Tage: auch mit Spaziergang, Dehnen und kurzem Ausgleich', r.quiet.join() === '2026-12-23,2026-12-26,2026-12-27,2026-12-28,2026-12-29' && !r.streak && !r.isEmpty, r.quiet.join());
+  t.days.mi.items = [item('pushup', 4)]; t.log = logSets(TODAY, t.days.mi.items[0], 4); t.days.di.items = [item('pushup', 4)]; t.log.unshift(...logSets(YESTERDAY, t.days.di.items[0], 4)); ok('Heute schon Geschafftes wird nicht mehr angemahnt', weekRest().pairs.map(p => p.to).join() === '2026-12-24,2026-12-25', JSON.stringify(weekRest().pairs));
+  const u = fresh(), each = ['pushup', 'goblet_squat', 'db_row']; u.weeks[NEXT] = emptyWeek(); Object.values(u.days).slice(2).concat(Object.values(u.weeks[NEXT]).slice(0, 2)).forEach((day, i) => { day.items = [item(each[i % 3], i === 3 ? 3 : 5)]; });
+  const full = weekRest(); ok('Kein Ruhetag: Hinweis und leichtester Tag', full.streak?.count === 7 && full.streak.lightest === '2026-12-26' && !full.quiet.length && !full.pairs.length, JSON.stringify(full));
+  u.days.so.items = []; ok('Mit Ruhetag kein Hinweis', !weekRest().streak && weekRest().quiet.join() === '2026-12-27'); ok('Coach erfährt die Erholung', /## Erholung\nFaustregel[^]*Ruhige Tage: 2026-12-27/.test(systemPrompt())); }
+
 // ---------- Wochenplaner
 { const s = fresh({ days: '3 Tage' }), it = item('pushup'); s.days.mo = { ...s.days.mo, title: 'A', items: [it] }; ok('Verpasstes Training: Rest der Woche wird vorgeschlagen', suggestDays(NOW).length === 3, suggestDays(NOW).join());
   s.log = logSets(NOW, it, 3); ok('Schon Trainiertes zählt zu den Tagen', suggestDays(NOW).join() === 'mi,fr', suggestDays(NOW).join());

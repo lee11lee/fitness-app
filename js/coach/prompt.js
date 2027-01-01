@@ -5,7 +5,9 @@ import { addDays, dayWithDate, keyOf, mondayOf, today, todayKey, trainDay } from
 import { itemStates, sportDone } from '../log.js';
 import { todayItems } from '../today.js';
 import { analyze, itemAsText, planAsText } from '../analysis.js';
+import { muscleStates, weekRest } from '../recovery.js';
 import { rateWeek } from '../rating.js';
+import { MUSCLES } from '../exercises.js';
 import { anatomyText } from '../anatomy-coach.js';
 import { profileText } from '../profile.js';
 import { allSports, dayTitle, sportById, sportText } from '../sports.js';
@@ -174,6 +176,19 @@ Fehlende Bewegungsmuster: ${orNone(a.missingPatterns, 'keine', ', ')}
 ${muscles.join('\n')}
 Hinweise: ${orNone(a.warnings.map(({ text }) => text), 'keine', ' ')}`;
 }
+// Erholung in Worten: müde Muskeln, Muskeln an zwei Tagen hintereinander und ruhige Tage
+function recoveryText() {
+  const tired = muscleStates().filter(({ left }) => left).map(({ key, readyOn }) => `${MUSCLES[key]} (bereit ab ${readyOn})`);
+  const { pairs, streak, quiet } = weekRest();
+  const hints = [
+    streak && `${streak.count} anstrengende Tage am Stück, ein Ruhetag fehlt`,
+    ...pairs.map(({ from, to, muscles }) => `${from} und ${to} hintereinander hart dran: ${muscles.map(key => MUSCLES[key]).join(', ')}`),
+  ].filter(Boolean);
+  return `Faustregel: etwa 48 Stunden Pause nach hartem Training desselben Muskels, Sport zählt mit. Sauna, Spazieren und sanftes Yoga passen an ruhige Tage, verkürzen diese Pause aber nicht.
+Noch müde: ${orNone(tired, 'nichts', ', ')}
+Nächste 7 Tage: ${orNone(hints, 'genug Pause', '; ')}
+Ruhige Tage: ${orNone(quiet, 'keine', ', ')}`;
+}
 // Zusammenfassung des Sports einer Woche
 function sportLoadText({ count, min, sports }) {
   if (!count) return 'nichts eingetragen';
@@ -212,6 +227,9 @@ ${proposalsText()}
 
 ## Automatischer Balance-Check (nächste 7 Tage)
 ${balanceText(balance, analyze(lastDays()), s.program)}
+
+## Erholung
+${recoveryText()}
 
 ## Sport neben dem Krafttraining
 Nächste 7 Tage: ${sportLoadText(balance.sport)}

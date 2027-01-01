@@ -59,7 +59,7 @@ export const SPORTS = [
     why: 'Reiten hält Innenschenkel und unteren Rücken dauernd unter Spannung. Kräftiges Gesäß, Rumpf und bewegliche Hüften entlasten.', help: ['hip_thrust', 'dead_bug', 'yoga_low_lunge', 'yoga_happy_baby', 'side_plank'] },
   { id: 'golf', name: 'Golf', also: 'golfen', load: { obliques: 2, lowerback: 1.5, glutes: 1, forearms: 1.5, lats: 0.5 }, pull: 0, push: 0,
     why: 'Der Schwung dreht immer in dieselbe Richtung. Rumpfkraft gegen Verdrehen und eine bewegliche Brustwirbelsäule schonen den Rücken.', help: ['pallof', 'open_book', 'side_plank', 'rdl', 'surf_band_er'] },
-  { id: 'walk', name: 'Spazieren', also: 'spaziergang gehen walking walken nordicwalking', load: { calves: 0.5, glutes: 0.5, quads: 0.3 }, pull: 0, push: 0,
+  { id: 'walk', name: 'Spazieren', also: 'spaziergang gehen walking walken nordicwalking', rest: true, load: { calves: 0.5, glutes: 0.5, quads: 0.3 }, pull: 0, push: 0,
     why: 'Gehen ist gut für Kreislauf und Erholung, ersetzt aber kein Beintraining. Kniebeugen und Hüftstreckung ergänzen es.', help: ['goblet_squat', 'hip_thrust', 'calf_raise', 'step_up'] },
 ];
 export const LEVELS = { 1: 'leicht', 2: 'mittel', 3: 'hart' };
