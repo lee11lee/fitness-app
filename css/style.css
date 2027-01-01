@@ -495,6 +495,7 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: 100%; pa
 .bal-figs { display: flex; justify-content: center; gap: 4px; width: 100%; margin-top: 8px; padding: 0; border: 0; } .bal-large figure { margin: 0 0 18px; text-align: center; } .bal-large figcaption { font-size: 15px; margin-bottom: 4px; }
 .bal-fig { display: inline-block; width: 74px; height: auto; } .bal-large .bal-fig { width: 46%; }
 .lv-dot { flex: none; display: inline-block; width: 11px; height: 11px; margin-right: 7px; background: var(--lv-ok); } .lv-dot.low { background: var(--lv-low); } .lv-dot.missing { background: var(--lv-missing); }
+.rec-figs .bal-fig { width: 104px; } .recovery .offer-head { margin-top: 24px; }
 .bal-key { display: flex; justify-content: center; gap: 14px; margin: 8px 0 14px; font-size: 14px; color: var(--ink-dim); } .bal-key span { white-space: nowrap; }
 .offer .meta { font-size: 14px; } .offer img { width: 60px; height: 45px; } .offer > button { min-height: 44px; } .offer > button:last-child { min-width: 44px; }
 .offers { margin: 0; } .offers .offer-days { margin-inline: -12px; padding-inline: 12px; }
@@ -513,7 +514,7 @@ body.tab-chat main { display: flex; flex-direction: column; min-height: 100%; pa
 
 /* 3D-Bewegung in der Übungsansicht */
 .m3d.off { display: none; }
-.media-switch { display: grid; grid-template-columns: 1fr 1fr; margin: 10px 0 14px; }
+.media-switch { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 10px 0 14px; } .media-switch:has(button:nth-child(3)) { grid-auto-columns: auto; } .media-switch:has(button:nth-child(3)) button { padding-inline: 4px; }
 .media-switch button { padding: 10px; }
 .media-switch button + button { border-left: 0; }
 /* Mit mehr als zwei Knöpfen (Auswahl des Designs) gibt es zwei Reihen, die zweite braucht ihren linken Rand wieder */

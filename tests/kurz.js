@@ -13,7 +13,7 @@ async halten(){const[a,p]=await start([L.it('plank','b',2,'20-30 Sek'),L.it('gob
 ok('Timer angeboten',/30 s/i.test(await p.innerText('[data-action=hold-start]')));await shot(p,'halten1');await p.click('[data-action=hold-start]');await p.waitForTimeout(300);
 ok('Vorlauf',/bereit/i.test(await p.innerText('#hold-label'))&&await p.isDisabled('#hold-done'));await go(p,15);
 ok('zählt herunter',/^0:20$/.test(await p.innerText('#hold-n')),await p.innerText('#hold-n'));await shot(p,'halten2');
-await p.reload();await go(p,15);ok('übersteht Neustart',await p.isVisible('#hold-n'));
+await p.reload();await go(p,15);ok('übersteht Neustart',await L.bis(()=>p.isVisible('#hold-n')));
 await p.click('#hold-done');let s=await S(p);ok('früher fertig zählt die gehaltene Zeit',s.log.length===1&&s.log[0].reps==='25'&&s.log[0].unit==='Sek.',JSON.stringify(s.log));
 await p.click('[data-action=rest-skip]');await p.click('[data-action=hold-start]');await go(p,37);s=await S(p);ok('zählt von selbst, Pause läuft',s.log.length===2&&s.log[1].reps==='30'&&await p.isVisible('#timer'),JSON.stringify(s.log));
 await p.click('[data-action=rest-skip]');ok('ohne Sekunden kein Timer',!(await p.locator('[data-action=hold-start]').count()));ok('keine Fehler (Halten)',!pe(a).length,pe(a).join());await a.done()},

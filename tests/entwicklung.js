@@ -7,7 +7,7 @@ let id = 0; const set = (ago, exId, reps, weight = 0, more) => ({ id: `s${id++}`
 // Zehn Wochen: Kniebeuge wird schwerer, Liegestütze mehr, Rudern gleich, Bankdrücken leichter. Davor weniger Trainings
 const LOG = [...[69, 62, 48, 34].map(ago => set(ago, 'db_row', 10, 18)), ...[27, 20, 13, 6, 1].flatMap((ago, i) => [set(ago, 'goblet_squat', 10, 16 + 2 * i), set(ago, 'pushup', 8 + i), set(ago, 'db_row', 10, 18, { rpe: 9 - i }), set(ago, 'db_bench', 10, 24 - 2 * i), set(ago, 'yoga_child', 30, 0, { unit: 'Sek.' })])];
 const state = (expert, log = LOG) => L.st({ log, sportLog: log.length > 5 ? [{ uid: 'b', id: 'boulder', min: 90, level: 2, date: day(4) }] : [], settings: { expert } });
-const open = async o => { const a = await L.open({ hash: '#balance', scale: true, ...o }); await a.page.click('[data-action=bal-page][data-on="1"]'); await a.page.waitForSelector('.dev'); return a; };
+const open = async o => { const a = await L.open({ hash: '#balance', scale: true, ...o }); await a.page.click('[data-action=bal-page][data-page=dev]'); await a.page.waitForSelector('.dev'); return a; };
 const painted = p => L.bis(() => p.evaluate(() => [...document.querySelectorAll('.bal-fig')].every(c => c.dataset.painted)));
 const T = {
   async normal() {
@@ -25,7 +25,7 @@ const T = {
     await p.click('[data-action=dev-range][data-n="2"]'); ok('Ein Jahr: 13 Balken', await p.locator('.dev-bars >> nth=0 >> button').count() === 13);
     await p.click('.dev-ex >> nth=0'); await p.waitForSelector('.modal .hist'); ok('Verlauf ohne Kurve', !(await p.locator('.modal .curve').count())); await p.click('.modal [data-action=close]');
     await p.click('.dev [data-action=rev-on]'); await p.click('[data-action=rev-off]'); ok('Aus dem Rückblick zurück zur Entwicklung', await p.locator('.dev').count() === 1);
-    await p.click('[data-action=bal-page][data-on=""]'); ok('Zurück zur Balance', await p.textContent('#title') === 'Balance' && await p.locator('.bal-verdict').count() === 1 && !(await p.locator('.dev').count()));
+    await p.click('[data-action=bal-page][data-page=""]'); ok('Zurück zur Balance', await p.textContent('#title') === 'Balance' && await p.locator('.bal-verdict').count() === 1 && !(await p.locator('.dev').count()));
     noErrors(errs); await done();
   },
   async experte() {
@@ -44,7 +44,7 @@ const T = {
   async schmal() {
     const { page: p, errs, done } = await L.open({ state: state(true), ctx: { viewport: { width: 320, height: 640 } }, hash: '#balance' });
     for (const n of ['1', '2', '3', '4']) {
-      await p.evaluate(d => localStorage.setItem('fitnessapp.design', d), n); await p.reload(); await p.waitForSelector('[data-action=bal-page]'); await p.click('[data-action=bal-page][data-on="1"]'); await p.click('[data-action=dev-range][data-n="1"]'); await L.aufklappen(p);
+      await p.evaluate(d => localStorage.setItem('fitnessapp.design', d), n); await p.reload(); await p.waitForSelector('[data-action=bal-page]'); await p.click('[data-action=bal-page][data-page=dev]'); await p.click('[data-action=dev-range][data-n="1"]'); await L.aufklappen(p);
       const over = () => p.evaluate(() => { const s = document.querySelector('#scroll'); return s.scrollWidth - s.clientWidth; }); ok(`Design ${n} passt in die Breite`, await over() <= 0); await p.click('.dev-ex >> nth=0'); await p.waitForSelector('.modal .curve'); ok(`Design ${n}: Verlauf passt`, await over() <= 0);
     }
     noErrors(errs); await done();

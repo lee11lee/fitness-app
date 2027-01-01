@@ -1,5 +1,5 @@
 // Reiter „Balance“: Wie ausgewogen waren die letzten sieben Tage, wie werden die nächsten? Kommende und frühere Wochen einzeln.
-// Dazu die Entwicklung über mehrere Wochen und der Rückblick auf das, was trainiert wurde.
+// Dazu die Erholung, die Entwicklung über mehrere Wochen und der Rückblick auf das, was trainiert wurde.
 import { exById, isExpert } from '../store.js';
 import { balanceDays, hasPlan, lastDays, shownDays, week, weekStart } from '../weeks.js';
 import { mainItems } from '../today.js';
@@ -13,6 +13,7 @@ import { analyzeWith, minutesWith, reasonFor, suggestComplement } from '../compl
 import { ownMinutes, pains } from '../fit.js';
 import { reviewHtml, shiftMonth } from '../ui/review.js';
 import { developmentPage } from '../ui/development-page.js';
+import { recoveryPage } from '../ui/recovery-page.js';
 import { count, esc, fmtHalf, sentence } from '../format.js';
 import { $view } from '../ui/dom.js';
 import { actions } from '../ui/actions.js';
@@ -37,6 +38,11 @@ function optionRow(id) {
 }
 // Zugeklappter Abschnitt mit einer Zeile, die das Wichtigste schon sagt
 const fold = (title, info, html) => `<details data-fold="${title}"><summary>${title}<span class="small muted">${info}</span></summary>${html}</details>`;
+// Seiten neben der Balance: eigener Titel und Inhalt
+const PAGES = {
+  rest: { title: 'Erholung', page: recoveryPage },
+  dev: { title: 'Entwicklung', page: developmentPage },
+};
 // Muskeln einer Stufe
 const muscleKeys = (result, level) => result.muscles.filter(muscle => levelOf(muscle) === level).map(({ key }) => key);
 
@@ -44,35 +50,35 @@ const muscleKeys = (result, level) => result.muscles.filter(muscle => levelOf(mu
 class BalanceView extends View {
   title = 'Balance';
   #reviewDay = ''; // gewählter Tag im Rückblick, leer = Balance des Plans
-  #isDevelopment = false; // „Entwicklung“ statt Balance gewählt
+  #page = ''; // gewählte Seite aus PAGES, leer = Balance
   #skipped = new Set(); // weggetauschte Vorschläge
   #bodies = []; // gezeigte Stände für die große Ansicht: [{ title, result }]
 
   // Kleine Zeile neben dem Titel
   meta() {
-    if (this.#isDevelopment && !this.#reviewDay) return '';
+    if (this.#page && !this.#reviewDay) return '';
     return count(Object.values(balanceDays()).filter(day => mainItems(day).length).length, 'Trainingstag', 'Trainingstage');
   }
 
-  // Zeichnet Balance, Entwicklung oder Rückblick
+  // Zeichnet Balance, Erholung, Entwicklung oder Rückblick
   render() {
     const day = this.#reviewDay;
     const open = new Set([...$view.querySelectorAll('.bal-more details[open]')].map(details => details.dataset.fold));
-    if (day) $view.innerHTML = `<button class="ghost" data-action="rev-off">‹ ${this.#isDevelopment ? 'Zur Entwicklung' : 'Zur Balance'}</button>${reviewHtml(day)}`;
-    else $view.innerHTML = this.#switchHtml() + (this.#isDevelopment ? developmentPage.html() : this.#planHtml(analyze(balanceDays())));
+    if (day) $view.innerHTML = `<button class="ghost" data-action="rev-off">‹ Zur ${this.title}</button>${reviewHtml(day)}`;
+    else $view.innerHTML = this.#switchHtml() + (PAGES[this.#page]?.page.html() ?? this.#planHtml(analyze(balanceDays())));
     for (const details of $view.querySelectorAll('.bal-more details')) details.open = open.has(details.dataset.fold); // was offen war, bleibt offen
     paintFigures($view);
   }
 
-  // Umschalter zwischen Balance und Entwicklung
+  // Umschalter zwischen den Seiten
   #switchHtml() {
-    const button = (label, on) => [label, `data-action="bal-page" data-on="${on ? '1' : ''}"`, this.#isDevelopment === on];
-    return switcher([button('Balance', false), button('Entwicklung', true)]);
+    const button = (label, page) => [label, `data-action="bal-page" data-page="${page}"`, this.#page === page];
+    return switcher([button('Balance', ''), ...Object.entries(PAGES).map(([page, { title }]) => button(title, page))]);
   }
-  // Zeigt die Entwicklung oder die Balance
-  showDevelopment(on) {
-    this.#isDevelopment = on;
-    this.title = on ? 'Entwicklung' : 'Balance';
+  // Zeigt eine Seite aus PAGES, leer = die Balance
+  showPage(page) {
+    this.#page = page;
+    this.title = PAGES[page]?.title || 'Balance';
   }
 
   // ------------------------------------------------------------ Rückblick
@@ -314,7 +320,7 @@ actions.register({
     router.renderInPlace();
   },
   'bal-page': data => {
-    balanceView.showDevelopment(!!data.on);
+    balanceView.showPage(data.page);
     router.render();
   },
   'bal-large': () => balanceView.showLarge(),

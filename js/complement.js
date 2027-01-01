@@ -3,12 +3,13 @@
 // Welche das sind, hängt auch von „Über dich“ ab (js/fit.js) und davon, was am Tag davor und danach ansteht.
 import { exById, newItem } from './store.js';
 import { addDays, keyOf } from './dates.js';
-import { analyze, countMuscles } from './analysis.js';
+import { analyze } from './analysis.js';
+import { hardMuscles } from './recovery.js';
 import { withOwnGear } from './alternatives.js';
 import { isGentle, isTooHard, ownMinutes, wishFor } from './fit.js';
 import { MUSCLE_WORDS } from './exercises.js';
 import { minutes } from './short.js';
-import { sportById, sportLoad } from './sports.js';
+import { sportById } from './sports.js';
 import { countedDays } from './weeks.js';
 
 // Bekannte, gut erlernbare Übungen. Schweres wie Kreuzheben mit der Langhantel schlägt die App nicht von selbst vor
@@ -44,19 +45,10 @@ function coverage({ muscles, missingPatterns }) {
 }
 
 // ---------------------------------------------------------------- Müde Muskeln
-const TIRED = 3; // ab so vielen Sätzen am Nachbartag braucht ein Muskel Erholung
-// Muskeln, die ein Tag mit Training und Sport fordert: Muskel -> Sätze
-function dayLoad(day) {
-  if (!day) return {};
-  const load = countMuscles(day.items.map(it => [exById(it.exId), Number(it.sets) || 0]));
-  const sport = sportLoad(day.sport || []).sets;
-  for (const muscle in load) load[muscle] += sport[muscle];
-  return load;
-}
 // Was am Tag vor und nach einem Datum stark gefordert ist: { before, after }, je eine Menge von Muskeln
 export function tiredAround(days, date) {
   const dayAt = iso => (days[keyOf(iso)].date === iso ? days[keyOf(iso)] : countedDays(iso)[keyOf(iso)]);
-  const tired = iso => new Set(Object.entries(dayLoad(dayAt(iso))).filter(([, sets]) => sets >= TIRED).map(([muscle]) => muscle));
+  const tired = iso => new Set(hardMuscles(dayAt(iso)));
   return { before: tired(addDays(date, -1)), after: tired(addDays(date, 1)) };
 }
 // Trifft die Übung einen Muskel, der am Nachbartag gebraucht wird?
