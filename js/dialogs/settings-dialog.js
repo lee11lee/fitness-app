@@ -17,7 +17,7 @@ import { workout } from '../training/workout.js';
 import { updater } from '../system/updater.js';
 import { byId, isChecked, valueOf } from '../ui/dom.js';
 import { DEVICE, IOS } from '../ui/platform.js';
-import { design, setDesign } from '../ui/design.js';
+import { DESIGNS, design, setDesign } from '../ui/design.js';
 import { actions } from '../ui/actions.js';
 import { router } from '../ui/router.js';
 import { modal } from '../ui/modal.js';
@@ -127,16 +127,12 @@ function chooseMode(mode) {
   showMode();
   router.renderInPlace();
 }
-// Umschalter „Design 1 | Design 2“
+// Auswahl des Designs
 function designHtml() {
-  const button = number => [`Design ${number}`, `data-action="design" data-n="${number}"`, design() === number];
-  return `<h3>Aussehen</h3>${switcher([1, 2].map(button))}
-    ${hint(DESIGN_HINT[design()])}`;
+  const button = ([number, { name }]) => [name, `data-action="design" data-n="${number}"`, design() === Number(number)];
+  return `<h3>Aussehen</h3>${switcher(Object.entries(DESIGNS).map(button))}
+    ${hint(DESIGNS[design()].hint)}`;
 }
-const DESIGN_HINT = {
-  1: 'Dunkelgrau und Messing, wie bisher.',
-  2: 'Neu: ruhige Farbflächen, runde Knöpfe und die Figur auf dunkler Bühne.',
-};
 // Wechselt das Design. Fenster und Seite dahinter zeichnen sich neu, weil auch Bilder wechseln
 function chooseDesign(number) {
   setDesign(number);

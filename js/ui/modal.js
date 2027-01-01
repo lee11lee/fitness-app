@@ -3,7 +3,7 @@
 import { $modal, $scroll } from './dom.js';
 import { esc } from '../format.js';
 import { actions } from './actions.js';
-import { design } from './design.js';
+import { hasAreas } from './design.js';
 
 // Schmaler Bildschirm?
 const isPhone = () => !matchMedia('(min-width: 800px)').matches;
@@ -28,7 +28,7 @@ class ModalWindow {
   open(title, html) {
     $modal.innerHTML = `<div class="modal-bg" data-action="modal-bg"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <div class="mh"><h2>${esc(title)}</h2><button data-action="close" aria-label="Schließen">✕</button></div>${html}</div></div>`;
-    if (design() === 2) groupSections(this.find('.modal'));
+    if (hasAreas()) groupSections(this.find('.modal'));
     // Acht Wochen passen nicht nebeneinander: die gewählte in die Mitte holen
     this.find('.week-pick .on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
     this.#watchBackButton();

@@ -26,7 +26,7 @@ const T = {
   async iphone() {
     const [a, p] = await start([L.it('goblet_squat', 'a', 2, '8-10', 22.5)]);
     await p.addStyleTag({ content: '#scroll { z-index: 0; }' });
-    for (const design of ['1', '2']) {
+    for (const design of ['1', '2', '3', '4']) {
       await p.evaluate(d => { document.documentElement.dataset.design = d; }, design);
       await p.click('[data-action=wo-full]');
       ok(`Design ${design}: Schließen und Satz fertig nicht verdeckt`, await reachable(p, '[data-action=wo-full-off]') && await reachable(p, '.wf-panel .primary'));

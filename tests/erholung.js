@@ -25,7 +25,7 @@ const T = {
   },
   async schmal() {
     const { page: p, errs, done } = await L.open({ state: state(), ctx: { viewport: { width: 320, height: 640 } }, hash: '#balance' });
-    for (const n of ['1', '2']) {
+    for (const n of ['1', '2', '3', '4']) {
       await p.evaluate(d => localStorage.setItem('fitnessapp.design', d), n); await p.reload(); await p.click('[data-action=bal-page][data-page=rest]'); await L.aufklappen(p); await painted(p); await pic(p, `erholung-schmal-${n}`);
       ok(`Design ${n} passt in die Breite`, await p.evaluate(() => { const s = document.querySelector('#scroll'); return s.scrollWidth <= s.clientWidth && [...document.querySelectorAll('.media-switch button')].every(b => b.scrollWidth <= b.clientWidth); }));
     }
